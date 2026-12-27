@@ -402,7 +402,7 @@ const socket = io({ autoConnect: false });
 let myName = 'Você ' + Math.floor(10 + Math.random() * 90);
 document.getElementById('profileName').textContent = myName;
 let coins = +(localStorage.getItem('coins') ?? 1250), micOn = true, seated = false;
-let currentRoom = '', localStream = null;
+let currentRoom = '', currentRoomKey = '', localStream = null;
 const peers = {};
 
 const rooms = JSON.parse(localStorage.getItem('diamondRooms')||'null') || [
@@ -416,7 +416,7 @@ const rooms = JSON.parse(localStorage.getItem('diamondRooms')||'null') || [
 function renderRooms(list){
   document.getElementById('roomList').innerHTML = list.map(r => {
     const cover = r[6] || localStorage.getItem('roomCover_' + r[1]) || '';
-    return `<div class="room-grid-card" onclick="openRoom('${String(r[1]).replace(/'/g, '')}')">
+    return `<div class="room-grid-card" onclick="openRoom('${String(r[1]).replace(/'/g, '')}','${String(r[7] || r[1]).replace(/'/g, '')}')">
     <div class="cover" style="background:${r[5] || '#00acc1'}">${cover ? `<img src="${cover}">` : r[0]}</div>
     <span class="tagchip">${r[3]}</span><span class="online">● ${r[4]}</span>
     <div class="info"><h3>${r[1]}</h3><p>👑 ${r[2]}</p></div></div>`;
@@ -1405,11 +1405,11 @@ async function removeRoomCover(){
   if(window.diamondSaveRoomCover)await diamondSaveRoomCover(currentRoom,'');
   toast('🐯 Capa removida, voltou o tigre');
 }
-function openRoom(title){currentRoom=title;
+function openRoom(title,key){currentRoom=title;currentRoomKey=key||title;
   document.getElementById('roomTitle').textContent=title;
   document.getElementById('roomPage').style.display='block';
   document.getElementById('roomMsgs').innerHTML='<div class="msg">📢 Bem-vindo à sala. Clique numa cadeira livre pra subir e falar.</div>';
-  seated=false;const cfg=JSON.parse(localStorage.getItem('cfg_'+title)||'{}');buildChairs(Math.min(cfg.limit||15,15));document.getElementById('cfgRoomLimit').value=Math.min(cfg.limit||15,15);refreshRoomHeader();applyRoomCover(localStorage.getItem('roomCover_'+title)||'');if(window.diamondLoadRoomCover)diamondLoadRoomCover(title).then(c=>{if(c!==null&&currentRoom===title){applyRoomCover(c);try{c?localStorage.setItem('roomCover_'+title,c):localStorage.removeItem('roomCover_'+title);}catch(e){}}});}
+  seated=false;const cfg=JSON.parse(localStorage.getItem('cfg_'+title)||'{}');buildChairs(Math.min(cfg.limit||15,15));document.getElementById('cfgRoomLimit').value=Math.min(cfg.limit||15,15);refreshRoomHeader();applyRoomCover(localStorage.getItem('roomCover_'+title)||'');if(window.diamondLoadRoomCover)diamondLoadRoomCover(currentRoomKey).then(c=>{if(c!==null&&currentRoom===title){applyRoomCover(c);try{c?localStorage.setItem('roomCover_'+title,c):localStorage.removeItem('roomCover_'+title);}catch(e){}}});}
 function closeRoom(){
   socket.emit('leave-room');
   Object.values(peers).forEach(pc=>pc.close());
@@ -1453,7 +1453,7 @@ function openSlotMenu(el,locked){
   m.innerHTML=html;document.body.appendChild(m);
 }
 function toggleLock(){loadLocks();const s=+slotEl.dataset.seat;lockedSeats=lockedSeats.includes(s)?lockedSeats.filter(x=>x!==s):[...lockedSeats,s];localStorage.setItem('locks_'+currentRoom,JSON.stringify(lockedSeats));closeSlotMenu();const cfg=JSON.parse(localStorage.getItem('cfg_'+currentRoom)||'{}');buildChairs(cfg.limit||20);toast(lockedSeats.includes(s)?'🔒 Slot '+s+' trancado':'🔓 Slot '+s+' destrancado');}
-async function sit(el,locked){
+async function sit(el,locked){if(window.diamondTaskProgress)diamondTaskProgress('room',1);
   if(locked)return toast('🔒 Essa cadeira tá trancada');
   if(el.classList.contains('occupied'))return toast('Essa cadeira tá ocupada');
   document.querySelectorAll('.chair.occupied').forEach(resetSeat);
@@ -1464,7 +1464,7 @@ async function sit(el,locked){
   document.getElementById('micBtn').textContent='🎤';
   el.classList.add('occupied');
 showSeatPhoto(el,myName,myPhoto());refreshRoomHeader();
-  socket.emit('join-room',{room:currentRoom,name:myName,seat:Number(el.dataset.seat),photo:myPhoto(),blocked:getBlocked().map(b=>b.uid)});
+  socket.emit('join-room',{room:currentRoomKey||currentRoom,name:myName,seat:Number(el.dataset.seat),photo:myPhoto(),blocked:getBlocked().map(b=>b.uid)});
   toast('🎤 Você subiu na cadeira');
 }
 function placeUser(id,name,seat,photo,uid){
@@ -1545,7 +1545,7 @@ function toggleMic(){
   toast(micOn?'🎤 Microfone ligado':'🔇 Microfone desligado');
 }
 function sendRoomMsg(){const i=document.getElementById('roomInput');if(!i.value.trim())return;
-  socket.emit('room-message',{room:currentRoom,name:myName,text:i.value});i.value='';}
+  if(window.diamondTaskProgress)diamondTaskProgress('msg',1);socket.emit('room-message',{room:currentRoom,name:myName,text:i.value});i.value='';}
 
 const giftList=[["🎄","Feliz Natal",5999],["🎄","Árvore de Natal",9999],["🎅","Votos de Natal",16999],["⛄","Boneco de Neve",23999],["🎂","Feliz Aniversário",32999],["🎉","Aniversário",89999],["🗡️","Magic Dagger",1300],["👠","Heels",3150],["🥂","Champagne",3800],["⚔️","Curved Blade",4600],["🎁","Music Box",7360],["🍰","Dessert Table",8800],["👑","Golden Crown",9880],["🪄","Magic Carpet",10500],["🥩","Truffle Steak",12600],["🕌","Mosque",15000],["👑","Royal Crown",19800],["🧿","Amulet",22500],["🥮","Baklava",25500],["🍯","Honey Crisp",25500],["☕","Teacup",31600],["⌚","Luxury Watch",33000],["🌙","Starry Bloom",42500],["🌯","Shawarma",48000],["🐉","Gold Dragon",53000],["🏎️","Golden Sports",63000],["💰","Treasure Chest",75000],["🤴","Big Spender",79000],["🏖️","Seaside Noble",83500],["🗝️","Secret Key",92000],["🦁","Golden Lion",126000],["👸","Golden Lady",155000],["🐎","Steed",162000],["⛵","Treasure Boat",228000],["👗","Dream Dress",268885],["🦁","Lion Prestige",300000],["🏰","Diamond Castle",325000],["🐆","Leopard Lady",536885],["🏜️","Desert Princess",755000],["👑","Commander",1228000]];
 document.getElementById('gifts').innerHTML=giftList.map(g=>`<div class="gift" onclick="sendGift('${g[0]}',${g[2]})">${g[0]}<br>${g[1]}<br><small>🪙${g[2]}</small></div>`).join('');document.head.insertAdjacentHTML('beforeend','<style>#giftPanel{background:#151515!important}.gifts{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;max-height:55vh;overflow:auto}.gift{background:#222;border-radius:12px;padding:10px 2px;text-align:center;color:#fff;font-size:13px;cursor:pointer}.gift .gi{font-size:44px;display:block;line-height:1.2}.gift small{color:#f5c542;font-size:12px}</style>');
@@ -1661,7 +1661,7 @@ setTimeout(()=>t.animate([{transform:'scale(1)'},{transform:'scale(1.15)'},{tran
 }  
 function sendGift(emoji,cost,name){
   if(coins<cost)return toast('❌ Moedas insuficientes');
-  coins-=cost;updateCoins();
+  coins-=cost;updateCoins();if(window.diamondFamilyXP)diamondFamilyXP(cost);
   socket.emit('send-gift',{room:currentRoom,name:myName,emoji,to:giftTo,cost});
   if(typeof showBatida==='function')showBatida(emoji,cost,name||'',false);
 }
@@ -1685,7 +1685,7 @@ function sendSelectedGift(){
 }
 function showBatida(emoji,cost,name,lucky){
   if(!batidaGift||batidaGift.emoji!==emoji||batidaGift.cost!==cost)batidaCount=0;
-  batidaGift={emoji,cost,name,lucky};batidaCount++;
+  batidaGift={emoji,cost,name,lucky};batidaCount++;if(window.diamondTaskProgress)diamondTaskProgress('batida',1);
   let btn=document.getElementById('batidaBtn');
   if(!btn){btn=document.createElement('button');btn.id='batidaBtn';btn.textContent='Batida';document.body.appendChild(btn);}
   btn.style.display='block';
@@ -1724,7 +1724,7 @@ function luckyMedal(multiplier,payout){
 function sendLuckyGift(emoji,cost,name){
   if(coins<cost)return toast('❌ Moedas insuficientes');
   if(!socket.connected)return toast('❌ Sem conexão com a sala');
-  coins-=cost;updateCoins();showBatida(emoji,cost,name,true);
+  coins-=cost;updateCoins();if(window.diamondFamilyXP)diamondFamilyXP(cost);if(window.diamondTaskProgress)diamondTaskProgress('lucky',1);showBatida(emoji,cost,name,true);
   socket.emit('lucky-roll',{room:currentRoom,emoji,cost,to:giftTo},(res)=>{
     if(!res||res.error){coins+=cost;updateCoins();return toast('❌ '+(res&&res.error?res.error:'Erro no sorteio, moedas devolvidas'));}
     if(res.payout>0){coins+=res.payout;updateCoins();luckyMedal(res.multiplier,res.payout);}
@@ -2412,15 +2412,16 @@ window.avisoParaTodos = async function() {
   } catch (e) { console.error(e); panelToast('❌ Não consegui enviar o aviso. Confira as regras do Firestore.'); }
 };
 
-function roomDocId(title) {
-  return String(title || 'sala').toLowerCase().normalize('NFD')
+function roomDocId(title, uid) {
+  const slug = String(title || 'sala').toLowerCase().normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'sala';
+  return uid ? slug + '-' + String(uid).slice(0, 8).toLowerCase() : slug;
 }
 window.diamondSaveRoomCover = async function(title, dataUrl) {
   const user = auth.currentUser;
   if (!user) return false;
   try {
-    await setDoc(doc(db, 'rooms', roomDocId(title)), {
+    await setDoc(doc(db, 'rooms', roomDocId(title, user.uid)), {
       title, cover: dataUrl, ownerUid: user.uid,
       ownerName: user.displayName || localStorage.getItem('diamondName') || 'Usuário',
       updatedAt: serverTimestamp()
@@ -2432,7 +2433,7 @@ window.diamondSaveRoom = async function(title, theme, cover) {
   const user = auth.currentUser;
   if (!user) return false;
   try {
-    await setDoc(doc(db, 'rooms', roomDocId(title)), {
+    await setDoc(doc(db, 'rooms', roomDocId(title, user.uid)), {
       title, theme: theme || 'Conversa', cover: cover || '',
       ownerUid: user.uid, ownerName: user.displayName || localStorage.getItem('diamondName') || 'Usuário',
       updatedAt: serverTimestamp()
@@ -2446,15 +2447,15 @@ window.diamondLoadRooms = async function() {
     const snap = await getDocs(collection(db, 'rooms'));
     const list = snap.docs.map(d => {
       const r = d.data();
-      return ['🎉', r.title || 'Sala', r.ownerName || 'Usuário', r.theme || 'Conversa', 1, '#00acc1', r.cover || ''];
+      return ['🎉', r.title || 'Sala', r.ownerName || 'Usuário', r.theme || 'Conversa', 1, '#00acc1', r.cover || '', d.id];
     }).filter(r => r[1]);
     if (window.applyRealRooms) applyRealRooms(list);
   } catch (e) { console.warn('Não foi possível carregar as salas:', e); }
 };
-window.diamondLoadRoomCover = async function(title) {
+window.diamondLoadRoomCover = async function(key) {
   if (!auth.currentUser) return null;
   try {
-    const snap = await getDoc(doc(db, 'rooms', roomDocId(title)));
+    const snap = await getDoc(doc(db, 'rooms', key));
     return snap.exists() ? (snap.data().cover || '') : null;
   } catch (e) { return null; }
 };
@@ -2491,6 +2492,7 @@ window.openAgency = async function() {
             <div style="font-size:20px;font-weight:900;letter-spacing:1px;word-break:break-all">${ag.code || me.agencyId}</div>
             <div style="color:#aaa;font-size:12px;margin-top:6px">Compartilhe este código para outros usuários entrarem</div>
           </div>
+          <button onclick="openFamily()" style="${btn};background:linear-gradient(90deg,#7c3aed,#db2777);color:#fff">👨‍👩‍👧 Família da Agência</button>
           ${isOwnerAg ? '' : `<button id="leaveAgency" style="${btn};background:#7f1d1d;color:#fff">Sair da agência</button>`}
         `;
         const leave = body.querySelector('#leaveAgency');
@@ -2540,6 +2542,157 @@ window.openAgency = async function() {
       } catch (e) { console.error(e); toast('❌ Não consegui entrar. Confira as regras.'); }
     };
   } catch (e) { console.error(e); body.innerHTML = '❌ Erro ao carregar a agência.'; }
+};
+
+
+/* ===== Família dentro da agência ===== */
+const FAMILY_LEVELS = [0,1000,3000,7000,15000,30000,60000,120000,250000,500000,1000000];
+function familyLevel(xp){ let lv=1; FAMILY_LEVELS.forEach((need,i)=>{ if(xp>=need) lv=i+1; }); return lv; }
+const DAILY_TASKS = [
+  {id:'login', icon:'📅', name:'Entrar no app hoje', goal:1, xp:50},
+  {id:'gift', icon:'🎁', name:'Enviar 3 presentes', goal:3, xp:150},
+  {id:'batida', icon:'🔥', name:'Fazer Batida 10 vezes', goal:10, xp:200},
+  {id:'msg', icon:'💬', name:'Enviar 5 mensagens na sala', goal:5, xp:100},
+  {id:'room', icon:'🎤', name:'Entrar em uma sala', goal:1, xp:80},
+  {id:'lucky', icon:'🍀', name:'Enviar 1 presente da sorte', goal:1, xp:120}
+];
+function taskState(){
+  const today = new Date().toISOString().slice(0,10);
+  let st = {};
+  try { st = JSON.parse(localStorage.getItem('familyTasks') || '{}'); } catch(e) {}
+  if (st.date !== today) st = {date: today, progress: {login:1}, claimed: {}};
+  localStorage.setItem('familyTasks', JSON.stringify(st));
+  return st;
+}
+window.diamondTaskProgress = function(id, amount){
+  const st = taskState();
+  st.progress[id] = (st.progress[id] || 0) + (amount || 1);
+  localStorage.setItem('familyTasks', JSON.stringify(st));
+};
+window.diamondFamilyXP = async function(coinsSpent){
+  window.diamondTaskProgress('gift', 1);
+  const user = auth.currentUser; if (!user) return;
+  try {
+    const meSnap = await getDoc(doc(db, 'users', user.uid));
+    const familyId = meSnap.exists() ? meSnap.data().familyId : null;
+    if (!familyId) return;
+    await updateDoc(doc(db, 'families', familyId), { xp: increment(coinsSpent), updatedAt: serverTimestamp() });
+  } catch(e) { console.error(e); }
+};
+window.openFamily = async function() {
+  const user = auth.currentUser;
+  if (!user) return toast('Faça login primeiro');
+  let old = document.getElementById('familyPanel'); if (old) old.remove();
+  const panel = document.createElement('div');
+  panel.id = 'familyPanel';
+  panel.style.cssText = 'position:fixed;inset:0;z-index:9999;background:linear-gradient(170deg,#2a0a3a,#0b0b1e);color:#fff;overflow:auto;padding:18px';
+  panel.innerHTML = '<div style="max-width:480px;margin:auto"><span onclick="document.getElementById(\'familyPanel\').remove()" style="font-size:28px;cursor:pointer">‹</span><h2 style="text-align:center">👨‍👩‍👧 Família</h2><div id="familyBody" style="text-align:center;padding:20px 0">Carregando...</div></div>';
+  document.body.appendChild(panel);
+  const body = panel.querySelector('#familyBody');
+  const btn = 'display:block;width:100%;margin:10px 0;padding:15px;border:none;border-radius:14px;font-size:16px;font-weight:900;cursor:pointer';
+  const inp = 'display:block;width:100%;box-sizing:border-box;margin:10px 0;padding:15px;border:none;border-radius:14px;font-size:16px';
+  try {
+    const meSnap = await getDoc(doc(db, 'users', user.uid));
+    const me = meSnap.exists() ? meSnap.data() : {};
+    if (!me.agencyId) {
+      body.innerHTML = '<p style="color:#ccc;line-height:1.6">Para criar ou entrar em uma família, primeiro você precisa estar em uma <b>agência</b>.</p><button onclick="document.getElementById(\'familyPanel\').remove();openAgency()" style="' + btn + ';background:linear-gradient(90deg,#b45309,#f59e0b);color:#fff">🏢 Ir para Agência</button>';
+      return;
+    }
+    if (me.familyId) {
+      const famSnap = await getDoc(doc(db, 'families', me.familyId));
+      const fam = famSnap.exists() ? famSnap.data() : null;
+      if (fam) {
+        const xp = fam.xp || 0;
+        const lv = familyLevel(xp);
+        const nextNeed = FAMILY_LEVELS[lv] || null;
+        const pct = nextNeed ? Math.min(100, Math.round(xp / nextNeed * 100)) : 100;
+        const st = taskState();
+        const tasksHtml = DAILY_TASKS.map(t => {
+          const prog = Math.min(st.progress[t.id] || 0, t.goal);
+          const done = prog >= t.goal;
+          const claimed = st.claimed[t.id];
+          return `<div style="display:flex;align-items:center;gap:12px;background:#1e2a4a;border-radius:14px;padding:13px;margin:8px 0;text-align:left">
+            <span style="font-size:26px">${t.icon}</span>
+            <div style="flex:1"><b>${t.name}</b><div style="color:#aaa;font-size:12px">${prog}/${t.goal} • +${t.xp} XP da família</div></div>
+            ${claimed ? '<span style="color:#4ade80;font-weight:900">✅</span>'
+              : done ? `<button data-claim="${t.id}" style="background:linear-gradient(90deg,#b45309,#f59e0b);color:#fff;border:none;border-radius:99px;padding:9px 16px;font-weight:900;cursor:pointer">Coletar</button>`
+              : '<span style="color:#777;font-weight:800">...</span>'}
+          </div>`;
+        }).join('');
+        body.innerHTML = `
+          <div style="font-size:60px">👨‍👩‍👧</div>
+          <h3 style="font-size:26px;margin:8px 0">${fam.name}</h3>
+          <p style="color:#aaa">Líder: ${fam.ownerName || ''} ${fam.ownerUid === user.uid ? '(você 👑)' : ''} • Membros: ${(fam.members || []).length}</p>
+          <div style="background:#1e2a4a;border-radius:16px;padding:16px;margin:16px 0;text-align:left">
+            <b>⭐ Nível ${lv}</b> <span style="color:#aaa">• ${xp.toLocaleString('pt-BR')} XP</span>
+            <div style="height:12px;background:#0b1530;border-radius:99px;margin:10px 0;overflow:hidden"><div style="height:100%;width:${pct}%;background:linear-gradient(90deg,#7c3aed,#db2777,#f59e0b);border-radius:99px"></div></div>
+            <div style="color:#aaa;font-size:12px">${nextNeed ? 'Faltam ' + (nextNeed - xp).toLocaleString('pt-BR') + ' XP para o nível ' + (lv + 1) : 'Nível máximo! 🏆'}<br>XP sobe quando os membros enviam presentes: 1 moeda = 1 XP.</div>
+          </div>
+          <div style="background:#1e2a4a;border-radius:14px;padding:14px;margin:14px 0">
+            <div style="color:#f9a8d4;font-size:13px">Código de convite da família</div>
+            <div style="font-size:20px;font-weight:900;letter-spacing:1px">${fam.code || ''}</div>
+          </div>
+          <h3 style="text-align:left;margin:20px 0 6px">📋 Tarefas diárias</h3>
+          ${tasksHtml}
+        `;
+        body.querySelectorAll('[data-claim]').forEach(b => {
+          b.onclick = async () => {
+            const task = DAILY_TASKS.find(t => t.id === b.dataset.claim);
+            const st2 = taskState();
+            if (st2.claimed[task.id]) return;
+            st2.claimed[task.id] = true;
+            localStorage.setItem('familyTasks', JSON.stringify(st2));
+            try {
+              await updateDoc(doc(db, 'families', me.familyId), { xp: increment(task.xp), updatedAt: serverTimestamp() });
+              toast('⭐ +' + task.xp + ' XP para a família!');
+            } catch(e) { console.error(e); }
+            openFamily();
+          };
+        });
+        return;
+      }
+    }
+    body.innerHTML = `
+      <p style="color:#ccc;line-height:1.6">Crie sua família dentro da agência e cresça de nível com os presentes dos membros.</p>
+      <div style="background:#1e2a4a;border-radius:14px;padding:14px;margin:14px 0">Taxa para abrir família: <b style="color:#ffd54f">🪙 10.000 coins</b></div>
+      <input id="familyName" placeholder="Nome da sua família" maxlength="40" style="${inp}">
+      <button id="createFamily" style="${btn};background:linear-gradient(90deg,#7c3aed,#db2777);color:#fff">👨‍👩‍👧 Criar Família (10.000 coins)</button>
+      <div style="color:#777;margin:22px 0 4px">— ou entre em uma família —</div>
+      <input id="familyCode" placeholder="Código de convite da família" style="${inp}">
+      <button id="joinFamily" style="${btn};background:#26264a;color:#fff">Entrar na família</button>
+    `;
+    body.querySelector('#createFamily').onclick = async () => {
+      const name = body.querySelector('#familyName').value.trim();
+      if (name.length < 3) return toast('⚠️ Digita o nome da família');
+      if (typeof coins !== 'number' || coins < 10000) return toast('⚠️ Você precisa de 10.000 coins. Saldo atual: ' + (coins || 0).toLocaleString('pt-BR'));
+      if (!confirm('Abrir a família ' + name + ' por 10.000 coins?')) return;
+      const code = 'FAM-' + Math.random().toString(36).slice(2, 8).toUpperCase();
+      try {
+        await setDoc(doc(db, 'families', user.uid), {
+          name, code, ownerUid: user.uid, agencyId: me.agencyId,
+          ownerName: me.customName || me.name || user.displayName || 'Usuário',
+          members: [user.uid], xp: 0, createdAt: serverTimestamp(), updatedAt: serverTimestamp()
+        });
+        await updateDoc(doc(db, 'users', user.uid), { familyId: user.uid, updatedAt: serverTimestamp() });
+        coins -= 10000; updateCoins();
+        toast('🎉 Família ' + name + ' criada!');
+        openFamily();
+      } catch(e) { console.error(e); toast('❌ Não consegui criar. Confira as regras.'); }
+    };
+    body.querySelector('#joinFamily').onclick = async () => {
+      const code = body.querySelector('#familyCode').value.trim().toUpperCase();
+      if (!code) return toast('⚠️ Digita o código da família');
+      try {
+        const snap = await getDocs(collection(db, 'families'));
+        const found = snap.docs.find(d => String(d.data().code || '').toUpperCase() === code);
+        if (!found) return toast('⚠️ Família não encontrada com esse código');
+        await updateDoc(doc(db, 'families', found.id), { members: arrayUnion(user.uid), updatedAt: serverTimestamp() });
+        await updateDoc(doc(db, 'users', user.uid), { familyId: found.id, updatedAt: serverTimestamp() });
+        toast('🎉 Você entrou na família ' + found.data().name + '!');
+        openFamily();
+      } catch(e) { console.error(e); toast('❌ Não consegui entrar. Confira as regras.'); }
+    };
+  } catch(e) { console.error(e); body.innerHTML = '❌ Erro ao carregar a família.'; }
 };
 
 window.diamondSaveName = async function(name) {
