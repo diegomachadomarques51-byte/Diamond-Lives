@@ -313,7 +313,7 @@ input,select{width:100%;padding:13px;border:none;border-radius:12px;margin:8px 0
 <div class="chairs" id="chairs"></div>
 <div class="chat-tabs"><span class="sel" onclick="filterRoomChat(this,'tudo')">tudo</span><span onclick="filterRoomChat(this,'chat')">conversar com</span><span onclick="filterRoomChat(this,'presente')">Presente</span></div>
 <div id="roomMsgs"><div class="msg">📢 Bem-vindo à sala. Clique numa cadeira livre pra subir e falar.</div></div>
-<div id="giftPanel"><h3>🎁 Enviar presente</h3><br><div id="recipients" style="display:flex;gap:14px;overflow-x:auto;padding:6px 2px 12px"></div><div class="gifts" id="gifts"></div></div>
+<div id="giftPanel"><div onclick="toggleGifts()" style="width:52px;height:5px;border-radius:99px;background:rgba(255,255,255,.45);margin:0 auto 10px;cursor:pointer"></div><div style="display:flex;align-items:center;justify-content:space-between;padding:0 6px"><h3>🎁 Enviar presente</h3><button onclick="toggleGifts()" style="width:36px;height:36px;border-radius:50%;border:1px solid rgba(255,255,255,.25);background:rgba(255,255,255,.1);color:#fff;font-size:17px;cursor:pointer">✕</button></div><div id="recipients" style="display:flex;gap:14px;overflow-x:auto;padding:6px 2px 12px"></div><div class="gifts" id="gifts"></div></div>
 <div class="room-input-row">
   <input id="roomInput" placeholder="Digite na sala..." onkeydown="if(event.key==='Enter')sendRoomMsg()">
   <button class="iconbtn" onclick="sendRoomMsg()">➤</button>
@@ -1465,6 +1465,14 @@ document.getElementById('gifts').insertAdjacentHTML('beforebegin','<div style="d
 </style>`);
 renderGifts(giftList);
   function toggleGifts(){const p=document.getElementById('giftPanel');p.style.display=p.style.display==='block'?'none':'block';}
+(function(){
+  const p=document.getElementById('giftPanel');let startY=null;
+  p.addEventListener('touchstart',e=>{startY=e.touches[0].clientY;},{passive:true});
+  p.addEventListener('touchend',e=>{
+    if(startY!==null&&e.changedTouches[0].clientY-startY>70)p.style.display='none';
+    startY=null;
+  },{passive:true});
+})();
 let giftTo='Todos';
 function pickRecipient(id){giftTo=id;buildRecipients()}
 function buildRecipients(){
