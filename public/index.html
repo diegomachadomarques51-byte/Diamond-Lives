@@ -258,8 +258,15 @@ input,select{width:100%;padding:13px;border:none;border-radius:12px;margin:8px 0
 <button onclick="buscarUsuarioReal()" style="display:block;width:100%;margin:8px 0;padding:13px;border:none;border-radius:12px;background:#7c3aed;color:#fff;font-weight:800">🔎 Buscar Usuário</button>
 <select id="cargoNovo" style="display:block;width:100%;margin:8px 0;padding:13px;border:none;border-radius:12px;background:#fff;color:#123;font-weight:800"><option value="reseller">Reseller</option><option value="manager">Gerente</option><option value="admin">Admin</option><option value="super_admin">Super Admin</option><option value="user">Usuário comum</option></select>
 <button onclick="promoverUsuarioReal()" style="display:block;width:100%;margin:8px 0;padding:13px;border:none;border-radius:12px;background:#f59e0b;color:#fff;font-weight:800">👑 Promover Usuário Selecionado</button>
-<button onclick="enviarSaldoReal('diamantes',100)" style="display:block;width:100%;margin:8px 0;padding:13px;border:none;border-radius:12px;background:#123;color:#fff;font-weight:800">💎 Dar Diamantes</button>
-<button onclick="enviarSaldoReal('moedas',1000)" style="display:block;width:100%;margin:8px 0;padding:13px;border:none;border-radius:12px;background:#123;color:#fff;font-weight:800">🪙 Dar Moedas</button>
+<input id="idUsuarioDestino" placeholder="ID do usuário (opcional, substitui a lista)" style="display:block;width:100%;margin:8px 0;padding:13px;border:none;border-radius:12px;background:#fff;color:#123;font-weight:800;box-sizing:border-box">
+<div style="display:flex;gap:8px;margin:8px 0">
+<input id="qtdDiamantes" type="number" min="1" value="100" style="flex:1;min-width:0;padding:13px;border:none;border-radius:12px;background:#fff;color:#123;font-weight:800;box-sizing:border-box">
+<button onclick="enviarSaldoReal('diamantes')" style="flex:1.4;padding:13px;border:none;border-radius:12px;background:#123;color:#fff;font-weight:800">💎 Dar Diamantes</button>
+</div>
+<div style="display:flex;gap:8px;margin:8px 0">
+<input id="qtdMoedas" type="number" min="1" value="1000" style="flex:1;min-width:0;padding:13px;border:none;border-radius:12px;background:#fff;color:#123;font-weight:800;box-sizing:border-box">
+<button onclick="enviarSaldoReal('moedas')" style="flex:1.4;padding:13px;border:none;border-radius:12px;background:#123;color:#fff;font-weight:800">🪙 Dar Moedas</button>
+</div>
 <button onclick="gainXP(100)" style="display:block;width:100%;margin:8px 0;padding:13px;border:none;border-radius:12px;background:#123;color:#fff;font-weight:800">⭐ Subir Nível (+100 XP)</button>
 <button onclick="avisoParaTodos()" style="display:block;width:100%;margin:8px 0;padding:13px;border:none;border-radius:12px;background:#123;color:#fff;font-weight:800">📢 Aviso para Todos</button>
 <button onclick="document.getElementById('painelOficial').style.display='none'" style="display:block;width:100%;margin:16px 0 0;padding:13px;border:none;border-radius:12px;background:linear-gradient(90deg,#0072ff,#9d00ff);color:#fff;font-weight:900">FECHAR</button>
@@ -2053,13 +2060,13 @@ async function loadRealUsers(filter = '') {
     .sort((a, b) => String(a.name || a.email || '').localeCompare(String(b.name || b.email || '')));
   const term = filter.trim().toLowerCase();
   const visible = realUsers.filter(u => u.uid !== auth.currentUser?.uid &&
-    (!term || String(u.name || '').toLowerCase().includes(term) || String(u.email || '').toLowerCase().includes(term)));
+    (!term || String(u.name || '').toLowerCase().includes(term) || String(u.email || '').toLowerCase().includes(term) || u.uid.toLowerCase().includes(term) || String(u.appId || '').includes(term)));
   select.innerHTML = '<option value="eu">👤 Eu mesmo</option>';
   for (const u of visible) {
     const option = document.createElement('option');
     option.value = u.uid;
     const role = roleLabels[u.role] ? ' • ' + roleLabels[u.role] : '';
-    option.textContent = '👤 ' + (u.name || u.email || u.uid) + role +
+    option.textContent = '👤 ' + (u.name || u.email || u.uid) + ' • ID ' + (u.appId || u.uid.slice(0, 8)) + role +
       ' • 🪙 ' + (u.coins ?? 0) + ' • 💎 ' + (u.diamonds ?? 0);
     select.appendChild(option);
   }
@@ -2086,7 +2093,15 @@ window.buscarUsuarioReal = async function() {
   } catch (e) { console.error(e); panelToast('❌ Erro ao buscar usuários.'); }
 };
 window.enviarSaldoReal = async function(tipo, qtd) {
-  const destino = $('destinoEnvio').value;
+  if (!qtd) qtd = Math.floor(Number($(tipo === 'moedas' ? 'qtdMoedas' : 'qtdDiamantes')?.value));
+  if (!Number.isFinite(qtd) || qtd < 1) return panelToast('⚠️ Digita uma quantidade válida');
+  let destino = $('destinoEnvio').value;
+  const idDigitado = ($('idUsuarioDestino')?.value || '').trim();
+  if (idDigitado) {
+    const achado = realUsers.find(u => u.uid === idDigitado || String(u.appId || '') === idDigitado);
+    if (!achado) return panelToast('⚠️ ID não encontrado. Busca o usuário primeiro.');
+    destino = achado.uid;
+  }
   if (!destino) return panelToast('⚠️ Escolhe um usuário na lista');
   if (destino === 'eu') {
     enviarSaldo(tipo, qtd);
