@@ -157,17 +157,16 @@ input,select{width:100%;padding:13px;border:none;border-radius:12px;margin:8px 0
 @keyframes tagPulso{0%,100%{box-shadow:0 0 8px rgba(0,198,255,.7),inset 0 1px 0 rgba(255,255,255,.7)}50%{box-shadow:0 0 20px rgba(157,0,255,.9),inset 0 1px 0 rgba(255,255,255,.7)}}
 .tag-top{display:inline-block;padding:5px 16px;border-radius:20px;background:linear-gradient(90deg,#0072ff,#00c6ff,#9d00ff,#00c6ff,#0072ff);background-size:300% 100%;animation:tagBrilho 3s ease infinite,tagPulso 2s ease-in-out infinite;color:#fff;font-weight:900;font-size:13px;letter-spacing:3px;text-shadow:0 1px 3px rgba(0,0,0,.6);border:1px solid rgba(255,255,255,.6)}
 </style>
-<div id="ownerTag" style="margin-top:6px;display:none"><span class="tag-top">👑 OFICIAL 💎</span></div><div id="ownerPanelBtn" style="margin-top:10px;display:none"><button onclick="document.getElementById('painelOficial').style.display='flex'" style="padding:10px 22px;border:none;border-radius:20px;background:linear-gradient(90deg,#0072ff,#9d00ff);color:#fff;font-weight:900;font-size:14px;letter-spacing:1px;box-shadow:0 0 15px rgba(0,198,255,.7);cursor:pointer">👑 PAINEL OFICIAL</button></div>
+<div id="ownerTag" style="margin-top:6px;display:none"><span class="tag-top">👑 OFICIAL 💎</span></div><div id="ownerPanelBtn" style="margin-top:10px;display:none"><button onclick="abrirPainelOficial()" style="padding:10px 22px;border:none;border-radius:20px;background:linear-gradient(90deg,#0072ff,#9d00ff);color:#fff;font-weight:900;font-size:14px;letter-spacing:1px;box-shadow:0 0 15px rgba(0,198,255,.7);cursor:pointer">👑 PAINEL OFICIAL</button></div>
 <div id="painelOficial" style="display:none;position:fixed;inset:0;background:rgba(0,0,20,.85);z-index:9999;align-items:center;justify-content:center">
 <div style="background:#0b1530;border:2px solid #00c6ff;border-radius:20px;padding:24px;width:85%;max-width:340px;text-align:center;box-shadow:0 0 30px rgba(0,198,255,.8)">
 <h2 style="color:#fff;margin:0 0 6px">👑 Painel Oficial</h2>
-<p style="color:#8fd8ff;margin:0 0 18px;font-size:13px">Black Diamond • Controle total</p><select id="destinoEnvio" style="display:block;width:100%;margin:8px 0;padding:13px;border:none;border-radius:12px;background:#fff;color:#123;font-weight:800"><option value="eu">👤 Eu mesmo</option><option value="usuario1">👤 @usuario1</option><option value="usuario2">👤 @usuario2</option><option value="usuario3">👤 @usuario3</option></select>
-<input id="novoReseller" placeholder="@novo_reseller" style="display:block;width:100%;margin:8px 0;padding:13px;border:none;border-radius:12px;background:#fff;color:#123;font-weight:800;box-sizing:border-box"><button onclick="cadastrarReseller()" style="display:block;width:100%;margin:8px 0;padding:13px;border:none;border-radius:12px;background:#7c3aed;color:#fff;font-weight:800">👥 Cadastrar Reseller</button>
-<select id="cargoNovo" style="display:block;width:100%;margin:8px 0;padding:13px;border:none;border-radius:12px;background:#fff;color:#123;font-weight:800"><option>Reseller</option><option>Gerente</option><option>Admin</option><option>Super Admin</option></select><button onclick="promoverUsuario()" style="display:block;width:100%;margin:8px 0;padding:13px;border:none;border-radius:12px;background:#f59e0b;color:#fff;font-weight:800">👑 Promover Usuário Selecionado</button>
-<button  onclick="enviarSaldo('diamantes',100)" style="display:block;width:100%;margin:8px 0;padding:13px;border:none;border-radius:12px;background:#123;color:#fff;font-weight:800">💎 Dar Diamantes</button>
-<button  onclick="enviarSaldo('moedas',1000)" style="display:block;width:100%;margin:8px 0;padding:13px;border:none;border-radius:12px;background:#123;color:#fff;font-weight:800">🪙 Dar Moedas</button>
-<button onclick="gainXP(100)" style="display:block;width:100%;margin:8px 0;padding:13px;border:none;border-radius:12px;background:#123;color:#fff;font-weight:800">⭐ Subir Nível (+100 XP)</button><button style="display:block;width:100%;margin:8px 0;padding:13px;border:none;border-radius:12px;background:#123;color:#fff;font-weight:800">⭐ Subir Nível</button>
-<button style="display:block;width:100%;margin:8px 0;padding:13px;border:none;border-radius:12px;background:#123;color:#fff;font-weight:800">📢 Aviso para Todos</button>
+<p style="color:#8fd8ff;margin:0 0 18px;font-size:13px">Black Diamond • Controle total</p><select id="destinoEnvio" style="display:block;width:100%;margin:8px 0;padding:13px;border:none;border-radius:12px;background:#fff;color:#123;font-weight:800"><option value="eu">👤 Eu mesmo</option><option value="" disabled>Carregando usuários reais...</option></select>
+<input id="novoReseller" placeholder="Buscar usuário por nome ou e-mail" style="display:block;width:100%;margin:8px 0;padding:13px;border:none;border-radius:12px;background:#fff;color:#123;font-weight:800;box-sizing:border-box"><button onclick="buscarUsuarioReal()" style="display:block;width:100%;margin:8px 0;padding:13px;border:none;border-radius:12px;background:#7c3aed;color:#fff;font-weight:800">🔎 Buscar Usuário</button>
+<select id="cargoNovo" style="display:block;width:100%;margin:8px 0;padding:13px;border:none;border-radius:12px;background:#fff;color:#123;font-weight:800"><option value="reseller">Reseller</option><option value="manager">Gerente</option><option value="admin">Admin</option><option value="super_admin">Super Admin</option><option value="user">Usuário comum</option></select><button onclick="promoverUsuarioReal()" style="display:block;width:100%;margin:8px 0;padding:13px;border:none;border-radius:12px;background:#f59e0b;color:#fff;font-weight:800">👑 Promover Usuário Selecionado</button>
+<button  onclick="enviarSaldoReal('diamantes',100)" style="display:block;width:100%;margin:8px 0;padding:13px;border:none;border-radius:12px;background:#123;color:#fff;font-weight:800">💎 Dar Diamantes</button>
+<button  onclick="enviarSaldoReal('moedas',1000)" style="display:block;width:100%;margin:8px 0;padding:13px;border:none;border-radius:12px;background:#123;color:#fff;font-weight:800">🪙 Dar Moedas</button>
+<button onclick="gainXP(100)" style="display:block;width:100%;margin:8px 0;padding:13px;border:none;border-radius:12px;background:#123;color:#fff;font-weight:800">⭐ Subir Nível (+100 XP)</button><button onclick="avisoParaTodos()" style="display:block;width:100%;margin:8px 0;padding:13px;border:none;border-radius:12px;background:#123;color:#fff;font-weight:800">📢 Aviso para Todos</button>
 <button onclick="document.getElementById('painelOficial').style.display='none'" style="display:block;width:100%;margin:16px 0 0;padding:13px;border:none;border-radius:12px;background:linear-gradient(90deg,#0072ff,#9d00ff);color:#fff;font-weight:900">FECHAR</button>
 </div>
 </div>
@@ -1469,7 +1468,7 @@ import {
   onAuthStateChanged, signOut, updateProfile
 } from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js';
 import {
-  getFirestore, doc, getDoc, setDoc, serverTimestamp
+  getFirestore, doc, getDoc, setDoc, updateDoc, collection, getDocs, increment, onSnapshot, deleteField, serverTimestamp
 } from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js';
 
 const firebaseConfig = {
@@ -1527,6 +1526,34 @@ function localNumber(key, fallback) {
   return Number.isFinite(value) && localStorage.getItem(key) !== null ? value : fallback;
 }
 
+let lastSyncedBalances = null;
+function currentBalances() {
+  return {
+    coins: localNumber('coins', 1250),
+    diamonds: localNumber('diamondPoints', 86),
+    level: localNumber('level', 12),
+    xp: localNumber('xp', 650),
+    vipLevel: localNumber('vipLevel', 9)
+  };
+}
+function applyRemoteBalances(data) {
+  if (typeof data.coins === 'number') localStorage.setItem('coins', data.coins);
+  if (typeof data.diamonds === 'number') localStorage.setItem('diamondPoints', data.diamonds);
+  if (typeof data.level === 'number') localStorage.setItem('level', data.level);
+  if (typeof data.xp === 'number') localStorage.setItem('xp', data.xp);
+  if (typeof data.vipLevel === 'number') localStorage.setItem('vipLevel', data.vipLevel);
+  try {
+    if (typeof data.coins === 'number') coins = data.coins;
+    if (typeof data.diamonds === 'number') diamonds = data.diamonds;
+    if (typeof data.level === 'number') level = data.level;
+    if (typeof data.xp === 'number') xp = data.xp;
+  } catch (e) {}
+  try { if (typeof updateCoins === 'function') updateCoins(); } catch (e) {}
+  try { if (typeof updateDiamonds === 'function') updateDiamonds(); } catch (e) {}
+  try { if (typeof updateXP === 'function') updateXP(); } catch (e) {}
+  lastSyncedBalances = currentBalances();
+}
+
 async function saveProfile(user) {
   const ref = doc(db, 'users', user.uid);
   const snap = await getDoc(ref);
@@ -1549,22 +1576,10 @@ async function saveProfile(user) {
     data.xp = localNumber('xp', 650);
     data.vipLevel = localNumber('vipLevel', 9);
   } else {
-    localStorage.setItem('coins', existing.coins);
-    if (typeof existing.diamonds === 'number') localStorage.setItem('diamondPoints', existing.diamonds);
-    if (typeof existing.level === 'number') localStorage.setItem('level', existing.level);
-    if (typeof existing.xp === 'number') localStorage.setItem('xp', existing.xp);
-    if (typeof existing.vipLevel === 'number') localStorage.setItem('vipLevel', existing.vipLevel);
-    try {
-      coins = existing.coins;
-      if (typeof existing.diamonds === 'number') diamonds = existing.diamonds;
-      if (typeof existing.level === 'number') level = existing.level;
-      if (typeof existing.xp === 'number') xp = existing.xp;
-    } catch (e) {}
-    try { if (typeof updateCoins === 'function') updateCoins(); } catch (e) {}
-    try { if (typeof updateDiamonds === 'function') updateDiamonds(); } catch (e) {}
-    try { if (typeof updateXP === 'function') updateXP(); } catch (e) {}
+    applyRemoteBalances(existing);
   }
 
+  if (typeof existing.coins !== 'number') lastSyncedBalances = currentBalances();
   if (!snap.exists()) data.createdAt = serverTimestamp();
   await setDoc(ref, data, { merge: true });
   return { ...existing, ...data };
@@ -1573,15 +1588,110 @@ async function saveProfile(user) {
 let balanceSyncTimer = null;
 async function syncBalances(user) {
   if (!user || auth.currentUser?.uid !== user.uid) return;
+  const balances = currentBalances();
+  // Só grava quando algo mudou neste aparelho. Assim, moedas enviadas
+  // pelo Painel Oficial não são apagadas pela sincronização periódica.
+  if (lastSyncedBalances && JSON.stringify(balances) === JSON.stringify(lastSyncedBalances)) return;
   await setDoc(doc(db, 'users', user.uid), {
-    coins: localNumber('coins', 1250),
-    diamonds: localNumber('diamondPoints', 86),
-    level: localNumber('level', 12),
-    xp: localNumber('xp', 650),
-    vipLevel: localNumber('vipLevel', 9),
+    ...balances,
     updatedAt: serverTimestamp()
   }, { merge: true });
+  lastSyncedBalances = balances;
 }
+
+// ===== Painel Oficial ligado aos usuários reais =====
+let realUsers = [];
+const roleLabels = { owner: '👑 DONO', super_admin: '👑 SUPER ADMIN', admin: '🔴 ADMIN', manager: '🟢 GERENTE', reseller: '🔵 RESELLER' };
+function panelToast(text) { try { toast(text); } catch (e) { alert(text); } }
+
+async function loadRealUsers(filter = '') {
+  if (!window.diamondIsOwner) return;
+  const select = $('destinoEnvio');
+  const selected = select.value || 'eu';
+  const snap = await getDocs(collection(db, 'users'));
+  realUsers = snap.docs.map(d => ({ uid: d.id, ...d.data() }))
+    .sort((a, b) => String(a.name || a.email || '').localeCompare(String(b.name || b.email || '')));
+  const term = filter.trim().toLowerCase();
+  const visible = realUsers.filter(u => u.uid !== auth.currentUser?.uid &&
+    (!term || String(u.name || '').toLowerCase().includes(term) || String(u.email || '').toLowerCase().includes(term)));
+  select.innerHTML = '<option value="eu">👤 Eu mesmo</option>';
+  for (const u of visible) {
+    const option = document.createElement('option');
+    option.value = u.uid;
+    const role = roleLabels[u.role] ? ' • ' + roleLabels[u.role] : '';
+    option.textContent = '👤 ' + (u.name || u.email || u.uid) + role +
+      ' • 🪙 ' + (u.coins ?? 0) + ' • 💎 ' + (u.diamonds ?? 0);
+    select.appendChild(option);
+  }
+  if (!visible.length) {
+    const option = document.createElement('option');
+    option.value = ''; option.disabled = true;
+    option.textContent = term ? 'Nenhum usuário encontrado' : 'Nenhum outro usuário cadastrado ainda';
+    select.appendChild(option);
+  }
+  select.value = [...select.options].some(o => o.value === selected) ? selected : 'eu';
+}
+
+window.abrirPainelOficial = async function() {
+  if (!window.diamondIsOwner) return;
+  $('painelOficial').style.display = 'flex';
+  try { await loadRealUsers(); }
+  catch (e) { console.error(e); panelToast('❌ Não consegui carregar os usuários. Confira as regras do Firestore.'); }
+};
+window.buscarUsuarioReal = async function() {
+  try {
+    await loadRealUsers($('novoReseller').value);
+    const select = $('destinoEnvio');
+    if (select.options.length > 1 && select.value === 'eu') select.selectedIndex = 1;
+  } catch (e) { console.error(e); panelToast('❌ Erro ao buscar usuários.'); }
+};
+window.enviarSaldoReal = async function(tipo, qtd) {
+  const destino = $('destinoEnvio').value;
+  if (!destino) return panelToast('⚠️ Escolhe um usuário na lista');
+  if (destino === 'eu') {
+    enviarSaldo(tipo, qtd);
+    syncBalances(auth.currentUser).catch(() => {});
+    return;
+  }
+  const target = realUsers.find(u => u.uid === destino);
+  try {
+    await updateDoc(doc(db, 'users', destino), {
+      [tipo === 'moedas' ? 'coins' : 'diamonds']: increment(qtd),
+      updatedAt: serverTimestamp()
+    });
+    panelToast((tipo === 'moedas' ? '🪙 +' : '💎 +') + qtd + ' para ' + (target?.name || target?.email || 'usuário'));
+    await loadRealUsers($('novoReseller').value);
+    $('destinoEnvio').value = destino;
+  } catch (e) { console.error(e); panelToast('❌ Não consegui enviar. Confira as regras do Firestore.'); }
+};
+window.promoverUsuarioReal = async function() {
+  const destino = $('destinoEnvio').value;
+  const role = $('cargoNovo').value;
+  if (!destino || destino === 'eu') return panelToast('⚠️ Escolhe um usuário na lista de cima');
+  const target = realUsers.find(u => u.uid === destino);
+  if (target?.role === 'owner') return panelToast('⚠️ O dono não pode ser alterado pelo painel');
+  try {
+    await updateDoc(doc(db, 'users', destino), {
+      role: role === 'user' ? deleteField() : role,
+      updatedAt: serverTimestamp()
+    });
+    panelToast('👑 ' + (target?.name || target?.email || 'Usuário') + ' agora é ' + (roleLabels[role] || 'usuário comum'));
+    await loadRealUsers($('novoReseller').value);
+    $('destinoEnvio').value = destino;
+  } catch (e) { console.error(e); panelToast('❌ Não consegui promover. Confira as regras do Firestore.'); }
+};
+window.avisoParaTodos = async function() {
+  const text = prompt('Digite o aviso para todos os usuários:');
+  if (!text || !text.trim()) return;
+  try {
+    await setDoc(doc(db, 'announcements', 'current'), {
+      text: text.trim(),
+      authorUid: auth.currentUser.uid,
+      updatedAt: serverTimestamp()
+    });
+    panelToast('📢 Aviso enviado para todos!');
+  } catch (e) { console.error(e); panelToast('❌ Não consegui enviar o aviso. Confira as regras do Firestore.'); }
+};
 
 window.diamondAuthAction = async function(action) {
   authMsg('Aguarde...');
@@ -1649,6 +1759,26 @@ onAuthStateChanged(auth, async user => {
     const panel = $('painelOficial');
     if (panel) panel.style.display = 'none';
   }
+  if (window.diamondProfileUnsub) window.diamondProfileUnsub();
+  window.diamondProfileUnsub = onSnapshot(doc(db, 'users', user.uid), snap => {
+    if (!snap.exists() || snap.metadata.hasPendingWrites) return;
+    const data = snap.data();
+    applyRemoteBalances(data);
+    const ownerNow = data.role === 'owner';
+    window.diamondIsOwner = ownerNow;
+    if (ownerTag) ownerTag.style.display = ownerNow ? 'block' : 'none';
+    if (ownerPanelBtn) ownerPanelBtn.style.display = ownerNow ? 'block' : 'none';
+    if (!ownerNow && $('painelOficial')) $('painelOficial').style.display = 'none';
+  }, e => console.warn('Listener do perfil:', e));
+  if (window.diamondAnnouncementUnsub) window.diamondAnnouncementUnsub();
+  window.diamondAnnouncementUnsub = onSnapshot(doc(db, 'announcements', 'current'), snap => {
+    if (!snap.exists()) return;
+    const data = snap.data();
+    const stamp = data.updatedAt?.toMillis ? String(data.updatedAt.toMillis()) : '';
+    if (!data.text || !stamp || localStorage.getItem('diamondAnnouncementSeen') === stamp) return;
+    localStorage.setItem('diamondAnnouncementSeen', stamp);
+    panelToast('📢 ' + data.text);
+  }, e => console.warn('Listener de avisos:', e));
 
   if (balanceSyncTimer) clearInterval(balanceSyncTimer);
   balanceSyncTimer = setInterval(() => {
