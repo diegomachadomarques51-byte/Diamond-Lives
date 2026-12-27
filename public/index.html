@@ -146,6 +146,17 @@ input,select{width:100%;padding:13px;border:none;border-radius:12px;margin:8px 0
 #roomPage .bar .iconbtn{width:45px;height:45px;font-size:19px}
 #roomPage .bar .gift-big{width:57px;height:57px;font-size:27px}
 #giftPanel{position:fixed;left:0;right:0;bottom:0;z-index:60;max-width:430px;margin:auto;border-radius:22px 22px 0 0;padding:14px 10px 18px}
+.gift.selected{border:2.5px solid #ffd54a!important;box-shadow:0 0 18px rgba(255,213,74,.8)}
+.gift .send-btn{display:none;width:calc(100% + 8px);margin:8px -4px -10px;padding:9px 0;border:none;border-radius:0 0 15px 15px;background:linear-gradient(90deg,#facc15,#f59e0b);color:#422006;font-weight:900;font-size:14px;cursor:pointer}
+.gift.selected .send-btn{display:block}
+#giftFooter{display:flex;align-items:center;justify-content:space-between;padding:10px 8px 0;color:#ffd54a;font-weight:800}
+#giftQty{background:linear-gradient(90deg,#facc15,#f59e0b);color:#422006;border:none;border-radius:99px;padding:9px 26px;font-weight:900;font-size:15px;cursor:pointer}
+#batidaBtn{position:fixed;right:18px;bottom:150px;z-index:70;width:76px;height:76px;border-radius:50%;border:3px solid rgba(255,255,255,.75);background:radial-gradient(circle at 35% 28%,#fbcfe8,#ec4899 58%,#9d174d);color:#fff;font-weight:900;font-size:16px;box-shadow:0 0 26px rgba(236,72,153,.85);cursor:pointer;display:none}
+#batidaBtn:active{transform:scale(.92)}
+#comboBanner{position:fixed;left:50%;top:46%;transform:translateX(-50%);z-index:69;display:none;align-items:center;gap:10px;max-width:94vw;padding:9px 18px;border-radius:99px;background:linear-gradient(90deg,#78350f,#b45309,#f59e0b,#b45309);border:2px solid #ffe082;color:#fff;font-weight:800;box-shadow:0 10px 30px rgba(0,0,0,.55);white-space:nowrap}
+#comboBanner img{width:44px;height:44px;object-fit:contain;filter:drop-shadow(0 4px 6px rgba(0,0,0,.5))}
+#comboBanner .combo-x{font-size:27px;font-weight:900;color:#fff7cc;text-shadow:0 2px 6px rgba(0,0,0,.6)}
+#winBanner{position:fixed;left:50%;top:64px;transform:translateX(-50%);z-index:71;display:none;max-width:94vw;padding:10px 20px;border-radius:99px;background:linear-gradient(90deg,#7c2d12,#d97706,#facc15,#d97706);border:2px solid #ffe082;color:#fff;font-weight:900;box-shadow:0 10px 30px rgba(0,0,0,.55);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 </style>
 </head>
 <body>
@@ -313,7 +324,7 @@ input,select{width:100%;padding:13px;border:none;border-radius:12px;margin:8px 0
 <div class="chairs" id="chairs"></div>
 <div class="chat-tabs"><span class="sel" onclick="filterRoomChat(this,'tudo')">tudo</span><span onclick="filterRoomChat(this,'chat')">conversar com</span><span onclick="filterRoomChat(this,'presente')">Presente</span></div>
 <div id="roomMsgs"><div class="msg">📢 Bem-vindo à sala. Clique numa cadeira livre pra subir e falar.</div></div>
-<div id="giftPanel"><div onclick="toggleGifts()" style="width:52px;height:5px;border-radius:99px;background:rgba(255,255,255,.45);margin:0 auto 10px;cursor:pointer"></div><div style="display:flex;align-items:center;justify-content:space-between;padding:0 6px"><h3>🎁 Enviar presente</h3><button onclick="toggleGifts()" style="width:36px;height:36px;border-radius:50%;border:1px solid rgba(255,255,255,.25);background:rgba(255,255,255,.1);color:#fff;font-size:17px;cursor:pointer">✕</button></div><div id="recipients" style="display:flex;gap:14px;overflow-x:auto;padding:6px 2px 12px"></div><div class="gifts" id="gifts"></div></div>
+<div id="giftPanel"><div onclick="toggleGifts()" style="width:52px;height:5px;border-radius:99px;background:rgba(255,255,255,.45);margin:0 auto 10px;cursor:pointer"></div><div style="display:flex;align-items:center;justify-content:space-between;padding:0 6px"><h3>🎁 Enviar presente</h3><button onclick="toggleGifts()" style="width:36px;height:36px;border-radius:50%;border:1px solid rgba(255,255,255,.25);background:rgba(255,255,255,.1);color:#fff;font-size:17px;cursor:pointer">✕</button></div><div id="recipients" style="display:flex;gap:14px;overflow-x:auto;padding:6px 2px 12px"></div><div class="gifts" id="gifts"></div><div id="giftFooter"><span>🪙 <span class="coinVal">0</span></span><button id="giftQty" onclick="cycleGiftQty()">1 ▴</button></div></div>
 <div class="room-input-row">
   <input id="roomInput" placeholder="Digite na sala..." onkeydown="if(event.key==='Enter')sendRoomMsg()">
   <button class="iconbtn" onclick="sendRoomMsg()">➤</button>
@@ -1429,11 +1440,11 @@ function giftTier(price){
 function renderGifts(list,lucky){
   document.getElementById('gifts').innerHTML=list.map(g=>{
     const [tier,label]=giftTier(g[2]);
-    return `<div class="gift tier-${tier}" onclick="${lucky?`sendLuckyGift('${g[0]}',${g[2]},'${g[1]}')`:`sendGift('${g[0]}',${g[2]})`}">
+    return `<div class="gift tier-${tier}" onclick="selectGift(this,'${g[0]}',${g[2]},'${g[1]}',${!!lucky})">
       ${lucky?'<span class="gift-badge" style="color:#86efac;border:1px solid rgba(134,239,172,.7)">🍀 ATÉ 1000x</span>':(label?`<span class="gift-badge">${label}</span>`:'')}
       <span class="gi">${emojiImg(g[0])}<span class="gift-shadow"></span></span>
       <span class="gift-name">${g[1]}</span>
-      <span class="gift-price">🪙 ${g[2].toLocaleString('pt-BR')}</span>
+      <span class="gift-price">🪙 ${g[2].toLocaleString('pt-BR')}</span><button class="send-btn" onclick="event.stopPropagation();sendSelectedGift()">Enviar</button>
     </div>`;
   }).join('');
 }
@@ -1522,53 +1533,85 @@ el.animate([
 setTimeout(()=>t.animate([{transform:'scale(1)'},{transform:'scale(1.15)'},{transform:'scale(1)'}],{duration:300}),760);
 });
 }  
-function sendGift(emoji,cost){
+function sendGift(emoji,cost,name){
   if(coins<cost)return toast('❌ Moedas insuficientes');
   coins-=cost;updateCoins();
-  socket.emit('send-gift',{room:currentRoom,name:myName,emoji,to:giftTo});showCombo(emoji,cost);
+  socket.emit('send-gift',{room:currentRoom,name:myName,emoji,to:giftTo});
+  if(typeof showBatida==='function')showBatida(emoji,cost,name||'',false);
 }
-function luckyBall(multiplier,payout,cost){
-  let old=document.getElementById('luckyBall');if(old)old.remove();
-  const wrap=document.createElement('div');wrap.id='luckyBall';
-  wrap.style.cssText='position:fixed;inset:0;z-index:10001;display:flex;flex-direction:column;align-items:center;justify-content:center;background:rgba(5,2,18,.72);backdrop-filter:blur(4px)';
-  wrap.innerHTML=`<div id="luckyCircle" style="width:190px;height:190px;border-radius:50%;display:flex;flex-direction:column;align-items:center;justify-content:center;background:radial-gradient(circle at 35% 28%,#bbf7d0,#16a34a 55%,#052e16);border:5px solid #ffd54a;box-shadow:0 0 46px rgba(74,222,128,.85),inset 0 -18px 34px rgba(0,0,0,.4);color:#fff">
-    <div style="font-size:15px;font-weight:800;letter-spacing:1px">🍀 SORTE</div>
-    <div id="luckyMult" style="font-size:52px;font-weight:900;text-shadow:0 3px 10px rgba(0,0,0,.55)">?</div>
-  </div><div id="luckyText" style="margin-top:20px;color:#fff;font-size:19px;font-weight:800;text-shadow:0 2px 8px #000">Girando a bolinha...</div>`;
-  document.body.appendChild(wrap);
-  const options=['0x','1x','2x','5x','10x','50x','100x','250x','500x','1000x'];
-  const multEl=wrap.querySelector('#luckyMult'),textEl=wrap.querySelector('#luckyText'),circle=wrap.querySelector('#luckyCircle');
-  let ticks=0;const total=22;
-  const timer=setInterval(()=>{
-    multEl.textContent=options[Math.floor(Math.random()*options.length)];
-    circle.animate([{transform:'scale(1) rotate(-2deg)'},{transform:'scale(1.06) rotate(2deg)'}],{duration:90});
-    if(++ticks>=total){
-      clearInterval(timer);
-      multEl.textContent=multiplier+'x';
-      if(multiplier>=50){circle.style.background='radial-gradient(circle at 35% 28%,#fff7cc,#f59e0b 55%,#78350f)';circle.style.boxShadow='0 0 60px rgba(255,193,7,.95)';}
-      else if(multiplier===0){circle.style.background='radial-gradient(circle at 35% 28%,#d1d5db,#4b5563 55%,#111827)';circle.style.boxShadow='0 0 30px rgba(156,163,175,.6)';}
-      textEl.textContent=payout>0?('🎉 Você ganhou '+payout.toLocaleString('pt-BR')+' moedas!'):'😢 Sem retorno dessa vez. Tenta de novo!';
-      circle.animate([{transform:'scale(1)'},{transform:'scale(1.22)'},{transform:'scale(1)'}],{duration:520,easing:'ease-out'});
-      setTimeout(()=>wrap.remove(),2600);
-    }
-  },95);
+let selectedGift=null,giftQty=1,batidaGift=null,batidaCount=0,batidaTimer=null,medalQueue=[],medalBusy=false;
+function selectGift(el,emoji,cost,name,lucky){
+  document.querySelectorAll('.gift.selected').forEach(g=>g.classList.remove('selected'));
+  el.classList.add('selected');
+  selectedGift={emoji,cost,name,lucky};
 }
-let luckyBusy=false;
+function cycleGiftQty(){
+  giftQty=giftQty===1?10:giftQty===10?50:giftQty===50?100:1;
+  document.getElementById('giftQty').textContent=giftQty+' ▴';
+}
+function sendSelectedGift(){
+  if(!selectedGift)return toast('🎁 Escolhe um presente primeiro');
+  for(let i=0;i<giftQty;i++){
+    if(selectedGift.lucky)sendLuckyGift(selectedGift.emoji,selectedGift.cost,selectedGift.name);
+    else sendGift(selectedGift.emoji,selectedGift.cost,selectedGift.name);
+  }
+  document.getElementById('giftPanel').style.display='none';
+}
+function showBatida(emoji,cost,name,lucky){
+  if(!batidaGift||batidaGift.emoji!==emoji||batidaGift.cost!==cost)batidaCount=0;
+  batidaGift={emoji,cost,name,lucky};batidaCount++;
+  let btn=document.getElementById('batidaBtn');
+  if(!btn){btn=document.createElement('button');btn.id='batidaBtn';btn.textContent='Batida';document.body.appendChild(btn);}
+  btn.style.display='block';
+  btn.onclick=()=>{batidaGift.lucky?sendLuckyGift(batidaGift.emoji,batidaGift.cost,batidaGift.name):sendGift(batidaGift.emoji,batidaGift.cost,batidaGift.name);};
+  let banner=document.getElementById('comboBanner');
+  if(!banner){banner=document.createElement('div');banner.id='comboBanner';document.body.appendChild(banner);}
+  banner.innerHTML='<span>👑 '+myName+'</span>'+emojiImg(emoji)+'<span class="combo-x">x'+batidaCount+'</span>';
+  banner.style.display='flex';
+  banner.animate([{transform:'translateX(-50%) scale(.92)'},{transform:'translateX(-50%) scale(1.04)'},{transform:'translateX(-50%) scale(1)'}],{duration:260});
+  clearTimeout(batidaTimer);
+  batidaTimer=setTimeout(()=>{btn.style.display='none';banner.style.display='none';batidaCount=0;batidaGift=null;},5000);
+}
+function luckyMedal(multiplier,payout){
+  medalQueue.push({multiplier,payout});
+  if(medalBusy)return;medalBusy=true;
+  const next=()=>{
+    const item=medalQueue.shift();
+    if(!item){medalBusy=false;return;}
+    const wrap=document.createElement('div');
+    wrap.style.cssText='position:fixed;inset:0;z-index:72;display:flex;align-items:center;justify-content:center;pointer-events:none';
+    wrap.innerHTML=`<div style="position:relative;text-align:center">
+      <div style="width:185px;height:185px;border-radius:50%;margin:auto;display:flex;flex-direction:column;align-items:center;justify-content:center;background:radial-gradient(circle at 50% 35%,#7c3aed,#3b0764 72%);border:9px solid #f59e0b;box-shadow:0 0 0 4px #ffe082,0 0 52px rgba(245,158,11,.9),inset 0 -20px 36px rgba(0,0,0,.45);color:#fff">
+        <div style="font-size:26px">👑</div>
+        <div style="font-size:66px;font-weight:900;line-height:.95;color:#fde047;text-shadow:0 3px 0 #92400e,0 6px 14px rgba(0,0,0,.6)">${item.multiplier}</div>
+        <div style="font-size:19px;font-weight:800">Vezes</div>
+      </div>
+      <div style="margin:-24px auto 0;width:fit-content;padding:7px 26px;background:linear-gradient(90deg,#92400e,#f59e0b,#92400e);color:#fff7cc;font-weight:900;border-radius:6px;box-shadow:0 6px 16px rgba(0,0,0,.5)">Prêmio de reembolso</div>
+      <div style="position:absolute;right:-118px;top:52%;padding:10px 16px;border-radius:12px;background:linear-gradient(160deg,#16a34a,#14532d);border:2px solid #86efac;color:#fff;font-weight:900;box-shadow:0 10px 24px rgba(0,0,0,.5)">🪙 x${item.multiplier}<br><span style="font-size:20px">+${item.payout.toLocaleString('pt-BR')}</span></div>
+    </div>`;
+    document.body.appendChild(wrap);
+    wrap.firstElementChild.animate([{transform:'scale(.4)',opacity:0},{transform:'scale(1.12)',opacity:1,offset:.55},{transform:'scale(1)'}],{duration:520,easing:'ease-out'});
+    setTimeout(()=>{wrap.remove();next();},2400);
+  };
+  next();
+}
 function sendLuckyGift(emoji,cost,name){
-  if(luckyBusy)return toast('🍀 Espera a bolinha parar...');
   if(coins<cost)return toast('❌ Moedas insuficientes');
   if(!socket.connected)return toast('❌ Sem conexão com a sala');
-  luckyBusy=true;
-  coins-=cost;updateCoins();
+  coins-=cost;updateCoins();showBatida(emoji,cost,name,true);
   socket.emit('lucky-roll',{room:currentRoom,emoji,cost,to:giftTo},(res)=>{
-    luckyBusy=false;
     if(!res||res.error){coins+=cost;updateCoins();return toast('❌ '+(res&&res.error?res.error:'Erro no sorteio, moedas devolvidas'));}
-    luckyBall(res.multiplier,res.payout,cost);
-    if(res.payout>0){coins+=res.payout;updateCoins();}
+    if(res.payout>0){coins+=res.payout;updateCoins();luckyMedal(res.multiplier,res.payout);}
   });
 }
 socket.on('lucky-result',({name,multiplier,payout})=>{
-  if(multiplier>=10)toast('🍀 '+name+' ganhou '+multiplier+'x ('+payout.toLocaleString('pt-BR')+' moedas)!');
+  if(multiplier<10)return;
+  let b=document.getElementById('winBanner');
+  if(!b){b=document.createElement('div');b.id='winBanner';document.body.appendChild(b);}
+  b.textContent='👑 '+name+' ganhou '+payout.toLocaleString('pt-BR')+' moedas  🪙 x'+multiplier;
+  b.style.display='block';
+  b.animate([{transform:'translateX(-50%) translateY(-24px)',opacity:0},{transform:'translateX(-50%) translateY(0)',opacity:1}],{duration:380,easing:'ease-out'});
+  clearTimeout(b._timer);b._timer=setTimeout(()=>b.style.display='none',4200);
 });
 </script>
 <script>
