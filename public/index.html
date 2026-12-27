@@ -120,6 +120,32 @@ input,select{width:100%;padding:13px;border:none;border-radius:12px;margin:8px 0
 .room-input-row{display:flex;gap:8px;align-items:center;background:rgba(12,8,30,.62);border:1px solid rgba(255,255,255,.16);border-radius:99px;padding:5px 6px 5px 16px;backdrop-filter:blur(8px)}
 .room-input-row input{flex:1;background:transparent;margin:0;padding:9px 0}
 .room-input-row .iconbtn{width:42px;height:42px;background:linear-gradient(135deg,#7c4dff,#db2777)}
+/* Modelo compacto da sala (referência): tudo cabe numa tela, chat com espaço */
+#roomPage{overflow:hidden}
+#roomPage .inner{height:100dvh;display:flex;flex-direction:column;padding:10px 12px 12px;box-sizing:border-box}
+.owner-pill{padding:4px 14px 4px 4px}
+.owner-pill .op-photo{width:38px;height:38px;font-size:18px}
+.owner-pill h3{font-size:14.5px}
+.owner-pill .op-id{font-size:10.5px;padding:0 8px}
+.room-actions .iconbtn{width:40px;height:40px;font-size:17px}
+.room-stats{margin-top:8px;gap:6px}
+.stat-pill{padding:4px 11px;font-size:11.5px}
+.chairs{gap:11px 4px;margin:14px 0 8px}
+.seat{width:52px;height:52px}
+.chair:first-child .seat{width:58px;height:58px}
+.seat-inner{font-size:20px}
+.chair small{font-size:10.5px;margin-top:3px}
+.chat-tabs{gap:18px;margin:6px 4px 6px;font-size:13.5px}
+#roomMsgs{flex:1;overflow-y:auto;min-height:70px;padding-right:2px;scrollbar-width:none}
+#roomMsgs::-webkit-scrollbar{display:none}
+#roomMsgs .msg{font-size:13px;padding:7px 11px;margin-bottom:6px;border-radius:12px;width:fit-content;max-width:88%}
+.room-input-row{margin-top:8px;padding:3px 4px 3px 14px}
+.room-input-row input{padding:7px 0;font-size:14px}
+.room-input-row .iconbtn{width:36px;height:36px;font-size:16px}
+#roomPage .bar{padding:7px 2px 0}
+#roomPage .bar .iconbtn{width:45px;height:45px;font-size:19px}
+#roomPage .bar .gift-big{width:57px;height:57px;font-size:27px}
+#giftPanel{position:fixed;left:0;right:0;bottom:0;z-index:60;max-width:430px;margin:auto;border-radius:22px 22px 0 0;padding:14px 10px 18px}
 </style>
 </head>
 <body>
@@ -300,7 +326,7 @@ input,select{width:100%;padding:13px;border:none;border-radius:12px;margin:8px 0
 <button class="iconbtn" onclick="toggleRoomMenu()">🗂️</button>
 </div>
 <div id="roomMenu" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:99" onclick="toggleRoomMenu()"><div style="background:#1b1b2e;position:absolute;left:0;right:0;bottom:0;max-width:480px;margin:auto;border-radius:20px 20px 0 0;padding:18px" onclick="event.stopPropagation()"><div style="display:flex;gap:18px;margin-bottom:16px"><b>Sala</b><span style="opacity:.6">Interação</span><span style="opacity:.6">Efeitos</span></div><div style="display:grid;grid-template-columns:repeat(4,1fr);gap:12px;text-align:center;font-size:26px"><div onclick="openRoomConfig()">⚙️<br><small style="font-size:12px">Config. da sala</small></div><div onclick="toast('🚫 Lista de bloqueio vazia')">🚫<br><small style="font-size:12px">Lista de bloqueio</small></div><div onclick="document.getElementById('roomMsgs').innerHTML='';toggleRoomMenu()">🧹<br><small style="font-size:12px">Limpar tela</small></div><div onclick="toast('✨ Carisma limpo')">✨<br><small style="font-size:12px">Limpar carisma</small></div></div></div></div>
-<div id="roomConfig" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:100" onclick="closeRoomConfig()"><div style="background:#1b1b2e;position:absolute;left:0;right:0;bottom:0;max-width:480px;margin:auto;border-radius:20px 20px 0 0;padding:20px" onclick="event.stopPropagation()"><h3 style="margin:0 0 16px">⚙️ Config. da sala</h3><label><small>Nome da sala</small></label><input id="cfgRoomName" style="width:100%;box-sizing:border-box;padding:12px;margin:6px 0 14px;border-radius:12px;border:none;background:#2a2a44;color:#fff"><label><small>Senha (vazio = pública)</small></label><input id="cfgRoomPass" type="password" placeholder="Sem senha" style="width:100%;box-sizing:border-box;padding:12px;margin:6px 0 14px;border-radius:12px;border:none;background:#2a2a44;color:#fff"><label><small>Quantidade de cadeiras</small></label><select id="cfgRoomLimit" style="width:100%;box-sizing:border-box;padding:12px;margin:6px 0 18px;border-radius:12px;border:none;background:#2a2a44;color:#fff"><option>8</option><option>10</option><option>15</option><option>20</option><option selected>30</option></select><div style="display:flex;gap:12px"><button onclick="closeRoomConfig()" style="flex:1;padding:13px;border-radius:14px;border:none;background:#2a2a44;color:#fff">Cancelar</button><button onclick="saveRoomConfig()" style="flex:1;padding:13px;border-radius:14px;border:none;background:#7c3aed;color:#fff;font-weight:bold">Salvar</button></div></div></div>
+<div id="roomConfig" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:100" onclick="closeRoomConfig()"><div style="background:#1b1b2e;position:absolute;left:0;right:0;bottom:0;max-width:480px;margin:auto;border-radius:20px 20px 0 0;padding:20px" onclick="event.stopPropagation()"><h3 style="margin:0 0 16px">⚙️ Config. da sala</h3><label><small>Nome da sala</small></label><input id="cfgRoomName" style="width:100%;box-sizing:border-box;padding:12px;margin:6px 0 14px;border-radius:12px;border:none;background:#2a2a44;color:#fff"><label><small>Senha (vazio = pública)</small></label><input id="cfgRoomPass" type="password" placeholder="Sem senha" style="width:100%;box-sizing:border-box;padding:12px;margin:6px 0 14px;border-radius:12px;border:none;background:#2a2a44;color:#fff"><label><small>Quantidade de cadeiras</small></label><select id="cfgRoomLimit" style="width:100%;box-sizing:border-box;padding:12px;margin:6px 0 18px;border-radius:12px;border:none;background:#2a2a44;color:#fff"><option>8</option><option>10</option><option>15</option><option selected>15</option></select><div style="display:flex;gap:12px"><button onclick="closeRoomConfig()" style="flex:1;padding:13px;border-radius:14px;border:none;background:#2a2a44;color:#fff">Cancelar</button><button onclick="saveRoomConfig()" style="flex:1;padding:13px;border-radius:14px;border:none;background:#7c3aed;color:#fff;font-weight:bold">Salvar</button></div></div></div>
 </div></div>
 <div id="toast"></div>
 <div id="audios"></div>
@@ -1159,7 +1185,7 @@ function seatHTML(i,locked){
   return (i===1?'<span class="crown">👑</span>':'')+
     '<div class="seat-inner">'+(locked?'🔒':'🎙️')+'</div><span class="mic-badge">🎤</span>';
 }
-function buildChairs(n){document.getElementById('chairs').style.gridTemplateColumns='repeat('+(n==8?4:(n>=24?6:5))+',1fr)';loadLocks();let h='';for(let i=1;i<=(n||16);i++){
+function buildChairs(n){n=Math.min(n||15,15);document.getElementById('chairs').style.gridTemplateColumns='repeat('+(n==8?4:(n>=24?6:5))+',1fr)';loadLocks();let h='';for(let i=1;i<=(n||16);i++){
   const locked=lockedSeats.includes(i);
   h+=`<div class="chair${locked?' locked':''}" data-seat="${i}" onclick="openSlotMenu(this,${locked})">
   <div class="seat">${seatHTML(i,locked)}</div>
@@ -1207,7 +1233,7 @@ function openRoom(title){currentRoom=title;
   document.getElementById('roomTitle').textContent=title;
   document.getElementById('roomPage').style.display='block';
   document.getElementById('roomMsgs').innerHTML='<div class="msg">📢 Bem-vindo à sala. Clique numa cadeira livre pra subir e falar.</div>';
-  seated=false;const cfg=JSON.parse(localStorage.getItem('cfg_'+title)||'{}');buildChairs(cfg.limit||30);document.getElementById('cfgRoomLimit').value=cfg.limit||30;refreshRoomHeader();}
+  seated=false;const cfg=JSON.parse(localStorage.getItem('cfg_'+title)||'{}');buildChairs(Math.min(cfg.limit||15,15));document.getElementById('cfgRoomLimit').value=Math.min(cfg.limit||15,15);refreshRoomHeader();}
 function closeRoom(){
   socket.emit('leave-room');
   Object.values(peers).forEach(pc=>pc.close());
