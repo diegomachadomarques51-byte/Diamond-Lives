@@ -157,6 +157,39 @@ input,select{width:100%;padding:13px;border:none;border-radius:12px;margin:8px 0
 #comboBanner img{width:44px;height:44px;object-fit:contain;filter:drop-shadow(0 4px 6px rgba(0,0,0,.5))}
 #comboBanner .combo-x{font-size:27px;font-weight:900;color:#fff7cc;text-shadow:0 2px 6px rgba(0,0,0,.6)}
 #winBanner{position:fixed;left:50%;top:64px;transform:translateX(-50%);z-index:71;display:none;max-width:94vw;padding:10px 20px;border-radius:99px;background:linear-gradient(90deg,#7c2d12,#d97706,#facc15,#d97706);border:2px solid #ffe082;color:#fff;font-weight:900;box-shadow:0 10px 30px rgba(0,0,0,.55);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* ===== Página inicial estilo referência ===== */
+.home-tabs{display:flex;gap:26px;align-items:center;padding:6px 4px 12px;font-size:19px;font-weight:800}
+.home-tabs span{opacity:.75;cursor:pointer}
+.home-tabs span.sel{opacity:1;color:#ffd54f;border-bottom:3px solid #ffd54f;padding-bottom:3px}
+.banner-carousel{position:relative;border-radius:16px;overflow:hidden;margin-bottom:14px;box-shadow:0 8px 24px rgba(0,0,0,.45)}
+.banner-track{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none}
+.banner-track::-webkit-scrollbar{display:none}
+.banner-slide{flex:0 0 100%;scroll-snap-align:start;aspect-ratio:2.6/1;display:flex;flex-direction:column;justify-content:center;padding:18px 22px;box-sizing:border-box;background-size:cover;background-position:center}
+.banner-slide h2{margin:0;font-size:26px;text-shadow:0 2px 10px rgba(0,0,0,.7)}
+.banner-slide p{margin:4px 0 0;opacity:.95;text-shadow:0 1px 6px rgba(0,0,0,.7)}
+.banner-dots{position:absolute;bottom:8px;left:0;right:0;display:flex;gap:6px;justify-content:center}
+.banner-dots i{width:7px;height:7px;border-radius:50%;background:rgba(255,255,255,.45)}
+.banner-dots i.on{background:#fff;width:18px;border-radius:99px}
+.home-cards{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px}
+.home-card{border-radius:16px;padding:16px;cursor:pointer;color:#fff;box-shadow:0 6px 18px rgba(0,0,0,.4)}
+.home-card b{font-size:20px}
+.home-card small{display:block;opacity:.9;margin-top:3px}
+.home-card.riqueza{grid-row:span 2;background:linear-gradient(150deg,#f59e0b,#d97706 55%,#92400e);display:flex;flex-direction:column;justify-content:center;min-height:150px}
+.home-card.familia{background:linear-gradient(120deg,#7c3aed,#a855f7)}
+.home-card.cp{background:linear-gradient(120deg,#be123c,#ec4899)}
+.country-chips{display:flex;gap:8px;overflow-x:auto;padding:2px 0 12px;scrollbar-width:none}
+.country-chips::-webkit-scrollbar{display:none}
+.country-chips button{flex:0 0 auto;border:1px solid var(--border);background:var(--card);color:inherit;border-radius:99px;padding:8px 16px;font-weight:800;cursor:pointer}
+.country-chips button.sel{background:linear-gradient(90deg,#f59e0b,#f97316);color:#fff;border-color:transparent}
+#roomList{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.room-grid-card{position:relative;border-radius:16px;overflow:hidden;cursor:pointer;aspect-ratio:.92;background:var(--card);border:2px solid rgba(245,197,66,.55);box-shadow:0 8px 20px rgba(0,0,0,.45)}
+.room-grid-card .cover{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:64px}
+.room-grid-card .cover img{width:100%;height:100%;object-fit:cover;display:block}
+.room-grid-card .info{position:absolute;left:0;right:0;bottom:0;padding:26px 10px 9px;background:linear-gradient(transparent,rgba(0,0,0,.88));color:#fff}
+.room-grid-card .info h3{margin:0;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.room-grid-card .info p{margin:2px 0 0;font-size:12px;opacity:.92;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.room-grid-card .online{position:absolute;top:8px;right:8px;background:rgba(0,0,0,.55);color:#4ade80;font-size:11px;font-weight:800;padding:4px 9px;border-radius:99px}
+.room-grid-card .tagchip{position:absolute;top:8px;left:8px;background:linear-gradient(90deg,#b45309,#f59e0b);color:#fff;font-size:11px;font-weight:900;padding:4px 10px;border-radius:8px}
 </style>
 </head>
 <body>
@@ -199,15 +232,21 @@ input,select{width:100%;padding:13px;border:none;border-radius:12px;margin:8px 0
 <div class="top"><div class="logo">💎 Diamond</div><div class="coins">🟡 <span class="coinVal">1250</span> &nbsp; 💎 <span class="diamVal">186</span></div></div>
 
 <section id="home" class="page active">
-<div class="banner"><h2>🎉 Evento da Semana</h2><p>Entre nas salas, faça amigos e ganhe presentes</p></div>
+<div class="home-tabs"><span class="sel">Em alta</span><span onclick="showPage('discover')">Descobrir</span><span>País</span><span style="margin-left:auto" onclick="document.getElementById('search').focus()">🔍</span></div>
+<div class="banner-carousel"><div class="banner-track" id="bannerTrack"></div><div class="banner-dots" id="bannerDots"></div></div>
 <input id="search" placeholder="🔍 Buscar sala ou usuário" oninput="filterRooms()">
-<div class="tabs">
-<button class="sel" onclick="selTab(this)">Popular</button>
-<button onclick="selTab(this)">Novo</button>
-<button onclick="selTab(this)">Música</button>
-<button onclick="selTab(this)">Jogos</button>
-<button onclick="selTab(this)">Namoro</button>
-<button onclick="selTab(this)">Brasil</button>
+<div class="home-cards">
+<div class="home-card riqueza" onclick="showPage('discover')"><b>👑 Riqueza</b><small>Ranking dos maiores doadores</small><div style="font-size:30px;margin-top:12px">🥇🥈🥉</div></div>
+<div class="home-card familia" onclick="showPage('discover')"><b>👨‍👩‍👧 Família</b><small>As famílias mais fortes</small></div>
+<div class="home-card cp" onclick="showPage('discover')"><b>💑 CP</b><small>Casais em destaque</small></div>
+</div>
+<div class="country-chips">
+<button class="sel" onclick="selChip(this)">🔥 HOT</button>
+<button onclick="selChip(this)">🇧🇷 BR</button>
+<button onclick="selChip(this)">🇸🇦 SA</button>
+<button onclick="selChip(this)">🇸🇾 SY</button>
+<button onclick="selChip(this)">🇵🇹 PT</button>
+<button onclick="selChip(this)">🇺🇸 US</button>
 </div>
 <div id="roomList"></div>
 </section>
@@ -271,6 +310,8 @@ input,select{width:100%;padding:13px;border:none;border-radius:12px;margin:8px 0
 <input id="novoIdBonito" placeholder="ID bonito para atribuir (ex: 777777)" inputmode="numeric" style="display:block;width:100%;margin:8px 0;padding:13px;border:none;border-radius:12px;background:#fff;color:#123;font-weight:800;box-sizing:border-box">
 <button onclick="atribuirIdBonito()" style="display:block;width:100%;margin:8px 0;padding:13px;border:none;border-radius:12px;background:linear-gradient(90deg,#b45309,#f59e0b);color:#fff;font-weight:800">✨ Atribuir ID Bonito ao Usuário</button>
 <p style="color:#8fd8ff;font-size:11.5px;line-height:1.6;margin:4px 0 8px">Reservados: 000002–000010 equipe • 111111–999999 repetidos • 123456 • 654321 • 777777 sorte • 888888 prosperidade • 5201314 • 1314520 • 100000</p>
+<button onclick="adicionarBanner()" style="display:block;width:100%;margin:8px 0;padding:13px;border:none;border-radius:12px;background:linear-gradient(90deg,#7c3aed,#db2777);color:#fff;font-weight:800">🖼️ Adicionar Banner de Anúncio</button>
+<button onclick="removerBanners()" style="display:block;width:100%;margin:8px 0;padding:13px;border:none;border-radius:12px;background:#374151;color:#fff;font-weight:800">🗑️ Remover Banners</button>
 <button onclick="avisoParaTodos()" style="display:block;width:100%;margin:8px 0;padding:13px;border:none;border-radius:12px;background:#123;color:#fff;font-weight:800">📢 Aviso para Todos</button>
 <button onclick="document.getElementById('painelOficial').style.display='none'" style="display:block;width:100%;margin:16px 0 0;padding:13px;border:none;border-radius:12px;background:linear-gradient(90deg,#0072ff,#9d00ff);color:#fff;font-weight:900">FECHAR</button>
 </div>
@@ -374,12 +415,37 @@ const rooms = JSON.parse(localStorage.getItem('diamondRooms')||'null') || [
 function renderRooms(list){
   document.getElementById('roomList').innerHTML = list.map(r => {
     const cover = r[6] || localStorage.getItem('roomCover_' + r[1]) || '';
-    return `<div class="room" onclick="openRoom('${String(r[1]).replace(/'/g, '')}')">
-    <div class="cover" style="background:${r[5] || '#00acc1'};overflow:hidden">${cover ? `<img src="${cover}" style="width:100%;height:100%;object-fit:cover;display:block">` : r[0]}</div>
-    <div><h3>${r[1]}</h3><p>👑 ${r[2]}</p><span class="tag">${r[3]}</span>
-    <span class="online"> ● ${r[4]} online</span></div></div>`;
+    return `<div class="room-grid-card" onclick="openRoom('${String(r[1]).replace(/'/g, '')}')">
+    <div class="cover" style="background:${r[5] || '#00acc1'}">${cover ? `<img src="${cover}">` : r[0]}</div>
+    <span class="tagchip">${r[3]}</span><span class="online">● ${r[4]}</span>
+    <div class="info"><h3>${r[1]}</h3><p>👑 ${r[2]}</p></div></div>`;
   }).join('');
 }
+function selChip(b){document.querySelectorAll('.country-chips button').forEach(x=>x.classList.remove('sel'));b.classList.add('sel');}
+/* Banners de anúncio da página inicial */
+const DEFAULT_BANNERS=[
+ {title:'💎 Diamond Lives',sub:'Cerimônia de Abertura — entre nas salas e faça amigos!',bg:'linear-gradient(120deg,#3b0764,#7c3aed 55%,#b45309)'},
+ {title:'✨ ID Exclusivo',sub:'Garanta seu ID bonito: 777777, 888888 e mais!',bg:'linear-gradient(120deg,#450a0a,#991b1b 55%,#b45309)'},
+ {title:'🍀 Presentes da Sorte',sub:'Retorno de até 1000x em moedas!',bg:'linear-gradient(120deg,#052e16,#166534 55%,#ca8a04)'},
+ {title:'👑 Seja revendedor de moedas Oficial',sub:'Venda moedas e ganhe comissão',bg:'linear-gradient(120deg,#0c1a4b,#1d4ed8 55%,#0ea5e9)'}
+];
+let bannerTimer=null;
+function renderBanners(images){
+  const track=document.getElementById('bannerTrack'),dots=document.getElementById('bannerDots');
+  if(!track)return;
+  const slides=(images&&images.length)?images.map(src=>`<div class="banner-slide" style="background-image:url(${src})"></div>`)
+    :DEFAULT_BANNERS.map(b=>`<div class="banner-slide" style="background:${b.bg}"><h2>${b.title}</h2><p>${b.sub}</p></div>`);
+  track.innerHTML=slides.join('');
+  dots.innerHTML=slides.map((_,i)=>`<i class="${i===0?'on':''}"></i>`).join('');
+  let idx=0;clearInterval(bannerTimer);
+  bannerTimer=setInterval(()=>{
+    if(!document.getElementById('home').classList.contains('active'))return;
+    idx=(idx+1)%slides.length;
+    track.scrollTo({left:track.clientWidth*idx,behavior:'smooth'});
+    dots.querySelectorAll('i').forEach((d,i)=>d.classList.toggle('on',i===idx));
+  },3500);
+}
+renderBanners([]);
 window.applyRealRooms = function(realRooms) {
   if (!realRooms || !realRooms.length) return;
   const seen = new Set();
@@ -2206,6 +2272,51 @@ window.promoverUsuarioReal = async function() {
     $('destinoEnvio').value = destino;
   } catch (e) { console.error(e); panelToast('❌ Não consegui promover. Confira as regras do Firestore.'); }
 };
+window.diamondLoadBanners = function() {
+  onSnapshot(doc(db, 'banners', 'current'), snap => {
+    const images = snap.exists() && Array.isArray(snap.data().images) ? snap.data().images : [];
+    if (typeof renderBanners === 'function') renderBanners(images);
+  }, () => {});
+};
+window.adicionarBanner = function() {
+  const input = document.createElement('input');
+  input.type = 'file'; input.accept = 'image/*';
+  input.onchange = () => {
+    const file = input.files[0]; if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      const img = new Image();
+      img.onload = async () => {
+        const scale = Math.min(1, 1080 / img.width);
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.round(img.width * scale);
+        canvas.height = Math.round(img.height * scale);
+        canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+        const dataUrl = canvas.toDataURL('image/jpeg', 0.8);
+        try {
+          const ref = doc(db, 'banners', 'current');
+          const snap = await getDoc(ref);
+          const images = snap.exists() && Array.isArray(snap.data().images) ? snap.data().images : [];
+          if (images.length >= 8) return panelToast('⚠️ Máximo de 8 banners. Remova os antigos primeiro.');
+          images.push(dataUrl);
+          await setDoc(ref, { images, authorUid: auth.currentUser.uid, updatedAt: serverTimestamp() });
+          panelToast('🖼️ Banner adicionado na página inicial!');
+        } catch (e) { console.error(e); panelToast('❌ Não consegui salvar o banner. Confira as regras.'); }
+      };
+      img.src = reader.result;
+    };
+    reader.readAsDataURL(file);
+  };
+  input.click();
+};
+window.removerBanners = async function() {
+  if (!confirm('Remover todos os banners de anúncio?')) return;
+  try {
+    await setDoc(doc(db, 'banners', 'current'), { images: [], authorUid: auth.currentUser.uid, updatedAt: serverTimestamp() });
+    panelToast('🗑️ Banners removidos. Voltaram os padrão.');
+  } catch (e) { console.error(e); panelToast('❌ Não consegui remover. Confira as regras.'); }
+};
+
 window.avisoParaTodos = async function() {
   const text = prompt('Digite o aviso para todos os usuários:');
   if (!text || !text.trim()) return;
@@ -2396,6 +2507,7 @@ onAuthStateChanged(auth, async user => {
   applyAccountSettings(profile.settings);
   if (typeof applyIdBadge === 'function') applyIdBadge(profile.appId);
   window.diamondLoadRooms && diamondLoadRooms();
+  diamondLoadBanners();
   const isOwner = profile.role === 'owner';
   window.diamondIsOwner = isOwner;
   const ownerTag = $('ownerTag');
