@@ -2083,7 +2083,7 @@ import {
   updatePassword, deleteUser
 } from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js';
 import {
-  getFirestore, doc, getDoc, setDoc, updateDoc, deleteDoc, collection, getDocs, increment, onSnapshot, deleteField, serverTimestamp, arrayUnion, arrayRemove
+  getFirestore, doc, getDoc, setDoc, updateDoc, deleteDoc, collection, getDocs, query, where, increment, onSnapshot, deleteField, serverTimestamp, arrayUnion, arrayRemove
 } from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js';
 
 const firebaseConfig = {
@@ -2788,7 +2788,7 @@ window.diamondLoadChats = async function() {
   if (!user || !list) return;
   list.innerHTML = '<div style="text-align:center;color:#aaa;padding:18px">Carregando conversas...</div>';
   try {
-    const snap = await getDocs(collection(db, 'chats'));
+    const snap = await getDocs(query(collection(db, 'chats'), where('participants', 'array-contains', user.uid)));
     const mine = snap.docs.map(d => ({ id: d.id, ...d.data() }))
       .filter(c => (c.participants || []).includes(user.uid))
       .sort((a,b) => (b.updatedAt?.seconds || 0) - (a.updatedAt?.seconds || 0));
