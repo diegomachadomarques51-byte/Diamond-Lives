@@ -155,6 +155,36 @@ io.on('connection', (socket) => {
     io.to(room).emit('receive-gift', { name: me.name, emoji, to, uid: socket.user.uid });
   });
 
+  // Presentes da Sorte: sorteio no servidor, com margem da casa.
+  // Retorno médio (RTP) ≈ 83,4% do valor apostado; a casa fica com ≈ 16,6%
+  // no longo prazo, mesmo pagando prêmios de até 1000x.
+  const LUCKY_TABLE = [
+    [0, 699766], [1, 170000], [2, 75000], [5, 38000], [10, 15000],
+    [50, 1700], [100, 400], [250, 90], [500, 35], [1000, 9],
+  ]; // pesos em milionésimos (soma = 1.000.000)
+  socket.on('lucky-roll', (payload = {}, ack) => {
+    const reply = typeof ack === 'function' ? ack : () => {};
+    const me = users[socket.id];
+    const room = cleanText(payload.room, 80);
+    const emoji = cleanText(payload.emoji, 16);
+    const to = cleanText(payload.to, 40);
+    const cost = Math.floor(Number(payload.cost));
+    if (!me || me.room !== room) return reply({ error: 'Entre numa cadeira da sala primeiro' });
+    if (!emoji || !Number.isFinite(cost) || cost < 20 || cost > 10000) {
+      return reply({ error: 'Valor de presente inválido' });
+    }
+    let roll = crypto.randomInt(1000000);
+    let multiplier = 0;
+    for (const [mult, weight] of LUCKY_TABLE) {
+      if (roll < weight) { multiplier = mult; break; }
+      roll -= weight;
+    }
+    const payout = cost * multiplier;
+    io.to(room).emit('receive-gift', { name: me.name, emoji, to, uid: socket.user.uid });
+    io.to(room).emit('lucky-result', { name: me.name, multiplier, payout, uid: socket.user.uid });
+    reply({ multiplier, payout });
+  });
+
   socket.on('leave-room', () => {
     const u = users[socket.id];
     if (u) {

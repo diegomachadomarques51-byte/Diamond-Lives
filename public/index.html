@@ -86,7 +86,41 @@ input,select{width:100%;padding:13px;border:none;border-radius:12px;margin:8px 0
 .room h3{font-size:14px}
 .shortcuts{display:flex;justify-content:space-around;text-align:center;margin:4px 0 16px}
 .shortcuts div{cursor:pointer;font-size:26px}
-.shortcuts small{display:block;font-size:11px;color:#ccc;margin-top:4px}</style>
+.shortcuts small{display:block;font-size:11px;color:#ccc;margin-top:4px}
+/* Sala estilo referência: fundo tigre + cadeiras de vidro roxo */
+#roomPage{background:linear-gradient(180deg,rgba(10,6,30,.25),rgba(10,6,30,.12) 40%,rgba(8,4,24,.72)),url('tiger-room.webp') center/cover no-repeat fixed,#160a33}
+#roomPage::before{display:none}
+.room-top{display:flex;align-items:flex-start;gap:10px}
+.owner-pill{flex:1;display:flex;align-items:center;gap:10px;background:rgba(15,10,35,.55);border:1px solid rgba(255,255,255,.18);border-radius:99px;padding:6px 16px 6px 6px;backdrop-filter:blur(8px);cursor:pointer;min-width:0}
+.owner-pill .op-photo{width:46px;height:46px;border-radius:50%;overflow:hidden;flex-shrink:0;border:2px solid #ffd54a;background:linear-gradient(135deg,#7c4dff,#00acc1);display:flex;align-items:center;justify-content:center;font-size:22px}
+.owner-pill .op-photo img{width:100%;height:100%;object-fit:cover}
+.owner-pill h3{font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.owner-pill .op-id{display:inline-block;margin-top:2px;padding:1px 10px;border-radius:99px;background:linear-gradient(90deg,#16a34a,#84cc16);color:#fff;font-size:12px;font-weight:800}
+.room-actions{display:flex;gap:8px}
+.room-actions .iconbtn{background:rgba(15,10,35,.5);border:1px solid rgba(255,255,255,.2);backdrop-filter:blur(8px)}
+.room-stats{display:flex;gap:8px;align-items:center;margin-top:12px}
+.stat-pill{display:inline-flex;align-items:center;gap:6px;background:rgba(10,8,25,.6);border:1px solid rgba(255,255,255,.14);border-radius:99px;padding:6px 14px;font-size:13px;font-weight:700;backdrop-filter:blur(8px)}
+.stat-pill.lv{background:linear-gradient(90deg,#7f1d1d,#b45309);color:#ffe082}
+.stat-pill.online-count{margin-left:auto}
+.chairs{gap:16px 4px;margin:20px 0 14px}
+.seat{width:56px;height:56px;padding:0;background:radial-gradient(circle at 35% 28%,rgba(216,180,254,.75),rgba(147,51,234,.55) 55%,rgba(88,28,135,.65));border:1.5px solid rgba(233,213,255,.75);box-shadow:0 6px 16px rgba(0,0,0,.45),inset 0 2px 8px rgba(255,255,255,.35);backdrop-filter:blur(3px)}
+.chair:first-child .seat{width:62px;height:62px}
+.seat-inner{background:transparent;border:none;color:#fff;font-size:23px;text-shadow:0 2px 6px rgba(0,0,0,.6)}
+.chair.locked{opacity:1}
+.chair.locked .seat{background:radial-gradient(circle at 35% 28%,rgba(216,180,254,.7),rgba(147,51,234,.5) 55%,rgba(88,28,135,.6));border-color:rgba(233,213,255,.7);box-shadow:0 6px 16px rgba(0,0,0,.45),inset 0 2px 8px rgba(255,255,255,.3)}
+.chair.locked .seat-inner{background:transparent;color:#fff;font-size:22px}
+.chair small{color:#fff;font-size:12px;margin-top:5px}
+.chair.occupied .seat{background:conic-gradient(from 210deg,#69f0ae,#00acc1,#b9f6ca,#00796b,#69f0ae);border:none;padding:3px}
+.chat-tabs{display:flex;gap:22px;margin:10px 4px 8px;font-size:15px}
+.chat-tabs span{cursor:pointer;opacity:.65;font-weight:600;text-shadow:0 1px 5px #000}
+.chat-tabs span.sel{opacity:1;font-weight:900;border-bottom:3px solid #ffd54a;padding-bottom:3px}
+#roomPage .bar{background:transparent;border:none;backdrop-filter:none;padding:6px 2px;justify-content:space-between}
+#roomPage .bar .iconbtn{background:rgba(20,16,45,.55);border:1px solid rgba(255,255,255,.16);backdrop-filter:blur(8px);width:50px;height:50px}
+#roomPage .bar .gift-big{width:62px;height:62px;font-size:30px;background:radial-gradient(circle at 35% 28%,#f9a8d4,#db2777 60%,#831843);border:2.5px solid #ffd54a;box-shadow:0 0 20px rgba(236,72,153,.75)}
+.room-input-row{display:flex;gap:8px;align-items:center;background:rgba(12,8,30,.62);border:1px solid rgba(255,255,255,.16);border-radius:99px;padding:5px 6px 5px 16px;backdrop-filter:blur(8px)}
+.room-input-row input{flex:1;background:transparent;margin:0;padding:9px 0}
+.room-input-row .iconbtn{width:42px;height:42px;background:linear-gradient(135deg,#7c4dff,#db2777)}
+</style>
 </head>
 <body>
 <!-- Diamond: tela de login Firebase -->
@@ -169,79 +203,18 @@ input,select{width:100%;padding:13px;border:none;border-radius:12px;margin:8px 0
 <h2>Mensagens</h2><br><div id="chatList"></div>
 <div id="chatBox" style="display:none">
 <h3 id="chatName"></h3><br><div id="chatMsgs"></div>
-<div class="bar"><input id="chatInput" placeholder="Digite uma mensagem"><button class="iconbtn" onclick="sendChat()">➤</button></div>
+<div class="room-input-row">
+  <input id="roomInput" placeholder="Digite na sala..." onkeydown="if(event.key==='Enter')sendRoomMsg()">
+  <button class="iconbtn" onclick="sendRoomMsg()">➤</button>
 </div>
-</section>
-
-<section id="profile" class="page">
-    <div style="text-align:right;padding:6px"><span onclick="editProfile()" style="cursor:pointer;font-size:20px;background:#1e2a4a;border-radius:50%;padding:9px 12px">✏️</span></div>
-<div class="center"><div class="avatar">😀</div><h2 style="margin-top:10px" id="profileName">Você</h2><style>
-@keyframes tagBrilho{0%{background-position:0% 50%}50%{background-position:100% 50%}100%{background-position:0% 50%}}
-@keyframes tagPulso{0%,100%{box-shadow:0 0 8px rgba(0,198,255,.7),inset 0 1px 0 rgba(255,255,255,.7)}50%{box-shadow:0 0 20px rgba(157,0,255,.9),inset 0 1px 0 rgba(255,255,255,.7)}}
-.tag-top{display:inline-block;padding:5px 16px;border-radius:20px;background:linear-gradient(90deg,#0072ff,#00c6ff,#9d00ff,#00c6ff,#0072ff);background-size:300% 100%;animation:tagBrilho 3s ease infinite,tagPulso 2s ease-in-out infinite;color:#fff;font-weight:900;font-size:13px;letter-spacing:3px;text-shadow:0 1px 3px rgba(0,0,0,.6);border:1px solid rgba(255,255,255,.6)}
-</style>
-<div id="ownerTag" style="margin-top:6px;display:none"><span class="tag-top">👑 OFICIAL 💎</span></div><div id="ownerPanelBtn" style="margin-top:10px;display:none"><button onclick="abrirPainelOficial()" style="padding:10px 22px;border:none;border-radius:20px;background:linear-gradient(90deg,#0072ff,#9d00ff);color:#fff;font-weight:900;font-size:14px;letter-spacing:1px;box-shadow:0 0 15px rgba(0,198,255,.7);cursor:pointer">👑 PAINEL OFICIAL</button></div>
-<div id="painelOficial" style="display:none;position:fixed;inset:0;background:rgba(0,0,20,.85);z-index:9999;align-items:center;justify-content:center">
-<div style="background:#0b1530;border:2px solid #00c6ff;border-radius:20px;padding:24px;width:85%;max-width:340px;text-align:center;box-shadow:0 0 30px rgba(0,198,255,.8)">
-<h2 style="color:#fff;margin:0 0 6px">👑 Painel Oficial</h2>
-<p style="color:#8fd8ff;margin:0 0 18px;font-size:13px">Black Diamond • Controle total</p><select id="destinoEnvio" style="display:block;width:100%;margin:8px 0;padding:13px;border:none;border-radius:12px;background:#fff;color:#123;font-weight:800"><option value="eu">👤 Eu mesmo</option><option value="" disabled>Carregando usuários reais...</option></select>
-<input id="novoReseller" placeholder="Buscar usuário por nome ou e-mail" style="display:block;width:100%;margin:8px 0;padding:13px;border:none;border-radius:12px;background:#fff;color:#123;font-weight:800;box-sizing:border-box"><button onclick="buscarUsuarioReal()" style="display:block;width:100%;margin:8px 0;padding:13px;border:none;border-radius:12px;background:#7c3aed;color:#fff;font-weight:800">🔎 Buscar Usuário</button>
-<select id="cargoNovo" style="display:block;width:100%;margin:8px 0;padding:13px;border:none;border-radius:12px;background:#fff;color:#123;font-weight:800"><option value="reseller">Reseller</option><option value="manager">Gerente</option><option value="admin">Admin</option><option value="super_admin">Super Admin</option><option value="user">Usuário comum</option></select><button onclick="promoverUsuarioReal()" style="display:block;width:100%;margin:8px 0;padding:13px;border:none;border-radius:12px;background:#f59e0b;color:#fff;font-weight:800">👑 Promover Usuário Selecionado</button>
-<button  onclick="enviarSaldoReal('diamantes',100)" style="display:block;width:100%;margin:8px 0;padding:13px;border:none;border-radius:12px;background:#123;color:#fff;font-weight:800">💎 Dar Diamantes</button>
-<button  onclick="enviarSaldoReal('moedas',1000)" style="display:block;width:100%;margin:8px 0;padding:13px;border:none;border-radius:12px;background:#123;color:#fff;font-weight:800">🪙 Dar Moedas</button>
-<button onclick="gainXP(100)" style="display:block;width:100%;margin:8px 0;padding:13px;border:none;border-radius:12px;background:#123;color:#fff;font-weight:800">⭐ Subir Nível (+100 XP)</button><button onclick="avisoParaTodos()" style="display:block;width:100%;margin:8px 0;padding:13px;border:none;border-radius:12px;background:#123;color:#fff;font-weight:800">📢 Aviso para Todos</button>
-<button onclick="document.getElementById('painelOficial').style.display='none'" style="display:block;width:100%;margin:16px 0 0;padding:13px;border:none;border-radius:12px;background:linear-gradient(90deg,#0072ff,#9d00ff);color:#fff;font-weight:900">FECHAR</button>
-</div>
-</div>
-<p class="muted">ID: 100248 • 🇧🇷 Brasil</p></div>
-<div class="stats">
-<div><b>128</b><span class="muted">Seguindo</span></div>
-<div><b>2.450</b><span class="muted">Seguidores</span></div>
-<div><b>356</b><span class="muted">Amigos</span></div>
-</div>
-<div class="card"><b>⭐ Nível <span class="lvlVal">12</span></b><div class="levelbar"><div class="xpBar" style="width:65%"></div></div><span class="muted">Faltam <span class="xpLeft">350</span> XP para o nível <span class="lvlNext">13</span></span></div><div class="card">
-    <div class="row" onclick="openWallet()"><span>👛 Minha carteira</span><span>›</span></div>
-    <div class="row" onclick="openPoint()"><span>💎 Meus diamantes (Point)</span><span>›</span></div>
-<div class="row" onclick=" openShop()"><span
-    >🛍️ Loja</span><span>›</span></div>
-<div class="row" onclick="openMedals()"><span>🏅 Medalhas</span><span>›</span></div>
-<div class="row" onclick="toast('👑 VIP nível 3 ativo')"><span>👑 VIP</span><span>›</span></div>
-<div class="row" onclick="openSettings()"><span>⚙️ Configurações</span><span>›</span></div><div class="row" onclick="diamondLogout()"><span>🚪 Sair da conta</span><span>›</span></div></div>
-<div id="wallet" class="card" style="display:none"><h3>👛 Carteira</h3>
-<p style="margin:10px 0">🪙 <span class="coinVal">1250</span> moedas • 💎 <span class="diamVal">86</span> diamantes</p>
-<button class="btn main" onclick="buyCoins(100)">Recarregar 100</button>
-<button class="btn main" onclick="buyCoins(500)">Recarregar 500</button>
-<button class="btn main" onclick="buyCoins(1000)">Recarregar 1000</button></div>
-<div id="shop" class="card" style="display:none"><h3>🛍️ Loja</h3>
-<div class="row" onclick="buyItem('Moldura dourada',200)"><span>🖼️ Moldura dourada</span><b>🪙 200</b></div>
-<div class="row" onclick="buyItem('Entrada especial',350)"><span>🚀 Entrada especial</span><b>🪙 350</b></div>
-<div class="row" onclick="buyItem('Balão de fala',150)"><span>💬 Balão de fala</span><b>🪙 150</b></div></div>
-</section>
-
-<nav class="nav">
-<button class="sel" onclick="showPage('home',this)">🏠<small>Início</small></button>
-<button onclick="showPage('discover',this)">🧭<small>Descobrir</small></button>
-<button class="plus" onclick="openCreate(this)">+</button>
-<button onclick="showPage('messages',this)">💬<small>Mensagens</small></button>
-<button onclick="showPage('profile',this)">👤<small>Perfil</small></button>
-</nav>
-</div>
-
-<div id="roomPage"><div class="inner">
-<div class="row room-head" style="border:none"><button class="iconbtn" onclick="closeRoom()">←</button>
-<div onclick="toggleRoomInfo()"><h3 id="roomTitle">Sala</h3><span class="online">● ao vivo</span></div>
-<button class="iconbtn" onclick="toast('🔗 Link da sala copiado')">↗</button></div>
-<div id="roomInfo" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:99" onclick="toggleRoomInfo()"><div style="background:#1b1b2e;margin:70px 14px;border-radius:18px;padding:18px" onclick="event.stopPropagation()"><div style="display:flex;gap:12px;align-items:center"><div style="width:64px;height:64px;border-radius:14px;background:linear-gradient(135deg,#7b2ff7,#f107a3);display:flex;align-items:center;justify-content:center;font-size:30px">💎</div><div><h3 id="roomInfoName">Sala</h3><small>ID: 100001 🇧🇷 Brasil</small></div></div><div style="display:flex;justify-content:space-around;text-align:center;margin:18px 0"><div><b>0</b><br><small>Contribuição</small></div><div><b>0</b><br><small>Seguir usuários</small></div><div><b>0</b><br><small>Calor de hoje</small></div></div><button class="btn" onclick="toast('✏️ Editor em breve')">Editor</button></div></div>
-<div class="chairs" id="chairs"></div>
-<div id="roomMsgs"><div class="msg">📢 Bem-vindo à sala. Clique numa cadeira livre pra subir e falar.</div></div>
-<div id="giftPanel"><h3>🎁 Enviar presente</h3><br><div id="recipients" style="display:flex;gap:14px;overflow-x:auto;padding:6px 2px 12px"></div><div class="gifts" id="gifts"></div></div>
 <div class="bar">
+<button class="iconbtn" onclick="toast('⭐ Sala favoritada')">⭐</button>
 <button class="iconbtn" id="volBtn" onclick="toggleVolume()">🔊</button>
-    <input id="roomInput" placeholder="Digite na sala...">
 <button class="iconbtn" id="micBtn" onclick="toggleMic()">🎤</button>
-<button class="iconbtn" onclick="toggleGifts();buildRecipients()"">🎁</button>
-<button class="iconbtn" onclick="openMsgsFromRoom()">💬</button><button class="iconbtn" onclick="toggleRoomMenu()">⊞</button>
-<button class="iconbtn" onclick="sendRoomMsg()">➤</button>
+<button class="iconbtn gift-big" onclick="toggleGifts();buildRecipients()">🎁</button>
+<button class="iconbtn" onclick="toast('😀 Emojis em breve')">😀</button>
+<button class="iconbtn" onclick="openMsgsFromRoom()">✉️</button>
+<button class="iconbtn" onclick="toggleRoomMenu()">🗂️</button>
 </div>
 <div id="roomMenu" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:99" onclick="toggleRoomMenu()"><div style="background:#1b1b2e;position:absolute;left:0;right:0;bottom:0;max-width:480px;margin:auto;border-radius:20px 20px 0 0;padding:18px" onclick="event.stopPropagation()"><div style="display:flex;gap:18px;margin-bottom:16px"><b>Sala</b><span style="opacity:.6">Interação</span><span style="opacity:.6">Efeitos</span></div><div style="display:grid;grid-template-columns:repeat(4,1fr);gap:12px;text-align:center;font-size:26px"><div onclick="openRoomConfig()">⚙️<br><small style="font-size:12px">Config. da sala</small></div><div onclick="toast('🚫 Lista de bloqueio vazia')">🚫<br><small style="font-size:12px">Lista de bloqueio</small></div><div onclick="document.getElementById('roomMsgs').innerHTML='';toggleRoomMenu()">🧹<br><small style="font-size:12px">Limpar tela</small></div><div onclick="toast('✨ Carisma limpo')">✨<br><small style="font-size:12px">Limpar carisma</small></div></div></div></div>
 <div id="roomConfig" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:100" onclick="closeRoomConfig()"><div style="background:#1b1b2e;position:absolute;left:0;right:0;bottom:0;max-width:480px;margin:auto;border-radius:20px 20px 0 0;padding:20px" onclick="event.stopPropagation()"><h3 style="margin:0 0 16px">⚙️ Config. da sala</h3><label><small>Nome da sala</small></label><input id="cfgRoomName" style="width:100%;box-sizing:border-box;padding:12px;margin:6px 0 14px;border-radius:12px;border:none;background:#2a2a44;color:#fff"><label><small>Senha (vazio = pública)</small></label><input id="cfgRoomPass" type="password" placeholder="Sem senha" style="width:100%;box-sizing:border-box;padding:12px;margin:6px 0 14px;border-radius:12px;border:none;background:#2a2a44;color:#fff"><label><small>Quantidade de cadeiras</small></label><select id="cfgRoomLimit" style="width:100%;box-sizing:border-box;padding:12px;margin:6px 0 18px;border-radius:12px;border:none;background:#2a2a44;color:#fff"><option>8</option><option>10</option><option>15</option><option selected>20</option><option>30</option></select><div style="display:flex;gap:12px"><button onclick="closeRoomConfig()" style="flex:1;padding:13px;border-radius:14px;border:none;background:#2a2a44;color:#fff">Cancelar</button><button onclick="saveRoomConfig()" style="flex:1;padding:13px;border-radius:14px;border:none;background:#7c3aed;color:#fff;font-weight:bold">Salvar</button></div></div></div>
@@ -1103,11 +1076,11 @@ function seatHTML(i,locked){
   return (i===1?'<span class="crown">👑</span>':'')+
     '<div class="seat-inner">'+(locked?'🔒':'🎙️')+'</div><span class="mic-badge">🎤</span>';
 }
-function buildChairs(n){document.getElementById('chairs').style.gridTemplateColumns='repeat('+(n==8?4:5)+',1fr)';loadLocks();let h='';for(let i=1;i<=(n||16);i++){
+function buildChairs(n){document.getElementById('chairs').style.gridTemplateColumns='repeat('+(n==8?4:(n>=24?6:5))+',1fr)';loadLocks();let h='';for(let i=1;i<=(n||16);i++){
   const locked=lockedSeats.includes(i);
   h+=`<div class="chair${locked?' locked':''}" data-seat="${i}" onclick="openSlotMenu(this,${locked})">
   <div class="seat">${seatHTML(i,locked)}</div>
-  <small>${i} Mic</small></div>`;}
+  <small>${i}</small></div>`;}
   document.getElementById('chairs').innerHTML=h;}
 function myPhoto(){
   return localStorage.getItem('diamondPhoto') || window.diamondPhotoURL || localStorage.getItem('diamondPhotoURL') || '';
@@ -1129,14 +1102,29 @@ function resetSeat(el){
   const locked=el.classList.contains('locked');
   el.classList.remove('occupied');delete el.dataset.user;
   el.querySelector('.seat').innerHTML=seatHTML(+el.dataset.seat,locked);
-  el.querySelector('small').textContent=el.dataset.seat+' Mic';
+  el.querySelector('small').textContent=el.dataset.seat;
 }
 function openCreate(btn){const mine=rooms.find(r=>r[2]===myName);if(mine){openRoom(mine[1]);}else{showPage('create',btn);}}
+function filterRoomChat(el,mode){
+  document.querySelectorAll('.chat-tabs span').forEach(t=>t.classList.remove('sel'));
+  el.classList.add('sel');
+  document.querySelectorAll('#roomMsgs .msg').forEach(m=>{
+    const gift=m.textContent.includes('enviou');
+    m.style.display=(mode==='tudo'||(mode==='presente'&&gift)||(mode==='chat'&&!gift))?'':'none';
+  });
+}
+function refreshRoomHeader(){
+  const ph=document.getElementById('roomOwnerPhoto');
+  const photo=myPhoto();
+  ph.innerHTML=photo?'<img src="'+photo+'" referrerpolicy="no-referrer">':'💎';
+  document.getElementById('roomLevel').textContent=localStorage.getItem('level')||1;
+  document.getElementById('roomOnline').textContent=document.querySelectorAll('.chair.occupied').length+1;
+}
 function openRoom(title){currentRoom=title;
   document.getElementById('roomTitle').textContent=title;
   document.getElementById('roomPage').style.display='block';
   document.getElementById('roomMsgs').innerHTML='<div class="msg">📢 Bem-vindo à sala. Clique numa cadeira livre pra subir e falar.</div>';
-  seated=false;const cfg=JSON.parse(localStorage.getItem('cfg_'+title)||'{}');buildChairs(cfg.limit||20);document.getElementById('cfgRoomLimit').value=cfg.limit||20;;}
+  seated=false;const cfg=JSON.parse(localStorage.getItem('cfg_'+title)||'{}');buildChairs(cfg.limit||30);document.getElementById('cfgRoomLimit').value=cfg.limit||30;refreshRoomHeader();}
 function closeRoom(){
   socket.emit('leave-room');
   Object.values(peers).forEach(pc=>pc.close());
@@ -1160,7 +1148,7 @@ async function sit(el,locked){
   seated=true;micOn=true;
   document.getElementById('micBtn').textContent='🎤';
   el.classList.add('occupied');
-showSeatPhoto(el,myName,myPhoto());
+showSeatPhoto(el,myName,myPhoto());refreshRoomHeader();
   socket.emit('join-room',{room:currentRoom,name:myName,seat:Number(el.dataset.seat),photo:myPhoto()});
   toast('🎤 Você subiu na cadeira');
 }
@@ -1168,7 +1156,7 @@ function placeUser(id,name,seat,photo){
   const el=document.querySelector(`.chair[data-seat="${seat}"]`);
   if(!el)return;
   el.classList.add('occupied');el.dataset.user=id;
-  showSeatPhoto(el,name,photo);
+  showSeatPhoto(el,name,photo);refreshRoomHeader();
 }
 function removeUser(id){
   const el=document.querySelector(`.chair[data-user="${id}"]`);
@@ -1259,11 +1247,11 @@ function giftTier(price){
   if(price>=1000)return['raro','✨ RARO'];
   return['comum',''];
 }
-function renderGifts(list){
+function renderGifts(list,lucky){
   document.getElementById('gifts').innerHTML=list.map(g=>{
     const [tier,label]=giftTier(g[2]);
-    return `<div class="gift tier-${tier}" onclick="sendGift('${g[0]}',${g[2]})">
-      ${label?`<span class="gift-badge">${label}</span>`:''}
+    return `<div class="gift tier-${tier}" onclick="${lucky?`sendLuckyGift('${g[0]}',${g[2]},'${g[1]}')`:`sendGift('${g[0]}',${g[2]})`}">
+      ${lucky?'<span class="gift-badge" style="color:#86efac;border:1px solid rgba(134,239,172,.7)">🍀 ATÉ 1000x</span>':(label?`<span class="gift-badge">${label}</span>`:'')}
       <span class="gi">${emojiImg(g[0])}<span class="gift-shadow"></span></span>
       <span class="gift-name">${g[1]}</span>
       <span class="gift-price">🪙 ${g[2].toLocaleString('pt-BR')}</span>
@@ -1271,8 +1259,8 @@ function renderGifts(list){
   }).join('');
 }
 const tour=[["🎡","Roda",100],["🎟️","Bilhete",50],["🍀","Trevo",80],["🎲","Dado",60],["🃏","Carta",120],["💰","Saco",200],["🏆","Troféu",300],["🎰","Jackpot",500],["💎","Diamante",800],["👑","Coroa",1000],["🚀","Foguete",1500],["🏰","Castelo",2500],["🛥️","Iate",4000],["🏎️","Carro",6000],["✈️","Jatinho",10000],["🌍","Mundo",20000]];
-function tabGift(el,list){document.querySelectorAll('.gtab').forEach(t=>t.style.borderBottom='3px solid transparent');el.style.borderBottom='3px solid #f5c542';renderGifts(list)}const cp=[["💑","Casal",100],["💕","Corações",50],["🌹","Rosa CP",80],["💍","Anel",300],["🧸","Ursinho",150],["🍫","Chocolate",60],["💌","Cartinha",40],["🎀","Laço CP",90],["🕊️","Pombinhos",200],["🌙","Lua CP",250],["⭐","Estrela CP",120],["🔐","Cadeado",180],["💋","Beijo",70],["🥂","Brinde CP",220],["🏹","Cupido",350],["👑","Reis CP",1000]];const bandeira=[["🇧🇷","Brasil",50],["🇵🇹","Portugal",50],["🇺🇸","EUA",50],["🇦🇷","Argentina",50],["🇲🇽","México",50],["🇪🇸","Espanha",50],["🇫🇷","França",50],["🇮🇹","Itália",50],["🇩🇪","Alemanha",50],["🇬🇧","Inglaterra",50],["🇯🇵","Japão",50],["🇰🇷","Coreia",50],["🇮🇳","Índia",50],["🇹🇷","Turquia",50],["🇦🇴","Angola",50],["🇨🇴","Colômbia",50]];bandeira.forEach(g=>g[0]=[...g[0]].map(c=>String.fromCodePoint(c.codePointAt(0)-127397)).join(''));
-document.getElementById('gifts').insertAdjacentHTML('beforebegin','<div style="display:flex;gap:14px;padding:10px 4px;color:#fff;font-weight:bold;font-size:14px;overflow:hidden;white-space:nowrap"><span class="gtab" onclick="tabGift(this,giftList)" style="cursor:pointer;border-bottom:3px solid #f5c542;padding-bottom:4px">Clássico</span><span class="gtab" onclick="tabGift(this,sorte)" style="cursor:pointer;border-bottom:3px solid transparent;padding-bottom:4px">Sorte</span><span class="gtab" onclick="tabGift(this,tour)" style="cursor:pointer;border-bottom:3px solid transparent;padding-bottom:4px">Tour da Sorte</span><span class="gtab" onclick="tabGift(this,cp)" style="cursor:pointer;border-bottom:3px solid transparent;padding-bottom:4px">CP</span><span class="gtab" onclick="tabGift(this,bandeira)" style="cursor:pointer;border-bottom:3px solid transparent;padding-bottom:4px">Bandeira</span></div>');document.head.insertAdjacentHTML('beforeend',`<style>
+function tabGift(el,list,lucky){document.querySelectorAll('.gtab').forEach(t=>t.style.borderBottom='3px solid transparent');el.style.borderBottom='3px solid #f5c542';renderGifts(list,lucky)}const cp=[["💑","Casal",100],["💕","Corações",50],["🌹","Rosa CP",80],["💍","Anel",300],["🧸","Ursinho",150],["🍫","Chocolate",60],["💌","Cartinha",40],["🎀","Laço CP",90],["🕊️","Pombinhos",200],["🌙","Lua CP",250],["⭐","Estrela CP",120],["🔐","Cadeado",180],["💋","Beijo",70],["🥂","Brinde CP",220],["🏹","Cupido",350],["👑","Reis CP",1000]];const bandeira=[["🇧🇷","Brasil",50],["🇵🇹","Portugal",50],["🇺🇸","EUA",50],["🇦🇷","Argentina",50],["🇲🇽","México",50],["🇪🇸","Espanha",50],["🇫🇷","França",50],["🇮🇹","Itália",50],["🇩🇪","Alemanha",50],["🇬🇧","Inglaterra",50],["🇯🇵","Japão",50],["🇰🇷","Coreia",50],["🇮🇳","Índia",50],["🇹🇷","Turquia",50],["🇦🇴","Angola",50],["🇨🇴","Colômbia",50]];bandeira.forEach(g=>g[0]=[...g[0]].map(c=>String.fromCodePoint(c.codePointAt(0)-127397)).join(''));
+document.getElementById('gifts').insertAdjacentHTML('beforebegin','<div style="display:flex;gap:14px;padding:10px 4px;color:#fff;font-weight:bold;font-size:14px;overflow:hidden;white-space:nowrap"><span class="gtab" onclick="tabGift(this,giftList)" style="cursor:pointer;border-bottom:3px solid #f5c542;padding-bottom:4px">Clássico</span><span class="gtab" onclick="tabGift(this,sorte,true)" style="cursor:pointer;border-bottom:3px solid transparent;padding-bottom:4px">Sorte</span><span class="gtab" onclick="tabGift(this,tour)" style="cursor:pointer;border-bottom:3px solid transparent;padding-bottom:4px">Tour da Sorte</span><span class="gtab" onclick="tabGift(this,cp)" style="cursor:pointer;border-bottom:3px solid transparent;padding-bottom:4px">CP</span><span class="gtab" onclick="tabGift(this,bandeira)" style="cursor:pointer;border-bottom:3px solid transparent;padding-bottom:4px">Bandeira</span></div>');document.head.insertAdjacentHTML('beforeend',`<style>
 #giftPanel{background:linear-gradient(180deg,rgba(30,20,55,.97),rgba(12,8,28,.98))!important;border:1px solid rgba(255,255,255,.14);border-radius:22px;box-shadow:0 18px 44px rgba(0,0,0,.55)}
 #gifts{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;padding:10px;max-height:52vh;overflow-y:auto;scrollbar-width:none}
 #gifts::-webkit-scrollbar{display:none}
@@ -1352,6 +1340,49 @@ function sendGift(emoji,cost){
   coins-=cost;updateCoins();
   socket.emit('send-gift',{room:currentRoom,name:myName,emoji,to:giftTo});showCombo(emoji,cost);
 }
+function luckyBall(multiplier,payout,cost){
+  let old=document.getElementById('luckyBall');if(old)old.remove();
+  const wrap=document.createElement('div');wrap.id='luckyBall';
+  wrap.style.cssText='position:fixed;inset:0;z-index:10001;display:flex;flex-direction:column;align-items:center;justify-content:center;background:rgba(5,2,18,.72);backdrop-filter:blur(4px)';
+  wrap.innerHTML=`<div id="luckyCircle" style="width:190px;height:190px;border-radius:50%;display:flex;flex-direction:column;align-items:center;justify-content:center;background:radial-gradient(circle at 35% 28%,#bbf7d0,#16a34a 55%,#052e16);border:5px solid #ffd54a;box-shadow:0 0 46px rgba(74,222,128,.85),inset 0 -18px 34px rgba(0,0,0,.4);color:#fff">
+    <div style="font-size:15px;font-weight:800;letter-spacing:1px">🍀 SORTE</div>
+    <div id="luckyMult" style="font-size:52px;font-weight:900;text-shadow:0 3px 10px rgba(0,0,0,.55)">?</div>
+  </div><div id="luckyText" style="margin-top:20px;color:#fff;font-size:19px;font-weight:800;text-shadow:0 2px 8px #000">Girando a bolinha...</div>`;
+  document.body.appendChild(wrap);
+  const options=['0x','1x','2x','5x','10x','50x','100x','250x','500x','1000x'];
+  const multEl=wrap.querySelector('#luckyMult'),textEl=wrap.querySelector('#luckyText'),circle=wrap.querySelector('#luckyCircle');
+  let ticks=0;const total=22;
+  const timer=setInterval(()=>{
+    multEl.textContent=options[Math.floor(Math.random()*options.length)];
+    circle.animate([{transform:'scale(1) rotate(-2deg)'},{transform:'scale(1.06) rotate(2deg)'}],{duration:90});
+    if(++ticks>=total){
+      clearInterval(timer);
+      multEl.textContent=multiplier+'x';
+      if(multiplier>=50){circle.style.background='radial-gradient(circle at 35% 28%,#fff7cc,#f59e0b 55%,#78350f)';circle.style.boxShadow='0 0 60px rgba(255,193,7,.95)';}
+      else if(multiplier===0){circle.style.background='radial-gradient(circle at 35% 28%,#d1d5db,#4b5563 55%,#111827)';circle.style.boxShadow='0 0 30px rgba(156,163,175,.6)';}
+      textEl.textContent=payout>0?('🎉 Você ganhou '+payout.toLocaleString('pt-BR')+' moedas!'):'😢 Sem retorno dessa vez. Tenta de novo!';
+      circle.animate([{transform:'scale(1)'},{transform:'scale(1.22)'},{transform:'scale(1)'}],{duration:520,easing:'ease-out'});
+      setTimeout(()=>wrap.remove(),2600);
+    }
+  },95);
+}
+let luckyBusy=false;
+function sendLuckyGift(emoji,cost,name){
+  if(luckyBusy)return toast('🍀 Espera a bolinha parar...');
+  if(coins<cost)return toast('❌ Moedas insuficientes');
+  if(!socket.connected)return toast('❌ Sem conexão com a sala');
+  luckyBusy=true;
+  coins-=cost;updateCoins();
+  socket.emit('lucky-roll',{room:currentRoom,emoji,cost,to:giftTo},(res)=>{
+    luckyBusy=false;
+    if(!res||res.error){coins+=cost;updateCoins();return toast('❌ '+(res&&res.error?res.error:'Erro no sorteio, moedas devolvidas'));}
+    luckyBall(res.multiplier,res.payout,cost);
+    if(res.payout>0){coins+=res.payout;updateCoins();}
+  });
+}
+socket.on('lucky-result',({name,multiplier,payout})=>{
+  if(multiplier>=10)toast('🍀 '+name+' ganhou '+multiplier+'x ('+payout.toLocaleString('pt-BR')+' moedas)!');
+});
 </script>
 <script>
 function cfgToggle(id,label,sub,locked){
