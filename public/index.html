@@ -522,7 +522,8 @@ r.readAsDataURL(f);};
 document.getElementById('epSave').onclick=()=>{
 let n=document.getElementById('epName').value.trim();
 if(n){myName=n;localStorage.setItem('diamondName',n);
-let h=document.querySelector('#profile h2');if(h)h.childNodes[0].textContent=n+' ';}
+let h=document.getElementById('profileName');if(h)h.textContent=n;
+if(window.diamondSaveName)diamondSaveName(n);}
 localStorage.setItem('diamondGender',document.getElementById('epGender').value);
 localStorage.setItem('diamondBirth',document.getElementById('epBirth').value);
 localStorage.setItem('diamondCountry',document.getElementById('epCountry').value);
@@ -2172,7 +2173,7 @@ async function saveProfile(user) {
   const snap = await getDoc(ref);
   const existing = snap.exists() ? snap.data() : {};
   const data = {
-    name: user.displayName || localStorage.getItem('diamondName') || '',
+    name: existing.customName || user.displayName || localStorage.getItem('diamondName') || '',
     email: user.email || '',
     phone: user.phoneNumber || '',
     photoURL: user.photoURL || '',
@@ -2457,6 +2458,16 @@ window.diamondLoadRoomCover = async function(title) {
   } catch (e) { return null; }
 };
 
+window.diamondSaveName = async function(name) {
+  localStorage.setItem('diamondCustomName', name);
+  if (!auth.currentUser) return;
+  try {
+    await updateDoc(doc(db, 'users', auth.currentUser.uid), {
+      name, customName: name, updatedAt: serverTimestamp()
+    });
+  } catch (e) { console.error(e); }
+};
+
 window.diamondSaveSettings = async function(partial) {
   const user = auth.currentUser;
   if (!user) return;
@@ -2584,6 +2595,7 @@ onAuthStateChanged(auth, async user => {
     phone: user.phoneNumber || '',
     provider: user.providerData[0]?.providerId || ''
   };
+  if (profile.customName) localStorage.setItem('diamondCustomName', profile.customName);
   applyAccountSettings(profile.settings);
   if (typeof applyIdBadge === 'function') applyIdBadge(profile.appId);
   window.diamondLoadRooms && diamondLoadRooms();
@@ -2629,7 +2641,7 @@ onAuthStateChanged(auth, async user => {
     if (document.visibilityState === 'hidden') syncBalances(user).catch(() => {});
   });
 
-  const name = user.displayName || localStorage.getItem('diamondName') ||
+  const name = localStorage.getItem('diamondCustomName') || user.displayName || localStorage.getItem('diamondName') ||
     (user.email ? user.email.split('@')[0] : '') || user.phoneNumber || 'Você';
   try { myName = name; } catch (e) {}
   localStorage.setItem('diamondName', name);
