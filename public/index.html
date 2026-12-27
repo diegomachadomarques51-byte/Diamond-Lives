@@ -272,7 +272,7 @@ input,select{width:100%;padding:13px;border:none;border-radius:12px;margin:8px 0
 <button onclick="document.getElementById('painelOficial').style.display='none'" style="display:block;width:100%;margin:16px 0 0;padding:13px;border:none;border-radius:12px;background:linear-gradient(90deg,#0072ff,#9d00ff);color:#fff;font-weight:900">FECHAR</button>
 </div>
 </div>
-<p class="muted">ID: 100248 • 🇧🇷 Brasil</p></div>
+<p class="muted">ID: 000001 • 🇧🇷 Brasil</p></div>
 <div class="stats">
 <div><b>128</b><span class="muted">Seguindo</span></div>
 <div><b>2.450</b><span class="muted">Seguidores</span></div>
@@ -312,7 +312,7 @@ input,select{width:100%;padding:13px;border:none;border-radius:12px;margin:8px 0
 <div class="room-top">
   <div class="owner-pill" onclick="toggleRoomInfo()">
     <div class="op-photo" id="roomOwnerPhoto">💎</div>
-    <div style="min-width:0"><h3 id="roomTitle">Sala</h3><span class="op-id">ID <span id="roomOwnerId">100248</span></span></div>
+    <div style="min-width:0"><h3 id="roomTitle">Sala</h3><span class="op-id">ID <span id="roomOwnerId">000001</span></span></div>
   </div>
   <div class="room-actions">
     <button class="iconbtn" onclick="toggleRoomMenu()" title="Menu da sala">🛋️</button>
@@ -2026,6 +2026,14 @@ async function saveProfile(user) {
     applyRemoteBalances(existing);
   }
 
+  if (!existing.appId || (existing.role === 'owner' && existing.appId !== '000001')) {
+    if (existing.role === 'owner') data.appId = '000001';
+    else {
+      let hash = 0;
+      for (const ch of user.uid) hash = (hash * 31 + ch.charCodeAt(0)) >>> 0;
+      data.appId = String(100000 + (hash % 900000));
+    }
+  }
   if (typeof existing.coins !== 'number') lastSyncedBalances = currentBalances();
   if (!snap.exists()) data.createdAt = serverTimestamp();
   await setDoc(ref, data, { merge: true });
@@ -2049,7 +2057,19 @@ async function syncBalances(user) {
 // ===== Painel Oficial ligado aos usuários reais =====
 let realUsers = [];
 const roleLabels = { owner: '👑 DONO', super_admin: '👑 SUPER ADMIN', admin: '🔴 ADMIN', manager: '🟢 GERENTE', reseller: '🔵 RESELLER' };
-function panelToast(text) { try { toast(text); } catch (e) { alert(text); } }
+function panelToast(text) {
+  let el = document.getElementById('panelMsg');
+  if (!el) {
+    el = document.createElement('div'); el.id = 'panelMsg';
+    el.style.cssText = 'position:fixed;left:50%;top:46%;transform:translate(-50%,-50%);z-index:10002;max-width:88vw;padding:22px 30px;border-radius:20px;background:linear-gradient(160deg,#14532d,#052e16);border:2px solid #4ade80;color:#fff;font-size:19px;font-weight:900;text-align:center;box-shadow:0 18px 44px rgba(0,0,0,.65);display:none';
+    document.body.appendChild(el);
+  }
+  el.textContent = text;
+  el.style.display = 'block';
+  el.animate([{transform:'translate(-50%,-50%) scale(.8)',opacity:0},{transform:'translate(-50%,-50%) scale(1.05)',opacity:1,offset:.6},{transform:'translate(-50%,-50%) scale(1)'}],{duration:380,easing:'ease-out'});
+  clearTimeout(el._timer);
+  el._timer = setTimeout(() => el.style.display = 'none', 2800);
+}
 
 async function loadRealUsers(filter = '') {
   if (!window.diamondIsOwner) return;
@@ -2099,13 +2119,15 @@ window.enviarSaldoReal = async function(tipo, qtd) {
   const idDigitado = ($('idUsuarioDestino')?.value || '').trim();
   if (idDigitado) {
     const achado = realUsers.find(u => u.uid === idDigitado || String(u.appId || '') === idDigitado);
-    if (!achado) return panelToast('⚠️ ID não encontrado. Busca o usuário primeiro.');
-    destino = achado.uid;
+    if (!achado) return panelToast('⚠️ ID ' + idDigitado + ' não encontrado');
+    destino = achado.uid === auth.currentUser.uid ? 'eu' : achado.uid;
   }
   if (!destino) return panelToast('⚠️ Escolhe um usuário na lista');
   if (destino === 'eu') {
     enviarSaldo(tipo, qtd);
     syncBalances(auth.currentUser).catch(() => {});
+    panelToast((tipo === 'moedas' ? '🪙 +' : '💎 +') + qtd.toLocaleString('pt-BR') +
+      (tipo === 'moedas' ? ' moedas' : ' diamantes') + ' enviados para você!');
     return;
   }
   const target = realUsers.find(u => u.uid === destino);
@@ -2114,7 +2136,7 @@ window.enviarSaldoReal = async function(tipo, qtd) {
       [tipo === 'moedas' ? 'coins' : 'diamonds']: increment(qtd),
       updatedAt: serverTimestamp()
     });
-    panelToast((tipo === 'moedas' ? '🪙 +' : '💎 +') + qtd + ' para ' + (target?.name || target?.email || 'usuário'));
+    panelToast((tipo === 'moedas' ? '🪙 +' : '💎 +') + qtd.toLocaleString('pt-BR') + (tipo === 'moedas' ? ' moedas' : ' diamantes') + ' enviados para ' + (target?.name || target?.email || 'usuário') + '!');
     await loadRealUsers($('novoReseller').value);
     $('destinoEnvio').value = destino;
   } catch (e) { console.error(e); panelToast('❌ Não consegui enviar. Confira as regras do Firestore.'); }
