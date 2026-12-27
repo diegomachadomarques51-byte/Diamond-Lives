@@ -2482,19 +2482,93 @@ window.openAgency = async function() {
       const ag = agSnap.exists() ? agSnap.data() : null;
       if (ag) {
         const isOwnerAg = ag.ownerUid === user.uid;
+        panel.style.background = '#f4f6fb'; panel.style.color = '#171733'; panel.style.padding = '0';
+        const points = ag.points || 0;
+        const commission = Math.floor(points * 0.05);
+        const memberCount = (ag.members || []).length;
+        const guildLevels = [0,10000,50000,150000,400000,1000000,2500000,5000000];
+        let guildLv = 1; guildLevels.forEach((n,i)=>{ if(points>=n) guildLv=i+1; });
+        const nextGuild = guildLevels[guildLv] || null;
+        const guildPct = nextGuild ? Math.min(100, Math.round(points/nextGuild*100)) : 100;
+        const row = (icon,label,extra,id) => `<button ${id?`id="${id}"`:''} style="display:flex;align-items:center;gap:14px;width:100%;text-align:left;background:#fff;border:none;border-radius:16px;padding:19px 18px;margin:12px 0;font-size:17px;color:#171733;cursor:pointer;box-shadow:0 2px 10px rgba(30,20,80,.06)"><span style="font-size:24px">${icon}</span><span style="flex:1">${label}</span>${extra||''}<span style="color:#bbb;font-size:22px">›</span></button>`;
+        body.style.textAlign = 'left'; body.style.padding = '0';
         body.innerHTML = `
-          <div style="font-size:64px">🏢</div>
-          <h3 style="font-size:26px;margin:8px 0">${ag.name}</h3>
-          <p style="color:#aaa">Dono: ${ag.ownerName || ''} ${isOwnerAg ? '(você 👑)' : ''}</p>
-          <p style="color:#aaa">Membros: ${(ag.members || []).length}</p>
-          <div style="background:#1e2a4a;border-radius:14px;padding:16px;margin:18px 0">
-            <div style="color:#8fd8ff;font-size:13px">Código de convite da agência</div>
-            <div style="font-size:20px;font-weight:900;letter-spacing:1px;word-break:break-all">${ag.code || me.agencyId}</div>
-            <div style="color:#aaa;font-size:12px;margin-top:6px">Compartilhe este código para outros usuários entrarem</div>
+          <div style="background:linear-gradient(160deg,#7c3aed,#4c1d95);color:#fff;padding:18px 18px 64px;border-radius:0 0 28px 28px">
+            <div style="display:inline-block;background:rgba(255,255,255,.22);border-radius:99px;padding:7px 14px;font-size:13px">💎 Pontos da agência sobem com os presentes dos membros</div>
           </div>
-          <button onclick="openFamily()" style="${btn};background:linear-gradient(90deg,#7c3aed,#db2777);color:#fff">👨‍👩‍👧 Família da Agência</button>
-          ${isOwnerAg ? '' : `<button id="leaveAgency" style="${btn};background:#7f1d1d;color:#fff">Sair da agência</button>`}
+          <div style="padding:0 16px 26px;margin-top:-46px">
+            <div style="background:#fff;border-radius:20px;padding:20px;box-shadow:0 8px 28px rgba(30,20,80,.14)">
+              <div style="display:flex;gap:14px;align-items:flex-start">
+                <div style="flex:1">
+                  <div style="font-size:15px;color:#333">💎 Total de pontos ganhos pela agência:</div>
+                  <div style="font-size:38px;font-weight:900;margin:6px 0">+${points.toLocaleString('pt-BR')}</div>
+                  <div style="color:#888;font-size:13px">${ag.name} ${isOwnerAg?'👑':''} • Código ${ag.code || ''}</div>
+                </div>
+                ${me.photo ? `<img src="${me.photo}" style="width:74px;height:74px;border-radius:50%;object-fit:cover;border:3px solid #ede9fe">` : '<div style="font-size:64px">🏢</div>'}
+              </div>
+              <div style="display:flex;border-top:1px solid #eee;margin-top:16px;padding-top:16px">
+                <div style="flex:1"><div style="color:#666;font-size:14px">Pontos de comissão estimados</div><div style="font-size:28px;font-weight:900;margin-top:6px">${commission.toLocaleString('pt-BR')}</div></div>
+                <div style="flex:1;border-left:1px solid #eee;padding-left:18px"><div style="color:#666;font-size:14px">Número de membros</div><div style="font-size:28px;font-weight:900;margin-top:6px">${memberCount}</div></div>
+              </div>
+            </div>
+            <div style="background:linear-gradient(160deg,#241243,#0b0b1e);border:2px solid #d8a7b1;border-radius:20px;padding:18px;margin:18px 0;color:#fff;text-align:center">
+              <div style="font-size:20px;color:#f9a8d4">Nível da agência <b style="color:#ffd54f">Lv.${guildLv}</b> 🎁</div>
+              <div style="height:10px;background:#3b2a55;border-radius:99px;margin:14px 0;overflow:hidden"><div style="height:100%;width:${guildPct}%;background:linear-gradient(90deg,#db2777,#f59e0b)"></div></div>
+              <div style="color:#ddd;font-size:13px">${nextGuild ? 'Faltam '+(nextGuild-points).toLocaleString('pt-BR')+' pontos para o nível '+(guildLv+1) : 'Nível máximo da agência 🏆'}</div>
+            </div>
+            ${row('👤💰','Renda do membro','','agIncome')}
+            ${row('👥⚙️','Gerenciamento de membros','','agMembers')}
+            ${row('👤➕','Convite de membro','','agInvite')}
+            ${row('👨‍👩‍👧','Família da Agência','','agFamily')}
+            ${row('📋','Autenticação de dados do agente', ag.verified ? '<span style="color:#16a34a;font-weight:700">Verificado</span>' : '<span style="color:#f59e0b;font-weight:700">Pendente</span>','agAuth')}
+            ${isOwnerAg ? '' : row('🚪','Sair da agência','','leaveAgency')}
+          </div>
         `;
+        const memberInfo = ag.memberInfo || {};
+        const memberList = (ag.members || []).map(uid => ({ uid, ...(memberInfo[uid] || {}), name: (memberInfo[uid]||{}).name || (uid===ag.ownerUid ? ag.ownerName : 'Membro') }));
+        const subView = (title, html) => {
+          body.innerHTML = `<div style="padding:18px 16px 26px"><button id="agBack" style="background:none;border:none;font-size:26px;cursor:pointer">‹</button><h3 style="text-align:center;margin:-32px 0 18px">${title}</h3>${html}</div>`;
+          body.querySelector('#agBack').onclick = openAgency;
+        };
+        body.querySelector('#agIncome').onclick = () => {
+          subView('Renda do membro', memberList.map(m=>`<div style="display:flex;align-items:center;gap:12px;background:#fff;border-radius:16px;padding:14px;margin:10px 0">${m.photo?`<img src="${m.photo}" style="width:48px;height:48px;border-radius:50%;object-fit:cover">`:'<span style="font-size:34px">👤</span>'}<div style="flex:1"><b>${m.name}</b><div style="color:#888;font-size:12px">ID ${m.appId||'—'}</div></div><b>💎 ${(m.points||0).toLocaleString('pt-BR')}</b></div>`).join('') + '<p style="color:#888;font-size:13px;line-height:1.5">Os pontos de cada membro sobem quando ele recebe presentes. A comissão estimada da agência é 5% dos pontos.</p>');
+        };
+        body.querySelector('#agMembers').onclick = () => {
+          subView('Gestão de Membros', `<div style="font-size:18px;margin-bottom:12px"><b>Membros: ${memberCount}</b></div>` + memberList.map(m=>`<div style="display:flex;align-items:center;gap:12px;background:#fff;border-radius:16px;padding:14px;margin:10px 0">${m.photo?`<img src="${m.photo}" style="width:48px;height:48px;border-radius:50%;object-fit:cover">`:'<span style="font-size:34px">👤</span>'}<div style="flex:1"><b>${m.name}</b> ${m.uid===ag.ownerUid?'👑':''}<div style="color:#888;font-size:12px">ID ${m.appId||'—'}</div></div>${isOwnerAg && m.uid!==user.uid ? `<button data-remove="${m.uid}" style="background:#e11d48;color:#fff;border:none;border-radius:10px;padding:10px 16px;font-weight:800;cursor:pointer">Remover</button>`:''}</div>`).join(''));
+          body.querySelectorAll('[data-remove]').forEach(b=>{ b.onclick = async () => {
+            if(!confirm('Remover este membro da agência?')) return;
+            await updateDoc(doc(db,'agencies',me.agencyId),{members:arrayRemove(b.dataset.remove),updatedAt:serverTimestamp()});
+            toast('Membro removido'); openAgency();
+          };});
+        };
+        body.querySelector('#agInvite').onclick = () => {
+          subView('Convite de membro', `<div style="background:#fff;border-radius:18px;padding:22px;text-align:center"><div style="color:#888">Código de convite da agência</div><div style="font-size:30px;font-weight:900;letter-spacing:1px;margin:12px 0">${ag.code||''}</div><p style="color:#888;line-height:1.6">Envie este código para o usuário. Ele entra em Perfil → Agência → Entrar na agência e cola o código.</p><button id="copyAgCode" style="background:linear-gradient(90deg,#7c3aed,#db2777);color:#fff;border:none;border-radius:14px;padding:15px 26px;font-size:16px;font-weight:900;cursor:pointer">📋 Copiar código</button></div>`);
+          body.querySelector('#copyAgCode').onclick = async () => { try{ await navigator.clipboard.writeText(ag.code||''); toast('✅ Código copiado'); }catch(e){ toast(ag.code||''); } };
+        };
+        body.querySelector('#agFamily').onclick = () => openFamily();
+        body.querySelector('#agAuth').onclick = () => {
+          const inp2 = 'display:block;width:100%;box-sizing:border-box;margin:8px 0 16px;padding:15px;border:1px solid #ddd;border-radius:14px;font-size:16px;background:#fff';
+          subView('Autenticação do agente', `
+            <p style="color:#666;line-height:1.6;text-align:center">Preencha os dados do responsável pela agência.</p>
+            <label>Nome da agência</label><input id="authAgName" value="${ag.name||''}" style="${inp2}">
+            <label>Telefone</label><input id="authPhone" value="${ag.authPhone||''}" placeholder="DDD + número" style="${inp2}">
+            <label>E-mail</label><input id="authEmail" value="${ag.authEmail||me.email||''}" style="${inp2}">
+            <label>Endereço</label><input id="authAddress" value="${ag.authAddress||''}" placeholder="Rua, número, cidade" style="${inp2}">
+            <button id="saveAgAuth" style="display:block;width:100%;padding:16px;border:none;border-radius:99px;background:${ag.verified?'#666':'linear-gradient(90deg,#7c3aed,#db2777)'};color:#fff;font-size:17px;font-weight:900;cursor:pointer">${ag.verified?'✅ Autenticado — atualizar dados':'Enviar autenticação'}</button>
+          `);
+          body.querySelector('#saveAgAuth').onclick = async () => {
+            const data = {
+              name: body.querySelector('#authAgName').value.trim() || ag.name,
+              authPhone: body.querySelector('#authPhone').value.trim(),
+              authEmail: body.querySelector('#authEmail').value.trim(),
+              authAddress: body.querySelector('#authAddress').value.trim(),
+              verified: true, updatedAt: serverTimestamp()
+            };
+            if(!data.authPhone || !data.authEmail) return toast('⚠️ Preenche telefone e e-mail');
+            try{ await updateDoc(doc(db,'agencies',me.agencyId),data); toast('✅ Dados autenticados'); openAgency(); }
+            catch(e){ console.error(e); toast('❌ Confira as regras do Firestore'); }
+          };
+        };
         const leave = body.querySelector('#leaveAgency');
         if (leave) leave.onclick = async () => {
           if (!confirm('Sair da agência ' + ag.name + '?')) return;
@@ -2521,7 +2595,7 @@ window.openAgency = async function() {
         await setDoc(doc(db, 'agencies', user.uid), {
           name, code, ownerUid: user.uid,
           ownerName: me.customName || me.name || user.displayName || 'Usuário',
-          members: [user.uid], createdAt: serverTimestamp(), updatedAt: serverTimestamp()
+          members: [user.uid], points: 0, memberInfo: { [user.uid]: { name: me.customName || me.name || user.displayName || 'Usuário', appId: me.appId || '', photo: me.photo || '' } }, createdAt: serverTimestamp(), updatedAt: serverTimestamp()
         });
         await updateDoc(doc(db, 'users', user.uid), { agencyId: user.uid, updatedAt: serverTimestamp() });
         toast('🎉 Agência ' + name + ' aberta!');
@@ -2535,7 +2609,7 @@ window.openAgency = async function() {
         const snap = await getDocs(collection(db, 'agencies'));
         const found = snap.docs.find(d => String(d.data().code || '').toUpperCase() === code);
         if (!found) return toast('⚠️ Agência não encontrada com esse código');
-        await updateDoc(doc(db, 'agencies', found.id), { members: arrayUnion(user.uid), updatedAt: serverTimestamp() });
+        await updateDoc(doc(db, 'agencies', found.id), { members: arrayUnion(user.uid), ['memberInfo.' + user.uid]: { name: me.customName || me.name || user.displayName || 'Usuário', appId: me.appId || '', photo: me.photo || '' }, updatedAt: serverTimestamp() });
         await updateDoc(doc(db, 'users', user.uid), { agencyId: found.id, updatedAt: serverTimestamp() });
         toast('🎉 Você entrou na agência ' + found.data().name + '!');
         openAgency();
@@ -2574,9 +2648,12 @@ window.diamondFamilyXP = async function(coinsSpent){
   const user = auth.currentUser; if (!user) return;
   try {
     const meSnap = await getDoc(doc(db, 'users', user.uid));
-    const familyId = meSnap.exists() ? meSnap.data().familyId : null;
-    if (!familyId) return;
-    await updateDoc(doc(db, 'families', familyId), { xp: increment(coinsSpent), updatedAt: serverTimestamp() });
+    const meData = meSnap.exists() ? meSnap.data() : {};
+    if (meData.agencyId) {
+      try { await updateDoc(doc(db, 'agencies', meData.agencyId), { points: increment(coinsSpent), updatedAt: serverTimestamp() }); } catch(e) {}
+    }
+    if (!meData.familyId) return;
+    await updateDoc(doc(db, 'families', meData.familyId), { xp: increment(coinsSpent), updatedAt: serverTimestamp() });
   } catch(e) { console.error(e); }
 };
 window.openFamily = async function() {
