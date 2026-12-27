@@ -5,37 +5,38 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Diamond</title>
 <style>
+:root{--bg:#0b0b1e;--bg2:#171733;--card:#1b1b38;--card2:#26264a;--accent:#00acc1;--accent2:#7c4dff;--muted:#aaa;--border:#2a2a50}
 *{margin:0;padding:0;box-sizing:border-box;font-family:Arial,sans-serif}
-body{background:#0b0b1e;color:#fff}
-.app{max-width:430px;margin:auto;min-height:100vh;background:linear-gradient(#171733,#0b0b1e);padding-bottom:78px}
+body{background:var(--bg);color:#fff;transition:background .3s}
+.app{max-width:430px;margin:auto;min-height:100vh;background:linear-gradient(var(--bg2),var(--bg));padding-bottom:78px;transition:background .3s}
 .top{display:flex;justify-content:space-between;align-items:center;padding:16px}
-.logo{font-size:26px;font-weight:bold;color:#4dd0e1}
-.coins{background:#26264a;padding:7px 12px;border-radius:20px}
+.logo{font-size:26px;font-weight:bold;color:var(--accent)}
+.coins{background:var(--card2);padding:7px 12px;border-radius:20px}
 .page{display:none;padding:0 16px}.page.active{display:block}
-.banner{background:linear-gradient(135deg,#00acc1,#7c4dff);border-radius:18px;padding:22px;margin-bottom:16px}
+.banner{background:linear-gradient(135deg,var(--accent),var(--accent2));border-radius:18px;padding:22px;margin-bottom:16px}
 .banner p{opacity:.9;margin-top:6px}
-input,select{width:100%;padding:13px;border:none;border-radius:12px;margin:8px 0;background:#222244;color:#fff}
+input,select{width:100%;padding:13px;border:none;border-radius:12px;margin:8px 0;background:var(--card2);color:#fff}
 .tabs{display:flex;gap:8px;overflow:auto;margin:12px 0}
-.tabs button,.btn{background:#26264a;color:#fff;border:none;padding:10px 16px;border-radius:20px;cursor:pointer;white-space:nowrap}
-.tabs button.sel,.btn.main{background:#00acc1}
-.room{display:flex;gap:12px;background:#1b1b38;border-radius:16px;padding:12px;margin-bottom:12px;cursor:pointer}
+.tabs button,.btn{background:var(--card2);color:#fff;border:none;padding:10px 16px;border-radius:20px;cursor:pointer;white-space:nowrap}
+.tabs button.sel,.btn.main{background:var(--accent)}
+.room{display:flex;gap:12px;background:var(--card);border-radius:16px;padding:12px;margin-bottom:12px;cursor:pointer}
 .cover{width:74px;height:74px;border-radius:14px;display:flex;align-items:center;justify-content:center;font-size:36px;flex-shrink:0}
 .room p{color:#aaa;font-size:13px;margin:4px 0}
 .tag{background:#333366;padding:3px 8px;border-radius:10px;font-size:11px}
 .online{color:#69f0ae;font-size:12px}
-.card{background:#1b1b38;border-radius:16px;padding:16px;margin-bottom:12px}
-.row{display:flex;justify-content:space-between;align-items:center;padding:13px 0;border-bottom:1px solid #2a2a50;cursor:pointer}
-.nav{position:fixed;bottom:0;left:50%;transform:translateX(-50%);width:100%;max-width:430px;background:#14142c;display:flex;justify-content:space-around;padding:10px 0;border-top:1px solid #2a2a50;z-index:5}
+.card{background:var(--card);border-radius:16px;padding:16px;margin-bottom:12px}
+.row{display:flex;justify-content:space-between;align-items:center;padding:13px 0;border-bottom:1px solid var(--border);cursor:pointer}
+.nav{position:fixed;bottom:0;left:50%;transform:translateX(-50%);width:100%;max-width:430px;background:var(--bg2);display:flex;justify-content:space-around;padding:10px 0;border-top:1px solid var(--border);z-index:5}
 .nav button{background:none;border:none;color:#aaa;font-size:22px;cursor:pointer}
-.nav button.sel{color:#4dd0e1}.nav small{display:block;font-size:10px}
-.plus{background:#00acc1!important;color:#fff!important;width:48px;height:48px;border-radius:50%;font-size:28px!important;margin-top:-18px}
-.avatar{width:86px;height:86px;border-radius:50%;background:linear-gradient(135deg,#00acc1,#7c4dff);display:flex;align-items:center;justify-content:center;font-size:42px;margin:auto}
+.nav button.sel{color:var(--accent)}.nav small{display:block;font-size:10px}
+.plus{background:var(--accent)!important;color:#fff!important;width:48px;height:48px;border-radius:50%;font-size:28px!important;margin-top:-18px}
+.avatar{width:86px;height:86px;border-radius:50%;background:linear-gradient(135deg,var(--accent),var(--accent2));display:flex;align-items:center;justify-content:center;font-size:42px;margin:auto}
 .center{text-align:center}.muted{color:#aaa;font-size:13px}
 .stats{display:flex;justify-content:space-around;text-align:center;margin:16px 0}
 .stats b{font-size:18px;display:block}
 .levelbar{height:10px;background:#333;border-radius:10px;overflow:hidden;margin:8px 0}
-.levelbar div{height:100%;width:65%;background:linear-gradient(90deg,#00acc1,#7c4dff)}
-.chatitem{display:flex;gap:12px;align-items:center;background:#1b1b38;padding:12px;border-radius:16px;margin-bottom:10px;cursor:pointer}
+.levelbar div{height:100%;width:65%;background:linear-gradient(90deg,var(--accent),var(--accent2))}
+.chatitem{display:flex;gap:12px;align-items:center;background:var(--card);padding:12px;border-radius:16px;margin-bottom:10px;cursor:pointer}
 .pic{width:52px;height:52px;border-radius:50%;background:#333366;display:flex;align-items:center;justify-content:center;font-size:26px;flex-shrink:0}
 .badge{background:#ff4081;border-radius:50%;padding:2px 7px;font-size:11px}
 #roomPage{position:fixed;inset:0;background:radial-gradient(circle at 50% 0%,#7b2ff7,#3b1163 40%,#12071f 80%);z-index:10;display:none;overflow:auto}
@@ -45,13 +46,13 @@ input,select{width:100%;padding:13px;border:none;border-radius:12px;margin:8px 0
 .seat{width:58px;height:58px;margin:auto;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff3b0,#d4af37 50%,#7a5410);display:flex;align-items:center;justify-content:center;font-size:28px;border:3px solid #ffe082;box-shadow:0 0 14px #ffd700}
 .chair:first-child .seat{width:74px;height:74px;font-size:36px}
 .chair.occupied .seat{border-color:#69f0ae;box-shadow:0 0 18px #69f0ae}
-.chair small{display:block;margin-top:5px;color:#ffe082;font-size:11px}.msg{background:#1b1b38;padding:9px 12px;border-radius:12px;margin-bottom:8px;font-size:14px}
+.chair small{display:block;margin-top:5px;color:#ffe082;font-size:11px}.msg{background:var(--card);padding:9px 12px;border-radius:12px;margin-bottom:8px;font-size:14px}
 .bar{display:flex;gap:8px;align-items:center;margin-top:14px}
 .bar input{flex:1;margin:0}
-.iconbtn{width:46px;height:46px;border-radius:50%;border:none;background:#26264a;color:#fff;font-size:20px;cursor:pointer;flex-shrink:0}
-#giftPanel{display:none;background:#1b1b38;border-radius:16px;padding:14px;margin-top:12px}
+.iconbtn{width:46px;height:46px;border-radius:50%;border:none;background:var(--card2);color:#fff;font-size:20px;cursor:pointer;flex-shrink:0}
+#giftPanel{display:none;background:var(--card);border-radius:16px;padding:14px;margin-top:12px}
 .gifts{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;text-align:center}
-.gift{background:#26264a;border-radius:12px;padding:10px;cursor:pointer;font-size:28px}
+.gift{background:var(--card2);border-radius:12px;padding:10px;cursor:pointer;font-size:28px}
 .gift small{display:block;font-size:11px;color:#ffd54f}#giftPanel{overflow:hidden}.gifts{max-height:320px;overflow-y:auto;overflow-x:hidden;scrollbar-width:none;padding-right:2px}.gifts::-webkit-scrollbar{display:none}.gift{font-size:13px;line-height:1.25}.gi{display:block;font-size:32px;margin-bottom:4px}
 #toast{position:fixed;top:18px;left:50%;transform:translateX(-50%);background:#333;color:#fff;padding:11px 18px;border-radius:20px;display:none;z-index:99}
 .fly{position:fixed;left:50%;bottom:110px;font-size:56px;z-index:50;animation:up 1.6s forwards}
@@ -1167,8 +1168,19 @@ socket.on('signal',async({from,data})=>{
   if(data.candidate){try{await pc.addIceCandidate(data.candidate);}catch(e){}}
 });
 socket.on('user-left',id=>removeUser(id));
+function notifyNewMessage(name,text){
+  if(localStorage.getItem('cfg_notif')==='0')return;
+  if(localStorage.getItem('cfg_notifTopo')!=='0'){
+    toast('💬 '+name+(localStorage.getItem('cfg_notifDetalhe')==='0'?' enviou uma mensagem':': '+text));
+  }
+  if(localStorage.getItem('cfg_notifAudio')!=='0'){
+    try{const ctx=new (window.AudioContext||window.webkitAudioContext)();const o=ctx.createOscillator();const g=ctx.createGain();o.connect(g);g.connect(ctx.destination);o.frequency.value=880;g.gain.value=.08;o.start();o.stop(ctx.currentTime+.15);}catch(e){}
+  }
+  if(localStorage.getItem('cfg_notifVibrar')!=='0'&&navigator.vibrate)navigator.vibrate(120);
+}
 socket.on('room-message',({name,text})=>{
   document.getElementById('roomMsgs').innerHTML+='<div class="msg"><b>'+name+':</b> '+text+'</div>';
+  if(name!==myName)notifyNewMessage(name,text);
 });
 socket.on('receive-gift', ({ name, emoji, to }) => {
   flyGift(name, to, emoji);
@@ -1262,7 +1274,7 @@ function cfgRow(icon,label,fn){
  <span style="flex:1;font-size:16px">${label}</span><span style="color:#777;font-size:20px">›</span></div>`;
 }
 function openSettings(){
- let vip=+(localStorage.getItem('vipLevel')||localStorage.getItem('myVip')||9);
+ let vip=+(localStorage.getItem('vipLevel')||0);
  let d=document.getElementById('settingsPage');
  if(!d){d=document.createElement('div');d.id='settingsPage';document.body.appendChild(d);}
  d.style.cssText='position:fixed;inset:0;background:#0b0b12;color:#fff;z-index:9999;overflow-y:auto;padding:18px 18px 60px;font-family:sans-serif';
@@ -1291,7 +1303,7 @@ function cfgToggle(id,label,sub,locked){
  let on=localStorage.getItem('cfg_'+id)==='1';
  return `<div style="display:flex;align-items:center;gap:12px;padding:16px 4px;border-bottom:1px solid #222">
  <div style="flex:1"><div style="font-size:16px">${label}</div>${sub?`<div style="color:#999;font-size:13px;margin-top:3px">${sub}</div>`:''}</div>
- ${locked?'<span style="color:#f5c542">🔒 VIP5+</span>':`<span onclick="let v=localStorage.getItem('cfg_${id}')==='1';localStorage.setItem('cfg_${id}',v?'0':'1');toast(v?'Desativado':'✅ Ativado');openSettings()" style="width:50px;height:28px;border-radius:99px;background:${on?'#8b5cf6':'#333'};display:inline-flex;align-items:center;padding:3px;cursor:pointer;box-sizing:border-box"><span style="width:22px;height:22px;border-radius:50%;background:#fff;margin-left:${on?'22px':'0'};transition:.2s"></span></span>`}
+ ${locked?'<span style="color:#f5c542">🔒 VIP5+</span>':`<span onclick="let v=localStorage.getItem('cfg_${id}')==='1';localStorage.setItem('cfg_${id}',v?'0':'1');window.diamondSaveSettings&&diamondSaveSettings({['privacy.'+'${id}']:!v});toast(v?'Desativado':'✅ Ativado');openSettings()" style="width:50px;height:28px;border-radius:99px;background:${on?'#8b5cf6':'#333'};display:inline-flex;align-items:center;padding:3px;cursor:pointer;box-sizing:border-box"><span style="width:22px;height:22px;border-radius:50%;background:#fff;margin-left:${on?'22px':'0'};transition:.2s"></span></span>`}
  </div>`;
 }
 let _openSettings=openSettings;
@@ -1304,17 +1316,26 @@ openSettings=function(){
 </script>
 <script>
 const TEMAS=[
- {id:'classico',nome:'Black Diamond clássico',bg:'#0b0b12',cor:'#8b5cf6',emoji:'💎'},
- {id:'natal',nome:'Encanto Natal',bg:'#0d2417',cor:'#e63946',emoji:'🎄'},
- {id:'aurora',nome:'Aurora de Inverno',bg:'#0a1a2f',cor:'#38bdf8',emoji:'❄️'},
- {id:'brasil',nome:'Cores do Brasil',bg:'#0d2b12',cor:'#facc15',emoji:'🇧🇷'}
+ {id:'classico',nome:'Black Diamond clássico',bg:'#0b0b1e',bg2:'#171733',card:'#1b1b38',card2:'#26264a',accent:'#00acc1',accent2:'#7c4dff',cor:'#8b5cf6',emoji:'💎'},
+ {id:'natal',nome:'Encanto Natal',bg:'#071a10',bg2:'#0d2417',card:'#12301f',card2:'#1a4230',accent:'#22c55e',accent2:'#e63946',cor:'#e63946',emoji:'🎄'},
+ {id:'aurora',nome:'Aurora de Inverno',bg:'#061426',bg2:'#0a1a2f',card:'#10263f',card2:'#173656',accent:'#38bdf8',accent2:'#818cf8',cor:'#38bdf8',emoji:'❄️'},
+ {id:'brasil',nome:'Cores do Brasil',bg:'#071a0b',bg2:'#0d2b12',card:'#12351a',card2:'#1a4a24',accent:'#22c55e',accent2:'#facc15',cor:'#facc15',emoji:'🇧🇷'},
+ {id:'rosa',nome:'Rosa Diamond',bg:'#1c0716',bg2:'#2d0a22',card:'#3a1030',card2:'#4d1740',accent:'#ec4899',accent2:'#a855f7',cor:'#ec4899',emoji:'🌸'},
+ {id:'ouro',nome:'Ouro Real',bg:'#171106',bg2:'#241a08',card:'#2e210c',card2:'#40300f',accent:'#f59e0b',accent2:'#b45309',cor:'#f59e0b',emoji:'👑'}
 ];
-function aplicarTema(id){
+function aplicarTema(id,salvar=true){
  let t=TEMAS.find(x=>x.id===id)||TEMAS[0];
  localStorage.setItem('cfg_tema',t.id);
+ const root=document.documentElement.style;
+ root.setProperty('--bg',t.bg);root.setProperty('--bg2',t.bg2);
+ root.setProperty('--card',t.card);root.setProperty('--card2',t.card2);
+ root.setProperty('--accent',t.accent);root.setProperty('--accent2',t.accent2);
  document.body.style.background=t.bg;
  let d=document.getElementById('settingsPage');
  if(d)d.style.background=t.bg;
+ let auth=document.getElementById('authScreen');
+ if(auth)auth.style.background='linear-gradient(160deg,'+t.bg2+','+t.bg+' 70%)';
+ if(salvar&&window.diamondSaveSettings)diamondSaveSettings({theme:t.id});
 }
 function openThemes(){
  let atual=localStorage.getItem('cfg_tema')||'classico';
@@ -1332,14 +1353,14 @@ function openThemes(){
  </div>`).join('')}`;
  d.style.display='block';
 }
-aplicarTema(localStorage.getItem('cfg_tema')||'classico');
+aplicarTema(localStorage.getItem('cfg_tema')||'classico',false);
 </script>
 <script>
 function notifToggle(id,label,sub){
  let on=localStorage.getItem('cfg_'+id)!=='0';
  return `<div style="display:flex;align-items:center;gap:12px;padding:16px 4px;border-bottom:1px solid #222">
  <div style="flex:1"><div style="font-size:16px">${label}</div>${sub?`<div style="color:#999;font-size:13px;margin-top:3px">${sub}</div>`:''}</div>
- <span onclick="let v=localStorage.getItem('cfg_${id}')!=='0';localStorage.setItem('cfg_${id}',v?'0':'1');toast(v?'Desativado':'✅ Ativado');openNotifications()" style="width:50px;height:28px;border-radius:99px;background:${on?'#8b5cf6':'#333'};display:inline-flex;align-items:center;padding:3px;cursor:pointer;box-sizing:border-box"><span style="width:22px;height:22px;border-radius:50%;background:#fff;margin-left:${on?'22px':'0'};transition:.2s"></span></span>
+ <span onclick="let v=localStorage.getItem('cfg_${id}')!=='0';localStorage.setItem('cfg_${id}',v?'0':'1');window.diamondSaveSettings&&diamondSaveSettings({['notifications.'+'${id}']:!v});toast(v?'Desativado':'✅ Ativado');openNotifications()" style="width:50px;height:28px;border-radius:99px;background:${on?'#8b5cf6':'#333'};display:inline-flex;align-items:center;padding:3px;cursor:pointer;box-sizing:border-box"><span style="width:22px;height:22px;border-radius:50%;background:#fff;margin-left:${on?'22px':'0'};transition:.2s"></span></span>
  </div>`;
 }
 function openNotifications(){
@@ -1367,7 +1388,7 @@ function openLanguages(){
  <b style="font-size:20px">Vários idiomas</b></div>`+
  lista.map(function(x){
   let uso=x[1]===atual;
-  return `<div onclick="localStorage.setItem('idioma','${x[1]}');toast('✅ ${x[1]}');openLanguages()" style="display:flex;align-items:center;gap:14px;padding:16px 4px;border-bottom:1px solid #222;cursor:pointer">
+  return `<div onclick="localStorage.setItem('idioma','${x[1]}');window.diamondSaveSettings&&diamondSaveSettings({language:'${x[1]}'});toast('✅ ${x[1]}');openLanguages()" style="display:flex;align-items:center;gap:14px;padding:16px 4px;border-bottom:1px solid #222;cursor:pointer">
   <span style="font-size:26px">${x[0]}</span>
   <div style="flex:1;font-size:16px">${x[1]}</div>
   ${uso?'<span style="color:#8b5cf6;font-weight:bold">Em uso ✓</span>':''}
@@ -1533,7 +1554,7 @@ function currentBalances() {
     diamonds: localNumber('diamondPoints', 86),
     level: localNumber('level', 12),
     xp: localNumber('xp', 650),
-    vipLevel: localNumber('vipLevel', 9)
+    vipLevel: localNumber('vipLevel', 0)
   };
 }
 function applyRemoteBalances(data) {
@@ -1574,7 +1595,7 @@ async function saveProfile(user) {
     data.diamonds = localNumber('diamondPoints', 86);
     data.level = localNumber('level', 12);
     data.xp = localNumber('xp', 650);
-    data.vipLevel = localNumber('vipLevel', 9);
+    data.vipLevel = localNumber('vipLevel', 0);
   } else {
     applyRemoteBalances(existing);
   }
@@ -1693,6 +1714,26 @@ window.avisoParaTodos = async function() {
   } catch (e) { console.error(e); panelToast('❌ Não consegui enviar o aviso. Confira as regras do Firestore.'); }
 };
 
+window.diamondSaveSettings = async function(partial) {
+  const user = auth.currentUser;
+  if (!user) return;
+  const data = { updatedAt: serverTimestamp() };
+  for (const [key, value] of Object.entries(partial)) data['settings.' + key] = value;
+  try { await updateDoc(doc(db, 'users', user.uid), data); }
+  catch (e) { console.warn('Não foi possível salvar preferências:', e); }
+};
+function applyAccountSettings(settings) {
+  if (!settings || typeof settings !== 'object') return;
+  if (settings.theme && typeof aplicarTema === 'function') aplicarTema(settings.theme, false);
+  if (settings.language) localStorage.setItem('idioma', settings.language);
+  for (const [key, value] of Object.entries(settings.privacy || {})) {
+    localStorage.setItem('cfg_' + key, value ? '1' : '0');
+  }
+  for (const [key, value] of Object.entries(settings.notifications || {})) {
+    localStorage.setItem('cfg_' + key, value ? '1' : '0');
+  }
+}
+
 window.diamondAuthAction = async function(action) {
   authMsg('Aguarde...');
   try {
@@ -1749,6 +1790,7 @@ onAuthStateChanged(auth, async user => {
   try { profile = await saveProfile(user); }
   catch (e) { console.warn('Não foi possível salvar o perfil no Firestore:', e); }
 
+  applyAccountSettings(profile.settings);
   const isOwner = profile.role === 'owner';
   window.diamondIsOwner = isOwner;
   const ownerTag = $('ownerTag');
@@ -1764,6 +1806,7 @@ onAuthStateChanged(auth, async user => {
     if (!snap.exists() || snap.metadata.hasPendingWrites) return;
     const data = snap.data();
     applyRemoteBalances(data);
+    applyAccountSettings(data.settings);
     const ownerNow = data.role === 'owner';
     window.diamondIsOwner = ownerNow;
     if (ownerTag) ownerTag.style.display = ownerNow ? 'block' : 'none';
