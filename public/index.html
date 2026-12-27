@@ -1247,9 +1247,56 @@ const giftList=[["🎄","Feliz Natal",5999],["🎄","Árvore de Natal",9999],["�
 document.getElementById('gifts').innerHTML=giftList.map(g=>`<div class="gift" onclick="sendGift('${g[0]}',${g[2]})">${g[0]}<br>${g[1]}<br><small>🪙${g[2]}</small></div>`).join('');document.head.insertAdjacentHTML('beforeend','<style>#giftPanel{background:#151515!important}.gifts{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;max-height:55vh;overflow:auto}.gift{background:#222;border-radius:12px;padding:10px 2px;text-align:center;color:#fff;font-size:13px;cursor:pointer}.gift .gi{font-size:44px;display:block;line-height:1.2}.gift small{color:#f5c542;font-size:12px}</style>');
 document.getElementById('gifts').innerHTML=giftList.map(g=>`<div class="gift" onclick="sendGift('${g[0]}',${g[2]})"><span class="gi">${g[0]}</span>${g[1]}<br><small>🪙 ${g[2].toLocaleString('pt-BR')}</small></div>`).join('');
 const sorte=[["🍪","Boneco",20],["🎅","Chapéu",50],["🔔","Sino",70],["🍎","Maçã",100],["🎈","Balões",50],["🎂","Bolo",100],["👑","Parabéns",80],["🐱","Desejo",20],["⭐","Estrela",20],["🐾","Pegar",30],["❤️","Amor",30],["💐","Buquê",60],["🎁","Surpresa",60],["🌹","Rosa",20],["💌","Envelope",20],["🎈","Balão",30],["👠","Sapato",50],["🍰","Bolo",50],["📻","Gramofone",50],["🫒","Olive",60],["💜","Lavender",100],["🧿","Blue Eye",160],["💎","Bazaar",160],["🥂","Sparkling",250],["⛵","Sailboat",250],["🌙","Moon Badge",320],["🥜","Pistachio",480],["🍎","Pomegranate",480],["🐱","Cat",640],["🐚","Pearl Shell",640],["🌷","Tulip",640],["🕊️","Seagull",800],["🍩","Donut",800],["🍦","Ice Cream",950],["✈️","Plane",1600],["🎀","Bow",1900],["🪴","Succulent",2600],["🦁","Stone Lion",3200],["🧰","Spice Box",4800]];
-function renderGifts(list){document.getElementById('gifts').innerHTML=list.map(g=>`<div class="gift" onclick="sendGift('${g[0]}',${g[2]})"><span class="gi">${!/^[A-Z]{2}$/.test(g[0])?`<img src="https://cdn.jsdelivr.net/npm/emoji-datasource-apple@15.1.2/img/apple/64/${[...g[0]].map(c=>c.codePointAt(0).toString(16)).join('-')}.png" style="width:38px;height:38px">`:`<img src="https://flagcdn.com/w80/${g[0].toLowerCase()}.png" style="width:46px;border-radius:5px">`}</span>${g[1]}<br><small>● ${g[2].toLocaleString('pt-BR')}</small></div>`).join('')}const tour=[["🎡","Roda",100],["🎟️","Bilhete",50],["🍀","Trevo",80],["🎲","Dado",60],["🃏","Carta",120],["💰","Saco",200],["🏆","Troféu",300],["🎰","Jackpot",500],["💎","Diamante",800],["👑","Coroa",1000],["🚀","Foguete",1500],["🏰","Castelo",2500],["🛥️","Iate",4000],["🏎️","Carro",6000],["✈️","Jatinho",10000],["🌍","Mundo",20000]];
+function emojiCode(e){return [...e].map(c=>c.codePointAt(0).toString(16)).filter(x=>x!=='fe0f').join('_');}
+function emojiImg(e,cls){
+  if(/^[A-Z]{2}$/.test(e))return `<img class="${cls||''}" src="https://flagcdn.com/w160/${e.toLowerCase()}.png" alt="" loading="lazy">`;
+  const code=emojiCode(e);
+  return `<img class="${cls||''}" src="https://fonts.gstatic.com/s/e/notoemoji/latest/${code}/512.png" alt="" loading="lazy" onerror="this.onerror=null;this.src='https://cdn.jsdelivr.net/npm/emoji-datasource-apple@15.1.2/img/apple/64/${code.replaceAll('_','-')}.png'">`;
+}
+function giftTier(price){
+  if(price>=100000)return['lendario','👑 LENDÁRIO'];
+  if(price>=10000)return['epico','💎 ÉPICO'];
+  if(price>=1000)return['raro','✨ RARO'];
+  return['comum',''];
+}
+function renderGifts(list){
+  document.getElementById('gifts').innerHTML=list.map(g=>{
+    const [tier,label]=giftTier(g[2]);
+    return `<div class="gift tier-${tier}" onclick="sendGift('${g[0]}',${g[2]})">
+      ${label?`<span class="gift-badge">${label}</span>`:''}
+      <span class="gi">${emojiImg(g[0])}<span class="gift-shadow"></span></span>
+      <span class="gift-name">${g[1]}</span>
+      <span class="gift-price">🪙 ${g[2].toLocaleString('pt-BR')}</span>
+    </div>`;
+  }).join('');
+}
+const tour=[["🎡","Roda",100],["🎟️","Bilhete",50],["🍀","Trevo",80],["🎲","Dado",60],["🃏","Carta",120],["💰","Saco",200],["🏆","Troféu",300],["🎰","Jackpot",500],["💎","Diamante",800],["👑","Coroa",1000],["🚀","Foguete",1500],["🏰","Castelo",2500],["🛥️","Iate",4000],["🏎️","Carro",6000],["✈️","Jatinho",10000],["🌍","Mundo",20000]];
 function tabGift(el,list){document.querySelectorAll('.gtab').forEach(t=>t.style.borderBottom='3px solid transparent');el.style.borderBottom='3px solid #f5c542';renderGifts(list)}const cp=[["💑","Casal",100],["💕","Corações",50],["🌹","Rosa CP",80],["💍","Anel",300],["🧸","Ursinho",150],["🍫","Chocolate",60],["💌","Cartinha",40],["🎀","Laço CP",90],["🕊️","Pombinhos",200],["🌙","Lua CP",250],["⭐","Estrela CP",120],["🔐","Cadeado",180],["💋","Beijo",70],["🥂","Brinde CP",220],["🏹","Cupido",350],["👑","Reis CP",1000]];const bandeira=[["🇧🇷","Brasil",50],["🇵🇹","Portugal",50],["🇺🇸","EUA",50],["🇦🇷","Argentina",50],["🇲🇽","México",50],["🇪🇸","Espanha",50],["🇫🇷","França",50],["🇮🇹","Itália",50],["🇩🇪","Alemanha",50],["🇬🇧","Inglaterra",50],["🇯🇵","Japão",50],["🇰🇷","Coreia",50],["🇮🇳","Índia",50],["🇹🇷","Turquia",50],["🇦🇴","Angola",50],["🇨🇴","Colômbia",50]];bandeira.forEach(g=>g[0]=[...g[0]].map(c=>String.fromCodePoint(c.codePointAt(0)-127397)).join(''));
-document.getElementById('gifts').insertAdjacentHTML('beforebegin','<div style="display:flex;gap:14px;padding:10px 4px;color:#fff;font-weight:bold;font-size:14px;overflow:hidden;white-space:nowrap"><span class="gtab" onclick="tabGift(this,giftList)" style="cursor:pointer;border-bottom:3px solid #f5c542;padding-bottom:4px">Clássico</span><span class="gtab" onclick="tabGift(this,sorte)" style="cursor:pointer;border-bottom:3px solid transparent;padding-bottom:4px">Sorte</span><span class="gtab" onclick="tabGift(this,tour)" style="cursor:pointer;border-bottom:3px solid transparent;padding-bottom:4px">Tour da Sorte</span><span class="gtab" onclick="tabGift(this,cp)" style="cursor:pointer;border-bottom:3px solid transparent;padding-bottom:4px">CP</span><span class="gtab" onclick="tabGift(this,bandeira)" style="cursor:pointer;border-bottom:3px solid transparent;padding-bottom:4px">Bandeira</span></div>');document.head.insertAdjacentHTML('beforeend','<style>#gifts{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;padding:10px}.gift{position:relative;overflow:hidden;background:radial-gradient(circle at 50% 35%,#ffe9a8cc,transparent 55%),radial-gradient(circle at 80% 10%,#ff7ad955,transparent 50%),linear-gradient(160deg,#5b3a8a,#1d1830);border:1px solid #ffffff22;border-radius:16px;padding:12px 4px 10px;text-align:center;color:#fff;font-size:13px;box-shadow:0 6px 14px #0006;cursor:pointer}.gift .gi{display:flex;align-items:center;justify-content:center;height:86px;margin-bottom:6px;background:radial-gradient(circle,#ffffff38,transparent 70%)}.gift .gi img{width:100%!important;height:86px!important;object-fit:contain;border-radius:12px;filter:drop-shadow(0 6px 8px #0009)}.gift .gi img[src*=flagcdn]{width:64px!important;height:auto!important;border-radius:8px}.gift small{color:#ffd54a;font-weight:700;font-size:12px}.gift:active{transform:scale(.95)}</style>');
+document.getElementById('gifts').insertAdjacentHTML('beforebegin','<div style="display:flex;gap:14px;padding:10px 4px;color:#fff;font-weight:bold;font-size:14px;overflow:hidden;white-space:nowrap"><span class="gtab" onclick="tabGift(this,giftList)" style="cursor:pointer;border-bottom:3px solid #f5c542;padding-bottom:4px">Clássico</span><span class="gtab" onclick="tabGift(this,sorte)" style="cursor:pointer;border-bottom:3px solid transparent;padding-bottom:4px">Sorte</span><span class="gtab" onclick="tabGift(this,tour)" style="cursor:pointer;border-bottom:3px solid transparent;padding-bottom:4px">Tour da Sorte</span><span class="gtab" onclick="tabGift(this,cp)" style="cursor:pointer;border-bottom:3px solid transparent;padding-bottom:4px">CP</span><span class="gtab" onclick="tabGift(this,bandeira)" style="cursor:pointer;border-bottom:3px solid transparent;padding-bottom:4px">Bandeira</span></div>');document.head.insertAdjacentHTML('beforeend',`<style>
+#giftPanel{background:linear-gradient(180deg,rgba(30,20,55,.97),rgba(12,8,28,.98))!important;border:1px solid rgba(255,255,255,.14);border-radius:22px;box-shadow:0 18px 44px rgba(0,0,0,.55)}
+#gifts{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;padding:10px;max-height:52vh;overflow-y:auto;scrollbar-width:none}
+#gifts::-webkit-scrollbar{display:none}
+.gift{position:relative;overflow:hidden;border-radius:18px;padding:14px 4px 10px;text-align:center;color:#fff;cursor:pointer;border:1px solid rgba(255,255,255,.16);background:radial-gradient(circle at 50% 30%,rgba(255,233,168,.5),transparent 58%),linear-gradient(165deg,#5b3a8a,#1d1830);box-shadow:0 8px 18px rgba(0,0,0,.45),inset 0 1px 0 rgba(255,255,255,.25);transition:transform .15s}
+.gift:hover{transform:translateY(-3px)}
+.gift:active{transform:scale(.94)}
+.gift::after{content:'';position:absolute;top:-60%;left:-80%;width:55%;height:220%;transform:rotate(22deg);background:linear-gradient(90deg,transparent,rgba(255,255,255,.28),transparent);animation:giftShine 3.4s ease-in-out infinite}
+@keyframes giftShine{0%,55%{left:-80%}85%,100%{left:130%}}
+.gift .gi{position:relative;display:flex;align-items:center;justify-content:center;height:82px;margin-bottom:4px}
+.gift .gi img{width:78px;height:78px;object-fit:contain;filter:drop-shadow(0 10px 10px rgba(0,0,0,.55)) saturate(1.12);animation:giftFloat 2.8s ease-in-out infinite}
+.gift .gi img[src*=flagcdn]{width:72px;height:auto;border-radius:9px;box-shadow:0 8px 14px rgba(0,0,0,.5)}
+@keyframes giftFloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-5px)}}
+.gift-shadow{position:absolute;bottom:0;left:50%;transform:translateX(-50%);width:52px;height:11px;border-radius:50%;background:radial-gradient(ellipse,rgba(0,0,0,.55),transparent 70%)}
+.gift-name{display:block;font-size:12.5px;font-weight:700;line-height:1.25;min-height:31px;text-shadow:0 1px 4px rgba(0,0,0,.7)}
+.gift-price{display:inline-block;margin-top:5px;padding:3px 9px;border-radius:99px;background:rgba(0,0,0,.42);border:1px solid rgba(255,213,74,.45);color:#ffd54a;font-weight:800;font-size:11.5px}
+.gift-badge{position:absolute;top:7px;left:50%;transform:translateX(-50%);z-index:2;padding:2px 8px;border-radius:99px;font-size:8.5px;font-weight:900;letter-spacing:.6px;white-space:nowrap;background:rgba(0,0,0,.45)}
+.tier-raro{background:radial-gradient(circle at 50% 30%,rgba(125,211,252,.55),transparent 58%),linear-gradient(165deg,#1e4a7a,#101a30);border-color:rgba(125,211,252,.65);box-shadow:0 8px 18px rgba(0,0,0,.45),0 0 14px rgba(56,189,248,.45)}
+.tier-epico{background:radial-gradient(circle at 50% 30%,rgba(244,114,182,.55),transparent 58%),linear-gradient(165deg,#6d1d5e,#24102e);border-color:rgba(244,114,182,.7);box-shadow:0 8px 18px rgba(0,0,0,.45),0 0 16px rgba(236,72,153,.5)}
+.tier-lendario{background:radial-gradient(circle at 50% 28%,rgba(255,224,130,.75),transparent 60%),linear-gradient(165deg,#7a5410,#2a1c05);border-color:#ffd54a;box-shadow:0 8px 18px rgba(0,0,0,.5),0 0 20px rgba(255,193,7,.65)}
+.tier-lendario .gift-badge{color:#ffe082;border:1px solid rgba(255,213,74,.7)}
+.tier-epico .gift-badge{color:#f9a8d4;border:1px solid rgba(244,114,182,.7)}
+.tier-raro .gift-badge{color:#7dd3fc;border:1px solid rgba(125,211,252,.7)}
+</style>`);
+renderGifts(giftList);
   function toggleGifts(){const p=document.getElementById('giftPanel');p.style.display=p.style.display==='block'?'none':'block';}
 let giftTo='Todos';
 function pickRecipient(id){giftTo=id;buildRecipients()}
@@ -1268,7 +1315,7 @@ comboN=comboLast===emoji?comboN+1:1;comboLast=emoji;
 let b=document.getElementById('comboBtn');
 if(!b){b=document.createElement('div');b.id='comboBtn';document.body.appendChild(b)}
 b.style.cssText='position:fixed;right:16px;bottom:120px;width:68px;height:68px;border-radius:50%;background:#ff2e88;z-index:9998;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:28px;cursor:pointer;box-shadow:0 4px 18px #0008;color:#fff';
-b.innerHTML=emoji+'<small style="font-size:13px;font-weight:bold">x'+comboN+'</small>';
+b.innerHTML=emojiImg(emoji)+'<small style="font-size:13px;font-weight:bold">x'+comboN+'</small>';b.querySelector('img').style.cssText='width:38px;height:38px;object-fit:contain';
 b.onclick=()=>sendGift(emoji,cost);
 clearTimeout(comboTimer);
 comboTimer=setTimeout(()=>{b.remove();comboN=0;comboLast=''},4000);
@@ -1289,8 +1336,8 @@ targets.forEach(t=>{
 let r=t.getBoundingClientRect();
 let dx=r.left+r.width/2-sx, dy=r.top+r.height/2-sy;
 let el=document.createElement('div');
-el.textContent=emoji;
-el.style.cssText=`position:fixed;left:${sx}px;top:${sy}px;font-size:44px;z-index:9999;pointer-events:none`;
+el.innerHTML=emojiImg(emoji);el.querySelector('img').style.cssText='width:86px;height:86px;object-fit:contain;filter:drop-shadow(0 12px 14px rgba(0,0,0,.6))';
+el.style.cssText=`position:fixed;left:${sx}px;top:${sy}px;z-index:9999;pointer-events:none`;
 document.body.appendChild(el);
 el.animate([
 {transform:'translate(-50%,-50%) scale(.6)'},
