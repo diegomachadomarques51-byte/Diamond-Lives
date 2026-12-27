@@ -481,7 +481,7 @@ function promoverUsuario(){let destino=document.getElementById('destinoEnvio').v
 function tagCargo(c){return c=='Super Admin'?'👑 [SUPER ADMIN]':c=='Admin'?'🔴 [ADMIN]':c=='Gerente'?'🟢 [GERENTE]':'🔵 [RESELLER]';}function carregarUsuarios(){let s=document.getElementById('destinoEnvio');let atual=s.value;s.innerHTML='<option value="eu">👤 Eu mesmo</option><option value="usuario1">🔵 [RESELLER] @usuario1</option><option value="usuario2">🔵 [RESELLER] @usuario2</option><option value="usuario3">🔵 [RESELLER] @usuario3</option>'+usuariosBD.map(u=>'<option value="'+u.user+'">'+tagCargo(u.cargo)+' @'+u.user+'</option>').join('');s.value=atual||'eu';}function promoverUsuario(){let destino=document.getElementById('destinoEnvio').value;let cargo=document.getElementById('cargoNovo').value;if(destino=='eu'){toast('⚠️ Escolhe um usuário na listinha de cima');return;}let u=usuariosBD.find(x=>x.user==destino);if(!u){u={user:destino,cargo:'Reseller'};usuariosBD.push(u);}u.cargo=cargo;localStorage.setItem('usuariosBD',JSON.stringify(usuariosBD));carregarUsuarios();document.getElementById('destinoEnvio').value=destino;toast(tagCargo(cargo)+' @'+destino+' promovido!');}carregarUsuarios();
 function tagCargoTexto(c){return c=='Super Admin'?'👑 [SUPER ADMIN]':c=='Admin'?'🔴 [ADMIN]':c=='Gerente'?'🟢 [GERENTE]':'🔵 [RESELLER]';}function carregarUsuarios(){let s=document.getElementById('destinoEnvio');let atual=s.value;s.innerHTML='<option value="eu">👤 Eu mesmo</option><option value="usuario1">🔵 [RESELLER] @usuario1</option><option value="usuario2">🔵 [RESELLER] @usuario2</option><option value="usuario3">🔵 [RESELLER] @usuario3</option>'+usuariosBD.map(u=>'<option value="'+u.user+'">'+tagCargoTexto(u.cargo)+' @'+u.user+'</option>').join('');s.value=atual||'eu';}function promoverUsuario(){let destino=document.getElementById('destinoEnvio').value;let cargo=document.getElementById('cargoNovo').value;if(destino=='eu'){toast('⚠️ Escolhe um usuário na listinha de cima');return;}let u=usuariosBD.find(x=>x.user==destino);if(!u){u={user:destino,cargo:'Reseller'};usuariosBD.push(u);}u.cargo=cargo;localStorage.setItem('usuariosBD',JSON.stringify(usuariosBD));carregarUsuarios();document.getElementById('destinoEnvio').value=destino;toast(tagCargoTexto(cargo)+' @'+destino+' promovido!');}carregarUsuarios();
 function carregarUsuarios(){let s=document.getElementById('destinoEnvio');let atual=s.value;let fixos=['usuario1','usuario2','usuario3'].filter(u=>!usuariosBD.find(x=>x.user==u));s.innerHTML='<option value="eu">👤 Eu mesmo</option>'+fixos.map(u=>'<option value="'+u+'">🔵 [RESELLER] @'+u+'</option>').join('')+usuariosBD.map(u=>'<option value="'+u.user+'">'+tagCargoTexto(u.cargo)+' @'+u.user+'</option>').join('');s.value=atual||'eu';}carregarUsuarios();
-function buyDiamonds(n){diamonds=getPoints()+n;setPoints(diamonds);updateDiamonds();toast('✅ +'+n+' diamantes');}function buyItem(name,cost){if(coins<cost)return toast('❌ Moedas insuficientes');
+function buyDiamonds(n){diamonds=getPoints()+n;setPoints(diamonds);updateDiamonds();toast('✅ +'+n+' diamantes');}function buyItem(name,cost){if(coins<cost)return toast('❌ Moedas insuficientes: você tem '+coins.toLocaleString('pt-BR')+' e o presente custa '+cost.toLocaleString('pt-BR'));
   coins-=cost;updateCoins();toast('✅ Você comprou: '+name);}
 function showPanel(id){['wallet','shop'].forEach(x=>document.getElementById(x).style.display=x===id?'block':'none');}
 function editProfile(){
@@ -1405,7 +1405,7 @@ async function removeRoomCover(){
   if(window.diamondSaveRoomCover)await diamondSaveRoomCover(currentRoom,'');
   toast('🐯 Capa removida, voltou o tigre');
 }
-function openRoom(title,key){currentRoom=title;currentRoomKey=key||title;
+function openRoom(title,key){currentRoom=title;currentRoomKey=key||title;if(socket.connected)socket.emit('join-room',{room:currentRoomKey,name:myName,seat:0,photo:myPhoto(),blocked:getBlocked().map(b=>b.uid)});
   document.getElementById('roomTitle').textContent=title;
   document.getElementById('roomPage').style.display='block';
   document.getElementById('roomMsgs').innerHTML='<div class="msg">📢 Bem-vindo à sala. Clique numa cadeira livre pra subir e falar.</div>';
@@ -1545,7 +1545,7 @@ function toggleMic(){
   toast(micOn?'🎤 Microfone ligado':'🔇 Microfone desligado');
 }
 function sendRoomMsg(){const i=document.getElementById('roomInput');if(!i.value.trim())return;
-  if(window.diamondTaskProgress)diamondTaskProgress('msg',1);socket.emit('room-message',{room:currentRoom,name:myName,text:i.value});i.value='';}
+  if(window.diamondTaskProgress)diamondTaskProgress('msg',1);socket.emit('room-message',{room:currentRoomKey||currentRoom,name:myName,text:i.value});i.value='';}
 
 const giftList=[["🎄","Feliz Natal",5999],["🎄","Árvore de Natal",9999],["🎅","Votos de Natal",16999],["⛄","Boneco de Neve",23999],["🎂","Feliz Aniversário",32999],["🎉","Aniversário",89999],["🗡️","Magic Dagger",1300],["👠","Heels",3150],["🥂","Champagne",3800],["⚔️","Curved Blade",4600],["🎁","Music Box",7360],["🍰","Dessert Table",8800],["👑","Golden Crown",9880],["🪄","Magic Carpet",10500],["🥩","Truffle Steak",12600],["🕌","Mosque",15000],["👑","Royal Crown",19800],["🧿","Amulet",22500],["🥮","Baklava",25500],["🍯","Honey Crisp",25500],["☕","Teacup",31600],["⌚","Luxury Watch",33000],["🌙","Starry Bloom",42500],["🌯","Shawarma",48000],["🐉","Gold Dragon",53000],["🏎️","Golden Sports",63000],["💰","Treasure Chest",75000],["🤴","Big Spender",79000],["🏖️","Seaside Noble",83500],["🗝️","Secret Key",92000],["🦁","Golden Lion",126000],["👸","Golden Lady",155000],["🐎","Steed",162000],["⛵","Treasure Boat",228000],["👗","Dream Dress",268885],["🦁","Lion Prestige",300000],["🏰","Diamond Castle",325000],["🐆","Leopard Lady",536885],["🏜️","Desert Princess",755000],["👑","Commander",1228000]];
 document.getElementById('gifts').innerHTML=giftList.map(g=>`<div class="gift" onclick="sendGift('${g[0]}',${g[2]})">${g[0]}<br>${g[1]}<br><small>🪙${g[2]}</small></div>`).join('');document.head.insertAdjacentHTML('beforeend','<style>#giftPanel{background:#151515!important}.gifts{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;max-height:55vh;overflow:auto}.gift{background:#222;border-radius:12px;padding:10px 2px;text-align:center;color:#fff;font-size:13px;cursor:pointer}.gift .gi{font-size:44px;display:block;line-height:1.2}.gift small{color:#f5c542;font-size:12px}</style>');
@@ -1660,9 +1660,9 @@ setTimeout(()=>t.animate([{transform:'scale(1)'},{transform:'scale(1.15)'},{tran
 });
 }  
 function sendGift(emoji,cost,name){
-  if(coins<cost)return toast('❌ Moedas insuficientes');
+  if(coins<cost)return toast('❌ Moedas insuficientes: você tem '+coins.toLocaleString('pt-BR')+' e o presente custa '+cost.toLocaleString('pt-BR'));
   coins-=cost;updateCoins();if(window.diamondFamilyXP)diamondFamilyXP(cost);
-  socket.emit('send-gift',{room:currentRoom,name:myName,emoji,to:giftTo,cost});
+  socket.emit('send-gift',{room:currentRoomKey||currentRoom,name:myName,emoji,to:giftTo,cost});
   if(typeof showBatida==='function')showBatida(emoji,cost,name||'',false);
 }
 let selectedGift=null,giftQty=1,batidaGift=null,batidaCount=0,batidaTimer=null,medalQueue=[],medalBusy=false;
@@ -1722,16 +1722,16 @@ function luckyMedal(multiplier,payout){
   next();
 }
 function sendLuckyGift(emoji,cost,name){
-  if(coins<cost)return toast('❌ Moedas insuficientes');
+  if(coins<cost)return toast('❌ Moedas insuficientes: você tem '+coins.toLocaleString('pt-BR')+' e o presente custa '+cost.toLocaleString('pt-BR'));
   if(!socket.connected)return toast('❌ Sem conexão com a sala');
   coins-=cost;updateCoins();if(window.diamondFamilyXP)diamondFamilyXP(cost);if(window.diamondTaskProgress)diamondTaskProgress('lucky',1);showBatida(emoji,cost,name,true);
-  socket.emit('lucky-roll',{room:currentRoom,emoji,cost,to:giftTo},(res)=>{
+  socket.emit('lucky-roll',{room:currentRoomKey||currentRoom,emoji,cost,to:giftTo},(res)=>{
     if(!res||res.error){coins+=cost;updateCoins();return toast('❌ '+(res&&res.error?res.error:'Erro no sorteio, moedas devolvidas'));}
     if(res.payout>0){coins+=res.payout;updateCoins();luckyMedal(res.multiplier,res.payout);}
   });
 }
 socket.on('trophy-update',({room,trophy})=>{
-  if(room!==currentRoom)return;
+  if(room!==(currentRoomKey||currentRoom))return;
   const el=document.getElementById('roomTrophy');
   if(el)el.textContent=Number(trophy||0).toLocaleString('pt-BR',{minimumFractionDigits:1,maximumFractionDigits:1});
 });
