@@ -2184,7 +2184,7 @@ async function saveProfile(user) {
   // Entradas seguintes: restaura os saldos salvos na conta.
   if (typeof existing.coins !== 'number') {
     data.coins = localNumber('coins', 1250);
-    data.diamonds = localNumber('diamondPoints', 86);
+    data.diamonds = 0;
     data.level = localNumber('level', 12);
     data.xp = localNumber('xp', 650);
     data.vipLevel = localNumber('vipLevel', 0);
@@ -2309,7 +2309,7 @@ window.atribuirIdBonito = async function() {
 
 window.enviarSaldoReal = async function(tipo, qtd) {
   if (!qtd) qtd = Math.floor(Number($(tipo === 'moedas' ? 'qtdMoedas' : 'qtdDiamantes')?.value));
-  if (!Number.isFinite(qtd) || qtd < 1) return panelToast('⚠️ Digita uma quantidade válida');
+  if (!Number.isFinite(qtd) || qtd === 0) return panelToast('⚠️ Digita uma quantidade válida');
   let destino = $('destinoEnvio').value;
   const idDigitado = ($('idUsuarioDestino')?.value || '').trim();
   if (idDigitado) {
