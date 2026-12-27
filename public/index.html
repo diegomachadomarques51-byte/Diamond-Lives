@@ -1658,7 +1658,7 @@ function openSettings(){
  ${cfgRow('💎','Sobre o Black Diamond Lives',"openAbout()")}
  ${cfgRow('🛡️','Conta e segurança'," openSecurity()")}
  ${cfgRow('⚠️','Cancelamento de conta',"openCancellation()")}
- <button onclick="toast('👋 Você saiu da conta')" style="width:100%;margin-top:28px;padding:15px;border:0;border-radius:14px;background:#1c1c28;color:#ff5c5c;font-size:16px;cursor:pointer">Sair</button>`;
+ <button onclick="diamondLogout()" style="width:100%;margin-top:28px;padding:15px;border:0;border-radius:14px;background:#1c1c28;color:#ff5c5c;font-size:16px;cursor:pointer">Sair da conta</button>`;
  d.style.display='block';
 }
 </script>
@@ -1784,6 +1784,26 @@ function openBlocks(){
 }
 </script>
 <script>
+function openLegal(kind){
+ let d=document.getElementById('settingsPage');
+ const termos=`<p><b>1. O serviço.</b> O Black Diamond Lives é uma plataforma de salas de voz ao vivo, conversas e presentes virtuais. Ao criar uma conta, você concorda com estes termos.</p>
+ <p><b>2. Conta.</b> Você é responsável pela sua conta e pela sua senha. É proibido se passar por outra pessoa, vender contas ou usar robôs e trapaças para ganhar moedas ou diamantes.</p>
+ <p><b>3. Moedas e diamantes.</b> Moedas e diamantes são itens virtuais do app, sem valor fora dele, e podem ser ajustados pela administração em caso de erro ou abuso. Presentes da sorte têm retorno aleatório, sem garantia de prêmio.</p>
+ <p><b>4. Conduta.</b> É proibido assédio, discurso de ódio, conteúdo ilegal ou sexual envolvendo menores, e divulgação de dados pessoais de terceiros. Contas que quebrarem as regras podem ser suspensas ou excluídas.</p>
+ <p><b>5. Salas.</b> O dono de cada sala é responsável pelo que acontece nela e pelo conteúdo da capa que publicar.</p>
+ <p><b>6. Cancelamento.</b> Você pode excluir sua conta a qualquer momento em Configurações → Cancelamento de conta. A exclusão é definitiva.</p>`;
+ const privacidade=`<p><b>Dados que coletamos.</b> Nome, e-mail ou telefone de login, foto de perfil, saldos de moedas e diamantes, nível, preferências do app e as salas que você cria.</p>
+ <p><b>Como usamos.</b> Para manter sua conta, sincronizar seus saldos entre aparelhos, mostrar seu perfil e suas salas para outros usuários e operar os presentes e o troféu das salas.</p>
+ <p><b>Onde ficam.</b> Os dados ficam no Firebase (Google), com acesso protegido por login. Outros usuários veem apenas seu nome, foto, nível e capa da sala.</p>
+ <p><b>Microfone.</b> O microfone só é usado dentro das salas, quando você sobe numa cadeira, e o áudio vai direto para os outros participantes. Não gravamos suas conversas.</p>
+ <p><b>Seus direitos.</b> Você pode corrigir seu perfil no app e excluir sua conta e seus dados em Configurações → Cancelamento de conta.</p>`;
+ d.innerHTML=`
+ <div style="display:flex;align-items:center;gap:14px;margin-bottom:14px">
+ <span onclick="openAbout()" style="font-size:26px;cursor:pointer">‹</span>
+ <b style="font-size:20px">${kind==='termos'?'Termos de uso':'Política de privacidade'}</b></div>
+ <div style="color:#ccc;line-height:1.65;font-size:14.5px;display:flex;flex-direction:column;gap:14px">${kind==='termos'?termos:privacidade}</div>`;
+ d.style.display='block';
+}
 function openAbout(){
  let d=document.getElementById('settingsPage');
  d.innerHTML=`
@@ -1796,8 +1816,8 @@ function openAbout(){
  <div style="color:#999;margin-top:6px">Versão 1.0.0</div>
  <div style="color:#bbb;margin-top:16px;line-height:1.5">Lives, conversas e conexões em tempo real, com temas, presentes e muito brilho.</div>
  </div>
- <div onclick="toast('📄 Termos de uso em breve')" style="display:flex;align-items:center;gap:14px;padding:16px 4px;border-bottom:1px solid #222;cursor:pointer"><span>📄</span><div style="flex:1">Termos de uso</div><span style="color:#777">›</span></div>
- <div onclick="toast('🔒 Política de privacidade em breve')" style="display:flex;align-items:center;gap:14px;padding:16px 4px;border-bottom:1px solid #222;cursor:pointer"><span>🔒</span><div style="flex:1">Política de privacidade</div><span style="color:#777">›</span></div>
+ <div onclick="openLegal('termos')" style="display:flex;align-items:center;gap:14px;padding:16px 4px;border-bottom:1px solid #222;cursor:pointer"><span>📄</span><div style="flex:1">Termos de uso</div><span style="color:#777">›</span></div>
+ <div onclick="openLegal('privacidade')" style="display:flex;align-items:center;gap:14px;padding:16px 4px;border-bottom:1px solid #222;cursor:pointer"><span>🔒</span><div style="flex:1">Política de privacidade</div><span style="color:#777">›</span></div>
  <div onclick="toast('⭐ Obrigado pela avaliação!')" style="display:flex;align-items:center;gap:14px;padding:16px 4px;border-bottom:1px solid #222;cursor:pointer"><span>⭐</span><div style="flex:1">Avaliar o app</div><span style="color:#777">›</span></div>
  <div style="text-align:center;color:#777;font-size:13px;padding:26px 10px">Feito com 💎 Black Diamond Lives</div>`;
  d.style.display='block';
@@ -1813,15 +1833,18 @@ function secToggle(id,label,sub){
 }
 function openSecurity(){
  let d=document.getElementById('settingsPage');
+ const info=window.diamondAccountInfo||{};
+ const provider=info.provider==='google.com'?'Google':info.provider==='phone'?'Celular (SMS)':'E-mail e senha';
  d.innerHTML=`
  <div style="display:flex;align-items:center;gap:14px;margin-bottom:8px">
  <span onclick="openSettings()" style="font-size:26px;cursor:pointer">‹</span>
  <b style="font-size:20px">Conta e segurança</b></div>
- <div onclick="toast('📧 E-mail em breve')" style="display:flex;align-items:center;gap:14px;padding:16px 4px;border-bottom:1px solid #222;cursor:pointer"><span>📧</span><div style="flex:1">E-mail<div style="color:#999;font-size:13px;margin-top:3px">Vincular ou trocar o e-mail da conta</div></div><span style="color:#777">›</span></div>
- <div onclick="toast('📱 Telefone em breve')" style="display:flex;align-items:center;gap:14px;padding:16px 4px;border-bottom:1px solid #222;cursor:pointer"><span>📱</span><div style="flex:1">Telefone<div style="color:#999;font-size:13px;margin-top:3px">Vincular ou trocar o número</div></div><span style="color:#777">›</span></div>
- <div onclick="toast('🔑 Senha em breve')" style="display:flex;align-items:center;gap:14px;padding:16px 4px;border-bottom:1px solid #222;cursor:pointer"><span>🔑</span><div style="flex:1">Alterar senha<div style="color:#999;font-size:13px;margin-top:3px">Trocar a senha da conta</div></div><span style="color:#777">›</span></div>
- ${secToggle('doisFatores','Verificação em duas etapas','Pedir código ao entrar na conta')}
- ${secToggle('loginSeguro','Alerta de novo login','Avisar quando entrarem na sua conta')}`;
+ <div style="display:flex;align-items:center;gap:14px;padding:16px 4px;border-bottom:1px solid #222"><span>👤</span><div style="flex:1">Conta<div style="color:#999;font-size:13px;margin-top:3px">${info.name||'Usuário'} • entrada por ${provider}</div></div></div>
+ <div style="display:flex;align-items:center;gap:14px;padding:16px 4px;border-bottom:1px solid #222"><span>📧</span><div style="flex:1">E-mail<div style="color:#999;font-size:13px;margin-top:3px">${info.email||'Não vinculado'}${info.email?(info.emailVerified?' • ✅ verificado':' • ⚠️ não verificado'):''}</div></div>
+ ${info.email&&!info.emailVerified?`<button onclick="diamondSecurityAction('verifyEmail')" style="background:#8b5cf6;color:#fff;border:0;border-radius:99px;padding:9px 16px;cursor:pointer">Verificar</button>`:''}</div>
+ <div style="display:flex;align-items:center;gap:14px;padding:16px 4px;border-bottom:1px solid #222"><span>📱</span><div style="flex:1">Telefone<div style="color:#999;font-size:13px;margin-top:3px">${info.phone||'Não vinculado'}</div></div></div>
+ <div onclick="diamondSecurityAction('changePassword')" style="display:flex;align-items:center;gap:14px;padding:16px 4px;border-bottom:1px solid #222;cursor:pointer"><span>🔑</span><div style="flex:1">Alterar senha<div style="color:#999;font-size:13px;margin-top:3px">${info.provider==='password'?'Trocar a senha da conta':'Enviar link de senha para o seu e-mail'}</div></div><span style="color:#777">›</span></div>
+ <div style="color:#999;font-size:13px;line-height:1.6;padding:18px 4px">🛡️ Sua conta é protegida pelo login do Firebase. Nunca compartilhe sua senha ou códigos de verificação com ninguém — nem com quem se disser da equipe do app.</div>`;
  d.style.display='block';
 }
 </script>
@@ -1838,7 +1861,7 @@ function openCancellation(){
  <div style="color:#bbb;margin-top:10px;line-height:1.5">Ao cancelar, seu perfil, suas lives e seus diamantes serão apagados. Essa ação não pode ser desfeita.</div>
  </div>
  <button onclick="openSettings();toast('💎 Que bom que você ficou!')" style="width:100%;background:#8b5cf6;color:#fff;border:0;border-radius:14px;padding:16px;font-size:16px;font-weight:bold;cursor:pointer;margin-top:22px">Manter minha conta</button>
- <button onclick="if(confirm('Cancelar a conta mesmo?')){toast('Conta marcada para cancelamento');openSettings()}" style="width:100%;background:transparent;color:#f87171;border:1px solid #f87171;border-radius:14px;padding:16px;font-size:16px;font-weight:bold;cursor:pointer;margin-top:12px">Cancelar minha conta</button>`;
+ <button onclick="diamondSecurityAction('deleteAccount')" style="width:100%;background:transparent;color:#f87171;border:1px solid #f87171;border-radius:14px;padding:16px;font-size:16px;font-weight:bold;cursor:pointer;margin-top:12px">Excluir minha conta definitivamente</button>`;
  d.style.display='block';
 }
 </script>
@@ -1850,10 +1873,12 @@ import {
   createUserWithEmailAndPassword, signInWithEmailAndPassword,
   sendEmailVerification, sendPasswordResetEmail,
   RecaptchaVerifier, signInWithPhoneNumber,
-  onAuthStateChanged, signOut, updateProfile
+  onAuthStateChanged, signOut, updateProfile,
+  EmailAuthProvider, reauthenticateWithCredential, reauthenticateWithPopup,
+  updatePassword, deleteUser
 } from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js';
 import {
-  getFirestore, doc, getDoc, setDoc, updateDoc, collection, getDocs, increment, onSnapshot, deleteField, serverTimestamp
+  getFirestore, doc, getDoc, setDoc, updateDoc, deleteDoc, collection, getDocs, increment, onSnapshot, deleteField, serverTimestamp
 } from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js';
 
 const firebaseConfig = {
@@ -2184,6 +2209,49 @@ window.diamondAuthAction = async function(action) {
   }
 };
 
+window.diamondSecurityAction = async function(action) {
+  const user = auth.currentUser;
+  if (!user) return;
+  const provider = user.providerData[0]?.providerId || '';
+  try {
+    if (action === 'verifyEmail') {
+      await sendEmailVerification(user);
+      toast('📧 E-mail de verificação enviado!');
+    } else if (action === 'changePassword') {
+      if (provider === 'password') {
+        const current = prompt('Digite sua senha atual:');
+        if (!current) return;
+        const next = prompt('Digite a nova senha (mínimo 6 caracteres):');
+        if (!next || next.length < 6) return toast('⚠️ Senha nova muito curta');
+        await reauthenticateWithCredential(user, EmailAuthProvider.credential(user.email, current));
+        await updatePassword(user, next);
+        toast('🔑 Senha alterada com sucesso!');
+      } else if (user.email) {
+        await sendPasswordResetEmail(auth, user.email);
+        toast('📧 Enviamos o link para criar/trocar sua senha.');
+      } else {
+        toast('⚠️ Sua conta não tem e-mail vinculado.');
+      }
+    } else if (action === 'deleteAccount') {
+      if (!confirm('Excluir sua conta definitivamente? Perfil, moedas e diamantes serão apagados e não há volta.')) return;
+      if (provider === 'password') {
+        const current = prompt('Para confirmar, digite sua senha:');
+        if (!current) return;
+        await reauthenticateWithCredential(user, EmailAuthProvider.credential(user.email, current));
+      } else if (provider === 'google.com') {
+        await reauthenticateWithPopup(user, new GoogleAuthProvider());
+      }
+      try { if (typeof socket !== 'undefined') socket.disconnect(); } catch (e) {}
+      await deleteDoc(doc(db, 'users', user.uid)).catch(() => {});
+      await deleteUser(user);
+      toast('Conta excluída. Sentiremos sua falta 💎');
+    }
+  } catch (e) {
+    console.error(e);
+    toast('❌ ' + friendlyError(e));
+  }
+};
+
 window.diamondLogout = async function() {
   try { if (typeof socket !== 'undefined') socket.disconnect(); } catch (e) {}
   await signOut(auth);
@@ -2201,6 +2269,13 @@ onAuthStateChanged(auth, async user => {
   try { profile = await saveProfile(user); }
   catch (e) { console.warn('Não foi possível salvar o perfil no Firestore:', e); }
 
+  window.diamondAccountInfo = {
+    name: user.displayName || profile.displayName || '',
+    email: user.email || '',
+    emailVerified: !!user.emailVerified,
+    phone: user.phoneNumber || '',
+    provider: user.providerData[0]?.providerId || ''
+  };
   applyAccountSettings(profile.settings);
   window.diamondLoadRooms && diamondLoadRooms();
   const isOwner = profile.role === 'owner';
