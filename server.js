@@ -97,6 +97,15 @@ function cleanText(value, max = 80) {
   return String(value ?? '').trim().slice(0, max);
 }
 
+function cleanPhoto(value, fallback = '') {
+  const photo = String(value ?? '').trim();
+  const isHttps = /^https:\/\/[^\s]+$/.test(photo) && photo.length <= 2048;
+  const isSmallDataImage =
+    /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(photo) &&
+    photo.length <= 120000;
+  return isHttps || isSmallDataImage ? photo : fallback;
+}
+
 io.on('connection', (socket) => {
   const authName =
     socket.user.name ||
@@ -109,14 +118,15 @@ io.on('connection', (socket) => {
     if (!room) return;
     const name = cleanText(payload.name, 40) || authName;
     const seat = Number(payload.seat) || null;
+    const photo = cleanPhoto(payload.photo, socket.user.picture || '');
 
     socket.join(room);
-    users[socket.id] = { room, name, seat, uid: socket.user.uid };
+    users[socket.id] = { room, name, seat, uid: socket.user.uid, photo };
     const others = Object.entries(users)
       .filter(([id, u]) => id !== socket.id && u.room === room)
-      .map(([id, u]) => ({ id, name: u.name, seat: u.seat, uid: u.uid }));
+      .map(([id, u]) => ({ id, name: u.name, seat: u.seat, uid: u.uid, photo: u.photo || '' }));
     socket.emit('room-users', others);
-    socket.to(room).emit('user-joined', { id: socket.id, name, seat, uid: socket.user.uid });
+    socket.to(room).emit('user-joined', { id: socket.id, name, seat, uid: socket.user.uid, photo });
   });
 
   socket.on('signal', (payload = {}) => {
