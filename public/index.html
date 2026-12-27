@@ -174,9 +174,9 @@ input,select{width:100%;padding:13px;border:none;border-radius:12px;margin:8px 0
 .home-card{border-radius:16px;padding:16px;cursor:pointer;color:#fff;box-shadow:0 6px 18px rgba(0,0,0,.4)}
 .home-card b{font-size:20px}
 .home-card small{display:block;opacity:.9;margin-top:3px}
-.home-card.riqueza{grid-row:span 2;background:linear-gradient(150deg,#f59e0b,#d97706 55%,#92400e);display:flex;flex-direction:column;justify-content:center;min-height:150px}
-.home-card.familia{background:linear-gradient(120deg,#7c3aed,#a855f7)}
-.home-card.cp{background:linear-gradient(120deg,#be123c,#ec4899)}
+.home-card.riqueza{grid-row:span 2;background:url('card-riqueza.webp') center/cover;display:flex;flex-direction:column;justify-content:flex-end;min-height:190px;text-shadow:0 2px 8px rgba(0,0,0,.8)}
+.home-card.familia{background:url('card-familia.webp') center/cover;min-height:88px;text-shadow:0 2px 8px rgba(0,0,0,.8)}
+.home-card.cp{background:url('card-cp.webp') center/cover;min-height:88px;text-shadow:0 2px 8px rgba(0,0,0,.8)}
 .country-chips{display:flex;gap:8px;overflow-x:auto;padding:2px 0 12px;scrollbar-width:none}
 .country-chips::-webkit-scrollbar{display:none}
 .country-chips button{flex:0 0 auto;border:1px solid var(--border);background:var(--card);color:inherit;border-radius:99px;padding:8px 16px;font-weight:800;cursor:pointer}
@@ -194,7 +194,7 @@ input,select{width:100%;padding:13px;border:none;border-radius:12px;margin:8px 0
 </head>
 <body>
 <!-- Diamond: tela de login Firebase -->
-<div id="authScreen" style="position:fixed;inset:0;z-index:10000;background:linear-gradient(160deg,#171733,#0b0b1e 70%);overflow:auto;display:flex;align-items:flex-start;justify-content:center;padding:28px 16px">
+<div id="authScreen" style="position:fixed;inset:0;z-index:10000;background:linear-gradient(rgba(5,5,20,.35),rgba(5,5,20,.88) 75%),url('login-bg.webp') center top/cover no-repeat #050514;overflow:auto;display:flex;align-items:flex-start;justify-content:center;padding:28px 16px">
   <div style="width:100%;max-width:400px;background:#1b1b38;border:1px solid #2a2a50;border-radius:22px;padding:26px 22px;box-shadow:0 18px 50px rgba(0,0,0,.45)">
     <div style="text-align:center;margin-bottom:18px">
       <div style="font-size:44px">💎</div>
@@ -424,7 +424,7 @@ function renderRooms(list){
 function selChip(b){document.querySelectorAll('.country-chips button').forEach(x=>x.classList.remove('sel'));b.classList.add('sel');}
 /* Banners de anúncio da página inicial */
 const DEFAULT_BANNERS=[
- {title:'💎 Diamond Lives',sub:'Cerimônia de Abertura — entre nas salas e faça amigos!',bg:'linear-gradient(120deg,#3b0764,#7c3aed 55%,#b45309)'},
+ {img:'banner-home.webp'},
  {title:'✨ ID Exclusivo',sub:'Garanta seu ID bonito: 777777, 888888 e mais!',bg:'linear-gradient(120deg,#450a0a,#991b1b 55%,#b45309)'},
  {title:'🍀 Presentes da Sorte',sub:'Retorno de até 1000x em moedas!',bg:'linear-gradient(120deg,#052e16,#166534 55%,#ca8a04)'},
  {title:'👑 Seja revendedor de moedas Oficial',sub:'Venda moedas e ganhe comissão',bg:'linear-gradient(120deg,#0c1a4b,#1d4ed8 55%,#0ea5e9)'}
@@ -434,7 +434,7 @@ function renderBanners(images){
   const track=document.getElementById('bannerTrack'),dots=document.getElementById('bannerDots');
   if(!track)return;
   const slides=(images&&images.length)?images.map(src=>`<div class="banner-slide" style="background-image:url(${src})"></div>`)
-    :DEFAULT_BANNERS.map(b=>`<div class="banner-slide" style="background:${b.bg}"><h2>${b.title}</h2><p>${b.sub}</p></div>`);
+    :DEFAULT_BANNERS.map(b=>b.img?`<div class="banner-slide" style="background-image:url(${b.img})"></div>`:`<div class="banner-slide" style="background:${b.bg}"><h2>${b.title}</h2><p>${b.sub}</p></div>`);
   track.innerHTML=slides.join('');
   dots.innerHTML=slides.map((_,i)=>`<i class="${i===0?'on':''}"></i>`).join('');
   let idx=0;clearInterval(bannerTimer);
@@ -1822,7 +1822,7 @@ function aplicarTema(id,salvar=true){
  let d=document.getElementById('settingsPage');
  if(d)d.style.background=t.bg;
  let auth=document.getElementById('authScreen');
- if(auth)auth.style.background='linear-gradient(160deg,'+t.bg2+','+t.bg+' 70%)';
+ if(auth)auth.style.background="linear-gradient(rgba(5,5,20,.35),rgba(5,5,20,.88) 75%),url('login-bg.webp') center top/cover no-repeat #050514";
  if(salvar&&window.diamondSaveSettings)diamondSaveSettings({theme:t.id});
 }
 function openThemes(){
