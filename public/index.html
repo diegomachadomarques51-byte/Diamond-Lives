@@ -1868,7 +1868,7 @@ function openNotifications(){
 <script>
 function openLanguages(){
  let atual=localStorage.getItem('idioma')||'Português (Brasil)';
- let lista=[['🇧🇷','Português (Brasil)'],['🇺🇸','English'],['🇪🇸','Español'],['🇫🇷','Français'],['🇩🇪','Deutsch'],['🇮🇹','Italiano'],['🇯🇵','日本語'],['🇰🇷','한국어']];
+ let lista=[['🇧🇷','Português (Brasil)'],['🇺🇸','English'],['🇪🇸','Español']];
  let d=document.getElementById('settingsPage');
  d.innerHTML=`
  <div style="display:flex;align-items:center;gap:14px;margin-bottom:8px">
@@ -1876,7 +1876,7 @@ function openLanguages(){
  <b style="font-size:20px">Vários idiomas</b></div>`+
  lista.map(function(x){
   let uso=x[1]===atual;
-  return `<div onclick="localStorage.setItem('idioma','${x[1]}');window.diamondSaveSettings&&diamondSaveSettings({language:'${x[1]}'});toast('✅ ${x[1]}');openLanguages()" style="display:flex;align-items:center;gap:14px;padding:16px 4px;border-bottom:1px solid #222;cursor:pointer">
+  return `<div onclick="localStorage.setItem('idioma','${x[1]}');window.diamondSaveSettings&&diamondSaveSettings({language:'${x[1]}'});toast('✅ ${x[1]}');applyLanguage();openLanguages()" style="display:flex;align-items:center;gap:14px;padding:16px 4px;border-bottom:1px solid #222;cursor:pointer">
   <span style="font-size:26px">${x[0]}</span>
   <div style="flex:1;font-size:16px">${x[1]}</div>
   ${uso?'<span style="color:#8b5cf6;font-weight:bold">Em uso ✓</span>':''}
@@ -1884,6 +1884,85 @@ function openLanguages(){
  }).join('');
  d.style.display='block';
 }
+
+/* ===== Tradução do app (PT / EN / ES) ===== */
+const I18N = {
+ en: {
+  'Início':'Home','Descobrir':'Discover','Mensagens':'Messages','Perfil':'Profile','Em alta':'Hot','País':'Country',
+  'Buscar sala ou usuário':'Search room or user','🔍 Buscar sala ou usuário':'🔍 Search room or user',
+  'Criar sala':'Create room','Nome da sala':'Room name','Tema':'Theme','Conversa':'Chat','Música':'Music','Jogos':'Games','Namoro':'Dating','Criar e entrar':'Create and join',
+  'Famílias':'Families','Eventos':'Events','Sorteio de Moedas':'Coin Giveaway','Participe todos os dias às 20h':'Join every day at 8 PM',
+  'Configurações':'Settings','Preferências':'Preferences','Geral':'General','Tema do app':'App theme','Notificação de nova mensagem':'New message notification','Vários idiomas':'Languages',
+  'Conta e segurança':'Account and security','Gestão de bloqueio':'Blocked users','Sair da conta':'Log out','Não Pode Ser Seguido':'Cannot be followed','Visita Anônima':'Anonymous visit',
+  'Outros usuários não podem te seguir':'Other users cannot follow you','Visite perfis sem deixar rastro':'Visit profiles without a trace',
+  'A minha carteira':'My wallet','Faturas':'Invoices','moedas disponíveis':'coins available','Recarregar moedas':'Top up coins',
+  'Seja revendedor de moedas Oficial':'Become an Official coin reseller','Venda moedas e ganhe comissão':'Sell coins and earn commission','Entrar':'Enter',
+  'Seguindo':'Following','Seguidores':'Followers','Amigos':'Friends','Nível':'Level','Editar perfil':'Edit profile',
+  'tudo':'all','conversar com':'chat with','Presente':'Gift','Enviar':'Send','Digite uma mensagem...':'Type a message...',
+  'Ocupar Slot':'Take seat','Cancelar':'Cancel','Clássico':'Classic','Sorte':'Lucky','Bandeira':'Flag',
+  'Para Todos':'Everyone','Só pra mim':'Only me','Quantidade':'Quantity','Saldo':'Balance',
+  'Entrar com Google':'Sign in with Google','Criar conta':'Create account','Esqueci minha senha':'Forgot my password',
+  'Seu nome (só para cadastro)':'Your name (sign-up only)','Seu e-mail':'Your email','Sua senha':'Your password',
+  'Enviar código por SMS':'Send SMS code','Confirmar código e entrar':'Confirm code and sign in',
+  'Termos de uso':'Terms of use','Política de privacidade':'Privacy policy','Excluir conta':'Delete account',
+  'Alterar senha':'Change password','Verificar e-mail':'Verify email','Em uso ✓':'In use ✓',
+  'Popular':'Popular','Novo':'New','Brasil':'Brazil','online':'online','Editor':'Editor','Remover capa':'Remove cover',
+  'Configurações da sala':'Room settings','Salvar':'Save','Fechar':'Close','FECHAR':'CLOSE'
+ },
+ es: {
+  'Início':'Inicio','Descobrir':'Descubrir','Mensagens':'Mensajes','Perfil':'Perfil','Em alta':'En tendencia','País':'País',
+  'Buscar sala ou usuário':'Buscar sala o usuario','🔍 Buscar sala ou usuário':'🔍 Buscar sala o usuario',
+  'Criar sala':'Crear sala','Nome da sala':'Nombre de la sala','Tema':'Tema','Conversa':'Conversación','Música':'Música','Jogos':'Juegos','Namoro':'Citas','Criar e entrar':'Crear y entrar',
+  'Famílias':'Familias','Eventos':'Eventos','Sorteio de Moedas':'Sorteo de Monedas','Participe todos os dias às 20h':'Participa todos los días a las 20h',
+  'Configurações':'Configuración','Preferências':'Preferencias','Geral':'General','Tema do app':'Tema de la app','Notificação de nova mensagem':'Notificación de nuevo mensaje','Vários idiomas':'Idiomas',
+  'Conta e segurança':'Cuenta y seguridad','Gestão de bloqueio':'Usuarios bloqueados','Sair da conta':'Cerrar sesión','Não Pode Ser Seguido':'No puede ser seguido','Visita Anônima':'Visita anónima',
+  'Outros usuários não podem te seguir':'Otros usuarios no pueden seguirte','Visite perfis sem deixar rastro':'Visita perfiles sin dejar rastro',
+  'A minha carteira':'Mi billetera','Faturas':'Facturas','moedas disponíveis':'monedas disponibles','Recarregar moedas':'Recargar monedas',
+  'Seja revendedor de moedas Oficial':'Sé revendedor oficial de monedas','Venda moedas e ganhe comissão':'Vende monedas y gana comisión','Entrar':'Entrar',
+  'Seguindo':'Siguiendo','Seguidores':'Seguidores','Amigos':'Amigos','Nível':'Nivel','Editar perfil':'Editar perfil',
+  'tudo':'todo','conversar com':'conversar con','Presente':'Regalo','Enviar':'Enviar','Digite uma mensagem...':'Escribe un mensaje...',
+  'Ocupar Slot':'Ocupar asiento','Cancelar':'Cancelar','Clássico':'Clásico','Sorte':'Suerte','Bandeira':'Bandera',
+  'Para Todos':'Para todos','Só pra mim':'Solo para mí','Quantidade':'Cantidad','Saldo':'Saldo',
+  'Entrar com Google':'Entrar con Google','Criar conta':'Crear cuenta','Esqueci minha senha':'Olvidé mi contraseña',
+  'Seu nome (só para cadastro)':'Tu nombre (solo registro)','Seu e-mail':'Tu correo','Sua senha':'Tu contraseña',
+  'Enviar código por SMS':'Enviar código por SMS','Confirmar código e entrar':'Confirmar código y entrar',
+  'Termos de uso':'Términos de uso','Política de privacidade':'Política de privacidad','Excluir conta':'Eliminar cuenta',
+  'Alterar senha':'Cambiar contraseña','Verificar e-mail':'Verificar correo','Em uso ✓':'En uso ✓',
+  'Popular':'Popular','Novo':'Nuevo','Brasil':'Brasil','Editor':'Editor','Remover capa':'Quitar portada',
+  'Configurações da sala':'Configuración de la sala','Salvar':'Guardar','Fechar':'Cerrar','FECHAR':'CERRAR'
+ }
+};
+const _origText = new WeakMap();
+function currentLang(){
+  const v = localStorage.getItem('idioma') || 'Português (Brasil)';
+  if (v.startsWith('English')) return 'en';
+  if (v.startsWith('Español')) return 'es';
+  return 'pt';
+}
+function applyLanguage(){
+  const lang = currentLang();
+  const dict = I18N[lang] || {};
+  const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  const nodes = [];
+  while (walker.nextNode()) nodes.push(walker.currentNode);
+  for (const node of nodes) {
+    if (!_origText.has(node)) _origText.set(node, node.nodeValue);
+    const orig = _origText.get(node);
+    const trimmed = orig.trim();
+    if (dict[trimmed]) node.nodeValue = orig.replace(trimmed, dict[trimmed]);
+    else if (lang === 'pt') node.nodeValue = orig;
+  }
+  document.querySelectorAll('input[placeholder]').forEach(el => {
+    if (!el.dataset.origPlaceholder) el.dataset.origPlaceholder = el.placeholder;
+    el.placeholder = dict[el.dataset.origPlaceholder] || el.dataset.origPlaceholder;
+  });
+  document.documentElement.lang = lang === 'en' ? 'en' : lang === 'es' ? 'es' : 'pt-BR';
+}
+let _langTimer = null;
+new MutationObserver(() => { clearTimeout(_langTimer); _langTimer = setTimeout(applyLanguage, 120); })
+  .observe(document.body, { childList: true, subtree: true });
+applyLanguage();
+
 </script>
 <script>
 function openBlocks(){
@@ -2388,7 +2467,7 @@ window.diamondSaveSettings = async function(partial) {
 function applyAccountSettings(settings) {
   if (!settings || typeof settings !== 'object') return;
   if (settings.theme && typeof aplicarTema === 'function') aplicarTema(settings.theme, false);
-  if (settings.language) localStorage.setItem('idioma', settings.language);
+  if (settings.language) { localStorage.setItem('idioma', settings.language); if (typeof applyLanguage === 'function') applyLanguage(); }
   for (const [key, value] of Object.entries(settings.privacy || {})) {
     localStorage.setItem('cfg_' + key, value ? '1' : '0');
   }
