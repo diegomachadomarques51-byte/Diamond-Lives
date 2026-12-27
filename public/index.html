@@ -1326,7 +1326,37 @@ function closeRoom(){
 let slotEl=null,slotLocked=false,lockedSeats=[];
 function loadLocks(){lockedSeats=JSON.parse(localStorage.getItem('locks_'+currentRoom)||'[7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30]');}
 function closeSlotMenu(){const m=document.getElementById('slotMenu');if(m)m.remove();}
-function openSlotMenu(el,locked){slotEl=el;slotLocked=locked;closeSlotMenu();const m=document.createElement('div');m.id='slotMenu';m.style.cssText='position:fixed;left:12px;right:12px;bottom:14px;z-index:9999;background:#241243;border:1px solid #6d28d9;border-radius:18px;padding:10px;display:flex;flex-direction:column;gap:8px';const b='width:100%;padding:15px;border:0;border-radius:12px;background:#3b1d6e;color:#fff;font-size:16px';m.innerHTML='<button style="'+b+'" onclick="closeSlotMenu();sit(slotEl,slotLocked)">🎤 Ocupar Slot</button><button style="'+b+'" onclick="toggleLock()">'+(locked?'🔓 Destrancar Este Slot':'🔒 Trancar Este Slot')+'</button><button style="'+b+';background:#17102b" onclick="closeSlotMenu()">Cancelar</button>';document.body.appendChild(m);}
+function getBlocked(){try{return JSON.parse(localStorage.getItem('bloqueadosV2')||'[]')}catch(e){return[]}}
+function isBlocked(uid){return getBlocked().some(b=>b.uid===uid)}
+function setBlocked(list){
+  localStorage.setItem('bloqueadosV2',JSON.stringify(list));
+  if(window.diamondSaveSettings)diamondSaveSettings({blocked:list});
+  if(socket.connected&&currentRoom&&seated)socket.emit('update-blocked',{blocked:list.map(b=>b.uid)});
+}
+function toggleBlockUser(uid,name){
+  let list=getBlocked();
+  if(isBlocked(uid)){list=list.filter(b=>b.uid!==uid);toast('✅ '+name+' desbloqueado');}
+  else{list.push({uid,name});toast('🚫 '+name+' bloqueado. Você não verá mais as mensagens dele.');}
+  setBlocked(list);closeSlotMenu();
+}
+function openSlotMenu(el,locked){
+  slotEl=el;slotLocked=locked;closeSlotMenu();
+  const m=document.createElement('div');m.id='slotMenu';
+  m.style.cssText='position:fixed;left:12px;right:12px;bottom:14px;z-index:9999;background:#241243;border:1px solid #6d28d9;border-radius:18px;padding:10px;display:flex;flex-direction:column;gap:8px';
+  const b='width:100%;padding:15px;border:0;border-radius:12px;background:#3b1d6e;color:#fff;font-size:16px';
+  const occName=el.querySelector('small')?.textContent||'';
+  const occUid=el.dataset.uid||'';
+  const isOther=el.classList.contains('occupied')&&occUid&&occName!==myName;
+  let html='';
+  if(isOther){
+    html+='<button style="'+b+';background:#7f1d1d" onclick="toggleBlockUser(\''+occUid+'\',\''+occName.replace(/'/g,'')+'\')">'+(isBlocked(occUid)?'✅ Desbloquear ':'🚫 Bloquear ')+occName+'</button>';
+  }else{
+    html+='<button style="'+b+'" onclick="closeSlotMenu();sit(slotEl,slotLocked)">🎤 Ocupar Slot</button>';
+    html+='<button style="'+b+'" onclick="toggleLock()">'+(locked?'🔓 Destrancar Este Slot':'🔒 Trancar Este Slot')+'</button>';
+  }
+  html+='<button style="'+b+';background:#17102b" onclick="closeSlotMenu()">Cancelar</button>';
+  m.innerHTML=html;document.body.appendChild(m);
+}
 function toggleLock(){loadLocks();const s=+slotEl.dataset.seat;lockedSeats=lockedSeats.includes(s)?lockedSeats.filter(x=>x!==s):[...lockedSeats,s];localStorage.setItem('locks_'+currentRoom,JSON.stringify(lockedSeats));closeSlotMenu();const cfg=JSON.parse(localStorage.getItem('cfg_'+currentRoom)||'{}');buildChairs(cfg.limit||20);toast(lockedSeats.includes(s)?'🔒 Slot '+s+' trancado':'🔓 Slot '+s+' destrancado');}
 async function sit(el,locked){
   if(locked)return toast('🔒 Essa cadeira tá trancada');
@@ -1339,13 +1369,13 @@ async function sit(el,locked){
   document.getElementById('micBtn').textContent='🎤';
   el.classList.add('occupied');
 showSeatPhoto(el,myName,myPhoto());refreshRoomHeader();
-  socket.emit('join-room',{room:currentRoom,name:myName,seat:Number(el.dataset.seat),photo:myPhoto()});
+  socket.emit('join-room',{room:currentRoom,name:myName,seat:Number(el.dataset.seat),photo:myPhoto(),blocked:getBlocked().map(b=>b.uid)});
   toast('🎤 Você subiu na cadeira');
 }
-function placeUser(id,name,seat,photo){
+function placeUser(id,name,seat,photo,uid){
   const el=document.querySelector(`.chair[data-seat="${seat}"]`);
   if(!el)return;
-  el.classList.add('occupied');el.dataset.user=id;
+  el.classList.add('occupied');el.dataset.user=id;if(uid)el.dataset.uid=uid;
   showSeatPhoto(el,name,photo);refreshRoomHeader();
 }
 function removeUser(id){
@@ -1373,10 +1403,10 @@ async function createPeer(id,initiator){
   return pc;
 }
 socket.on('room-users',users=>{
-  users.forEach(u=>{placeUser(u.id,u.name,u.seat,u.photo);createPeer(u.id,true);});
+  users.forEach(u=>{placeUser(u.id,u.name,u.seat,u.photo,u.uid);if(!isBlocked(u.uid))createPeer(u.id,true);});
 });
 socket.on('user-joined',u=>{
-  placeUser(u.id,u.name,u.seat,u.photo);
+  placeUser(u.id,u.name,u.seat,u.photo,u.uid);
   document.getElementById('roomMsgs').innerHTML+='<div class="msg">👋 <b>'+u.name+'</b> subiu na cadeira '+u.seat+'</div>';
 });
 socket.on('signal',async({from,data})=>{
@@ -1406,7 +1436,8 @@ socket.on('room-message',({name,text})=>{
   document.getElementById('roomMsgs').innerHTML+='<div class="msg"><b>'+name+':</b> '+text+'</div>';
   if(name!==myName)notifyNewMessage(name,text);
 });
-socket.on('receive-gift', ({ name, emoji, to }) => {
+socket.on('receive-gift', ({ name, emoji, to, uid }) => {
+  if(uid&&isBlocked(uid))return;
   flyGift(name, to, emoji);
   document.getElementById('roomMsgs').innerHTML +=
     `<div class="msg">🎁 <b>${name}</b> enviou ${emoji} para <b>${to}</b></div>`;
@@ -1763,19 +1794,18 @@ function openLanguages(){
 </script>
 <script>
 function openBlocks(){
- let lista=[];
- try{lista=JSON.parse(localStorage.getItem('bloqueados')||'[]')}catch(e){}
+ let lista=getBlocked();
  let d=document.getElementById('settingsPage');
- let corpo=lista.length?lista.map(function(nome,i){
+ let corpo=lista.length?lista.map(function(b){
   return `<div style="display:flex;align-items:center;gap:14px;padding:16px 4px;border-bottom:1px solid #222">
   <span style="font-size:26px">🚫</span>
-  <div style="flex:1;font-size:16px">${nome}</div>
-  <button onclick="let l=JSON.parse(localStorage.getItem('bloqueados')||'[]');l.splice(${i},1);localStorage.setItem('bloqueados',JSON.stringify(l));toast('✅ Desbloqueado');openBlocks()" style="background:#8b5cf6;color:#fff;border:0;border-radius:99px;padding:9px 16px;cursor:pointer">Desbloquear</button>
+  <div style="flex:1;font-size:16px">${b.name}</div>
+  <button onclick="toggleBlockUser('${b.uid}','${String(b.name).replace(/'/g,'')}');openBlocks()" style="background:#8b5cf6;color:#fff;border:0;border-radius:99px;padding:9px 16px;cursor:pointer">Desbloquear</button>
   </div>`;
  }).join(''):`<div style="text-align:center;padding:60px 20px;color:#999">
  <div style="font-size:52px;margin-bottom:14px">🚫</div>
  <div style="font-size:17px;color:#fff;margin-bottom:6px">Nenhum usuário bloqueado</div>
- <div>Quando você bloquear alguém, a pessoa aparece aqui.</div></div>`;
+ <div>Para bloquear alguém, toque na cadeira da pessoa dentro de uma sala e escolha Bloquear.</div></div>`;
  d.innerHTML=`
  <div style="display:flex;align-items:center;gap:14px;margin-bottom:8px">
  <span onclick="openSettings()" style="font-size:26px;cursor:pointer">‹</span>
@@ -2165,6 +2195,7 @@ function applyAccountSettings(settings) {
   for (const [key, value] of Object.entries(settings.privacy || {})) {
     localStorage.setItem('cfg_' + key, value ? '1' : '0');
   }
+  if (Array.isArray(settings.blocked)) localStorage.setItem('bloqueadosV2', JSON.stringify(settings.blocked));
   for (const [key, value] of Object.entries(settings.notifications || {})) {
     localStorage.setItem('cfg_' + key, value ? '1' : '0');
   }

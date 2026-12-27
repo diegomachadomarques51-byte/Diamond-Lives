@@ -99,8 +99,10 @@ function creditGift(room, senderId, senderName, to, cost, lucky) {
   const credit = Math.floor(cost * (lucky ? 0.2 : 1));
   roomTrophy[room] = (roomTrophy[room] || 0) + credit;
   io.to(room).emit('trophy-update', { room, trophy: roomTrophy[room] });
+  const senderUid = users[senderId]?.uid;
   const recipients = Object.entries(users).filter(([id, u]) => {
     if (u.room !== room) return false;
+    if ((u.blocked || []).includes(senderUid)) return false;
     if (to === 'Todos') return id !== senderId;
     return u.name === to;
   });
@@ -138,13 +140,21 @@ io.on('connection', (socket) => {
     const photo = cleanPhoto(payload.photo, socket.user.picture || '');
 
     socket.join(room);
-    users[socket.id] = { room, name, seat, uid: socket.user.uid, photo };
+    const blocked = Array.isArray(payload.blocked) ? payload.blocked.filter(x => typeof x === 'string').slice(0, 200) : [];
+    users[socket.id] = { room, name, seat, uid: socket.user.uid, photo, blocked };
     const others = Object.entries(users)
       .filter(([id, u]) => id !== socket.id && u.room === room)
       .map(([id, u]) => ({ id, name: u.name, seat: u.seat, uid: u.uid, photo: u.photo || '' }));
     socket.emit('room-users', others);
     socket.emit('trophy-update', { room, trophy: roomTrophy[room] || 0 });
     socket.to(room).emit('user-joined', { id: socket.id, name, seat, uid: socket.user.uid, photo });
+  });
+
+  socket.on('update-blocked', (payload = {}) => {
+    const me = users[socket.id];
+    if (!me) return;
+    me.blocked = Array.isArray(payload.blocked)
+      ? payload.blocked.filter(x => typeof x === 'string').slice(0, 200) : [];
   });
 
   socket.on('signal', (payload = {}) => {
@@ -161,7 +171,12 @@ io.on('connection', (socket) => {
     const room = cleanText(payload.room, 80);
     const text = cleanText(payload.text, 500);
     if (!me || me.room !== room || !text) return;
-    io.to(room).emit('room-message', { name: me.name, text, uid: socket.user.uid });
+    for (const [id, u] of Object.entries(users)) {
+      if (u.room === room && !(u.blocked || []).includes(socket.user.uid)) {
+        io.to(id).emit('room-message', { name: me.name, text, uid: socket.user.uid });
+      }
+    }
+    socket.emit('room-message', { name: me.name, text, uid: socket.user.uid });
   });
 
   socket.on('send-gift', (payload = {}) => {
