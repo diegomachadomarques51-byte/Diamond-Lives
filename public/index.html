@@ -1,0 +1,1702 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Diamond</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;font-family:Arial,sans-serif}
+body{background:#0b0b1e;color:#fff}
+.app{max-width:430px;margin:auto;min-height:100vh;background:linear-gradient(#171733,#0b0b1e);padding-bottom:78px}
+.top{display:flex;justify-content:space-between;align-items:center;padding:16px}
+.logo{font-size:26px;font-weight:bold;color:#4dd0e1}
+.coins{background:#26264a;padding:7px 12px;border-radius:20px}
+.page{display:none;padding:0 16px}.page.active{display:block}
+.banner{background:linear-gradient(135deg,#00acc1,#7c4dff);border-radius:18px;padding:22px;margin-bottom:16px}
+.banner p{opacity:.9;margin-top:6px}
+input,select{width:100%;padding:13px;border:none;border-radius:12px;margin:8px 0;background:#222244;color:#fff}
+.tabs{display:flex;gap:8px;overflow:auto;margin:12px 0}
+.tabs button,.btn{background:#26264a;color:#fff;border:none;padding:10px 16px;border-radius:20px;cursor:pointer;white-space:nowrap}
+.tabs button.sel,.btn.main{background:#00acc1}
+.room{display:flex;gap:12px;background:#1b1b38;border-radius:16px;padding:12px;margin-bottom:12px;cursor:pointer}
+.cover{width:74px;height:74px;border-radius:14px;display:flex;align-items:center;justify-content:center;font-size:36px;flex-shrink:0}
+.room p{color:#aaa;font-size:13px;margin:4px 0}
+.tag{background:#333366;padding:3px 8px;border-radius:10px;font-size:11px}
+.online{color:#69f0ae;font-size:12px}
+.card{background:#1b1b38;border-radius:16px;padding:16px;margin-bottom:12px}
+.row{display:flex;justify-content:space-between;align-items:center;padding:13px 0;border-bottom:1px solid #2a2a50;cursor:pointer}
+.nav{position:fixed;bottom:0;left:50%;transform:translateX(-50%);width:100%;max-width:430px;background:#14142c;display:flex;justify-content:space-around;padding:10px 0;border-top:1px solid #2a2a50;z-index:5}
+.nav button{background:none;border:none;color:#aaa;font-size:22px;cursor:pointer}
+.nav button.sel{color:#4dd0e1}.nav small{display:block;font-size:10px}
+.plus{background:#00acc1!important;color:#fff!important;width:48px;height:48px;border-radius:50%;font-size:28px!important;margin-top:-18px}
+.avatar{width:86px;height:86px;border-radius:50%;background:linear-gradient(135deg,#00acc1,#7c4dff);display:flex;align-items:center;justify-content:center;font-size:42px;margin:auto}
+.center{text-align:center}.muted{color:#aaa;font-size:13px}
+.stats{display:flex;justify-content:space-around;text-align:center;margin:16px 0}
+.stats b{font-size:18px;display:block}
+.levelbar{height:10px;background:#333;border-radius:10px;overflow:hidden;margin:8px 0}
+.levelbar div{height:100%;width:65%;background:linear-gradient(90deg,#00acc1,#7c4dff)}
+.chatitem{display:flex;gap:12px;align-items:center;background:#1b1b38;padding:12px;border-radius:16px;margin-bottom:10px;cursor:pointer}
+.pic{width:52px;height:52px;border-radius:50%;background:#333366;display:flex;align-items:center;justify-content:center;font-size:26px;flex-shrink:0}
+.badge{background:#ff4081;border-radius:50%;padding:2px 7px;font-size:11px}
+#roomPage{position:fixed;inset:0;background:radial-gradient(circle at 50% 0%,#7b2ff7,#3b1163 40%,#12071f 80%);z-index:10;display:none;overflow:auto}
+#roomPage .inner{max-width:430px;margin:auto;padding:16px}
+.chairs{display:grid;grid-template-columns:repeat(5,1fr);gap:16px 8px;margin:22px 0;text-align:center}
+.chair{cursor:pointer}
+.seat{width:58px;height:58px;margin:auto;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff3b0,#d4af37 50%,#7a5410);display:flex;align-items:center;justify-content:center;font-size:28px;border:3px solid #ffe082;box-shadow:0 0 14px #ffd700}
+.chair:first-child .seat{width:74px;height:74px;font-size:36px}
+.chair.occupied .seat{border-color:#69f0ae;box-shadow:0 0 18px #69f0ae}
+.chair small{display:block;margin-top:5px;color:#ffe082;font-size:11px}.msg{background:#1b1b38;padding:9px 12px;border-radius:12px;margin-bottom:8px;font-size:14px}
+.bar{display:flex;gap:8px;align-items:center;margin-top:14px}
+.bar input{flex:1;margin:0}
+.iconbtn{width:46px;height:46px;border-radius:50%;border:none;background:#26264a;color:#fff;font-size:20px;cursor:pointer;flex-shrink:0}
+#giftPanel{display:none;background:#1b1b38;border-radius:16px;padding:14px;margin-top:12px}
+.gifts{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;text-align:center}
+.gift{background:#26264a;border-radius:12px;padding:10px;cursor:pointer;font-size:28px}
+.gift small{display:block;font-size:11px;color:#ffd54f}#giftPanel{overflow:hidden}.gifts{max-height:320px;overflow-y:auto;overflow-x:hidden;scrollbar-width:none;padding-right:2px}.gifts::-webkit-scrollbar{display:none}.gift{font-size:13px;line-height:1.25}.gi{display:block;font-size:32px;margin-bottom:4px}
+#toast{position:fixed;top:18px;left:50%;transform:translateX(-50%);background:#333;color:#fff;padding:11px 18px;border-radius:20px;display:none;z-index:99}
+.fly{position:fixed;left:50%;bottom:110px;font-size:56px;z-index:50;animation:up 1.6s forwards}
+@keyframes up{to{transform:translateY(-260px) scale(1.5);opacity:0}}
+#roomList{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.room{flex-direction:column;padding:0;overflow:hidden;margin:0}
+.cover{width:100%;height:110px;border-radius:0;font-size:48px}
+.room>div:last-child{padding:10px}
+.room h3{font-size:14px}
+.shortcuts{display:flex;justify-content:space-around;text-align:center;margin:4px 0 16px}
+.shortcuts div{cursor:pointer;font-size:26px}
+.shortcuts small{display:block;font-size:11px;color:#ccc;margin-top:4px}</style>
+</head>
+<body>
+<!-- Diamond: tela de login Firebase -->
+<div id="authScreen" style="position:fixed;inset:0;z-index:10000;background:linear-gradient(160deg,#171733,#0b0b1e 70%);overflow:auto;display:flex;align-items:flex-start;justify-content:center;padding:28px 16px">
+  <div style="width:100%;max-width:400px;background:#1b1b38;border:1px solid #2a2a50;border-radius:22px;padding:26px 22px;box-shadow:0 18px 50px rgba(0,0,0,.45)">
+    <div style="text-align:center;margin-bottom:18px">
+      <div style="font-size:44px">💎</div>
+      <h1 style="font-size:28px;color:#4dd0e1;margin:6px 0 4px">Diamond</h1>
+      <p style="color:#aaa;font-size:14px">Entre para continuar</p>
+    </div>
+
+    <button type="button" onclick="diamondAuthAction('google')" style="width:100%;padding:14px;border:none;border-radius:14px;background:#fff;color:#222;font-size:16px;font-weight:800;cursor:pointer;margin-bottom:14px">Entrar com Google</button>
+
+    <div style="display:flex;align-items:center;gap:10px;color:#888;font-size:12px;margin:8px 0"><span style="flex:1;height:1px;background:#33335c"></span>ou com e-mail<span style="flex:1;height:1px;background:#33335c"></span></div>
+
+    <input id="authName" placeholder="Seu nome (só para cadastro)" autocomplete="name">
+    <input id="authEmail" type="email" placeholder="Seu e-mail" autocomplete="email">
+    <input id="authPass" type="password" placeholder="Sua senha" autocomplete="current-password">
+    <div style="display:flex;gap:10px">
+      <button type="button" onclick="diamondAuthAction('loginEmail')" style="flex:1;padding:14px;border:none;border-radius:14px;background:#00acc1;color:#fff;font-size:15px;font-weight:800;cursor:pointer">Entrar</button>
+      <button type="button" onclick="diamondAuthAction('registerEmail')" style="flex:1;padding:14px;border:none;border-radius:14px;background:#26264a;color:#fff;font-size:15px;font-weight:800;cursor:pointer">Criar conta</button>
+    </div>
+    <button type="button" onclick="diamondAuthAction('reset')" style="width:100%;padding:10px;border:none;background:none;color:#4dd0e1;font-size:13px;cursor:pointer">Esqueci minha senha</button>
+
+    <div style="display:flex;align-items:center;gap:10px;color:#888;font-size:12px;margin:12px 0 8px"><span style="flex:1;height:1px;background:#33335c"></span>ou com celular<span style="flex:1;height:1px;background:#33335c"></span></div>
+
+    <input id="authPhone" type="tel" placeholder="Celular com DDD, ex: 11 99999-9999" autocomplete="tel">
+    <button type="button" onclick="diamondAuthAction('sendSms')" style="width:100%;padding:14px;border:none;border-radius:14px;background:#7c4dff;color:#fff;font-size:15px;font-weight:800;cursor:pointer">Enviar código por SMS</button>
+    <input id="authCode" inputmode="numeric" placeholder="Código recebido por SMS" autocomplete="one-time-code">
+    <button type="button" onclick="diamondAuthAction('confirmSms')" style="width:100%;padding:14px;border:none;border-radius:14px;background:#26264a;color:#fff;font-size:15px;font-weight:800;cursor:pointer">Confirmar código e entrar</button>
+
+    <div id="recaptcha-container"></div>
+    <p id="authMsg" style="display:none;margin-top:14px;padding:12px;border-radius:12px;background:#26264a;color:#ffe082;font-size:14px;line-height:1.45;text-align:center"></p>
+    <p style="color:#777;font-size:12px;text-align:center;margin-top:16px;line-height:1.5">Sua conta fica salva no Firebase e seu perfil no Firestore.</p>
+  </div>
+</div>
+
+<div class="app">
+<div class="top"><div class="logo">💎 Diamond</div><div class="coins">🟡 <span class="coinVal">1250</span> &nbsp; 💎 <span class="diamVal">186</span></div></div>
+
+<section id="home" class="page active">
+<div class="banner"><h2>🎉 Evento da Semana</h2><p>Entre nas salas, faça amigos e ganhe presentes</p></div>
+<input id="search" placeholder="🔍 Buscar sala ou usuário" oninput="filterRooms()">
+<div class="tabs">
+<button class="sel" onclick="selTab(this)">Popular</button>
+<button onclick="selTab(this)">Novo</button>
+<button onclick="selTab(this)">Música</button>
+<button onclick="selTab(this)">Jogos</button>
+<button onclick="selTab(this)">Namoro</button>
+<button onclick="selTab(this)">Brasil</button>
+</div>
+<div id="roomList"></div>
+</section>
+
+<section id="discover" class="page">
+<h2>🏆 Ranking</h2><br>
+<div class="card">
+<div class="row"><span>🥇 ReiDaSala</span><b>98.500</b></div>
+<div class="row"><span>🥈 Ana Clara</span><b>87.200</b></div>
+<div class="row"><span>🥉 Pedro H.</span><b>76.900</b></div>
+</div>
+<h2>👨‍👩‍👧 Famílias</h2><br>
+<div class="card"><div class="row"><span>🔥 Família Fênix</span><span>1.240 membros</span></div>
+<div class="row"><span>🌙 Noite Eterna</span><span>980 membros</span></div></div>
+<h2>🎁 Eventos</h2><br>
+<div class="banner"><h2>Sorteio de Moedas</h2><p>Participe todos os dias às 20h</p></div>
+</section>
+
+<section id="create" class="page">
+<h2>Criar sala</h2><br>
+<div class="card">
+<label>Nome da sala</label><input id="newName" placeholder="Ex: Resenha da Noite">
+<label>Tema</label>
+<select id="newTheme"><option>Conversa</option><option>Música</option><option>Jogos</option><option>Namoro</option></select>
+<button class="btn main" style="width:100%" onclick="createRoom()">Criar e entrar</button>
+</div>
+</section>
+
+<section id="messages" class="page">
+<h2>Mensagens</h2><br><div id="chatList"></div>
+<div id="chatBox" style="display:none">
+<h3 id="chatName"></h3><br><div id="chatMsgs"></div>
+<div class="bar"><input id="chatInput" placeholder="Digite uma mensagem"><button class="iconbtn" onclick="sendChat()">➤</button></div>
+</div>
+</section>
+
+<section id="profile" class="page">
+    <div style="text-align:right;padding:6px"><span onclick="editProfile()" style="cursor:pointer;font-size:20px;background:#1e2a4a;border-radius:50%;padding:9px 12px">✏️</span></div>
+<div class="center"><div class="avatar">😀</div><h2 style="margin-top:10px" id="profileName">Você</h2><style>
+@keyframes tagBrilho{0%{background-position:0% 50%}50%{background-position:100% 50%}100%{background-position:0% 50%}}
+@keyframes tagPulso{0%,100%{box-shadow:0 0 8px rgba(0,198,255,.7),inset 0 1px 0 rgba(255,255,255,.7)}50%{box-shadow:0 0 20px rgba(157,0,255,.9),inset 0 1px 0 rgba(255,255,255,.7)}}
+.tag-top{display:inline-block;padding:5px 16px;border-radius:20px;background:linear-gradient(90deg,#0072ff,#00c6ff,#9d00ff,#00c6ff,#0072ff);background-size:300% 100%;animation:tagBrilho 3s ease infinite,tagPulso 2s ease-in-out infinite;color:#fff;font-weight:900;font-size:13px;letter-spacing:3px;text-shadow:0 1px 3px rgba(0,0,0,.6);border:1px solid rgba(255,255,255,.6)}
+</style>
+<div id="ownerTag" style="margin-top:6px;display:none"><span class="tag-top">👑 OFICIAL 💎</span></div><div id="ownerPanelBtn" style="margin-top:10px;display:none"><button onclick="document.getElementById('painelOficial').style.display='flex'" style="padding:10px 22px;border:none;border-radius:20px;background:linear-gradient(90deg,#0072ff,#9d00ff);color:#fff;font-weight:900;font-size:14px;letter-spacing:1px;box-shadow:0 0 15px rgba(0,198,255,.7);cursor:pointer">👑 PAINEL OFICIAL</button></div>
+<div id="painelOficial" style="display:none;position:fixed;inset:0;background:rgba(0,0,20,.85);z-index:9999;align-items:center;justify-content:center">
+<div style="background:#0b1530;border:2px solid #00c6ff;border-radius:20px;padding:24px;width:85%;max-width:340px;text-align:center;box-shadow:0 0 30px rgba(0,198,255,.8)">
+<h2 style="color:#fff;margin:0 0 6px">👑 Painel Oficial</h2>
+<p style="color:#8fd8ff;margin:0 0 18px;font-size:13px">Black Diamond • Controle total</p><select id="destinoEnvio" style="display:block;width:100%;margin:8px 0;padding:13px;border:none;border-radius:12px;background:#fff;color:#123;font-weight:800"><option value="eu">👤 Eu mesmo</option><option value="usuario1">👤 @usuario1</option><option value="usuario2">👤 @usuario2</option><option value="usuario3">👤 @usuario3</option></select>
+<input id="novoReseller" placeholder="@novo_reseller" style="display:block;width:100%;margin:8px 0;padding:13px;border:none;border-radius:12px;background:#fff;color:#123;font-weight:800;box-sizing:border-box"><button onclick="cadastrarReseller()" style="display:block;width:100%;margin:8px 0;padding:13px;border:none;border-radius:12px;background:#7c3aed;color:#fff;font-weight:800">👥 Cadastrar Reseller</button>
+<select id="cargoNovo" style="display:block;width:100%;margin:8px 0;padding:13px;border:none;border-radius:12px;background:#fff;color:#123;font-weight:800"><option>Reseller</option><option>Gerente</option><option>Admin</option><option>Super Admin</option></select><button onclick="promoverUsuario()" style="display:block;width:100%;margin:8px 0;padding:13px;border:none;border-radius:12px;background:#f59e0b;color:#fff;font-weight:800">👑 Promover Usuário Selecionado</button>
+<button  onclick="enviarSaldo('diamantes',100)" style="display:block;width:100%;margin:8px 0;padding:13px;border:none;border-radius:12px;background:#123;color:#fff;font-weight:800">💎 Dar Diamantes</button>
+<button  onclick="enviarSaldo('moedas',1000)" style="display:block;width:100%;margin:8px 0;padding:13px;border:none;border-radius:12px;background:#123;color:#fff;font-weight:800">🪙 Dar Moedas</button>
+<button onclick="gainXP(100)" style="display:block;width:100%;margin:8px 0;padding:13px;border:none;border-radius:12px;background:#123;color:#fff;font-weight:800">⭐ Subir Nível (+100 XP)</button><button style="display:block;width:100%;margin:8px 0;padding:13px;border:none;border-radius:12px;background:#123;color:#fff;font-weight:800">⭐ Subir Nível</button>
+<button style="display:block;width:100%;margin:8px 0;padding:13px;border:none;border-radius:12px;background:#123;color:#fff;font-weight:800">📢 Aviso para Todos</button>
+<button onclick="document.getElementById('painelOficial').style.display='none'" style="display:block;width:100%;margin:16px 0 0;padding:13px;border:none;border-radius:12px;background:linear-gradient(90deg,#0072ff,#9d00ff);color:#fff;font-weight:900">FECHAR</button>
+</div>
+</div>
+<p class="muted">ID: 100248 • 🇧🇷 Brasil</p></div>
+<div class="stats">
+<div><b>128</b><span class="muted">Seguindo</span></div>
+<div><b>2.450</b><span class="muted">Seguidores</span></div>
+<div><b>356</b><span class="muted">Amigos</span></div>
+</div>
+<div class="card"><b>⭐ Nível <span class="lvlVal">12</span></b><div class="levelbar"><div class="xpBar" style="width:65%"></div></div><span class="muted">Faltam <span class="xpLeft">350</span> XP para o nível <span class="lvlNext">13</span></span></div><div class="card">
+    <div class="row" onclick="openWallet()"><span>👛 Minha carteira</span><span>›</span></div>
+    <div class="row" onclick="openPoint()"><span>💎 Meus diamantes (Point)</span><span>›</span></div>
+<div class="row" onclick=" openShop()"><span
+    >🛍️ Loja</span><span>›</span></div>
+<div class="row" onclick="openMedals()"><span>🏅 Medalhas</span><span>›</span></div>
+<div class="row" onclick="toast('👑 VIP nível 3 ativo')"><span>👑 VIP</span><span>›</span></div>
+<div class="row" onclick="openSettings()"><span>⚙️ Configurações</span><span>›</span></div><div class="row" onclick="diamondLogout()"><span>🚪 Sair da conta</span><span>›</span></div></div>
+<div id="wallet" class="card" style="display:none"><h3>👛 Carteira</h3>
+<p style="margin:10px 0">🪙 <span class="coinVal">1250</span> moedas • 💎 <span class="diamVal">86</span> diamantes</p>
+<button class="btn main" onclick="buyCoins(100)">Recarregar 100</button>
+<button class="btn main" onclick="buyCoins(500)">Recarregar 500</button>
+<button class="btn main" onclick="buyCoins(1000)">Recarregar 1000</button></div>
+<div id="shop" class="card" style="display:none"><h3>🛍️ Loja</h3>
+<div class="row" onclick="buyItem('Moldura dourada',200)"><span>🖼️ Moldura dourada</span><b>🪙 200</b></div>
+<div class="row" onclick="buyItem('Entrada especial',350)"><span>🚀 Entrada especial</span><b>🪙 350</b></div>
+<div class="row" onclick="buyItem('Balão de fala',150)"><span>💬 Balão de fala</span><b>🪙 150</b></div></div>
+</section>
+
+<nav class="nav">
+<button class="sel" onclick="showPage('home',this)">🏠<small>Início</small></button>
+<button onclick="showPage('discover',this)">🧭<small>Descobrir</small></button>
+<button class="plus" onclick="openCreate(this)">+</button>
+<button onclick="showPage('messages',this)">💬<small>Mensagens</small></button>
+<button onclick="showPage('profile',this)">👤<small>Perfil</small></button>
+</nav>
+</div>
+
+<div id="roomPage"><div class="inner">
+<div class="row" style="border:none"><button class="iconbtn" onclick="closeRoom()">←</button>
+<div onclick="toggleRoomInfo()"><h3 id="roomTitle">Sala</h3><span class="online">● ao vivo</span></div>
+<button class="iconbtn" onclick="toast('🔗 Link da sala copiado')">↗</button></div>
+<div id="roomInfo" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:99" onclick="toggleRoomInfo()"><div style="background:#1b1b2e;margin:70px 14px;border-radius:18px;padding:18px" onclick="event.stopPropagation()"><div style="display:flex;gap:12px;align-items:center"><div style="width:64px;height:64px;border-radius:14px;background:linear-gradient(135deg,#7b2ff7,#f107a3);display:flex;align-items:center;justify-content:center;font-size:30px">💎</div><div><h3 id="roomInfoName">Sala</h3><small>ID: 100001 🇧🇷 Brasil</small></div></div><div style="display:flex;justify-content:space-around;text-align:center;margin:18px 0"><div><b>0</b><br><small>Contribuição</small></div><div><b>0</b><br><small>Seguir usuários</small></div><div><b>0</b><br><small>Calor de hoje</small></div></div><button class="btn" onclick="toast('✏️ Editor em breve')">Editor</button></div></div>
+<div class="chairs" id="chairs"></div>
+<div id="roomMsgs"><div class="msg">📢 Bem-vindo à sala. Clique numa cadeira livre pra subir e falar.</div></div>
+<div id="giftPanel"><h3>🎁 Enviar presente</h3><br><div id="recipients" style="display:flex;gap:14px;overflow-x:auto;padding:6px 2px 12px"></div><div class="gifts" id="gifts"></div></div>
+<div class="bar">
+<button class="iconbtn" id="volBtn" onclick="toggleVolume()">🔊</button>
+    <input id="roomInput" placeholder="Digite na sala...">
+<button class="iconbtn" id="micBtn" onclick="toggleMic()">🎤</button>
+<button class="iconbtn" onclick="toggleGifts();buildRecipients()"">🎁</button>
+<button class="iconbtn" onclick="openMsgsFromRoom()">💬</button><button class="iconbtn" onclick="toggleRoomMenu()">⊞</button>
+<button class="iconbtn" onclick="sendRoomMsg()">➤</button>
+</div>
+<div id="roomMenu" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:99" onclick="toggleRoomMenu()"><div style="background:#1b1b2e;position:absolute;left:0;right:0;bottom:0;max-width:480px;margin:auto;border-radius:20px 20px 0 0;padding:18px" onclick="event.stopPropagation()"><div style="display:flex;gap:18px;margin-bottom:16px"><b>Sala</b><span style="opacity:.6">Interação</span><span style="opacity:.6">Efeitos</span></div><div style="display:grid;grid-template-columns:repeat(4,1fr);gap:12px;text-align:center;font-size:26px"><div onclick="openRoomConfig()">⚙️<br><small style="font-size:12px">Config. da sala</small></div><div onclick="toast('🚫 Lista de bloqueio vazia')">🚫<br><small style="font-size:12px">Lista de bloqueio</small></div><div onclick="document.getElementById('roomMsgs').innerHTML='';toggleRoomMenu()">🧹<br><small style="font-size:12px">Limpar tela</small></div><div onclick="toast('✨ Carisma limpo')">✨<br><small style="font-size:12px">Limpar carisma</small></div></div></div></div>
+<div id="roomConfig" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:100" onclick="closeRoomConfig()"><div style="background:#1b1b2e;position:absolute;left:0;right:0;bottom:0;max-width:480px;margin:auto;border-radius:20px 20px 0 0;padding:20px" onclick="event.stopPropagation()"><h3 style="margin:0 0 16px">⚙️ Config. da sala</h3><label><small>Nome da sala</small></label><input id="cfgRoomName" style="width:100%;box-sizing:border-box;padding:12px;margin:6px 0 14px;border-radius:12px;border:none;background:#2a2a44;color:#fff"><label><small>Senha (vazio = pública)</small></label><input id="cfgRoomPass" type="password" placeholder="Sem senha" style="width:100%;box-sizing:border-box;padding:12px;margin:6px 0 14px;border-radius:12px;border:none;background:#2a2a44;color:#fff"><label><small>Quantidade de cadeiras</small></label><select id="cfgRoomLimit" style="width:100%;box-sizing:border-box;padding:12px;margin:6px 0 18px;border-radius:12px;border:none;background:#2a2a44;color:#fff"><option>8</option><option>10</option><option>15</option><option selected>20</option><option>30</option></select><div style="display:flex;gap:12px"><button onclick="closeRoomConfig()" style="flex:1;padding:13px;border-radius:14px;border:none;background:#2a2a44;color:#fff">Cancelar</button><button onclick="saveRoomConfig()" style="flex:1;padding:13px;border-radius:14px;border:none;background:#7c3aed;color:#fff;font-weight:bold">Salvar</button></div></div></div>
+</div></div>
+<div id="toast"></div>
+<div id="audios"></div>
+
+<script src="/socket.io/socket.io.js"></script>
+<script>
+const socket = io({ autoConnect: false });
+let myName = 'Você ' + Math.floor(10 + Math.random() * 90);
+document.getElementById('profileName').textContent = myName;
+let coins = +(localStorage.getItem('coins') ?? 1250), micOn = true, seated = false;
+let currentRoom = '', localStream = null;
+const peers = {};
+
+const rooms = JSON.parse(localStorage.getItem('diamondRooms')||'null') || [
+["🎵","Resenha e Música","Ana Clara","Música",342,"#7c4dff"],
+["🔥","Sala do Brasil","Pedro H.","Conversa",518,"#ff5722"],
+["🎮","Gamers BR","Lucas","Jogos",204,"#009688"],
+["💘","Encontros","Maria","Namoro",429,"#e91e63"],
+["🌙","Madrugada Calma","João","Conversa",96,"#3f51b5"],
+["🎤","Karaokê Ao Vivo","Bia","Música",267,"#9c27b0"]];
+
+function renderRooms(list){
+  document.getElementById('roomList').innerHTML = list.map(r =>
+  `<div class="room" onclick="openRoom('${r[1]}')">
+  <div class="cover" style="background:${r[5]}">${r[0]}</div>
+  <div><h3>${r[1]}</h3><p>👑 ${r[2]}</p><span class="tag">${r[3]}</span>
+  <span class="online"> ● ${r[4]} online</span></div></div>`).join('');
+}
+renderRooms(rooms);
+function filterRooms(){const q=document.getElementById('search').value.toLowerCase();
+  renderRooms(rooms.filter(r=>r[1].toLowerCase().includes(q)));}
+function selTab(b){document.querySelectorAll('.tabs button').forEach(x=>x.classList.remove('sel'));b.classList.add('sel');}
+function showPage(id,btn){document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+  document.querySelectorAll('.nav button').forEach(x=>x.classList.remove('sel'));if(btn)btn.classList.add('sel');}
+function toggleRoomInfo(){const el=document.getElementById('roomInfo');document.getElementById('roomInfoName').textContent=document.getElementById('roomTitle').textContent;el.style.display=el.style.display=='block'?'none':'block';}
+let roomMuted=false;function toggleVolume(){roomMuted=!roomMuted;document.querySelectorAll('#audios audio').forEach(a=>a.muted=roomMuted);document.getElementById('volBtn').textContent=roomMuted?'🔇':'🔊';toast(roomMuted?'🔇 A sala está com som desligado':'🔊 A sala está com som ligado');}
+function toast(t){const el=document.getElementById('toast');el.textContent=t;el.style.display='block';
+  setTimeout(()=>el.style.display='none',2200);}
+function toggleRoomMenu(){const el=document.getElementById('roomMenu');el.style.display=el.style.display=='block'?'none':'block';}function openMsgsFromRoom(){document.getElementById('roomPage').style.display='none';showPage('messages');let b=document.getElementById('backRoomBtn');if(!b){b=document.createElement('button');b.id='backRoomBtn';b.textContent='← Voltar pra sala';b.style.cssText='position:fixed;left:50%;transform:translateX(-50%);bottom:90px;z-index:99;background:#7c3aed;color:#fff;border:none;padding:12px 20px;border-radius:30px;font-size:15px;cursor:pointer;box-shadow:0 4px 16px rgba(0,0,0,.5)';b.onclick=backToRoom;document.body.appendChild(b);}b.style.display='block';}function backToRoom(){document.getElementById('backRoomBtn').style.display='none';document.getElementById('roomPage').style.display='block';}
+function openRoomConfig(){document.getElementById('roomMenu').style.display='none';document.getElementById('cfgRoomName').value=document.getElementById('roomTitle').textContent;document.getElementById('roomConfig').style.display='block';}function closeRoomConfig(){document.getElementById('roomConfig').style.display='none';}function saveRoomConfig(){const n=document.getElementById('cfgRoomName').value.trim();if(!n){toast('⚠️ Dá um nome pra sala');return;}document.getElementById('roomTitle').textContent=n;currentRoom=n;const p=document.getElementById('cfgRoomPass').value;const q=+document.getElementById('cfgRoomLimit').value;localStorage.setItem('cfg_'+n,JSON.stringify({pass:p,limit:q}));buildChairs(q);closeRoomConfig();toast(p?'🔒 Sala salva com senha':'✅ Config. da sala salva');}
+function updateCoins(){localStorage.setItem('coins',coins);document.querySelectorAll('.coinVal').forEach(e=>e.textContent=coins);}updateCoins();function buyCoins(n){coins+=n;updateCoins();toast('✅ +'+n+' moedas');}
+let level=+(localStorage.getItem('level')??12),xp=+(localStorage.getItem('xp')??650);function updateXP(){while(xp>=1000){xp-=1000;level++;toast('⭐ Nível '+level+'!');}localStorage.setItem('level',level);localStorage.setItem('xp',xp);document.querySelectorAll('.lvlVal').forEach(e=>e.textContent=level);document.querySelectorAll('.lvlNext').forEach(e=>e.textContent=level+1);document.querySelectorAll('.xpLeft').forEach(e=>e.textContent=1000-xp);document.querySelectorAll('.xpBar').forEach(e=>e.style.width=(xp/10)+'%');}function gainXP(n){xp+=n;updateXP();toast('⭐ +'+n+' XP');}updateXP();
+let diamonds=getPoints();updateDiamonds();function updateDiamonds(){document.querySelectorAll('.diamVal').forEach(e=>e.textContent=diamonds);}function enviarSaldo(tipo,qtd){let destino=document.getElementById('destinoEnvio').value;if(destino=='eu'){tipo=='moedas'?buyCoins(qtd):buyDiamonds(qtd);}else{let chave='saldo_'+destino+'_'+tipo;let atual=+(localStorage.getItem(chave)??0);localStorage.setItem(chave,atual+qtd);toast((tipo=='moedas'?'🪙 +':'💎 +')+qtd+' para @'+destino+' (total '+(atual+qtd)+')');}}
+let usuariosBD=JSON.parse(localStorage.getItem('usuariosBD')||'[]');function carregarUsuarios(){let s=document.getElementById('destinoEnvio');let atual=s.value;s.innerHTML='<option value="eu">👤 Eu mesmo</option>';['usuario1','usuario2','usuario3'].concat(usuariosBD.map(u=>u.user)).forEach(u=>{let o=document.createElement('option');o.value=u;o.textContent='👤 @'+u;s.appendChild(o);});s.value=atual||'eu';}function cadastrarReseller(){let nome=document.getElementById('novoReseller').value.trim().replace('@','').replaceAll(' ','_').toLowerCase();if(!nome){toast('⚠️ Digita o @ do reseller');return;}if(usuariosBD.some(u=>u.user==nome)){toast('⚠️ @'+nome+' já existe');return;}usuariosBD.push({user:nome,cargo:'Reseller'});localStorage.setItem('usuariosBD',JSON.stringify(usuariosBD));document.getElementById('novoReseller').value='';carregarUsuarios();document.getElementById('destinoEnvio').value=nome;toast('👥 Reseller @'+nome+' cadastrado!');}carregarUsuarios();
+function promoverUsuario(){let destino=document.getElementById('destinoEnvio').value;let cargo=document.getElementById('cargoNovo').value;if(destino=='eu'){toast('⚠️ Escolhe um usuário na listinha de cima');return;}let u=usuariosBD.find(x=>x.user==destino);if(!u){u={user:destino,cargo:'Reseller'};usuariosBD.push(u);}u.cargo=cargo;localStorage.setItem('usuariosBD',JSON.stringify(usuariosBD));carregarUsuarios();let s=document.getElementById('destinoEnvio');s.value=destino;s.options[s.selectedIndex].textContent='👤 @'+destino+' • '+cargo;toast('👑 @'+destino+' agora é '+cargo+'!');}
+function tagCargo(c){return c=='Super Admin'?'👑 [SUPER ADMIN]':c=='Admin'?'🔴 [ADMIN]':c=='Gerente'?'🟢 [GERENTE]':'🔵 [RESELLER]';}function carregarUsuarios(){let s=document.getElementById('destinoEnvio');let atual=s.value;s.innerHTML='<option value="eu">👤 Eu mesmo</option><option value="usuario1">🔵 [RESELLER] @usuario1</option><option value="usuario2">🔵 [RESELLER] @usuario2</option><option value="usuario3">🔵 [RESELLER] @usuario3</option>'+usuariosBD.map(u=>'<option value="'+u.user+'">'+tagCargo(u.cargo)+' @'+u.user+'</option>').join('');s.value=atual||'eu';}function promoverUsuario(){let destino=document.getElementById('destinoEnvio').value;let cargo=document.getElementById('cargoNovo').value;if(destino=='eu'){toast('⚠️ Escolhe um usuário na listinha de cima');return;}let u=usuariosBD.find(x=>x.user==destino);if(!u){u={user:destino,cargo:'Reseller'};usuariosBD.push(u);}u.cargo=cargo;localStorage.setItem('usuariosBD',JSON.stringify(usuariosBD));carregarUsuarios();document.getElementById('destinoEnvio').value=destino;toast(tagCargo(cargo)+' @'+destino+' promovido!');}carregarUsuarios();
+function tagCargoTexto(c){return c=='Super Admin'?'👑 [SUPER ADMIN]':c=='Admin'?'🔴 [ADMIN]':c=='Gerente'?'🟢 [GERENTE]':'🔵 [RESELLER]';}function carregarUsuarios(){let s=document.getElementById('destinoEnvio');let atual=s.value;s.innerHTML='<option value="eu">👤 Eu mesmo</option><option value="usuario1">🔵 [RESELLER] @usuario1</option><option value="usuario2">🔵 [RESELLER] @usuario2</option><option value="usuario3">🔵 [RESELLER] @usuario3</option>'+usuariosBD.map(u=>'<option value="'+u.user+'">'+tagCargoTexto(u.cargo)+' @'+u.user+'</option>').join('');s.value=atual||'eu';}function promoverUsuario(){let destino=document.getElementById('destinoEnvio').value;let cargo=document.getElementById('cargoNovo').value;if(destino=='eu'){toast('⚠️ Escolhe um usuário na listinha de cima');return;}let u=usuariosBD.find(x=>x.user==destino);if(!u){u={user:destino,cargo:'Reseller'};usuariosBD.push(u);}u.cargo=cargo;localStorage.setItem('usuariosBD',JSON.stringify(usuariosBD));carregarUsuarios();document.getElementById('destinoEnvio').value=destino;toast(tagCargoTexto(cargo)+' @'+destino+' promovido!');}carregarUsuarios();
+function carregarUsuarios(){let s=document.getElementById('destinoEnvio');let atual=s.value;let fixos=['usuario1','usuario2','usuario3'].filter(u=>!usuariosBD.find(x=>x.user==u));s.innerHTML='<option value="eu">👤 Eu mesmo</option>'+fixos.map(u=>'<option value="'+u+'">🔵 [RESELLER] @'+u+'</option>').join('')+usuariosBD.map(u=>'<option value="'+u.user+'">'+tagCargoTexto(u.cargo)+' @'+u.user+'</option>').join('');s.value=atual||'eu';}carregarUsuarios();
+function buyDiamonds(n){diamonds=getPoints()+n;setPoints(diamonds);updateDiamonds();toast('✅ +'+n+' diamantes');}function buyItem(name,cost){if(coins<cost)return toast('❌ Moedas insuficientes');
+  coins-=cost;updateCoins();toast('✅ Você comprou: '+name);}
+function showPanel(id){['wallet','shop'].forEach(x=>document.getElementById(x).style.display=x===id?'block':'none');}
+function editProfile(){
+let old=document.getElementById('editPanel');if(old)old.remove();
+let p=document.createElement('div');p.id='editPanel';
+p.style.cssText='position:fixed;inset:0;background:#f4f4f6;color:#111;z-index:999;overflow:auto;padding:16px;font-family:sans-serif';
+let photo=localStorage.getItem('diamondPhoto');
+p.innerHTML=`
+<style>#editPanel>*{max-width:480px;margin-left:auto!important;margin-right:auto!important}#editPanel input,#editPanel select{background:transparent!important;color:#111!important}#editPanel select,#editPanel input[type=date]{width:auto!important;text-align:right}#editPanel textarea{background:#f4f4f6!important;color:#111!important}</style>
+<div style="display:flex;align-items:center;gap:16px"><button onclick="document.getElementById('editPanel').remove()" style="background:none;border:none;font-size:28px;cursor:pointer">‹</button><h2 style="margin:0 auto">Editar Perfil</h2><span style="width:28px"></span></div>
+<div style="text-align:center;margin:24px 0;position:relative">
+<div id="epPhoto" style="width:110px;height:110px;border-radius:50%;margin:auto;background:#ddd;display:flex;align-items:center;justify-content:center;font-size:52px;overflow:hidden">${photo?'<img src="'+photo+'" style="width:100%;height:100%;object-fit:cover">':'😎'}</div>
+<button onclick="document.getElementById('epFile').click()" style="position:absolute;left:calc(50% + 28px);bottom:0;background:#f5a623;border:2px solid #fff;border-radius:50%;width:36px;height:36px;font-size:17px;cursor:pointer">📷</button>
+<input id="epFile" type="file" accept="image/*" style="display:none">
+</div>
+<div style="background:#fff;border-radius:14px;padding:6px 16px">
+<h3>Informações Básicas</h3>
+<div style="display:flex;justify-content:space-between;align-items:center;padding:14px 0;border-bottom:1px solid #eee"><span style="color:#999">Apelido</span><input id="epName" value="${localStorage.getItem('diamondName')||myName}" style="border:none;text-align:right;font-size:16px;outline:none;width:60%"></div>
+<div style="display:flex;justify-content:space-between;align-items:center;padding:14px 0;border-bottom:1px solid #eee"><span style="color:#999">Gênero</span><select id="epGender" style="border:none;font-size:16px;background:none;outline:none"><option>masculino</option><option>feminino</option><option>outro</option></select></div>
+<div style="display:flex;justify-content:space-between;align-items:center;padding:14px 0;border-bottom:1px solid #eee"><span style="color:#999">Aniversário</span><input id="epBirth" type="date" value="${localStorage.getItem('diamondBirth')||''}" style="border:none;font-size:16px;outline:none"></div>
+<div style="display:flex;justify-content:space-between;align-items:center;padding:14px 0"><span style="color:#999">País</span><select id="epCountry" style="border:none;font-size:16px;background:none;outline:none"><option>🇧🇷 Brazil</option><option>🇵🇹 Portugal</option><option>🇦🇴 Angola</option><option>🇲🇿 Moçambique</option></select></div>
+</div>
+<div style="background:#fff;border-radius:14px;padding:6px 16px 16px;margin-top:16px">
+<h3>Bio</h3>
+<textarea id="epBio" rows="3" placeholder="Escreva sobre você..." style="width:100%;box-sizing:border-box;border:none;background:#f4f4f6;border-radius:10px;padding:12px;font-size:15px;outline:none;resize:none">${localStorage.getItem('diamondBio')||''}</textarea>
+</div>
+<button id="epSave" style="width:100%;margin-top:20px;padding:15px;border:none;border-radius:14px;background:linear-gradient(90deg,#b8860b,#ffd700);font-size:17px;font-weight:bold;cursor:pointer">Salvar</button>`;
+document.body.appendChild(p);
+document.getElementById('epGender').value=localStorage.getItem('diamondGender')||'masculino';
+document.getElementById('epCountry').value=localStorage.getItem('diamondCountry')||'🇧🇷 Brazil';
+document.getElementById('epFile').onchange=e=>{
+let f=e.target.files[0];if(!f)return;
+let r=new FileReader();
+r.onload=()=>{localStorage.setItem('diamondPhoto',r.result);
+document.getElementById('epPhoto').innerHTML='<img src="'+r.result+'" style="width:100%;height:100%;object-fit:cover">';
+let a=document.querySelector('#profile .avatar');
+if(a){a.style.overflow='hidden';a.style.padding='0';a.innerHTML='<img src="'+r.result+'" style="width:100%;height:100%;object-fit:cover;border-radius:50%">';}};
+r.readAsDataURL(f);};
+document.getElementById('epSave').onclick=()=>{
+let n=document.getElementById('epName').value.trim();
+if(n){myName=n;localStorage.setItem('diamondName',n);
+let h=document.querySelector('#profile h2');if(h)h.childNodes[0].textContent=n+' ';}
+localStorage.setItem('diamondGender',document.getElementById('epGender').value);
+localStorage.setItem('diamondBirth',document.getElementById('epBirth').value);
+localStorage.setItem('diamondCountry',document.getElementById('epCountry').value);
+localStorage.setItem('diamondBio',document.getElementById('epBio').value);
+p.remove();toast('✅ Perfil salvo');};
+} 
+function openWallet(){
+let old=document.getElementById('walletPanel');if(old)old.remove();
+let p=document.createElement('div');p.id='walletPanel';
+p.style.cssText='position:fixed;inset:0;background:#f4f4f6;color:#111;z-index:999;overflow:auto;padding:16px;font-family:sans-serif';
+let coins=document.querySelector('.coinVal')?document.querySelector('.coinVal').textContent:'1250';
+let packs=[[100,'R$ 5,99'],[500,'R$ 24,99'],[1000,'R$ 44,99'],[5000,'R$ 199,99'],[10000,'R$ 379,99'],[50000,'R$ 1.799,99']];
+p.innerHTML=`
+<style>#walletPanel>*{max-width:480px;margin-left:auto!important;margin-right:auto!important}</style>
+<div style="display:flex;align-items:center;gap:16px"><button onclick="document.getElementById('walletPanel').remove()" style="background:none;border:none;font-size:28px;cursor:pointer">‹</button><h2 style="margin:0 auto">A minha carteira</h2><button onclick="openInvoices()" style="background:none;border:none;font-size:15px;cursor:pointer">Faturas</button></div>
+<div style="background:linear-gradient(135deg,#f5a623,#ffd700);border-radius:18px;padding:22px;margin-top:20px;color:#5b3a00">
+<div style="font-size:15px">🪙 Coin</div>
+<div id="wCoins" style="font-size:38px;font-weight:bold;margin-top:6px">${coins}</div>
+<div style="font-size:13px;opacity:.75">moedas disponíveis</div>
+</div>
+<h3 style="margin:22px auto 12px">Recarregar moedas</h3>
+<div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px">
+${packs.map(pk=>`<button onclick="recharge(${pk[0]})" style="background:#fff;border:2px solid #f0d48a;border-radius:14px;padding:16px 4px;cursor:pointer"><div style="font-size:22px">🪙</div><b>${pk[0].toLocaleString('pt-BR')}</b><div style="color:#b8860b;font-size:13px;margin-top:4px">${pk[1]}</div></button>`).join('')}
+</div>
+<div style="background:linear-gradient(90deg,#2b1055,#7597de);color:#fff;border-radius:16px;padding:18px;margin-top:20px;display:flex;justify-content:space-between;align-items:center">
+<div><b>Seja um revendedor</b><div style="font-size:13px;opacity:.85;margin-top:4px">Venda moedas e ganhe comissão</div></div>
+<button onclick="toast('🏪 Revenda em breve')" style="background:#ffd700;border:none;border-radius:20px;padding:9px 16px;font-weight:bold;cursor:pointer">Entrar</button>
+</div>`;
+document.body.appendChild(p);
+}
+function recharge(n){
+buyCoins(n);
+let a=JSON.parse(localStorage.getItem('diamondRecharges')||'[]');
+a.unshift({coins:n,date:new Date().toLocaleString('pt-BR')});
+localStorage.setItem('diamondRecharges',JSON.stringify(a));
+let c=document.querySelector('.coinVal');
+let w=document.getElementById('wCoins');
+if(c&&w)w.textContent=c.textContent;
+}
+function openInvoices(){
+let old=document.getElementById('invoicePanel');if(old)old.remove();
+let p=document.createElement('div');p.id='invoicePanel';
+p.style.cssText='position:fixed;inset:0;background:#f4f4f6;color:#111;z-index:1000;overflow:auto;padding:16px;font-family:sans-serif';
+let gifts=JSON.parse(localStorage.getItem('diamondGifts')||'[]');
+let recs=JSON.parse(localStorage.getItem('diamondRecharges')||'[]');
+let list=a=>a.length?a.map(x=>`<div style="background:#fff;border-radius:12px;padding:14px;margin-top:10px;display:flex;justify-content:space-between"><span>${x.name||'Recarga de moedas'}</span><span style="text-align:right"><b>🪙 ${x.coins}</b><div style="color:#999;font-size:12px">${x.date}</div></span></div>`).join(''):'<p style="text-align:center;color:#999;margin-top:40px">Nenhum registro ainda</p>';
+p.innerHTML=`
+<style>#invoicePanel>*{max-width:480px;margin-left:auto!important;margin-right:auto!important}</style>
+<div style="display:flex;align-items:center;gap:16px"><button onclick="document.getElementById('invoicePanel').remove()" style="background:none;border:none;font-size:28px;cursor:pointer">‹</button><h2 style="margin:0 auto">Faturas</h2><span style="width:28px"></span></div>
+<div style="display:flex;background:#e8e8ec;border-radius:12px;padding:4px;margin-top:18px">
+<button id="tabGifts" style="flex:1;border:none;border-radius:9px;padding:10px;background:#fff;font-weight:bold;cursor:pointer">Presentes de despesas</button>
+<button id="tabRecs" style="flex:1;border:none;border-radius:9px;padding:10px;background:transparent;cursor:pointer">Registo de Recarga</button>
+</div>
+<div id="invList">${list(gifts)}</div>`;
+document.body.appendChild(p);
+let tg=document.getElementById('tabGifts'),tr=document.getElementById('tabRecs'),il=document.getElementById('invList');
+tg.onclick=()=>{tg.style.background='#fff';tg.style.fontWeight='bold';tr.style.background='transparent';tr.style.fontWeight='normal';il.innerHTML=list(gifts);};
+tr.onclick=()=>{tr.style.background='#fff';tr.style.fontWeight='bold';tg.style.background='transparent';tg.style.fontWeight='normal';il.innerHTML=list(recs);};
+}
+function getPoints(){return parseInt(localStorage.getItem('diamondPoints')||'86');}
+function setPoints(v){localStorage.setItem('diamondPoints',v);let e=document.getElementById('pPoints');if(e)e.textContent=v;}
+function openPoint(){
+let old=document.getElementById('pointPanel');if(old)old.remove();
+let p=document.createElement('div');p.id='pointPanel';
+p.style.cssText='position:fixed;inset:0;background:#f4f4f6;color:#111;z-index:999;overflow:auto;padding:16px;font-family:sans-serif';
+p.innerHTML=`
+<style>#pointPanel>*{max-width:480px;margin-left:auto!important;margin-right:auto!important}</style>
+<div style="display:flex;align-items:center;gap:16px"><button onclick="document.getElementById('pointPanel').remove()" style="background:none;border:none;font-size:28px;cursor:pointer">‹</button><h2 style="margin:0 auto">Point</h2><span style="width:28px"></span></div>
+<div style="background:linear-gradient(135deg,#7b2ff7,#00c6ff);border-radius:18px;padding:22px;margin-top:20px;color:#fff">
+<div style="font-size:15px">💎 Diamantes</div>
+<div id="pPoints" style="font-size:38px;font-weight:bold;margin-top:6px">${getPoints()}</div>
+<div style="font-size:13px;opacity:.85">recebidos dos presentes</div>
+</div>
+<div style="background:#fff;border-radius:16px;padding:18px;margin-top:16px">
+<h3 style="margin:0 0 6px">🔄 Câmbio</h3>
+<p style="color:#888;font-size:13px;margin:0 0 12px">Troque diamantes por moedas. 1 💎 = 1 🪙</p>
+<div style="display:flex;gap:10px"><input id="exAmount" type="number" placeholder="Quantidade" style="flex:1;border:1px solid #ddd;border-radius:10px;padding:12px;font-size:15px"><button onclick="exchangePoints()" style="background:#7b2ff7;color:#fff;border:none;border-radius:10px;padding:12px 18px;font-weight:bold;cursor:pointer">Trocar</button></div>
+</div>
+<div style="background:#fff;border-radius:16px;padding:18px;margin-top:16px">
+<h3 style="margin:0 0 6px">🏧 Saque</h3>
+<p style="color:#888;font-size:13px;margin:0 0 12px">Saque mínimo de 10 diamantes</p>
+<input id="wdAmount" type="number" placeholder="Quantidade de diamantes" style="width:100%;box-sizing:border-box;border:1px solid #ddd;border-radius:10px;padding:12px;font-size:15px;margin-bottom:10px">
+<button onclick="requestWithdraw('agente')" style="width:100%;background:#111;color:#fff;border:none;border-radius:10px;padding:13px;font-weight:bold;cursor:pointer;margin-bottom:8px">Sacar com agente</button>
+<button onclick="requestWithdraw('plataforma')" style="width:100%;background:#fff;color:#111;border:2px solid #111;border-radius:10px;padding:13px;font-weight:bold;cursor:pointer">Sacar com a plataforma</button>
+</div>`;
+document.body.appendChild(p);
+}
+function exchangePoints(){
+let n=parseInt(document.getElementById('exAmount').value);
+if(!n||n<=0)return toast('⚠️ Digite a quantidade');
+if(n>getPoints())return toast('⚠️ Diamantes insuficientes');
+setPoints(getPoints()-n);
+let c=document.querySelector('.coinVal');
+if(c)c.textContent=parseInt(c.textContent)+n;
+toast('✅ '+n+' diamantes viraram '+n+' moedas');
+}
+function requestWithdraw(tipo){
+let n=parseInt(document.getElementById('wdAmount').value);
+if(!n||n<10)return toast('⚠️ Saque mínimo de 10 diamantes');
+if(n>getPoints())return toast('⚠️ Diamantes insuficientes');
+setPoints(getPoints()-n);
+let a=JSON.parse(localStorage.getItem('diamondWithdraws')||'[]');
+a.unshift({points:n,tipo:tipo,date:new Date().toLocaleString('pt-BR')});
+localStorage.setItem('diamondWithdraws',JSON.stringify(a));
+toast('✅ Saque de '+n+' diamantes solicitado via '+tipo);
+}let shopCat='frame',shopSel=null;
+const SHOP={
+frame:[['Anel Dourado','👑',500,7,'#ffd700',0],['Halo Roxo','💜',800,7,'#b26bff',1],['Asas de Cristal','🪽',1200,5,'#7be7ff',0],['Chamas Vivas','🔥',600,3,'#ff7a18',0],['Chuva de Estrelas','✨',400,1,'#ffe27a',0],['Coroa Diamante','💎',2000,30,'#00c6ff',1]],
+vehicle:[['Carro de Luxo','🏎️',5000,7,'#ffd700',1],['Dragão Roxo','🐉',8000,7,'#b26bff',1],['Tapete Mágico','🪄',3000,5,'#ff6bcb',0],['Fênix Dourada','🦅',6000,7,'#ff9a3d',0],['Unicórnio','🦄',4500,5,'#ffb3e2',0],['Nave Neon','🛸',7000,7,'#00e5ff',1]],
+voice:[['Ondas Douradas','🎙️',300,7,'#ffd700',0],['Pulso Roxo','💜',350,7,'#b26bff',1],['Chamas da Voz','🔥',400,5,'#ff7a18',0],['Neon Azul','🔵',300,3,'#00c6ff',0],['Brilho Rosa','🌸',350,7,'#ff6bcb',0],['Raio Elétrico','⚡',500,7,'#ffe600',1]],
+balloon:[['Balão Dourado','💬',250,7,'#ffd700',0],['Balão Roxo','🟣',300,7,'#b26bff',1],['Balão Coração','💖',350,5,'#ff4d8d',0],['Balão Cristal','🔮',400,7,'#7be7ff',0],['Balão Chamas','🔥',450,3,'#ff7a18',0],['Balão Diamante','💎',600,30,'#00c6ff',1]],
+float:[['Pétalas Rosas','🌸',200,7,'#ffb3e2',0],['Estrelas Caindo','⭐',250,7,'#ffe27a',1],['Borboletas','🦋',300,5,'#7be7ff',0],['Corações','💕',200,3,'#ff4d8d',0],['Neve Mágica','❄️',250,7,'#dff6ff',0],['Faíscas Ouro','✨',350,7,'#ffd700',1]]
+};
+const SHOP_TABS=[['frame','Moldura de perfil'],['vehicle','Veículo virtual'],['voice','Efeito de falando'],['balloon','Balão de chat'],['float','Efeito flutuante']];
+function openShop(){
+let old=document.getElementById('shopPanel');if(old)old.remove();
+let p=document.createElement('div');p.id='shopPanel';
+p.style.cssText='position:fixed;inset:0;background:#1a0b2e;color:#fff;z-index:999;overflow:auto;font-family:sans-serif';
+let coins=document.querySelector('.coinVal')?document.querySelector('.coinVal').textContent:'1250';
+p.innerHTML=`
+<style>
+#shopPanel>*{max-width:480px;margin-left:auto!important;margin-right:auto!important}
+@keyframes spinRing{to{transform:rotate(360deg)}}
+@keyframes floaty{0%,100%{transform:translateY(0)}50%{transform:translateY(-8px)}}
+.shopTab{white-space:nowrap;background:none;border:none;color:#cbb8ff;padding:12px 10px;font-size:14px;cursor:pointer}
+.shopTab.on{color:#ffd700;font-weight:bold;border-bottom:3px solid #ffd700}
+.shopCard{background:linear-gradient(160deg,#3b1663,#241040);border:2px solid transparent;border-radius:14px;padding:14px 4px 10px;text-align:center;cursor:pointer;position:relative;color:#fff}
+.shopCard.on{border-color:#ffd700}
+</style>
+<div style="background:radial-gradient(ellipse at 50% 110%,#ffd70055,transparent 60%),linear-gradient(180deg,#2b1055,#4a1a7a 70%,#6b21a8);padding:14px 16px 26px;text-align:center;position:relative">
+<button onclick="document.getElementById('shopPanel').remove()" style="position:absolute;left:14px;top:10px;background:none;border:none;color:#fff;font-size:28px;cursor:pointer">‹</button>
+<h2 style="margin:4px 0 14px">Loja</h2>
+<div style="position:relative;width:118px;height:118px;margin:0 auto">
+<div id="shopRing" style="position:absolute;inset:0;border-radius:50%;border:5px dashed #ffd700;animation:spinRing 9s linear infinite"></div>
+<div style="position:absolute;inset:12px;border-radius:50%;background:linear-gradient(135deg,#7597de,#b26bff);display:flex;align-items:center;justify-content:center;font-size:46px">👤</div>
+<div id="shopFx" style="position:absolute;right:-8px;top:-8px;font-size:34px;animation:floaty 2s ease-in-out infinite">👑</div>
+</div>
+<div id="shopPrevName" style="margin-top:12px;color:#ffe9a8;font-weight:bold">Anel Dourado</div>
+<div id="shopBalloon" style="display:none;margin:12px auto 0;background:#fff;color:#111;border-radius:16px;padding:10px 14px;max-width:260px">Olá! Assim fica meu chat 💬</div>
+</div>
+<div id="shopTabs" style="display:flex;overflow-x:auto;background:#241040;padding:0 8px"></div>
+<div id="shopGrid" style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;padding:14px 14px 96px"></div>
+<div style="position:fixed;bottom:0;left:0;right:0;background:#1a0b2e;border-top:1px solid #4a1a7a;padding:12px 16px;display:flex;align-items:center;gap:12px">
+<span style="font-weight:bold">🪙 <span id="shopCoins">${coins}</span></span>
+<button onclick="previewShop()" style="flex:1;background:none;border:2px solid #b26bff;color:#fff;border-radius:22px;padding:11px;cursor:pointer">Ver fora</button>
+<button onclick="buyShop()" style="flex:1;background:linear-gradient(90deg,#f5a623,#ffd700);border:none;color:#5b3a00;border-radius:22px;padding:12px;font-weight:bold;cursor:pointer">Compra</button>
+</div>`;
+document.body.appendChild(p);
+renderShop();
+}
+function renderShop(){
+document.getElementById('shopTabs').innerHTML=SHOP_TABS.map(t=>`<button class="shopTab ${t[0]==shopCat?'on':''}" onclick="shopCat='${t[0]}';shopSel=null;renderShop()">${t[1]}</button>`).join('');
+if(!shopSel)shopSel=SHOP[shopCat][0];
+document.getElementById('shopGrid').innerHTML=SHOP[shopCat].filter(Boolean).map((it,i)=>`
+<button class="shopCard ${it==shopSel?'on':''}" onclick="shopSel=SHOP['${shopCat}'][${i}];renderShop()">
+${it[5]?'<span style="position:absolute;top:6px;left:6px;background:#ff4d8d;font-size:10px;padding:2px 7px;border-radius:8px">Atividade</span>':''}
+<div style="font-size:40px;margin:8px 0;animation:floaty 2.4s ease-in-out infinite">${it[1]}</div>
+<div style="font-size:13px;font-weight:bold">${it[0]}</div>
+<div style="color:#ffd700;font-size:13px;margin-top:4px">🪙 ${it[2].toLocaleString('pt-BR')}</div>
+<div style="color:#cbb8ff;font-size:11px;margin-top:2px">${it[3]}Dia</div>
+</button>`).join('');
+document.getElementById('shopFx').textContent=shopSel[1];
+document.getElementById('shopRing').style.borderColor=shopSel[4];
+document.getElementById('shopPrevName').textContent=shopSel[0]+' • '+shopSel[3]+'Dia';
+document.getElementById('shopBalloon').style.display=shopCat=='balloon'?'block':'none';
+}
+function previewShop(){toast('👀 Pré-visualizando: '+shopSel[0]);}
+function buyShop(){
+let c=document.querySelector('.coinVal');
+let bal=c?parseInt(c.textContent):0;
+if(bal<shopSel[2])return toast('⚠️ Moedas insuficientes, recarregue na carteira');
+bal-=shopSel[2];
+if(c)c.textContent=bal;
+document.getElementById('shopCoins').textContent=bal;
+let owned=JSON.parse(localStorage.getItem('diamondOwned')||'[]');
+owned.push({cat:shopCat,name:shopSel[0],days:shopSel[3],date:new Date().toLocaleString('pt-BR')});
+localStorage.setItem('diamondOwned',JSON.stringify(owned));
+toast('✅ '+shopSel[0]+' comprado por '+shopSel[3]+' dias');
+}function emojiImg(e,s){
+let code=[...e].map(c=>c.codePointAt(0).toString(16)).filter(c=>c!='fe0f').join('-');
+return `<img src="https://cdn.jsdelivr.net/gh/twitter/twemoji@14.0.2/assets/72x72/${code}.png" style="width:${s}px;height:${s}px;filter:drop-shadow(0 6px 10px rgba(0,0,0,.55))">`;
+}
+function renderShop(){
+document.getElementById('shopTabs').innerHTML=SHOP_TABS.map(t=>`<button class="shopTab ${t[0]==shopCat?'on':''}" onclick="shopCat='${t[0]}';shopSel=null;renderShop()">${t[1]}</button>`).join('');
+if(!shopSel)shopSel=SHOP[shopCat][0];
+let coin=emojiImg('🪙',16);
+document.getElementById('shopGrid').innerHTML=SHOP[shopCat].filter(Boolean).map((it,i)=>`
+<button class="shopCard ${it==shopSel?'on':''}" onclick="shopSel=SHOP['${shopCat}'][${i}];renderShop()">
+${it[5]?'<span style="position:absolute;top:6px;left:6px;background:#ff4d8d;font-size:10px;padding:2px 7px;border-radius:8px">Atividade</span>':''}
+<div style="width:86px;height:86px;margin:10px auto 6px;border-radius:50%;background:radial-gradient(circle,${it[4]}66,transparent 70%);display:flex;align-items:center;justify-content:center;animation:floaty 2.4s ease-in-out infinite">${emojiImg(it[1],62)}</div>
+<div style="font-size:13px;font-weight:bold">${it[0]}</div>
+<div style="color:#ffd700;font-size:13px;margin-top:5px;display:flex;align-items:center;justify-content:center;gap:4px">${coin} ${it[2].toLocaleString('pt-BR')}</div>
+<div style="color:#cbb8ff;font-size:11px;margin-top:2px">${it[3]}Dia</div>
+</button>`).join('');
+document.getElementById('shopFx').innerHTML=emojiImg(shopSel[1],44);
+document.getElementById('shopRing').style.borderColor=shopSel[4];
+document.getElementById('shopPrevName').textContent=shopSel[0]+' • '+shopSel[3]+'Dia';
+document.getElementById('shopBalloon').style.display=shopCat=='balloon'?'block':'none';
+let sc=document.getElementById('shopCoins');
+sc.parentElement.innerHTML=emojiImg('🪙',20)+' <span id="shopCoins">'+sc.textContent+'</span>';
+}SHOP.frame=[
+['Anel Dourado','👑',500,7,'#ffd700',0,'moldura-ouro.png.jpeg'],
+['Ametista Roxa','💜',800,7,'#b26bff',1,'moldura-ametista.png.jpeg'],
+['Cristal de Gelo','❄️',1200,5,'#7be7ff',0,'moldura-gelo.png.jpeg'],
+['Fênix Rubi','🔥',1500,7,'#ff4d4d',1,'moldura-fenix.png.jpeg'],
+['Dragão Esmeralda','🐉',2000,7,'#00c853',0,'moldura-dragao.png.jpeg'],
+['Diamante Negro','💎',3000,30,'#ffd700',1,'moldura-negra.png.jpeg'],
+['Anjo Rosa','🌸',1000,5,'#ff6bcb',0,'moldura-rosa.png.jpeg'],
+['Admin','🛡️',5000,30,'#ffd700',1,'moldura-admin.png.jpeg'],
+['Super Admin','👑',10000,30,'#ffd700',1,'moldura-super-admin.png.jpeg'],
+['Manager','💼',4000,30,'#00c853',1,'moldura-manager.png.jpeg'],
+['Teste Admin','🧪',3000,30,'#b26bff',1,'moldura-teste-admin.png.jpeg'],
+['Teste Super Admin','💎',6000,30,'#ff4d4d',1,'moldura-teste-super-admin.png.jpeg'],
+];
+function frameImg(it,size){
+return `<div style="position:relative;width:${size}px;height:${size}px;margin:0 auto">
+<div style="position:absolute;left:23%;top:23%;width:54%;height:54%;border-radius:50%;background:linear-gradient(135deg,#2b1055,#7597de);display:flex;align-items:center;justify-content:center;overflow:hidden">${emojiImg('👤',size*0.34)}</div>
+<img src="${it[6]}" style="position:absolute;inset:0;width:100%;height:100%;object-fit:contain;mix-blend-mode:screen;pointer-events:none">
+</div>`;
+}
+function renderShop(){
+document.getElementById('shopTabs').innerHTML=SHOP_TABS.map(t=>`<button class="shopTab ${t[0]==shopCat?'on':''}" onclick="shopCat='${t[0]}';shopSel=null;renderShop()">${t[1]}</button>`).join('');
+if(!shopSel)shopSel=SHOP[shopCat][0];
+let coin=emojiImg('🪙',16);
+document.getElementById('shopGrid').innerHTML=SHOP[shopCat].filter(Boolean).map((it,i)=>`
+<button class="shopCard ${it==shopSel?'on':''}" onclick="shopSel=SHOP['${shopCat}'][${i}];renderShop()">
+${it[5]?'<span style="position:absolute;top:6px;left:6px;background:#ff4d8d;font-size:10px;padding:2px 7px;border-radius:8px;z-index:3">Atividade</span>':''}
+<div style="height:104px;display:flex;align-items:center;justify-content:center;margin-top:6px">${shopCat=='frame'?frameImg(it,100):`<div style="width:86px;height:86px;border-radius:50%;background:radial-gradient(circle,${it[4]}66,transparent 70%);display:flex;align-items:center;justify-content:center;animation:floaty 2.4s ease-in-out infinite">${emojiImg(it[1]=='🪽'?'🦋':it[1],62)}</div>`}</div>
+<div style="font-size:13px;font-weight:bold">${it[0]}</div>
+<div style="color:#ffd700;font-size:13px;margin-top:5px;display:flex;align-items:center;justify-content:center;gap:4px">${coin} ${it[2].toLocaleString('pt-BR')}</div>
+<div style="color:#cbb8ff;font-size:11px;margin-top:2px">${it[3]}Dia</div>
+</button>`).join('');
+let stage=document.getElementById('shopFx').parentElement;
+stage.style.width='170px';stage.style.height='170px';
+stage.innerHTML=shopCat=='frame'?frameImg(shopSel,170):`<div style="width:150px;height:150px;border-radius:50%;background:radial-gradient(circle,${shopSel[4]}77,transparent 70%);display:flex;align-items:center;justify-content:center;animation:floaty 2s ease-in-out infinite">${emojiImg(shopSel[1]=='🪽'?'🦋':shopSel[1],104)}</div>`;
+document.getElementById('shopPrevName').textContent=shopSel[0]+' • '+shopSel[3]+'Dia';
+document.getElementById('shopBalloon').style.display=shopCat=='balloon'?'block':'none';
+let sc=document.getElementById('shopCoins');
+if(sc)sc.parentElement.innerHTML=emojiImg('🪙',20)+' <span id="shopCoins">'+sc.textContent+'</span>';
+}SHOP.vehicle=[
+['Carro de Luxo','🏎️',2500,7,'#ffd700',1,'Veiculo-carro.png.jpeg'],
+['Dragão Roxo','🐲',4000,7,'#b26bff',1,'Veiculo-dragao.png.jpeg'],
+['Tapete Mágico','🧞',1800,5,'#ff6bcb',0,'Veiculo-tapete.png.jpeg'],
+['Fênix Dourada','🦅',3500,7,'#ff9800',1,'Veiculo-fenix.png.jpeg'],
+['Unicórnio','🦄',2200,5,'#7be7ff',0,'Veiculo-unicornio.png.jpeg'],
+['Nave Neon','🛸',5000,30,'#00e5ff',1,'Veiculo-nave.png.jpeg']
+];
+function renderShop(){
+document.getElementById('shopTabs').innerHTML=SHOP_TABS.map(t=>`<button class="shopTab ${t[0]==shopCat?'on':''}" onclick="shopCat='${t[0]}';shopSel=null;renderShop()">${t[1]}</button>`).join('');
+if(!shopSel)shopSel=SHOP[shopCat][0];
+let coin=emojiImg('🪙',16);
+document.getElementById('shopGrid').innerHTML=SHOP[shopCat].filter(Boolean).map((it,i)=>`
+<button class="shopCard ${it==shopSel?'on':''}" onclick="shopSel=SHOP['${shopCat}'][${i}];renderShop()">
+${it[5]?'<span style="position:absolute;top:6px;left:6px;background:#ff4d8d;font-size:10px;padding:2px 7px;border-radius:8px;z-index:3">Atividade</span>':''}
+<div style="height:104px;display:flex;align-items:center;justify-content:center;margin-top:6px">${shopCat=='frame'?frameImg(it,100):it[6]?`<img src="${it[6]}" style="width:104px;height:104px;object-fit:contain;mix-blend-mode:screen;animation:floaty 2.4s ease-in-out infinite">`:`<div style="width:86px;height:86px;border-radius:50%;background:radial-gradient(circle,${it[4]}66,transparent 70%);display:flex;align-items:center;justify-content:center;animation:floaty 2.4s ease-in-out infinite">${emojiImg(it[1]=='🪽'?'🦋':it[1],62)}</div>`}</div>
+<div style="font-size:13px;font-weight:bold">${it[0]}</div>
+<div style="color:#ffd700;font-size:13px;margin-top:5px;display:flex;align-items:center;justify-content:center;gap:4px">${coin} ${it[2].toLocaleString('pt-BR')}</div>
+<div style="color:#cbb8ff;font-size:11px;margin-top:2px">${it[3]}Dia</div>
+</button>`).join('');
+let stage=document.getElementById('shopFx').parentElement;
+stage.style.width='190px';stage.style.height='170px';
+stage.innerHTML=shopCat=='frame'?frameImg(shopSel,170):shopSel[6]?`<img src="${shopSel[6]}" style="width:190px;height:170px;object-fit:contain;mix-blend-mode:screen;animation:floaty 2s ease-in-out infinite">`:`<div style="width:150px;height:150px;border-radius:50%;background:radial-gradient(circle,${shopSel[4]}77,transparent 70%);display:flex;align-items:center;justify-content:center;animation:floaty 2s ease-in-out infinite">${emojiImg(shopSel[1]=='🪽'?'🦋':shopSel[1],104)}</div>`;
+document.getElementById('shopPrevName').textContent=shopSel[0]+' • '+shopSel[3]+'Dia';
+document.getElementById('shopBalloon').style.display=shopCat=='balloon'?'block':'none';
+let sc=document.getElementById('shopCoins');
+if(sc)sc.parentElement.innerHTML=emojiImg('🪙',20)+' <span id="shopCoins">'+sc.textContent+'</span>';
+}function renderShop(){
+document.getElementById('shopTabs').innerHTML=SHOP_TABS.map(t=>`<button class="shopTab ${t[0]==shopCat?'on':''}" onclick="shopCat='${t[0]}';shopSel=null;renderShop()">${t[1]}</button>`).join('');
+if(!shopSel)shopSel=SHOP[shopCat][0];
+let coin=emojiImg('🪙',16);
+document.getElementById('shopGrid').innerHTML=SHOP[shopCat].filter(Boolean).map((it,i)=>`
+<button class="shopCard ${it==shopSel?'on':''}" onclick="shopSel=SHOP['${shopCat}'][${i}];renderShop()">
+${it[5]?'<span style="position:absolute;top:6px;left:6px;background:#ff4d8d;font-size:10px;padding:2px 7px;border-radius:8px;z-index:3">Atividade</span>':''}
+<div style="height:104px;display:flex;align-items:center;justify-content:center;margin-top:6px">${shopCat=='frame'?frameImg(it,100):it[6]?`<img src="${it[6]}" draggable="false" style="width:104px;height:104px;object-fit:contain;mix-blend-mode:screen;pointer-events:none;animation:floaty 2.4s ease-in-out infinite">`:`<div style="width:86px;height:86px;border-radius:50%;background:radial-gradient(circle,${it[4]}66,transparent 70%);display:flex;align-items:center;justify-content:center;animation:floaty 2.4s ease-in-out infinite">${emojiImg(it[1]=='🪽'?'🦋':it[1],62)}</div>`}</div>
+<div style="font-size:13px;font-weight:bold">${it[0]}</div>
+<div style="color:#ffd700;font-size:13px;margin-top:5px;display:flex;align-items:center;justify-content:center;gap:4px">${coin} ${it[2].toLocaleString('pt-BR')}</div>
+<div style="color:#cbb8ff;font-size:11px;margin-top:2px">${it[3]}Dia</div>
+</button>`).join('');
+let stage=document.getElementById('shopStage')||document.getElementById('shopFx').parentElement;
+stage.id='shopStage';
+stage.style.width='190px';stage.style.height='170px';stage.style.margin='0 auto';
+stage.innerHTML=shopCat=='frame'?frameImg(shopSel,170):shopSel[6]?`<img src="${shopSel[6]}" draggable="false" style="width:190px;height:170px;object-fit:contain;mix-blend-mode:screen;pointer-events:none;animation:floaty 2s ease-in-out infinite">`:`<div style="width:150px;height:150px;margin:0 auto;border-radius:50%;background:radial-gradient(circle,${shopSel[4]}77,transparent 70%);display:flex;align-items:center;justify-content:center;animation:floaty 2s ease-in-out infinite">${emojiImg(shopSel[1]=='🪽'?'🦋':shopSel[1],104)}</div>`;
+document.getElementById('shopPrevName').textContent=shopSel[0]+' • '+shopSel[3]+'Dia';
+document.getElementById('shopBalloon').style.display=shopCat=='balloon'?'block':'none';
+let sc=document.getElementById('shopCoins');
+if(sc)sc.parentElement.innerHTML=emojiImg('🪙',20)+' <span id="shopCoins">'+sc.textContent+'</span>';
+}SHOP.voice=SHOP.fx=SHOP.speak=SHOP.talk=[
+['Ondas Douradas','🎙️',600,7,'#ffd700',0,'efeito-ondas.png.jpeg'],
+['Pulso Roxo','💜',900,7,'#b26bff',1,'efeito-pulso.png.jpeg'],
+['Chamas da Voz','🔥',1300,7,'#ff6a00',0,'efeito-chamas.png.jpeg'],
+['Cristal de Gelo','❄️',1100,5,'#7be7ff',0,'efeito-gelo.png.jpeg'],
+['Flor de Cerejeira','🌸',800,5,'#ff6bcb',1,'efeito-flor.png.jpeg'],
+['Raio Neon','⚡',1500,7,'#ffe600',0,'efeito-raio.png.jpeg']
+];
+function renderShop(){
+document.getElementById('shopTabs').innerHTML=SHOP_TABS.map(t=>`<button class="shopTab ${t[0]==shopCat?'on':''}" onclick="shopCat='${t[0]}';shopSel=null;renderShop()">${t[1]}</button>`).join('');
+if(!shopSel)shopSel=SHOP[shopCat][0];
+let coin=emojiImg('🪙',16);
+let ring=['frame','voice','fx','speak','talk'].includes(shopCat);
+document.getElementById('shopGrid').innerHTML=SHOP[shopCat].filter(Boolean).map((it,i)=>`
+<button class="shopCard ${it==shopSel?'on':''}" onclick="shopSel=SHOP['${shopCat}'][${i}];renderShop()">
+${it[5]?'<span style="position:absolute;top:6px;left:6px;background:#ff4d8d;font-size:10px;padding:2px 7px;border-radius:8px;z-index:3">Atividade</span>':''}
+<div style="height:104px;display:flex;align-items:center;justify-content:center;margin-top:6px">${ring?frameImg(it,100):it[6]?`<img src="${it[6]}" draggable="false" style="width:104px;height:104px;object-fit:contain;mix-blend-mode:screen;pointer-events:none;animation:floaty 2.4s ease-in-out infinite">`:`<div style="width:86px;height:86px;border-radius:50%;background:radial-gradient(circle,${it[4]}66,transparent 70%);display:flex;align-items:center;justify-content:center;animation:floaty 2.4s ease-in-out infinite">${emojiImg(it[1]=='🪽'?'🦋':it[1],62)}</div>`}</div>
+<div style="font-size:13px;font-weight:bold">${it[0]}</div>
+<div style="color:#ffd700;font-size:13px;margin-top:5px;display:flex;align-items:center;justify-content:center;gap:4px">${coin} ${it[2].toLocaleString('pt-BR')}</div>
+<div style="color:#cbb8ff;font-size:11px;margin-top:2px">${it[3]}Dia</div>
+</button>`).join('');
+let stage=document.getElementById('shopStage')||document.getElementById('shopFx').parentElement;
+stage.id='shopStage';
+stage.style.width='190px';stage.style.height='170px';stage.style.margin='0 auto';
+stage.innerHTML=ring?frameImg(shopSel,170):shopSel[6]?`<img src="${shopSel[6]}" draggable="false" style="width:190px;height:170px;object-fit:contain;mix-blend-mode:screen;pointer-events:none;animation:floaty 2s ease-in-out infinite">`:`<div style="width:150px;height:150px;margin:0 auto;border-radius:50%;background:radial-gradient(circle,${shopSel[4]}77,transparent 70%);display:flex;align-items:center;justify-content:center;animation:floaty 2s ease-in-out infinite">${emojiImg(shopSel[1]=='🪽'?'🦋':shopSel[1],104)}</div>`;
+document.getElementById('shopPrevName').textContent=shopSel[0]+' • '+shopSel[3]+'Dia';
+document.getElementById('shopBalloon').style.display=shopCat=='balloon'?'block':'none';
+let sc=document.getElementById('shopCoins');
+if(sc)sc.parentElement.innerHTML=emojiImg('🪙',20)+' <span id="shopCoins">'+sc.textContent+'</span>';
+}SHOP.balloon=[
+['Balão Dourado','💬',700,7,'#ffd700',0,'balao-dourado.png.jpeg','#ffd700'],
+['Balão Roxo','💬',900,7,'#b26bff',1,'balao-roxo.png.jpeg','#d9b3ff'],
+['Balão Coração','💗',800,5,'#ff6bcb',0,'balao-coracao.png.jpeg','#ff9ed2'],
+['Balão Cristal','💬',1100,5,'#7be7ff',0,'balao-cristal.png.jpeg','#a5f0ff'],
+['Balão Chamas','🔥',1300,7,'#ff6a00',1,'balao-chamas.png.jpeg','#ffb066'],
+['Balão Diamante','💎',2000,30,'#00e5ff',1,'balao-diamante.png.jpeg','#8ff5ff']
+];
+function balloonImg(it,w,txt){
+return `<div style="position:relative;width:${w}px;height:${w*0.48}px;margin:0 auto">
+<img src="${it[6]}" draggable="false" style="position:absolute;inset:0;width:100%;height:100%;object-fit:contain;mix-blend-mode:screen;pointer-events:none">
+<div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:0 14%;text-align:center;color:${it[7]};font-weight:bold;font-size:${Math.max(11,w*0.055)}px;text-shadow:0 0 8px ${it[7]}">${txt||''}</div>
+</div>`;
+}
+function renderShop(){
+document.getElementById('shopTabs').innerHTML=SHOP_TABS.map(t=>`<button class="shopTab ${t[0]==shopCat?'on':''}" onclick="shopCat='${t[0]}';shopSel=null;renderShop()">${t[1]}</button>`).join('');
+if(!shopSel)shopSel=SHOP[shopCat][0];
+let coin=emojiImg('🪙',16);
+let ring=['frame','voice','fx','speak','talk'].includes(shopCat);
+document.getElementById('shopGrid').innerHTML=SHOP[shopCat].filter(Boolean).map((it,i)=>`
+<button class="shopCard ${it==shopSel?'on':''}" onclick="shopSel=SHOP['${shopCat}'][${i}];renderShop()">
+${it[5]?'<span style="position:absolute;top:6px;left:6px;background:#ff4d8d;font-size:10px;padding:2px 7px;border-radius:8px;z-index:3">Atividade</span>':''}
+<div style="height:104px;display:flex;align-items:center;justify-content:center;margin-top:6px">${ring?frameImg(it,100):shopCat=='balloon'?balloonImg(it,150,'Olá!'):it[6]?`<img src="${it[6]}" draggable="false" style="width:104px;height:104px;object-fit:contain;mix-blend-mode:screen;pointer-events:none;animation:floaty 2.4s ease-in-out infinite">`:`<div style="width:86px;height:86px;border-radius:50%;background:radial-gradient(circle,${it[4]}66,transparent 70%);display:flex;align-items:center;justify-content:center;animation:floaty 2.4s ease-in-out infinite">${emojiImg(it[1]=='🪽'?'🦋':it[1],62)}</div>`}</div>
+<div style="font-size:13px;font-weight:bold">${it[0]}</div>
+<div style="color:#ffd700;font-size:13px;margin-top:5px;display:flex;align-items:center;justify-content:center;gap:4px">${coin} ${it[2].toLocaleString('pt-BR')}</div>
+<div style="color:#cbb8ff;font-size:11px;margin-top:2px">${it[3]}Dia</div>
+</button>`).join('');
+let stage=document.getElementById('shopStage')||document.getElementById('shopFx').parentElement;
+stage.id='shopStage';
+stage.style.width='300px';stage.style.height='170px';stage.style.margin='0 auto';stage.style.display='flex';stage.style.alignItems='center';stage.style.justifyContent='center';
+stage.innerHTML=ring?frameImg(shopSel,170):shopCat=='balloon'?balloonImg(shopSel,290,'Olá! Assim fica meu chat'):shopSel[6]?`<img src="${shopSel[6]}" draggable="false" style="width:190px;height:170px;object-fit:contain;mix-blend-mode:screen;pointer-events:none;animation:floaty 2s ease-in-out infinite">`:`<div style="width:150px;height:150px;margin:0 auto;border-radius:50%;background:radial-gradient(circle,${shopSel[4]}77,transparent 70%);display:flex;align-items:center;justify-content:center;animation:floaty 2s ease-in-out infinite">${emojiImg(shopSel[1]=='🪽'?'🦋':shopSel[1],104)}</div>`;
+document.getElementById('shopPrevName').textContent=shopSel[0]+' • '+shopSel[3]+'Dia';
+document.getElementById('shopBalloon').style.display='none';
+let sc=document.getElementById('shopCoins');
+if(sc)sc.parentElement.innerHTML=emojiImg('🪙',20)+' <span id="shopCoins">'+sc.textContent+'</span>';
+}let myItems=JSON.parse(localStorage.getItem('myItems')||'{}');
+let myEquip=JSON.parse(localStorage.getItem('myEquip')||'{}');
+function saveShop(){localStorage.setItem('myItems',JSON.stringify(myItems));localStorage.setItem('myEquip',JSON.stringify(myEquip));}
+function shopBalance(){let el=document.getElementById('shopCoins');return el?parseInt(el.textContent.replace(/\D/g,''))||0:0;}
+function setBalance(v){document.querySelectorAll('#shopCoins').forEach(el=>el.textContent=v.toLocaleString('pt-BR'));}
+    const TAGS={'Super Admin':'linear-gradient(180deg,#ffe259,#ffa751)','Admin':'linear-gradient(180deg,#ff416c,#ff4b2b)','Manager':'linear-gradient(180deg,#11998e,#38ef7d)','Teste Admin':'linear-gradient(180deg,#8e2de2,#4a00e0)','Teste Super Admin':'linear-gradient(180deg,#fc00ff,#00dbde)','Moderator':'linear-gradient(180deg,#2193b0,#6dd5ed)','Helper':'linear-gradient(180deg,#56ab2f,#a8e063)','VIP':'linear-gradient(180deg,#f7971e,#ffd200)','Member':'linear-gradient(180deg,#606c88,#3f4c6b)','Oficial':'linear-gradient(180deg,#00c6ff,#0072ff)'};
+function tagCargo(c){if(!TAGS[c])return '';return `<span style="display:inline-block;padding:2px 10px;border-radius:6px;background:${TAGS[c]};color:#fff;font-weight:900;font-size:11px;letter-spacing:1px;text-shadow:0 1px 2px rgba(0,0,0,.5);box-shadow:inset 0 1px 0 rgba(255,255,255,.6),0 2px 6px rgba(0,0,0,.4);vertical-align:middle">${c.toUpperCase()}</span>`}
+
+function buyEquip(){let key=shopSel[0];if(['Admin','Super Admin','Manager','Teste Admin','Teste Super Admin'].includes(shopSel[0])){alert('🔒 Item exclusivo da equipe!');return;}
+if(myItems[key]){
+myEquip[shopCat]=shopSel[0];saveShop();applyEquip();renderShop();
+alert('✅ '+shopSel[0]+' equipado!');
+return;
+}
+let bal=shopBalance();
+if(bal<shopSel[2]){alert('🪙 Moedas insuficientes! Você tem '+bal.toLocaleString('pt-BR')+' e precisa de '+shopSel[2].toLocaleString('pt-BR'));return;}
+setBalance(bal-shopSel[2]);
+myItems[key]=Date.now()+shopSel[3]*86400000;
+myEquip[shopCat]=shopSel[0];
+saveShop();applyEquip();renderShop();
+alert('🎉 Você comprou e equipou: '+shopSel[0]+' por '+shopSel[3]+' dias!');
+}
+function applyEquip(){
+let b=SHOP.balloon.find(i=>i[0]==myEquip.balloon);
+if(b){
+let st=document.getElementById('balloonStyle')||document.createElement('style');
+st.id='balloonStyle';
+st.textContent='.msg,.chatMsg,.message,.chat-msg{color:'+b[7]+' !important;text-shadow:0 0 6px '+b[7]+'}';
+document.head.appendChild(st);
+}
+}
+let _renderShop=renderShop;
+renderShop=function(){
+_renderShop();
+let btn=[...document.querySelectorAll('button')].find(x=>/Comprar|Equipar|Equipado/.test(x.textContent)&&x.offsetParent);
+if(btn){
+let key=shopCat+':'+shopSel[0];
+btn.textContent=myEquip[shopCat]==shopSel[0]?'✅ Equipado':myItems[key]?'Equipar':'🪙 Comprar • '+shopSel[2].toLocaleString('pt-BR');
+btn.onclick=buyEquip;
+}
+};let myCat='frame';
+const MY_CATS=[['id','ID Premium'],['frame','Moldura de avatar'],['bg','Fundo de dados'],['vehicle','Veículo'],['entry','Animação de entrada'],['balloon','Balão de chat'],['voice','Onda sonora']];
+function myOwned(cat){
+if(!SHOP[cat])return[];
+return SHOP[cat].filter(it=>myItems[cat+':'+it[0]]&&myItems[cat+':'+it[0]]>Date.now());
+}
+function openMyItems(){
+let old=document.getElementById('myItemsScreen');if(old)old.remove();
+let d=document.createElement('div');
+d.id='myItemsScreen';
+d.style.cssText='position:fixed;inset:0;z-index:9999;overflow-y:auto;background:linear-gradient(180deg,#e9d5ff,#f5f0ff 40%,#fff);color:#222;font-family:sans-serif;padding:14px';
+let chips=MY_CATS.map(c=>{
+let eq=SHOP[c[0]]?SHOP[c[0]].find(i=>i[0]==myEquip[c[0]]):null;
+return `<button onclick="myCat='${c[0]}';openMyItems()" style="flex:0 0 104px;background:#fff;border:${myCat==c[0]?'2px solid #a855f7':'2px solid transparent'};border-radius:14px;padding:10px 4px;box-shadow:0 2px 8px #0002">
+<div style="font-size:12px;font-weight:bold;min-height:28px">${c[1]}</div>
+<div style="height:52px;display:flex;align-items:center;justify-content:center">${eq&&eq[6]?`<img src="${eq[6]}" style="max-width:64px;max-height:52px;object-fit:contain">`:'<span style="color:#bbb;font-size:22px">—</span>'}</div>
+<div style="font-size:11px;color:#888">${eq?eq[0]:'Nenhum'}</div></button>`;
+}).join('');
+let owned=myOwned(myCat);
+let cards=owned.length?owned.map(it=>{
+let days=Math.max(1,Math.ceil((myItems[myCat+':'+it[0]]-Date.now())/86400000));
+let on=myEquip[myCat]==it[0];
+let img=myCat=='frame'||myCat=='voice'?frameImg(it,110):myCat=='balloon'?balloonImg(it,170,'Olá!'):`<img src="${it[6]}" style="width:130px;height:110px;object-fit:contain">`;
+return `<div style="background:#fff;border-radius:16px;padding:12px;box-shadow:0 2px 8px #0001">
+<div style="display:flex;justify-content:space-between;font-size:12px;color:#999"><span>◷ ${days} dia</span>${on?'<span>Vinculando</span>':''}</div>
+<div style="height:120px;display:flex;align-items:center;justify-content:center;background:#1a0b2e;border-radius:12px;margin:8px 0">${img}</div>
+<div style="text-align:center;font-weight:bold;font-size:13px;margin-bottom:8px">${it[0]}</div>
+<button onclick="${on?`delete myEquip['${myCat}']`:`myEquip['${myCat}']='${it[0]}'`};saveShop();applyEquip();openMyItems()" style="width:100%;padding:11px;border:none;border-radius:10px;font-size:15px;${on?'background:#eee;color:#666':'background:#a855f7;color:#fff'}">${on?'Desvincular':'vincular'}</button>
+</div>`;
+}).join(''):'<div style="grid-column:1/-1;text-align:center;color:#999;padding:60px 0;font-size:15px">🐱<br><br>Sem dados disponíveis<br><span style="font-size:12px">Compre na loja e o item aparece aqui</span></div>';
+d.innerHTML=`<div style="display:flex;align-items:center;gap:14px;margin-bottom:14px">
+<button onclick="document.getElementById('myItemsScreen').remove()" style="background:none;border:none;font-size:26px">‹</button>
+<b style="font-size:18px">Meu Perfil</b><span style="color:#999">Minha Sala</span></div>
+<div style="display:flex;gap:10px;overflow-x:auto;padding-bottom:10px">${chips}</div>
+<div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:6px">${cards}</div>`;
+document.body.appendChild(d);
+}
+setInterval(()=>{
+if(document.getElementById('shopGrid')&&!document.getElementById('myItemsBtn')&&document.getElementById('shopGrid').offsetParent){
+let b=document.createElement('button');
+b.id='myItemsBtn';b.textContent='👕 Meus adereços';
+b.style.cssText='background:#fff;color:#222;border:none;border-radius:20px;padding:8px 16px;font-weight:bold;margin:8px 0;cursor:pointer';
+b.onclick=openMyItems;
+document.getElementById('shopGrid').parentElement.insertBefore(b,document.getElementById('shopGrid'));
+}
+},800);
+setInterval(()=>{
+document.querySelectorAll('*').forEach(el=>{
+if(el.children.length==0&&el.textContent.trim()=='Medalhas'&&!el.dataset.medalOn){
+el.dataset.medalOn=1;
+let row=el.parentElement;
+row.style.cursor='pointer';
+row.onclick=openMedals;
+}
+});
+},800);
+
+setInterval(()=>{
+document.querySelectorAll('*').forEach(el=>{
+if(el.children.length==0&&el.textContent.trim()=='Medalhas'&&!el.dataset.medalOn){
+el.dataset.medalOn=1;
+let row=el.parentElement;
+row.style.cursor='pointer';
+row.onclick=openMedals;
+}
+});
+},800);
+applyEquip();SHOP.float=SHOP.floating=SHOP.particle=SHOP.particles=[
+['Pétalas Rosas','🌸',200,7,'#ff6bcb',0],
+['Estrelas Caindo','⭐',250,7,'#ffd700',1],
+['Borboletas','🦋',300,5,'#7be7ff',0],
+['Corações','💗',250,7,'#ff4d8d',0],
+['Neve Mágica','❄️',300,5,'#a5f0ff',0],
+['Faíscas Ouro','✨',400,7,'#ffb300',1]
+];
+let floatTimer=null;
+function spawnFloat(container,emoji,n){
+for(let i=0;i<n;i++){
+let s=document.createElement('span');
+s.textContent=emoji;
+s.style.cssText='position:absolute;top:-40px;left:'+(Math.random()*96)+'%;font-size:'+(16+Math.random()*22)+'px;pointer-events:none;z-index:5;animation:floatFall '+(3+Math.random()*3)+'s linear '+(Math.random()*2)+'s infinite';
+container.appendChild(s);
+}
+}
+let fst=document.createElement('style');
+fst.textContent='@keyframes floatFall{0%{transform:translateY(0) rotate(0deg);opacity:0}10%{opacity:1}100%{transform:translateY(110vh) rotate(320deg);opacity:0}}';
+document.head.appendChild(fst);
+function startFloat(){
+let old=document.getElementById('floatLayer');if(old)old.remove();
+let it=SHOP.float.find(i=>i[0]==myEquip.float||i[0]==myEquip.floating);
+if(!it)return;
+let d=document.createElement('div');
+d.id='floatLayer';
+d.style.cssText='position:fixed;inset:0;overflow:hidden;pointer-events:none;z-index:9998';
+document.body.appendChild(d);
+spawnFloat(d,it[1],26);
+}
+let _applyEquip=applyEquip;
+applyEquip=function(){_applyEquip();startFloat();};
+let _renderShop2=renderShop;
+renderShop=function(){
+_renderShop2();
+if(['float','floating','particle','particles'].includes(shopCat)){
+let stage=document.getElementById('shopStage');
+stage.style.position='relative';stage.style.overflow='hidden';stage.style.width='100%';
+stage.innerHTML='<div style="font-size:54px">'+shopSel[1]+'</div>';
+spawnFloat(stage,shopSel[1],18);
+}
+};
+SHOP.float=SHOP.floating=SHOP.particle=SHOP.particles=[
+['Pétalas Rosas','🌸',200,7,'#ff6bcb',0,'flutuante-petalas.png.jpeg'],
+['Estrelas Caindo','⭐',250,7,'#ffd700',1,'flutuante-estrelas.png.jpeg'],
+['Borboletas','🦋',300,5,'#7be7ff',0,'flutuante-borboletas.png.jpeg'],
+['Corações','💗',250,7,'#ff4d8d',0,'flutuante-coracoes.png.jpeg'],
+['Neve Mágica','❄️',300,5,'#a5f0ff',0,'flutuante-neve.png.jpeg'],
+['Faíscas Ouro','✨',400,7,'#ffb300',1,'flutuante-faisca.png.jpeg']
+];
+spawnFloat=function(container,src,n){
+for(let i=0;i<n;i++){
+let s=document.createElement('img');
+s.src=src;s.draggable=false;
+let sz=22+Math.random()*34;
+s.style.cssText='position:absolute;top:-60px;left:'+(Math.random()*94)+'%;width:'+sz+'px;height:'+sz+'px;object-fit:contain;mix-blend-mode:screen;pointer-events:none;z-index:5;animation:floatFall '+(3+Math.random()*3)+'s linear '+(Math.random()*2)+'s infinite';
+container.appendChild(s);
+}
+};
+startFloat=function(){
+let old=document.getElementById('floatLayer');if(old)old.remove();
+let it=SHOP.float.find(i=>i[0]==myEquip.float||i[0]==myEquip.floating);
+if(!it)return;
+let d=document.createElement('div');
+d.id='floatLayer';
+d.style.cssText='position:fixed;inset:0;overflow:hidden;pointer-events:none;z-index:9998';
+document.body.appendChild(d);
+spawnFloat(d,it[6],26);
+};
+let _renderShop3=renderShop;
+renderShop=function(){
+_renderShop3();
+if(['float','floating','particle','particles'].includes(shopCat)){
+let stage=document.getElementById('shopStage');
+stage.style.position='relative';stage.style.overflow='hidden';stage.style.width='100%';
+stage.innerHTML='<img src="'+shopSel[6]+'" style="width:90px;height:90px;object-fit:contain;mix-blend-mode:screen">';
+spawnFloat(stage,shopSel[6],16);
+}
+};
+const MEDALS={
+marco:[
+['Dono de Agência','medalha-agencia.png.jpeg','Ser dono de uma agência',1],
+['Lenda Diária','medalha-lenda.png.jpeg','Entrar 30 dias seguidos',0],
+['Guardião do Microfone','medalha-microfone.png.jpeg','Ficar 86.400 min no microfone',0],
+['Elite da Riqueza','medalha-riqueza.png.jpeg','Chegar no nível de riqueza 50',0],
+['Ícone do Charme','medalha-charme.png.jpeg','Chegar no nível de charme 50',0],
+['Maior Recarregador','medalha-recarga.png.jpeg','Recarregar 27M de moedas',0]
+],
+jogo:[],evento:[],exclusiva:[['Teste Admin','medalha-teste-admin.png.jpeg','Exclusiva da equipe de testes',1],['Teste Super Admin','medalha-teste-super-admin.png.jpeg','Exclusiva do dono do app',1],['Manager','medalha-manager.png.jpeg','Exclusiva da gerência',1],['Admin','medalha-admin.png.jpeg','Exclusiva da administração',1],['Super Admin','medalha-super-admin.png.jpeg','Exclusiva do dono do app',1]]
+};
+let medalTab='marco';
+let medalSlots=JSON.parse(localStorage.getItem('medalSlots')||'["Dono de Agência"]');
+function medalClick(name,owned,req){
+if(!owned){alert('🔒 '+name+'\n\nComo conquistar: '+req);return;}
+if(medalSlots.includes(name))medalSlots=medalSlots.filter(x=>x!=name);
+else if(medalSlots.length>=5){alert('Você só pode exibir 5 medalhas. Toque numa exibida pra tirar.');return;}
+else medalSlots.push(name);
+localStorage.setItem('medalSlots',JSON.stringify(medalSlots));
+openMedals();
+}
+function openMedals(){
+let old=document.getElementById('medalScreen');if(old)old.remove();
+let all=[...MEDALS.marco,...MEDALS.jogo,...MEDALS.evento,...MEDALS.exclusiva];
+let slots=[0,1,2,3,4].map(i=>{
+let m=all.find(x=>x[0]==medalSlots[i]);
+return `<div onclick="${m?`medalClick('${m[0]}',1,'')`:''}" style="width:29%;aspect-ratio:1;background:linear-gradient(160deg,#8b7bb8,#5b4a8a);clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%);display:flex;align-items:center;justify-content:center;position:relative">
+${m?`<img src="${m[1]}" style="width:92%;height:92%;object-fit:contain;mix-blend-mode:screen"><span style="position:absolute;top:12%;right:14%;background:#000a;border-radius:50%;width:20px;height:20px;color:#fff;font-size:13px;text-align:center">×</span>`:'<span style="font-size:34px;color:#e6dcff">+</span>'}
+</div>`;
+}).join('');
+let tabs=[['marco','Marco'],['jogo','Jogo'],['evento','Evento'],['exclusiva','Exclusiva']].map(t=>
+`<button onclick="medalTab='${t[0]}';openMedals()" style="flex:1;background:none;border:none;color:${medalTab==t[0]?'#fff':'#9d8fc7'};font-size:16px;font-weight:${medalTab==t[0]?'bold':'normal'};padding:10px">${t[1]}</button>`).join('');
+let list=MEDALS[medalTab].length?MEDALS[medalTab].map(m=>`
+<div onclick="medalClick('${m[0]}',${m[3]},'${m[2]}')" style="text-align:center;cursor:pointer">
+<img src="${m[1]}" style="width:100%;aspect-ratio:1;object-fit:contain;mix-blend-mode:screen;${m[3]?'':'filter:grayscale(1) brightness(1.15)'}">
+<div style="font-size:13px;margin-top:2px">${m[0]}</div>
+</div>`).join(''):'<div style="grid-column:1/-1;text-align:center;color:#9d8fc7;padding:50px 0">Em breve 🏅</div>';
+let d=document.createElement('div');
+d.id='medalScreen';
+d.style.cssText='position:fixed;inset:0;z-index:9999;overflow-y:auto;background:linear-gradient(180deg,#2a1660,#160a38 60%,#0d0524);color:#fff;font-family:sans-serif;padding:14px';
+d.innerHTML=`<div style="display:flex;align-items:center;gap:16px;margin-bottom:18px">
+<button onclick="document.getElementById('medalScreen').remove()" style="background:none;border:none;color:#fff;font-size:28px">‹</button>
+<b style="font-size:18px">Medalha pessoal</b><span style="color:#9d8fc7">Medalha de sala</span></div>
+<div style="display:flex;flex-wrap:wrap;gap:12px;justify-content:center;max-width:420px;margin:0 auto">${slots}</div>
+<div style="display:flex;max-width:420px;margin:14px auto 0">${tabs}</div>
+<div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;max-width:420px;margin:8px auto">${list}</div>`;
+document.body.appendChild(d);
+}
+setInterval(()=>{
+let anchor=document.getElementById('myItemsBtn');
+if(anchor&&!document.getElementById('medalBtn')){
+let b=document.createElement('button');
+b.id='medalBtn';b.textContent='🏅 Medalhas';
+b.style.cssText='background:#fff;color:#222;border:none;border-radius:20px;padding:8px 16px;font-weight:bold;margin:8px 0 8px 8px;cursor:pointer';
+b.onclick=openMedals;
+anchor.after(b);
+}
+},800);
+document.addEventListener('click',e=>{
+let el=e.target;
+for(let i=0;i<5&&el;i++){
+if(el.textContent&&el.textContent.trim().endsWith('Medalhas')&&!document.getElementById('medalScreen')){
+e.preventDefault();e.stopPropagation();
+openMedals();
+return;
+}
+el=el.parentElement;
+}
+},true);
+let vipSel=9;
+const VIPS=[
+[1,'Urso','🐻',190000],[2,'Lobo','🐺',500000],[3,'Cavalo','🐴',3000000],
+[4,'Tigre','🐯',8000000],[5,'Leão','🦁',15000000],[6,'Dragão','🐉',25000000],
+[7,'Águia','🦅',40000000],[8,'Leopardo','🐆',60000000],[9,'Unicórnio','🦄',90000000],
+[10,'Rei','👑',130000000],[11,'Diamante','💎',180000000],[12,'Black Diamond','👑💎',250000000]
+];
+const VIP_PRIV=['Moldura VIP exclusiva','Banner de entrada','Emblema VIP no perfil','Bolha de chat VIP','Veículo VIP','Não pode ser seguido (VIP4+)','Visita anônima (VIP5+)','Anti-expulsão da sala'];
+function openVIP(){
+let atual=+localStorage.getItem('vipLevel')||9;
+let old=document.getElementById('vipScreen');if(old)old.remove();
+let v=VIPS[vipSel-1];
+let cards=VIPS.map(x=>`
+<div onclick="vipSel=${x[0]};openVIP()" style="text-align:center;cursor:pointer;padding:14px 4px;border-radius:16px;background:${x[0]==vipSel?'linear-gradient(160deg,#b45309,#fbbf24)':'rgba(255,255,255,.07)'};color:${x[0]==vipSel?'#111':'#fff'};border:1px solid ${x[0]==atual?'#fbbf24':'#5b4a8a'}">
+<div style="font-size:40px">${x[2]}</div>
+<b>VIP${x[0]}</b>
+<div style="font-size:12px">${x[1]}</div>
+${x[0]==atual?'<div style="font-size:11px;font-weight:bold;color:#4ade80">● ATIVO</div>':''}
+</div>`).join('');
+let priv=VIP_PRIV.map((p,i)=>{
+let libera=vipSel>=[1,2,3,4,5,4,5,6][i];
+return `<div style="display:flex;gap:10px;padding:8px 0;color:${libera?'#fff':'#8b7bb8'}"><span>${libera?'✅':'🔒'}</span>${p}</div>`;
+}).join('');
+let d=document.createElement('div');
+d.id='vipScreen';
+d.style.cssText='position:fixed;inset:0;z-index:9999;overflow-y:auto;background:linear-gradient(180deg,#2a1660,#160a38 60%,#0d0524);color:#fff;font-family:sans-serif;padding:14px';
+d.innerHTML=`<div style="max-width:460px;margin:0 auto">
+<div style="display:flex;align-items:center;gap:16px;margin-bottom:16px">
+<button onclick="document.getElementById('vipScreen').remove()" style="background:none;border:none;color:#fff;font-size:28px">‹</button>
+<b style="font-size:18px">👑 VIP</b>
+<span style="margin-left:auto;background:linear-gradient(90deg,#b45309,#fde68a);color:#111;border-radius:999px;padding:6px 14px;font-weight:bold">Meu VIP${atual}</span></div>
+<div style="text-align:center;padding:10px 0 18px">
+<div style="font-size:96px">${v[2]}</div>
+<h2 style="color:#fbbf24">VIP${v[0]} · ${v[1]}</h2>
+<p style="color:#d6c7ff">🪙 ${v[3].toLocaleString('pt-BR')} moedas / 30 dias</p></div>
+<div style="display:grid;grid-template-columns:repeat(4,1fr);gap:10px">${cards}</div>
+<h3 style="margin:20px 0 6px">Privilégios do VIP${v[0]}</h3>
+${priv}
+<button onclick="buyVIP()" style="width:100%;margin:18px 0 30px;padding:16px;border:none;border-radius:999px;background:linear-gradient(90deg,#b45309,#fde68a);color:#111;font-size:17px;font-weight:bold;cursor:pointer">
+${vipSel==atual?'Renovar VIP'+vipSel:vipSel>atual?'Subir para VIP'+vipSel:'VIP'+vipSel+' (abaixo do seu)'}
+</button></div>`;
+document.body.appendChild(d);
+}
+function buyVIP(){
+let atual=+localStorage.getItem('vipLevel')||9;
+if(vipSel<atual){alert('Você já é VIP'+atual+', maior que o VIP'+vipSel+' 👑');return;}
+localStorage.setItem('vipLevel',vipSel);
+alert('👑 VIP'+vipSel+' ativo por 30 dias!');
+openVIP();
+}
+document.addEventListener('click',e=>{
+let el=e.target;
+for(let i=0;i<5&&el;i++){
+if(el.textContent&&el.textContent.trim().endsWith('VIP')&&!document.getElementById('vipScreen')){
+e.preventDefault();e.stopPropagation();
+openVIP();
+return;
+}
+el=el.parentElement;
+}
+},true);
+function openVIP(){
+let atual=+localStorage.getItem('vipLevel')||9;
+let old=document.getElementById('vipScreen');if(old)old.remove();
+let v=VIPS[vipSel-1];
+let cards=VIPS.map(x=>`
+<div onclick="vipSel=${x[0]};openVIP()" style="text-align:center;cursor:pointer;padding:10px 4px;border-radius:16px;background:${x[0]==vipSel?'linear-gradient(160deg,#b45309,#fbbf24)':'rgba(255,255,255,.07)'};color:${x[0]==vipSel?'#111':'#fff'};border:1px solid ${x[0]==atual?'#fbbf24':'#5b4a8a'}">
+<img src="vip${x[0]}.png.jpeg" style="width:100%;aspect-ratio:1;object-fit:contain;mix-blend-mode:screen">
+<b>VIP${x[0]}</b>
+<div style="font-size:12px">${x[1]}</div>
+${x[0]==atual?'<div style="font-size:11px;font-weight:bold;color:#4ade80">● ATIVO</div>':''}
+</div>`).join('');
+let priv=VIP_PRIV.map((p,i)=>{
+let libera=vipSel>=[1,2,3,4,5,4,5,6][i];
+return `<div style="display:flex;gap:10px;padding:8px 0;color:${libera?'#fff':'#8b7bb8'}"><span>${libera?'✅':'🔒'}</span>${p}</div>`;
+}).join('');
+let d=document.createElement('div');
+d.id='vipScreen';
+d.style.cssText='position:fixed;inset:0;z-index:9999;overflow-y:auto;background:linear-gradient(180deg,#2a1660,#160a38 60%,#0d0524);color:#fff;font-family:sans-serif;padding:14px';
+d.innerHTML=`<div style="max-width:460px;margin:0 auto">
+<div style="display:flex;align-items:center;gap:16px;margin-bottom:16px">
+<button onclick="document.getElementById('vipScreen').remove()" style="background:none;border:none;color:#fff;font-size:28px">‹</button>
+<b style="font-size:18px">👑 VIP</b>
+<span style="margin-left:auto;background:linear-gradient(90deg,#b45309,#fde68a);color:#111;border-radius:999px;padding:6px 14px;font-weight:bold">Meu VIP${atual}</span></div>
+<div style="text-align:center;padding:10px 0 18px">
+<img src="vip${v[0]}.png.jpeg" style="width:230px;height:230px;object-fit:contain;mix-blend-mode:screen">
+<h2 style="color:#fbbf24">VIP${v[0]} · ${v[1]}</h2>
+<p style="color:#d6c7ff">🪙 ${v[3].toLocaleString('pt-BR')} moedas / 30 dias</p></div>
+<div style="display:grid;grid-template-columns:repeat(4,1fr);gap:10px">${cards}</div>
+<h3 style="margin:20px 0 6px">Privilégios do VIP${v[0]}</h3>
+${priv}
+<button onclick="buyVIP()" style="width:100%;margin:18px 0 30px;padding:16px;border:none;border-radius:999px;background:linear-gradient(90deg,#b45309,#fde68a);color:#111;font-size:17px;font-weight:bold;cursor:pointer">
+${vipSel==atual?'Renovar VIP'+vipSel:vipSel>atual?'Subir para VIP'+vipSel:'VIP'+vipSel+' (abaixo do seu)'}
+</button></div>`;
+document.body.appendChild(d);
+}
+let vipStyle=document.createElement('style');
+vipStyle.textContent='.vipRing{box-shadow:0 0 0 3px #fbbf24,0 0 18px #f59e0b!important;border-radius:50%!important}.vipBubble{background:linear-gradient(90deg,#451a03,#92400e)!important;border:1px solid #fbbf24!important;color:#fde68a!important}';
+document.head.appendChild(vipStyle);
+function vipAtual(){return +localStorage.getItem('vipLevel')||9;}
+setInterval(()=>{
+let n=vipAtual();
+document.querySelectorAll('img').forEach(img=>{
+if(img.closest('#vipScreen,#medalScreen'))return;
+let r=img.getBoundingClientRect();
+if(r.width>=55&&r.width<=130&&Math.abs(r.width-r.height)<8)img.classList.add('vipRing');
+});
+document.querySelectorAll('*').forEach(el=>{
+if(el.children.length==0&&el.textContent.trim()=='Black Diamond'&&!el.dataset.vipBadge){
+el.dataset.vipBadge=1;
+let b=document.createElement('span');
+b.innerHTML='<img src="vip'+n+'.png.jpeg" style="width:34px;height:34px;object-fit:contain;mix-blend-mode:screen;vertical-align:middle"> <span style="background:linear-gradient(90deg,#b45309,#fde68a);color:#111;border-radius:999px;padding:2px 10px;font-size:12px;font-weight:bold">VIP'+n+'</span>';
+el.after(b);
+}
+if(el.children.length==0&&el.textContent.includes('Você:')){
+let msg=el.parentElement;
+if(msg)msg.classList.add('vipBubble');
+}
+});
+},1000);
+function vipEntryBanner(){
+let n=vipAtual();
+let old=document.getElementById('vipBanner');if(old)old.remove();
+let d=document.createElement('div');
+d.id='vipBanner';
+d.style.cssText='position:fixed;top:70px;left:50%;transform:translateX(-50%);z-index:9997;display:flex;align-items:center;gap:12px;background:linear-gradient(90deg,#2a1660,#92400e,#2a1660);border:2px solid #fbbf24;border-radius:999px;padding:8px 22px 8px 8px;color:#fff;font-family:sans-serif;box-shadow:0 0 30px #f59e0b;pointer-events:none';
+d.innerHTML='<img src="vip'+n+'.png.jpeg" style="width:56px;height:56px;object-fit:contain;mix-blend-mode:screen"><div><b>👑 VIP'+n+' Black Diamond</b><br><small style="color:#fde68a">entrou na sala ✨</small></div>';
+document.body.appendChild(d);
+setTimeout(()=>d.remove(),3500);
+}
+document.addEventListener('click',e=>{
+let el=e.target;
+for(let i=0;i<6&&el;i++){
+let oc=el.getAttribute&&el.getAttribute('onclick');
+if(oc&&/entrar|sala|room/i.test(oc)){setTimeout(vipEntryBanner,600);return;}
+el=el.parentElement;
+}
+},true);
+startFloat();
+startFloat(); savedName=localStorage.getItem('diamondName');if(savedName){myName=savedName;const h=document.querySelector('#profile h2');if(h)h.childNodes[0].textContent=savedName+' ';}
+const savedPhoto=localStorage.getItem('diamondPhoto');if(savedPhoto){const a=document.querySelector('#profile .avatar');if(a){a.style.overflow='hidden';a.style.padding='0';a.innerHTML='<img src="'+savedPhoto+'" style="width:100%;height:100%;object-fit:cover;border-radius:50%">';}}
+function createRoom(){const name=document.getElementById('newName').value.trim()||'Minha Sala';
+  rooms.unshift(["🎉",name,myName,document.getElementById('newTheme').value,1,"#00acc1"]);
+ localStorage.setItem('diamondRooms',JSON.stringify(rooms)); renderRooms(rooms);openRoom(name);toast('✅ Sala criada');}
+
+const chats=[["😍","Ana Clara","Oi, entra na minha sala",2],["😎","Pedro H.","Bora jogar hoje?",1],
+["🌸","Maria","Te mandei um presente 🎁",0],["🔥","Lucas","A sala tá lotada",3]];
+document.getElementById('chatList').innerHTML=chats.map(c=>
+`<div class="chatitem" onclick="openChat('${c[1]}')"><div class="pic">${c[0]}</div>
+<div style="flex:1"><b>${c[1]}</b><p class="muted">${c[2]}</p></div>
+${c[3]?`<span class="badge">${c[3]}</span>`:''}</div>`).join('');
+function openChat(name){document.getElementById('chatBox').style.display='block';
+  document.getElementById('chatName').textContent=name;
+  document.getElementById('chatMsgs').innerHTML='<div class="msg"><b>'+name+':</b> oi 😊</div>';}
+function sendChat(){const i=document.getElementById('chatInput');if(!i.value.trim())return;
+  document.getElementById('chatMsgs').innerHTML+='<div class="msg"><b>Você:</b> '+i.value+'</div>';i.value='';}
+
+function buildChairs(n){document.getElementById('chairs').style.gridTemplateColumns='repeat('+(n==8?4:5)+',1fr)';loadLocks();let h='';for(let i=1;i<=(n||16);i++){
+  const locked=lockedSeats.includes(i);
+  h+=`<div class="chair" data-seat="${i}" onclick="openSlotMenu(this,${locked})">
+  <div class="seat">${locked?'🔒':'🪑'}</div>
+  <small>${i} Mic</small></div>`;}
+  document.getElementById('chairs').innerHTML=h;}
+function openCreate(btn){const mine=rooms.find(r=>r[2]===myName);if(mine){openRoom(mine[1]);}else{showPage('create',btn);}}
+function openRoom(title){currentRoom=title;
+  document.getElementById('roomTitle').textContent=title;
+  document.getElementById('roomPage').style.display='block';
+  document.getElementById('roomMsgs').innerHTML='<div class="msg">📢 Bem-vindo à sala. Clique numa cadeira livre pra subir e falar.</div>';
+  seated=false;const cfg=JSON.parse(localStorage.getItem('cfg_'+title)||'{}');buildChairs(cfg.limit||20);document.getElementById('cfgRoomLimit').value=cfg.limit||20;;}
+function closeRoom(){
+  socket.emit('leave-room');
+  Object.values(peers).forEach(pc=>pc.close());
+  for(const k in peers) delete peers[k];
+  if(localStream){localStream.getTracks().forEach(t=>t.stop());localStream=null;}
+  seated=false;
+  document.getElementById('roomPage').style.display='none';}
+
+let slotEl=null,slotLocked=false,lockedSeats=[];
+function loadLocks(){lockedSeats=JSON.parse(localStorage.getItem('locks_'+currentRoom)||'[7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30]');}
+function closeSlotMenu(){const m=document.getElementById('slotMenu');if(m)m.remove();}
+function openSlotMenu(el,locked){slotEl=el;slotLocked=locked;closeSlotMenu();const m=document.createElement('div');m.id='slotMenu';m.style.cssText='position:fixed;left:12px;right:12px;bottom:14px;z-index:9999;background:#241243;border:1px solid #6d28d9;border-radius:18px;padding:10px;display:flex;flex-direction:column;gap:8px';const b='width:100%;padding:15px;border:0;border-radius:12px;background:#3b1d6e;color:#fff;font-size:16px';m.innerHTML='<button style="'+b+'" onclick="closeSlotMenu();sit(slotEl,slotLocked)">🎤 Ocupar Slot</button><button style="'+b+'" onclick="toggleLock()">'+(locked?'🔓 Destrancar Este Slot':'🔒 Trancar Este Slot')+'</button><button style="'+b+';background:#17102b" onclick="closeSlotMenu()">Cancelar</button>';document.body.appendChild(m);}
+function toggleLock(){loadLocks();const s=+slotEl.dataset.seat;lockedSeats=lockedSeats.includes(s)?lockedSeats.filter(x=>x!==s):[...lockedSeats,s];localStorage.setItem('locks_'+currentRoom,JSON.stringify(lockedSeats));closeSlotMenu();const cfg=JSON.parse(localStorage.getItem('cfg_'+currentRoom)||'{}');buildChairs(cfg.limit||20);toast(lockedSeats.includes(s)?'🔒 Slot '+s+' trancado':'🔓 Slot '+s+' destrancado');}
+async function sit(el,locked){
+  if(locked)return toast('🔒 Essa cadeira tá trancada');
+  if(el.classList.contains('occupied'))return toast('Essa cadeira tá ocupada');
+  document.querySelectorAll('.chair.occupied').forEach(c=>{c.classList.remove('occupied');c.querySelector('.seat').innerHTML='🪑';});
+  try{
+    localStream=await navigator.mediaDevices.getUserMedia({audio:true,video:false});
+  }catch(e){return toast('❌ Permita o microfone pra subir');}
+  seated=true;micOn=true;
+  document.getElementById('micBtn').textContent='🎤';
+  el.classList.add('occupied');
+el.querySelector('.seat').innerHTML=localStorage.getItem('diamondPhoto')?'<img src="'+localStorage.getItem('diamondPhoto')+'" style="width:100%;height:100%;border-radius:50%;object-fit:cover">':'😀';  socket.emit('join-room',{room:currentRoom,name:myName,seat:Number(el.dataset.seat)});
+  toast('🎤 Você subiu na cadeira');
+}
+function placeUser(id,name,seat){
+  const el=document.querySelector(`.chair[data-seat="${seat}"]`);
+  if(!el)return;
+  el.classList.add('occupied');el.dataset.user=id;
+  el.querySelector('.seat').textContent='😎';
+  el.querySelector('small').textContent=name;
+}
+function removeUser(id){
+  const el=document.querySelector(`.chair[data-user="${id}"]`);
+  if(el){el.classList.remove('occupied');delete el.dataset.user;
+    el.querySelector('.seat').textContent='🪑';
+    el.querySelector('small').textContent='Cadeira '+el.dataset.seat;}
+  if(peers[id]){peers[id].close();delete peers[id];}
+  const a=document.getElementById('audio-'+id);if(a)a.remove();
+}
+async function createPeer(id,initiator){
+  const pc=new RTCPeerConnection({iceServers:[{urls:'stun:stun.l.google.com:19302'}]});
+  peers[id]=pc;
+  if(localStream)localStream.getTracks().forEach(t=>pc.addTrack(t,localStream));
+  pc.onicecandidate=e=>{if(e.candidate)socket.emit('signal',{to:id,data:{candidate:e.candidate}});};
+  pc.ontrack=e=>{
+    let a=document.getElementById('audio-'+id);
+    if(!a){a=document.createElement('audio');a.id='audio-'+id;a.autoplay=true;
+      document.getElementById('audios').appendChild(a);}
+    a.srcObject=e.streams[0];
+  };
+  if(initiator){
+    const offer=await pc.createOffer();
+    await pc.setLocalDescription(offer);
+    socket.emit('signal',{to:id,data:{sdp:pc.localDescription}});
+  }
+  return pc;
+}
+socket.on('room-users',users=>{
+  users.forEach(u=>{placeUser(u.id,u.name,u.seat);createPeer(u.id,true);});
+});
+socket.on('user-joined',u=>{
+  placeUser(u.id,u.name,u.seat);
+  document.getElementById('roomMsgs').innerHTML+='<div class="msg">👋 <b>'+u.name+'</b> subiu na cadeira '+u.seat+'</div>';
+});
+socket.on('signal',async({from,data})=>{
+  let pc=peers[from]||await createPeer(from,false);
+  if(data.sdp){
+    await pc.setRemoteDescription(data.sdp);
+    if(data.sdp.type==='offer'){
+      const answer=await pc.createAnswer();
+      await pc.setLocalDescription(answer);
+      socket.emit('signal',{to:from,data:{sdp:pc.localDescription}});
+    }
+  }
+  if(data.candidate){try{await pc.addIceCandidate(data.candidate);}catch(e){}}
+});
+socket.on('user-left',id=>removeUser(id));
+socket.on('room-message',({name,text})=>{
+  document.getElementById('roomMsgs').innerHTML+='<div class="msg"><b>'+name+':</b> '+text+'</div>';
+});
+socket.on('receive-gift', ({ name, emoji, to }) => {
+  flyGift(name, to, emoji);
+  document.getElementById('roomMsgs').innerHTML +=
+    `<div class="msg">🎁 <b>${name}</b> enviou ${emoji} para <b>${to}</b></div>`;
+});
+function toggleMic(){
+  if(!seated||!localStream)return toast('Senta numa cadeira primeiro');
+  micOn=!micOn;
+  localStream.getAudioTracks().forEach(t=>t.enabled=micOn);
+  document.getElementById('micBtn').textContent=micOn?'🎤':'🔇';
+  toast(micOn?'🎤 Microfone ligado':'🔇 Microfone desligado');
+}
+function sendRoomMsg(){const i=document.getElementById('roomInput');if(!i.value.trim())return;
+  socket.emit('room-message',{room:currentRoom,name:myName,text:i.value});i.value='';}
+
+const giftList=[["🎄","Feliz Natal",5999],["🎄","Árvore de Natal",9999],["🎅","Votos de Natal",16999],["⛄","Boneco de Neve",23999],["🎂","Feliz Aniversário",32999],["🎉","Aniversário",89999],["🗡️","Magic Dagger",1300],["👠","Heels",3150],["🥂","Champagne",3800],["⚔️","Curved Blade",4600],["🎁","Music Box",7360],["🍰","Dessert Table",8800],["👑","Golden Crown",9880],["🪄","Magic Carpet",10500],["🥩","Truffle Steak",12600],["🕌","Mosque",15000],["👑","Royal Crown",19800],["🧿","Amulet",22500],["🥮","Baklava",25500],["🍯","Honey Crisp",25500],["☕","Teacup",31600],["⌚","Luxury Watch",33000],["🌙","Starry Bloom",42500],["🌯","Shawarma",48000],["🐉","Gold Dragon",53000],["🏎️","Golden Sports",63000],["💰","Treasure Chest",75000],["🤴","Big Spender",79000],["🏖️","Seaside Noble",83500],["🗝️","Secret Key",92000],["🦁","Golden Lion",126000],["👸","Golden Lady",155000],["🐎","Steed",162000],["⛵","Treasure Boat",228000],["👗","Dream Dress",268885],["🦁","Lion Prestige",300000],["🏰","Diamond Castle",325000],["🐆","Leopard Lady",536885],["🏜️","Desert Princess",755000],["👑","Commander",1228000]];
+document.getElementById('gifts').innerHTML=giftList.map(g=>`<div class="gift" onclick="sendGift('${g[0]}',${g[2]})">${g[0]}<br>${g[1]}<br><small>🪙${g[2]}</small></div>`).join('');document.head.insertAdjacentHTML('beforeend','<style>#giftPanel{background:#151515!important}.gifts{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;max-height:55vh;overflow:auto}.gift{background:#222;border-radius:12px;padding:10px 2px;text-align:center;color:#fff;font-size:13px;cursor:pointer}.gift .gi{font-size:44px;display:block;line-height:1.2}.gift small{color:#f5c542;font-size:12px}</style>');
+document.getElementById('gifts').innerHTML=giftList.map(g=>`<div class="gift" onclick="sendGift('${g[0]}',${g[2]})"><span class="gi">${g[0]}</span>${g[1]}<br><small>🪙 ${g[2].toLocaleString('pt-BR')}</small></div>`).join('');
+const sorte=[["🍪","Boneco",20],["🎅","Chapéu",50],["🔔","Sino",70],["🍎","Maçã",100],["🎈","Balões",50],["🎂","Bolo",100],["👑","Parabéns",80],["🐱","Desejo",20],["⭐","Estrela",20],["🐾","Pegar",30],["❤️","Amor",30],["💐","Buquê",60],["🎁","Surpresa",60],["🌹","Rosa",20],["💌","Envelope",20],["🎈","Balão",30],["👠","Sapato",50],["🍰","Bolo",50],["📻","Gramofone",50],["🫒","Olive",60],["💜","Lavender",100],["🧿","Blue Eye",160],["💎","Bazaar",160],["🥂","Sparkling",250],["⛵","Sailboat",250],["🌙","Moon Badge",320],["🥜","Pistachio",480],["🍎","Pomegranate",480],["🐱","Cat",640],["🐚","Pearl Shell",640],["🌷","Tulip",640],["🕊️","Seagull",800],["🍩","Donut",800],["🍦","Ice Cream",950],["✈️","Plane",1600],["🎀","Bow",1900],["🪴","Succulent",2600],["🦁","Stone Lion",3200],["🧰","Spice Box",4800]];
+function renderGifts(list){document.getElementById('gifts').innerHTML=list.map(g=>`<div class="gift" onclick="sendGift('${g[0]}',${g[2]})"><span class="gi">${!/^[A-Z]{2}$/.test(g[0])?`<img src="https://cdn.jsdelivr.net/npm/emoji-datasource-apple@15.1.2/img/apple/64/${[...g[0]].map(c=>c.codePointAt(0).toString(16)).join('-')}.png" style="width:38px;height:38px">`:`<img src="https://flagcdn.com/w80/${g[0].toLowerCase()}.png" style="width:46px;border-radius:5px">`}</span>${g[1]}<br><small>● ${g[2].toLocaleString('pt-BR')}</small></div>`).join('')}const tour=[["🎡","Roda",100],["🎟️","Bilhete",50],["🍀","Trevo",80],["🎲","Dado",60],["🃏","Carta",120],["💰","Saco",200],["🏆","Troféu",300],["🎰","Jackpot",500],["💎","Diamante",800],["👑","Coroa",1000],["🚀","Foguete",1500],["🏰","Castelo",2500],["🛥️","Iate",4000],["🏎️","Carro",6000],["✈️","Jatinho",10000],["🌍","Mundo",20000]];
+function tabGift(el,list){document.querySelectorAll('.gtab').forEach(t=>t.style.borderBottom='3px solid transparent');el.style.borderBottom='3px solid #f5c542';renderGifts(list)}const cp=[["💑","Casal",100],["💕","Corações",50],["🌹","Rosa CP",80],["💍","Anel",300],["🧸","Ursinho",150],["🍫","Chocolate",60],["💌","Cartinha",40],["🎀","Laço CP",90],["🕊️","Pombinhos",200],["🌙","Lua CP",250],["⭐","Estrela CP",120],["🔐","Cadeado",180],["💋","Beijo",70],["🥂","Brinde CP",220],["🏹","Cupido",350],["👑","Reis CP",1000]];const bandeira=[["🇧🇷","Brasil",50],["🇵🇹","Portugal",50],["🇺🇸","EUA",50],["🇦🇷","Argentina",50],["🇲🇽","México",50],["🇪🇸","Espanha",50],["🇫🇷","França",50],["🇮🇹","Itália",50],["🇩🇪","Alemanha",50],["🇬🇧","Inglaterra",50],["🇯🇵","Japão",50],["🇰🇷","Coreia",50],["🇮🇳","Índia",50],["🇹🇷","Turquia",50],["🇦🇴","Angola",50],["🇨🇴","Colômbia",50]];bandeira.forEach(g=>g[0]=[...g[0]].map(c=>String.fromCodePoint(c.codePointAt(0)-127397)).join(''));
+document.getElementById('gifts').insertAdjacentHTML('beforebegin','<div style="display:flex;gap:14px;padding:10px 4px;color:#fff;font-weight:bold;font-size:14px;overflow:hidden;white-space:nowrap"><span class="gtab" onclick="tabGift(this,giftList)" style="cursor:pointer;border-bottom:3px solid #f5c542;padding-bottom:4px">Clássico</span><span class="gtab" onclick="tabGift(this,sorte)" style="cursor:pointer;border-bottom:3px solid transparent;padding-bottom:4px">Sorte</span><span class="gtab" onclick="tabGift(this,tour)" style="cursor:pointer;border-bottom:3px solid transparent;padding-bottom:4px">Tour da Sorte</span><span class="gtab" onclick="tabGift(this,cp)" style="cursor:pointer;border-bottom:3px solid transparent;padding-bottom:4px">CP</span><span class="gtab" onclick="tabGift(this,bandeira)" style="cursor:pointer;border-bottom:3px solid transparent;padding-bottom:4px">Bandeira</span></div>');document.head.insertAdjacentHTML('beforeend','<style>#gifts{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;padding:10px}.gift{position:relative;overflow:hidden;background:radial-gradient(circle at 50% 35%,#ffe9a8cc,transparent 55%),radial-gradient(circle at 80% 10%,#ff7ad955,transparent 50%),linear-gradient(160deg,#5b3a8a,#1d1830);border:1px solid #ffffff22;border-radius:16px;padding:12px 4px 10px;text-align:center;color:#fff;font-size:13px;box-shadow:0 6px 14px #0006;cursor:pointer}.gift .gi{display:flex;align-items:center;justify-content:center;height:86px;margin-bottom:6px;background:radial-gradient(circle,#ffffff38,transparent 70%)}.gift .gi img{width:100%!important;height:86px!important;object-fit:contain;border-radius:12px;filter:drop-shadow(0 6px 8px #0009)}.gift .gi img[src*=flagcdn]{width:64px!important;height:auto!important;border-radius:8px}.gift small{color:#ffd54a;font-weight:700;font-size:12px}.gift:active{transform:scale(.95)}</style>');
+  function toggleGifts(){const p=document.getElementById('giftPanel');p.style.display=p.style.display==='block'?'none':'block';}
+let giftTo='Todos';
+function pickRecipient(id){giftTo=id;buildRecipients()}
+function buildRecipients(){
+const box=document.getElementById('recipients');
+let people=[{id:'Todos',name:'Todos',icon:'👥'},{id:myName,name:'Só pra mim',icon:'🙋'}];
+document.querySelectorAll('.chair.occupied').forEach(c=>{
+let n=c.querySelector('small')?.textContent;
+if(n&&n!==myName)people.push({id:n,name:n,icon:'👤'});
+});
+box.innerHTML=people.map(p=>`<div onclick="pickRecipient('${p.id.replace(/'/g,'')}')" style="text-align:center;min-width:58px;cursor:pointer;opacity:${giftTo===p.id?1:.55}"><div style="width:52px;height:52px;margin:auto;border-radius:50%;background:#2a2a3a;display:flex;align-items:center;justify-content:center;font-size:24px;border:2px solid ${giftTo===p.id?'#ff2e88':'transparent'}">${p.icon}</div><small>${p.name}</small></div>`).join('');
+}
+let comboN=0,comboLast='',comboTimer;
+function showCombo(emoji,cost){
+comboN=comboLast===emoji?comboN+1:1;comboLast=emoji;
+let b=document.getElementById('comboBtn');
+if(!b){b=document.createElement('div');b.id='comboBtn';document.body.appendChild(b)}
+b.style.cssText='position:fixed;right:16px;bottom:120px;width:68px;height:68px;border-radius:50%;background:#ff2e88;z-index:9998;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:28px;cursor:pointer;box-shadow:0 4px 18px #0008;color:#fff';
+b.innerHTML=emoji+'<small style="font-size:13px;font-weight:bold">x'+comboN+'</small>';
+b.onclick=()=>sendGift(emoji,cost);
+clearTimeout(comboTimer);
+comboTimer=setTimeout(()=>{b.remove();comboN=0;comboLast=''},4000);
+}
+function chairOf(name){
+let found=null;
+document.querySelectorAll('.chair.occupied').forEach(c=>{
+if(c.querySelector('small')?.textContent===name)found=c;
+});
+return found;
+}
+function flyGift(from,to,emoji){
+let targets=to==='Todos'?[...document.querySelectorAll('.chair.occupied')]:[chairOf(to)].filter(Boolean);
+if(!targets.length)return;
+let s=chairOf(from)?.getBoundingClientRect();
+let sx=s?s.left+s.width/2:innerWidth/2, sy=s?s.top+s.height/2:innerHeight-120;
+targets.forEach(t=>{
+let r=t.getBoundingClientRect();
+let dx=r.left+r.width/2-sx, dy=r.top+r.height/2-sy;
+let el=document.createElement('div');
+el.textContent=emoji;
+el.style.cssText=`position:fixed;left:${sx}px;top:${sy}px;font-size:44px;z-index:9999;pointer-events:none`;
+document.body.appendChild(el);
+el.animate([
+{transform:'translate(-50%,-50%) scale(.6)'},
+{transform:`translate(calc(-50% + ${dx}px),calc(-50% + ${dy}px)) scale(1.4)`,offset:.85},
+{transform:`translate(calc(-50% + ${dx}px),calc(-50% + ${dy}px)) scale(.8)`,opacity:0}
+],{duration:900,easing:'ease-in-out'}).onfinish=()=>el.remove();
+setTimeout(()=>t.animate([{transform:'scale(1)'},{transform:'scale(1.15)'},{transform:'scale(1)'}],{duration:300}),760);
+});
+}  
+function sendGift(emoji,cost){
+  if(coins<cost)return toast('❌ Moedas insuficientes');
+  coins-=cost;updateCoins();
+  socket.emit('send-gift',{room:currentRoom,name:myName,emoji,to:giftTo});showCombo(emoji,cost);
+}
+</script>
+<script>
+function cfgToggle(id,label,sub,locked){
+ let on=localStorage.getItem('cfg_'+id)==='1';
+ return `<div style="display:flex;align-items:center;gap:12px;padding:16px 4px;border-bottom:1px solid #222">
+ <div style="flex:1"><div style="font-size:16px">${label}</div>${sub?`<div style="color:#999;font-size:13px;margin-top:3px">${sub}</div>`:''}</div>
+ ${locked?'<span style="color:#f5c542">🔒 VIP5+</span>':`<input type="checkbox" ${on?'checked':''} onchange="localStorage.setItem('cfg_${id}',this.checked?'1':'0');toast(this.checked?'✅ Ativado':'Desativado')" style="width:46px;height:26px;accent-color:#8b5cf6;cursor:pointer">`}
+ </div>`;
+}
+function cfgRow(icon,label,fn){
+ return `<div onclick="${fn}" style="display:flex;align-items:center;gap:14px;padding:17px 4px;border-bottom:1px solid #222;cursor:pointer">
+ <span style="font-size:21px;width:28px;text-align:center">${icon}</span>
+ <span style="flex:1;font-size:16px">${label}</span><span style="color:#777;font-size:20px">›</span></div>`;
+}
+function openSettings(){
+ let vip=+(localStorage.getItem('vipLevel')||localStorage.getItem('myVip')||9);
+ let d=document.getElementById('settingsPage');
+ if(!d){d=document.createElement('div');d.id='settingsPage';document.body.appendChild(d);}
+ d.style.cssText='position:fixed;inset:0;background:#0b0b12;color:#fff;z-index:9999;overflow-y:auto;padding:18px 18px 60px;font-family:sans-serif';
+ d.innerHTML=`
+ <div style="display:flex;align-items:center;gap:14px;margin-bottom:8px">
+ <span onclick="document.getElementById('settingsPage').style.display='none'" style="font-size:26px;cursor:pointer">‹</span>
+ <b style="font-size:20px">Configurações</b></div>
+ <div style="color:#aaa;font-size:13px;margin:18px 0 2px">Preferências VIP 👑 VIP${vip}</div>
+ ${cfgToggle('naoSeguir','Não Pode Ser Seguido','Outros usuários não poderão seguir você')}
+ ${cfgToggle('visitaAnonima','Visita Anônima','Visite perfis sem deixar rastro',vip<5)}
+ <div style="color:#aaa;font-size:13px;margin:22px 0 2px">Geral</div>
+ ${cfgRow('🎨','Tema do app',"openThemes()")}
+ ${cfgRow('🔔','Notificação de nova mensagem',"openNotifications()")}
+ ${cfgRow('🌐','Vários idiomas',"openLanguages()")}
+ ${cfgRow('🚫','Gestão de bloqueio',"openBlocks()")}
+ <div style="color:#aaa;font-size:13px;margin:22px 0 2px">Conta</div>
+ ${cfgRow('💎','Sobre o Black Diamond Lives',"openAbout()")}
+ ${cfgRow('🛡️','Conta e segurança'," openSecurity()")}
+ ${cfgRow('⚠️','Cancelamento de conta',"openCancellation()")}
+ <button onclick="toast('👋 Você saiu da conta')" style="width:100%;margin-top:28px;padding:15px;border:0;border-radius:14px;background:#1c1c28;color:#ff5c5c;font-size:16px;cursor:pointer">Sair</button>`;
+ d.style.display='block';
+}
+</script>
+<script>
+function cfgToggle(id,label,sub,locked){
+ let on=localStorage.getItem('cfg_'+id)==='1';
+ return `<div style="display:flex;align-items:center;gap:12px;padding:16px 4px;border-bottom:1px solid #222">
+ <div style="flex:1"><div style="font-size:16px">${label}</div>${sub?`<div style="color:#999;font-size:13px;margin-top:3px">${sub}</div>`:''}</div>
+ ${locked?'<span style="color:#f5c542">🔒 VIP5+</span>':`<span onclick="let v=localStorage.getItem('cfg_${id}')==='1';localStorage.setItem('cfg_${id}',v?'0':'1');toast(v?'Desativado':'✅ Ativado');openSettings()" style="width:50px;height:28px;border-radius:99px;background:${on?'#8b5cf6':'#333'};display:inline-flex;align-items:center;padding:3px;cursor:pointer;box-sizing:border-box"><span style="width:22px;height:22px;border-radius:50%;background:#fff;margin-left:${on?'22px':'0'};transition:.2s"></span></span>`}
+ </div>`;
+}
+let _openSettings=openSettings;
+openSettings=function(){
+ _openSettings();
+ let d=document.getElementById('settingsPage');
+ d.style.maxWidth='480px';d.style.margin='0 auto';
+ d.style.boxShadow='0 0 40px #000';
+};
+</script>
+<script>
+const TEMAS=[
+ {id:'classico',nome:'Black Diamond clássico',bg:'#0b0b12',cor:'#8b5cf6',emoji:'💎'},
+ {id:'natal',nome:'Encanto Natal',bg:'#0d2417',cor:'#e63946',emoji:'🎄'},
+ {id:'aurora',nome:'Aurora de Inverno',bg:'#0a1a2f',cor:'#38bdf8',emoji:'❄️'},
+ {id:'brasil',nome:'Cores do Brasil',bg:'#0d2b12',cor:'#facc15',emoji:'🇧🇷'}
+];
+function aplicarTema(id){
+ let t=TEMAS.find(x=>x.id===id)||TEMAS[0];
+ localStorage.setItem('cfg_tema',t.id);
+ document.body.style.background=t.bg;
+ let d=document.getElementById('settingsPage');
+ if(d)d.style.background=t.bg;
+}
+function openThemes(){
+ let atual=localStorage.getItem('cfg_tema')||'classico';
+ let d=document.getElementById('settingsPage');
+ d.innerHTML=`
+ <div style="display:flex;align-items:center;gap:14px;margin-bottom:14px">
+ <span onclick="openSettings()" style="font-size:26px;cursor:pointer">‹</span>
+ <b style="font-size:20px">Tema do app</b></div>
+ ${TEMAS.map(t=>`
+ <div onclick="aplicarTema('${t.id}');toast('🎨 Tema aplicado: ${t.nome}');openThemes()" style="display:flex;align-items:center;gap:14px;padding:14px;border:1px solid ${atual===t.id?t.cor:'#262633'};border-radius:16px;margin-bottom:12px;cursor:pointer;background:#15151f">
+ <span style="width:52px;height:52px;border-radius:14px;background:${t.bg};border:2px solid ${t.cor};display:flex;align-items:center;justify-content:center;font-size:26px">${t.emoji}</span>
+ <span style="flex:1"><div style="font-size:16px">${t.nome}</div>
+ <div style="color:#999;font-size:13px;margin-top:3px">${atual===t.id?'Em uso':'Baixado'}</div></span>
+ ${atual===t.id?`<span style="color:${t.cor};font-size:20px">✓</span>`:''}
+ </div>`).join('')}`;
+ d.style.display='block';
+}
+aplicarTema(localStorage.getItem('cfg_tema')||'classico');
+</script>
+<script>
+function notifToggle(id,label,sub){
+ let on=localStorage.getItem('cfg_'+id)!=='0';
+ return `<div style="display:flex;align-items:center;gap:12px;padding:16px 4px;border-bottom:1px solid #222">
+ <div style="flex:1"><div style="font-size:16px">${label}</div>${sub?`<div style="color:#999;font-size:13px;margin-top:3px">${sub}</div>`:''}</div>
+ <span onclick="let v=localStorage.getItem('cfg_${id}')!=='0';localStorage.setItem('cfg_${id}',v?'0':'1');toast(v?'Desativado':'✅ Ativado');openNotifications()" style="width:50px;height:28px;border-radius:99px;background:${on?'#8b5cf6':'#333'};display:inline-flex;align-items:center;padding:3px;cursor:pointer;box-sizing:border-box"><span style="width:22px;height:22px;border-radius:50%;background:#fff;margin-left:${on?'22px':'0'};transition:.2s"></span></span>
+ </div>`;
+}
+function openNotifications(){
+ let d=document.getElementById('settingsPage');
+ d.innerHTML=`
+ <div style="display:flex;align-items:center;gap:14px;margin-bottom:8px">
+ <span onclick="openSettings()" style="font-size:26px;cursor:pointer">‹</span>
+ <b style="font-size:20px">Notificação de nova mensagem</b></div>
+ ${notifToggle('notif','Notificações','Receber avisos de novas mensagens')}
+ ${notifToggle('notifTopo','Alerta no topo da tela','Mostrar a mensagem no topo ao chegar')}
+ ${notifToggle('notifDetalhe','Mostrar detalhe da mensagem','Exibir o texto da mensagem no aviso')}
+ ${notifToggle('notifAudio','Áudio','Tocar som ao receber mensagem')}
+ ${notifToggle('notifVibrar','Vibração','Vibrar ao receber mensagem')}`;
+ d.style.display='block';
+}
+</script>
+<script>
+function openLanguages(){
+ let atual=localStorage.getItem('idioma')||'Português (Brasil)';
+ let lista=[['🇧🇷','Português (Brasil)'],['🇺🇸','English'],['🇪🇸','Español'],['🇫🇷','Français'],['🇩🇪','Deutsch'],['🇮🇹','Italiano'],['🇯🇵','日本語'],['🇰🇷','한국어']];
+ let d=document.getElementById('settingsPage');
+ d.innerHTML=`
+ <div style="display:flex;align-items:center;gap:14px;margin-bottom:8px">
+ <span onclick="openSettings()" style="font-size:26px;cursor:pointer">‹</span>
+ <b style="font-size:20px">Vários idiomas</b></div>`+
+ lista.map(function(x){
+  let uso=x[1]===atual;
+  return `<div onclick="localStorage.setItem('idioma','${x[1]}');toast('✅ ${x[1]}');openLanguages()" style="display:flex;align-items:center;gap:14px;padding:16px 4px;border-bottom:1px solid #222;cursor:pointer">
+  <span style="font-size:26px">${x[0]}</span>
+  <div style="flex:1;font-size:16px">${x[1]}</div>
+  ${uso?'<span style="color:#8b5cf6;font-weight:bold">Em uso ✓</span>':''}
+  </div>`;
+ }).join('');
+ d.style.display='block';
+}
+</script>
+<script>
+function openBlocks(){
+ let lista=[];
+ try{lista=JSON.parse(localStorage.getItem('bloqueados')||'[]')}catch(e){}
+ let d=document.getElementById('settingsPage');
+ let corpo=lista.length?lista.map(function(nome,i){
+  return `<div style="display:flex;align-items:center;gap:14px;padding:16px 4px;border-bottom:1px solid #222">
+  <span style="font-size:26px">🚫</span>
+  <div style="flex:1;font-size:16px">${nome}</div>
+  <button onclick="let l=JSON.parse(localStorage.getItem('bloqueados')||'[]');l.splice(${i},1);localStorage.setItem('bloqueados',JSON.stringify(l));toast('✅ Desbloqueado');openBlocks()" style="background:#8b5cf6;color:#fff;border:0;border-radius:99px;padding:9px 16px;cursor:pointer">Desbloquear</button>
+  </div>`;
+ }).join(''):`<div style="text-align:center;padding:60px 20px;color:#999">
+ <div style="font-size:52px;margin-bottom:14px">🚫</div>
+ <div style="font-size:17px;color:#fff;margin-bottom:6px">Nenhum usuário bloqueado</div>
+ <div>Quando você bloquear alguém, a pessoa aparece aqui.</div></div>`;
+ d.innerHTML=`
+ <div style="display:flex;align-items:center;gap:14px;margin-bottom:8px">
+ <span onclick="openSettings()" style="font-size:26px;cursor:pointer">‹</span>
+ <b style="font-size:20px">Gestão de bloqueio</b></div>`+corpo;
+ d.style.display='block';
+}
+</script>
+<script>
+function openAbout(){
+ let d=document.getElementById('settingsPage');
+ d.innerHTML=`
+ <div style="display:flex;align-items:center;gap:14px;margin-bottom:8px">
+ <span onclick="openSettings()" style="font-size:26px;cursor:pointer">‹</span>
+ <b style="font-size:20px">Sobre o Black Diamond Lives</b></div>
+ <div style="text-align:center;padding:36px 16px 10px">
+ <div style="font-size:64px">💎</div>
+ <div style="font-size:22px;font-weight:bold;margin-top:10px">Black Diamond Lives</div>
+ <div style="color:#999;margin-top:6px">Versão 1.0.0</div>
+ <div style="color:#bbb;margin-top:16px;line-height:1.5">Lives, conversas e conexões em tempo real, com temas, presentes e muito brilho.</div>
+ </div>
+ <div onclick="toast('📄 Termos de uso em breve')" style="display:flex;align-items:center;gap:14px;padding:16px 4px;border-bottom:1px solid #222;cursor:pointer"><span>📄</span><div style="flex:1">Termos de uso</div><span style="color:#777">›</span></div>
+ <div onclick="toast('🔒 Política de privacidade em breve')" style="display:flex;align-items:center;gap:14px;padding:16px 4px;border-bottom:1px solid #222;cursor:pointer"><span>🔒</span><div style="flex:1">Política de privacidade</div><span style="color:#777">›</span></div>
+ <div onclick="toast('⭐ Obrigado pela avaliação!')" style="display:flex;align-items:center;gap:14px;padding:16px 4px;border-bottom:1px solid #222;cursor:pointer"><span>⭐</span><div style="flex:1">Avaliar o app</div><span style="color:#777">›</span></div>
+ <div style="text-align:center;color:#777;font-size:13px;padding:26px 10px">Feito com 💎 Black Diamond Lives</div>`;
+ d.style.display='block';
+}
+</script>
+<script>
+function secToggle(id,label,sub){
+ let on=localStorage.getItem('cfg_'+id)==='1';
+ return `<div style="display:flex;align-items:center;gap:12px;padding:16px 4px;border-bottom:1px solid #222">
+ <div style="flex:1"><div style="font-size:16px">${label}</div><div style="color:#999;font-size:13px;margin-top:3px">${sub}</div></div>
+ <span onclick="let v=localStorage.getItem('cfg_${id}')==='1';localStorage.setItem('cfg_${id}',v?'0':'1');toast(v?'Desativado':'✅ Ativado');openSecurity()" style="width:50px;height:28px;border-radius:99px;background:${on?'#8b5cf6':'#333'};display:inline-flex;align-items:center;padding:3px;cursor:pointer;box-sizing:border-box"><span style="width:22px;height:22px;border-radius:50%;background:#fff;margin-left:${on?'22px':'0'};transition:.2s"></span></span>
+ </div>`;
+}
+function openSecurity(){
+ let d=document.getElementById('settingsPage');
+ d.innerHTML=`
+ <div style="display:flex;align-items:center;gap:14px;margin-bottom:8px">
+ <span onclick="openSettings()" style="font-size:26px;cursor:pointer">‹</span>
+ <b style="font-size:20px">Conta e segurança</b></div>
+ <div onclick="toast('📧 E-mail em breve')" style="display:flex;align-items:center;gap:14px;padding:16px 4px;border-bottom:1px solid #222;cursor:pointer"><span>📧</span><div style="flex:1">E-mail<div style="color:#999;font-size:13px;margin-top:3px">Vincular ou trocar o e-mail da conta</div></div><span style="color:#777">›</span></div>
+ <div onclick="toast('📱 Telefone em breve')" style="display:flex;align-items:center;gap:14px;padding:16px 4px;border-bottom:1px solid #222;cursor:pointer"><span>📱</span><div style="flex:1">Telefone<div style="color:#999;font-size:13px;margin-top:3px">Vincular ou trocar o número</div></div><span style="color:#777">›</span></div>
+ <div onclick="toast('🔑 Senha em breve')" style="display:flex;align-items:center;gap:14px;padding:16px 4px;border-bottom:1px solid #222;cursor:pointer"><span>🔑</span><div style="flex:1">Alterar senha<div style="color:#999;font-size:13px;margin-top:3px">Trocar a senha da conta</div></div><span style="color:#777">›</span></div>
+ ${secToggle('doisFatores','Verificação em duas etapas','Pedir código ao entrar na conta')}
+ ${secToggle('loginSeguro','Alerta de novo login','Avisar quando entrarem na sua conta')}`;
+ d.style.display='block';
+}
+</script>
+<script>
+function openCancellation(){
+ let d=document.getElementById('settingsPage');
+ d.innerHTML=`
+ <div style="display:flex;align-items:center;gap:14px;margin-bottom:8px">
+ <span onclick="openSettings()" style="font-size:26px;cursor:pointer">‹</span>
+ <b style="font-size:20px">Cancelamento de conta</b></div>
+ <div style="text-align:center;padding:34px 18px 8px">
+ <div style="font-size:56px">⚠️</div>
+ <div style="font-size:19px;font-weight:bold;margin-top:12px">Tem certeza?</div>
+ <div style="color:#bbb;margin-top:10px;line-height:1.5">Ao cancelar, seu perfil, suas lives e seus diamantes serão apagados. Essa ação não pode ser desfeita.</div>
+ </div>
+ <button onclick="openSettings();toast('💎 Que bom que você ficou!')" style="width:100%;background:#8b5cf6;color:#fff;border:0;border-radius:14px;padding:16px;font-size:16px;font-weight:bold;cursor:pointer;margin-top:22px">Manter minha conta</button>
+ <button onclick="if(confirm('Cancelar a conta mesmo?')){toast('Conta marcada para cancelamento');openSettings()}" style="width:100%;background:transparent;color:#f87171;border:1px solid #f87171;border-radius:14px;padding:16px;font-size:16px;font-weight:bold;cursor:pointer;margin-top:12px">Cancelar minha conta</button>`;
+ d.style.display='block';
+}
+</script>
+<!-- Diamond: Firebase Auth + Firestore -->
+<script type="module">
+import { initializeApp } from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js';
+import {
+  getAuth, GoogleAuthProvider, signInWithPopup,
+  createUserWithEmailAndPassword, signInWithEmailAndPassword,
+  sendEmailVerification, sendPasswordResetEmail,
+  RecaptchaVerifier, signInWithPhoneNumber,
+  onAuthStateChanged, signOut, updateProfile
+} from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js';
+import {
+  getFirestore, doc, getDoc, setDoc, serverTimestamp
+} from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js';
+
+const firebaseConfig = {
+  apiKey: 'AIzaSyAy8hA6KnTU11oZocsjCX4cjkvPBJ684U8',
+  authDomain: 'diamond-lives.firebaseapp.com',
+  projectId: 'diamond-lives',
+  storageBucket: 'diamond-lives.firebasestorage.app',
+  messagingSenderId: '20297233887',
+  appId: '1:20297233887:web:af5ead3c4977b99546806a',
+  measurementId: 'G-1J8XM4BY9L'
+};
+
+const app = initializeApp(firebaseConfig);
+const auth = getAuth(app);
+const db = getFirestore(app);
+let confirmationResult = null;
+let recaptchaVerifier = null;
+
+const $ = id => document.getElementById(id);
+function authMsg(text) {
+  const el = $('authMsg');
+  el.textContent = text || '';
+  el.style.display = text ? 'block' : 'none';
+}
+function friendlyError(e) {
+  const code = e?.code || '';
+  const map = {
+    'auth/invalid-email': 'Digite um e-mail válido.',
+    'auth/missing-password': 'Digite sua senha.',
+    'auth/weak-password': 'A senha precisa ter pelo menos 6 caracteres.',
+    'auth/email-already-in-use': 'Esse e-mail já tem conta. Toque em Entrar.',
+    'auth/invalid-credential': 'E-mail ou senha incorretos.',
+    'auth/user-not-found': 'Conta não encontrada. Toque em Criar conta.',
+    'auth/wrong-password': 'Senha incorreta.',
+    'auth/popup-closed-by-user': 'A janela do Google foi fechada antes de concluir.',
+    'auth/unauthorized-domain': 'Este domínio ainda não foi autorizado no Firebase Authentication.',
+    'auth/invalid-phone-number': 'Confira o número do celular com DDD.',
+    'auth/invalid-verification-code': 'Código SMS incorreto.',
+    'auth/code-expired': 'O código expirou. Peça um novo SMS.',
+    'auth/too-many-requests': 'Muitas tentativas. Aguarde um pouco e tente de novo.',
+    'auth/billing-not-enabled': 'O login por SMS precisa do plano Blaze com faturamento ativado no Firebase.',
+    'auth/operation-not-allowed': 'Este método de login ainda não está ativado no Firebase.'
+  };
+  return map[code] || ('Não consegui concluir: ' + (e?.message || e));
+}
+function normalizePhone(raw) {
+  const value = String(raw || '').trim();
+  if (value.startsWith('+')) return '+' + value.replace(/\D/g, '');
+  const digits = value.replace(/\D/g, '');
+  return digits ? '+55' + digits : '';
+}
+
+function localNumber(key, fallback) {
+  const value = Number(localStorage.getItem(key));
+  return Number.isFinite(value) && localStorage.getItem(key) !== null ? value : fallback;
+}
+
+async function saveProfile(user) {
+  const ref = doc(db, 'users', user.uid);
+  const snap = await getDoc(ref);
+  const existing = snap.exists() ? snap.data() : {};
+  const data = {
+    name: user.displayName || localStorage.getItem('diamondName') || '',
+    email: user.email || '',
+    phone: user.phoneNumber || '',
+    photoURL: user.photoURL || '',
+    provider: user.providerData?.[0]?.providerId || '',
+    updatedAt: serverTimestamp()
+  };
+
+  // Primeira entrada: migra os saldos que estavam só neste navegador.
+  // Entradas seguintes: restaura os saldos salvos na conta.
+  if (typeof existing.coins !== 'number') {
+    data.coins = localNumber('coins', 1250);
+    data.diamonds = localNumber('diamondPoints', 86);
+    data.level = localNumber('level', 12);
+    data.xp = localNumber('xp', 650);
+    data.vipLevel = localNumber('vipLevel', 9);
+  } else {
+    localStorage.setItem('coins', existing.coins);
+    if (typeof existing.diamonds === 'number') localStorage.setItem('diamondPoints', existing.diamonds);
+    if (typeof existing.level === 'number') localStorage.setItem('level', existing.level);
+    if (typeof existing.xp === 'number') localStorage.setItem('xp', existing.xp);
+    if (typeof existing.vipLevel === 'number') localStorage.setItem('vipLevel', existing.vipLevel);
+    try {
+      coins = existing.coins;
+      if (typeof existing.diamonds === 'number') diamonds = existing.diamonds;
+      if (typeof existing.level === 'number') level = existing.level;
+      if (typeof existing.xp === 'number') xp = existing.xp;
+    } catch (e) {}
+    try { if (typeof updateCoins === 'function') updateCoins(); } catch (e) {}
+    try { if (typeof updateDiamonds === 'function') updateDiamonds(); } catch (e) {}
+    try { if (typeof updateXP === 'function') updateXP(); } catch (e) {}
+  }
+
+  if (!snap.exists()) data.createdAt = serverTimestamp();
+  await setDoc(ref, data, { merge: true });
+  return { ...existing, ...data };
+}
+
+let balanceSyncTimer = null;
+async function syncBalances(user) {
+  if (!user || auth.currentUser?.uid !== user.uid) return;
+  await setDoc(doc(db, 'users', user.uid), {
+    coins: localNumber('coins', 1250),
+    diamonds: localNumber('diamondPoints', 86),
+    level: localNumber('level', 12),
+    xp: localNumber('xp', 650),
+    vipLevel: localNumber('vipLevel', 9),
+    updatedAt: serverTimestamp()
+  }, { merge: true });
+}
+
+window.diamondAuthAction = async function(action) {
+  authMsg('Aguarde...');
+  try {
+    if (action === 'google') {
+      await signInWithPopup(auth, new GoogleAuthProvider());
+    } else if (action === 'registerEmail') {
+      const name = $('authName').value.trim();
+      const cred = await createUserWithEmailAndPassword(auth, $('authEmail').value.trim(), $('authPass').value);
+      if (name) {
+        await updateProfile(cred.user, { displayName: name });
+        localStorage.setItem('diamondName', name);
+      }
+      await sendEmailVerification(cred.user).catch(() => {});
+      authMsg('Conta criada! Enviamos um e-mail de confirmação.');
+    } else if (action === 'loginEmail') {
+      await signInWithEmailAndPassword(auth, $('authEmail').value.trim(), $('authPass').value);
+    } else if (action === 'reset') {
+      const email = $('authEmail').value.trim();
+      if (!email) throw new Error('Digite seu e-mail primeiro.');
+      await sendPasswordResetEmail(auth, email);
+      authMsg('Enviamos o link para redefinir sua senha.');
+    } else if (action === 'sendSms') {
+      const phone = normalizePhone($('authPhone').value);
+      if (!phone) throw new Error('Digite seu celular com DDD.');
+      if (!recaptchaVerifier) {
+        recaptchaVerifier = new RecaptchaVerifier(auth, 'recaptcha-container', { size: 'invisible' });
+      }
+      confirmationResult = await signInWithPhoneNumber(auth, phone, recaptchaVerifier);
+      authMsg('Código enviado por SMS. Digite o código e toque em Confirmar.');
+    } else if (action === 'confirmSms') {
+      if (!confirmationResult) throw new Error('Peça o código por SMS primeiro.');
+      await confirmationResult.confirm($('authCode').value.trim());
+    }
+  } catch (e) {
+    console.error(e);
+    authMsg(friendlyError(e));
+  }
+};
+
+window.diamondLogout = async function() {
+  try { if (typeof socket !== 'undefined') socket.disconnect(); } catch (e) {}
+  await signOut(auth);
+};
+
+onAuthStateChanged(auth, async user => {
+  const screen = $('authScreen');
+  if (!user) {
+    screen.style.display = 'flex';
+    authMsg('');
+    return;
+  }
+
+  let profile = {};
+  try { profile = await saveProfile(user); }
+  catch (e) { console.warn('Não foi possível salvar o perfil no Firestore:', e); }
+
+  const isOwner = profile.role === 'owner';
+  window.diamondIsOwner = isOwner;
+  const ownerTag = $('ownerTag');
+  const ownerPanelBtn = $('ownerPanelBtn');
+  if (ownerTag) ownerTag.style.display = isOwner ? 'block' : 'none';
+  if (ownerPanelBtn) ownerPanelBtn.style.display = isOwner ? 'block' : 'none';
+  if (!isOwner) {
+    const panel = $('painelOficial');
+    if (panel) panel.style.display = 'none';
+  }
+
+  if (balanceSyncTimer) clearInterval(balanceSyncTimer);
+  balanceSyncTimer = setInterval(() => {
+    syncBalances(user).catch(e => console.warn('Falha ao sincronizar saldos:', e));
+  }, 15000);
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') syncBalances(user).catch(() => {});
+  });
+
+  const name = user.displayName || localStorage.getItem('diamondName') ||
+    (user.email ? user.email.split('@')[0] : '') || user.phoneNumber || 'Você';
+  try { myName = name; } catch (e) {}
+  localStorage.setItem('diamondName', name);
+  localStorage.setItem('diamondUid', user.uid);
+  const profileName = $('profileName');
+  if (profileName) profileName.textContent = name;
+
+  if (user.photoURL && !localStorage.getItem('diamondPhoto')) {
+    const avatar = document.querySelector('#profile .avatar');
+    if (avatar) {
+      const img = document.createElement('img');
+      img.src = user.photoURL;
+      img.alt = '';
+      img.referrerPolicy = 'no-referrer';
+      img.style.cssText = 'width:100%;height:100%;object-fit:cover;border-radius:50%';
+      avatar.style.overflow = 'hidden';
+      avatar.style.padding = '0';
+      avatar.replaceChildren(img);
+    }
+  }
+
+  screen.style.display = 'none';
+  authMsg('');
+
+  try {
+    const token = await user.getIdToken();
+    window.diamondToken = token;
+    if (typeof socket !== 'undefined') {
+      socket.auth = { token };
+      if (!socket.connected) socket.connect();
+    }
+  } catch (e) {
+    console.warn('Não foi possível conectar o Socket.IO com o token:', e);
+  }
+
+  if (typeof toast === 'function') toast('✅ Bem-vindo, ' + name + '!');
+});
+</script>
+
+</body>
+</html>

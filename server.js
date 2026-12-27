@@ -1,0 +1,168 @@
+const express = require('express');
+const http = require('http');
+const path = require('path');
+const crypto = require('crypto');
+const { Server } = require('socket.io');
+
+const app = express();
+const server = http.createServer(app);
+const io = new Server(server);
+
+const FIREBASE_PROJECT_ID = process.env.FIREBASE_PROJECT_ID || 'diamond-lives';
+const PORT = process.env.PORT || 3000;
+
+app.use(express.static(path.join(__dirname, 'public')));
+
+// ---------------------------------------------------------------------------
+// Validação do token do Firebase Auth (sem chave privada no servidor)
+// Confere assinatura RS256 com os certificados públicos do Google e valida
+// emissor, audiência e validade do ID token enviado pelo cliente.
+// ---------------------------------------------------------------------------
+let certCache = { certs: null, expiresAt: 0 };
+
+async function getGoogleCerts() {
+  if (certCache.certs && Date.now() < certCache.expiresAt) return certCache.certs;
+  const res = await fetch(
+    'https://www.googleapis.com/robot/v1/metadata/x509/securetoken@system.gserviceaccount.com'
+  );
+  if (!res.ok) throw new Error('Não foi possível buscar os certificados do Google.');
+  const certs = await res.json();
+  const maxAge = /max-age=(\d+)/.exec(res.headers.get('cache-control') || '');
+  certCache = {
+    certs,
+    expiresAt: Date.now() + (maxAge ? Number(maxAge[1]) * 1000 : 3600 * 1000),
+  };
+  return certs;
+}
+
+function base64UrlToBuffer(value) {
+  return Buffer.from(value.replace(/-/g, '+').replace(/_/g, '/'), 'base64');
+}
+
+async function verifyFirebaseToken(token) {
+  if (!token || typeof token !== 'string') throw new Error('Token ausente.');
+  const parts = token.split('.');
+  if (parts.length !== 3) throw new Error('Token inválido.');
+
+  let header, payload;
+  try {
+    header = JSON.parse(base64UrlToBuffer(parts[0]).toString('utf8'));
+    payload = JSON.parse(base64UrlToBuffer(parts[1]).toString('utf8'));
+  } catch (e) {
+    throw new Error('Token inválido.');
+  }
+  if (header.alg !== 'RS256' || !header.kid) throw new Error('Token inválido.');
+
+  const certs = await getGoogleCerts();
+  const cert = certs[header.kid];
+  if (!cert) throw new Error('Certificado do token não encontrado.');
+
+  const verifier = crypto.createVerify('RSA-SHA256');
+  verifier.update(parts[0] + '.' + parts[1]);
+  verifier.end();
+  const valid = verifier.verify(cert, base64UrlToBuffer(parts[2]));
+  if (!valid) throw new Error('Assinatura do token inválida.');
+
+  const now = Math.floor(Date.now() / 1000);
+  if (payload.exp <= now) throw new Error('Sessão expirada. Entre novamente.');
+  if (payload.iat > now + 300) throw new Error('Token inválido.');
+  if (payload.aud !== FIREBASE_PROJECT_ID) throw new Error('Token de outro projeto.');
+  if (payload.iss !== 'https://securetoken.google.com/' + FIREBASE_PROJECT_ID) {
+    throw new Error('Emissor do token inválido.');
+  }
+  if (!payload.sub) throw new Error('Token sem usuário.');
+
+  return {
+    uid: payload.sub,
+    name: payload.name || '',
+    email: payload.email || '',
+    phone: payload.phone_number || '',
+    picture: payload.picture || '',
+  };
+}
+
+// Só aceita conexão Socket.IO de usuário logado no Firebase.
+io.use(async (socket, next) => {
+  try {
+    socket.user = await verifyFirebaseToken(socket.handshake.auth?.token);
+    next();
+  } catch (err) {
+    next(new Error('Não autenticado: ' + err.message));
+  }
+});
+
+const users = {};
+
+function cleanText(value, max = 80) {
+  return String(value ?? '').trim().slice(0, max);
+}
+
+io.on('connection', (socket) => {
+  const authName =
+    socket.user.name ||
+    (socket.user.email ? socket.user.email.split('@')[0] : '') ||
+    socket.user.phone ||
+    'Usuário';
+
+  socket.on('join-room', (payload = {}) => {
+    const room = cleanText(payload.room, 80);
+    if (!room) return;
+    const name = cleanText(payload.name, 40) || authName;
+    const seat = Number(payload.seat) || null;
+
+    socket.join(room);
+    users[socket.id] = { room, name, seat, uid: socket.user.uid };
+    const others = Object.entries(users)
+      .filter(([id, u]) => id !== socket.id && u.room === room)
+      .map(([id, u]) => ({ id, name: u.name, seat: u.seat, uid: u.uid }));
+    socket.emit('room-users', others);
+    socket.to(room).emit('user-joined', { id: socket.id, name, seat, uid: socket.user.uid });
+  });
+
+  socket.on('signal', (payload = {}) => {
+    const to = cleanText(payload.to, 80);
+    const me = users[socket.id];
+    const target = users[to];
+    // Só permite sinalização de voz/vídeo entre pessoas da mesma sala.
+    if (!me || !target || me.room !== target.room) return;
+    io.to(to).emit('signal', { from: socket.id, data: payload.data });
+  });
+
+  socket.on('room-message', (payload = {}) => {
+    const me = users[socket.id];
+    const room = cleanText(payload.room, 80);
+    const text = cleanText(payload.text, 500);
+    if (!me || me.room !== room || !text) return;
+    io.to(room).emit('room-message', { name: me.name, text, uid: socket.user.uid });
+  });
+
+  socket.on('send-gift', (payload = {}) => {
+    const me = users[socket.id];
+    const room = cleanText(payload.room, 80);
+    const emoji = cleanText(payload.emoji, 16);
+    const to = cleanText(payload.to, 40);
+    if (!me || me.room !== room || !emoji) return;
+    io.to(room).emit('receive-gift', { name: me.name, emoji, to, uid: socket.user.uid });
+  });
+
+  socket.on('leave-room', () => {
+    const u = users[socket.id];
+    if (u) {
+      socket.to(u.room).emit('user-left', socket.id);
+      socket.leave(u.room);
+      delete users[socket.id];
+    }
+  });
+
+  socket.on('disconnect', () => {
+    const u = users[socket.id];
+    if (u) {
+      socket.to(u.room).emit('user-left', socket.id);
+      delete users[socket.id];
+    }
+  });
+});
+
+server.listen(PORT, () => {
+  console.log('Diamond-app rodando em http://localhost:' + PORT);
+});
