@@ -275,7 +275,7 @@ input,select{width:100%;padding:13px;border:none;border-radius:12px;margin:8px 0
 <button onclick="document.getElementById('painelOficial').style.display='none'" style="display:block;width:100%;margin:16px 0 0;padding:13px;border:none;border-radius:12px;background:linear-gradient(90deg,#0072ff,#9d00ff);color:#fff;font-weight:900">FECHAR</button>
 </div>
 </div>
-<p class="muted">ID: 000001 • 🇧🇷 Brasil</p></div>
+<div style="margin-top:8px"><span id="idBadge" style="display:inline-flex;align-items:center;gap:7px;padding:7px 18px;border-radius:12px;background:linear-gradient(90deg,#92400e,#f59e0b,#fde68a,#f59e0b);color:#422006;font-weight:900;font-size:16px;letter-spacing:1px;border:2px solid #ffe082;box-shadow:0 0 18px rgba(245,158,11,.75)">💎 ID 000001</span> <span class="muted">🇧🇷 Brasil</span></div></div>
 <div class="stats">
 <div><b>128</b><span class="muted">Seguindo</span></div>
 <div><b>2.450</b><span class="muted">Seguidores</span></div>
@@ -1265,6 +1265,23 @@ function filterRoomChat(el,mode){
     const gift=m.textContent.includes('enviou');
     m.style.display=(mode==='tudo'||(mode==='presente'&&gift)||(mode==='chat'&&!gift))?'':'none';
   });
+}
+function applyIdBadge(appId){
+  const el=document.getElementById('idBadge');if(!el||!appId)return;
+  const id=String(appId);
+  let icon='💎',bg='linear-gradient(90deg,#334155,#64748b)',color='#fff',border='#94a3b8',glow='rgba(100,116,139,.6)';
+  if(id==='000001'){icon='👑';bg='linear-gradient(90deg,#92400e,#f59e0b,#fde68a,#f59e0b)';color='#422006';border='#ffe082';glow='rgba(245,158,11,.85)';}
+  else if(id==='777777'){icon='🍀';bg='linear-gradient(90deg,#14532d,#16a34a,#4ade80)';border='#86efac';glow='rgba(74,222,128,.8)';}
+  else if(id==='888888'){icon='🧧';bg='linear-gradient(90deg,#7f1d1d,#dc2626,#f59e0b)';border='#fca5a5';glow='rgba(220,38,38,.8)';}
+  else if(['5201314','1314520','520520'].includes(id)){icon='💗';bg='linear-gradient(90deg,#9d174d,#ec4899,#f9a8d4)';border='#f9a8d4';glow='rgba(236,72,153,.85)';}
+  else if(/^(\d)\1{5}$/.test(id)){icon='✨';bg='linear-gradient(90deg,#4c1d95,#7c3aed,#c4b5fd)';border='#c4b5fd';glow='rgba(167,139,250,.85)';}
+  else if(['123456','654321','100000'].includes(id)){icon='💠';bg='linear-gradient(90deg,#0c4a6e,#0284c7,#7dd3fc)';border='#7dd3fc';glow='rgba(56,189,248,.85)';}
+  else if(/^0000(0[2-9]|10)$/.test(id)||id==='000100'){icon='🛡️';bg='linear-gradient(90deg,#312e81,#6366f1,#a5b4fc)';border='#a5b4fc';glow='rgba(129,140,248,.85)';}
+  el.textContent=icon+' ID '+id;
+  el.style.background=bg;el.style.color=color;el.style.borderColor=border;
+  el.style.boxShadow='0 0 18px '+glow;
+  const roomId=document.getElementById('roomOwnerId');
+  if(roomId)roomId.textContent=id;
 }
 function refreshRoomHeader(){
   const ph=document.getElementById('roomOwnerPhoto');
@@ -2377,6 +2394,7 @@ onAuthStateChanged(auth, async user => {
     provider: user.providerData[0]?.providerId || ''
   };
   applyAccountSettings(profile.settings);
+  if (typeof applyIdBadge === 'function') applyIdBadge(profile.appId);
   window.diamondLoadRooms && diamondLoadRooms();
   const isOwner = profile.role === 'owner';
   window.diamondIsOwner = isOwner;
@@ -2394,6 +2412,7 @@ onAuthStateChanged(auth, async user => {
     const data = snap.data();
     applyRemoteBalances(data);
     applyAccountSettings(data.settings);
+    if (typeof applyIdBadge === 'function') applyIdBadge(data.appId);
     const ownerNow = data.role === 'owner';
     window.diamondIsOwner = ownerNow;
     if (ownerTag) ownerTag.style.display = ownerNow ? 'block' : 'none';
