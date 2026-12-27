@@ -1536,7 +1536,7 @@ setTimeout(()=>t.animate([{transform:'scale(1)'},{transform:'scale(1.15)'},{tran
 function sendGift(emoji,cost,name){
   if(coins<cost)return toast('❌ Moedas insuficientes');
   coins-=cost;updateCoins();
-  socket.emit('send-gift',{room:currentRoom,name:myName,emoji,to:giftTo});
+  socket.emit('send-gift',{room:currentRoom,name:myName,emoji,to:giftTo,cost});
   if(typeof showBatida==='function')showBatida(emoji,cost,name||'',false);
 }
 let selectedGift=null,giftQty=1,batidaGift=null,batidaCount=0,batidaTimer=null,medalQueue=[],medalBusy=false;
@@ -1604,6 +1604,16 @@ function sendLuckyGift(emoji,cost,name){
     if(res.payout>0){coins+=res.payout;updateCoins();luckyMedal(res.multiplier,res.payout);}
   });
 }
+socket.on('trophy-update',({room,trophy})=>{
+  if(room!==currentRoom)return;
+  const el=document.getElementById('roomTrophy');
+  if(el)el.textContent=Number(trophy||0).toLocaleString('pt-BR',{minimumFractionDigits:1,maximumFractionDigits:1});
+});
+socket.on('gift-credit',({diamonds:amount,lucky,from})=>{
+  if(!amount)return;
+  diamonds+=amount;updateDiamonds();
+  toast('💎 +'+amount.toLocaleString('pt-BR')+' diamantes de '+from+(lucky?' (20% presente da sorte)':''));
+});
 socket.on('lucky-result',({name,multiplier,payout})=>{
   if(multiplier<10)return;
   let b=document.getElementById('winBanner');

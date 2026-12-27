@@ -92,6 +92,23 @@ io.use(async (socket, next) => {
 });
 
 const users = {};
+const roomTrophy = {}; // troféu da sala: total de presentes recebidos
+
+function creditGift(room, senderId, senderName, to, cost, lucky) {
+  // Presente da sorte credita 20% do valor; os demais, 100%.
+  const credit = Math.floor(cost * (lucky ? 0.2 : 1));
+  roomTrophy[room] = (roomTrophy[room] || 0) + credit;
+  io.to(room).emit('trophy-update', { room, trophy: roomTrophy[room] });
+  const recipients = Object.entries(users).filter(([id, u]) => {
+    if (u.room !== room) return false;
+    if (to === 'Todos') return id !== senderId;
+    return u.name === to;
+  });
+  for (const [id] of recipients) {
+    io.to(id).emit('gift-credit', { diamonds: credit, lucky: !!lucky, from: senderName });
+  }
+  return credit;
+}
 
 function cleanText(value, max = 80) {
   return String(value ?? '').trim().slice(0, max);
@@ -126,6 +143,7 @@ io.on('connection', (socket) => {
       .filter(([id, u]) => id !== socket.id && u.room === room)
       .map(([id, u]) => ({ id, name: u.name, seat: u.seat, uid: u.uid, photo: u.photo || '' }));
     socket.emit('room-users', others);
+    socket.emit('trophy-update', { room, trophy: roomTrophy[room] || 0 });
     socket.to(room).emit('user-joined', { id: socket.id, name, seat, uid: socket.user.uid, photo });
   });
 
@@ -151,8 +169,12 @@ io.on('connection', (socket) => {
     const room = cleanText(payload.room, 80);
     const emoji = cleanText(payload.emoji, 16);
     const to = cleanText(payload.to, 40);
+    const cost = Math.floor(Number(payload.cost));
     if (!me || me.room !== room || !emoji) return;
     io.to(room).emit('receive-gift', { name: me.name, emoji, to, uid: socket.user.uid });
+    if (Number.isFinite(cost) && cost >= 1 && cost <= 2000000) {
+      creditGift(room, socket.id, me.name, to, cost, false);
+    }
   });
 
   // Presentes da Sorte: sorteio no servidor, com margem da casa.
@@ -181,6 +203,7 @@ io.on('connection', (socket) => {
     }
     const payout = cost * multiplier;
     io.to(room).emit('receive-gift', { name: me.name, emoji, to, uid: socket.user.uid });
+    creditGift(room, socket.id, me.name, to, cost, true);
     io.to(room).emit('lucky-result', { name: me.name, multiplier, payout, uid: socket.user.uid });
     reply({ multiplier, payout });
   });
