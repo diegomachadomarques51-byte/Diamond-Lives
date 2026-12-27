@@ -307,7 +307,9 @@ input,select{width:100%;padding:13px;border:none;border-radius:12px;margin:8px 0
   <span class="stat-pill lv">⭐ LV<span id="roomLevel">1</span></span>
   <span class="stat-pill online-count">👑 <span id="roomOnline">1</span></span>
 </div>
-<div id="roomInfo" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:99" onclick="toggleRoomInfo()"><div style="background:#1b1b2e;margin:70px 14px;border-radius:18px;padding:18px" onclick="event.stopPropagation()"><div style="display:flex;gap:12px;align-items:center"><div style="width:64px;height:64px;border-radius:14px;background:linear-gradient(135deg,#7b2ff7,#f107a3);display:flex;align-items:center;justify-content:center;font-size:30px">💎</div><div><h3 id="roomInfoName">Sala</h3><small>ID: 100001 🇧🇷 Brasil</small></div></div><div style="display:flex;justify-content:space-around;text-align:center;margin:18px 0"><div><b>0</b><br><small>Contribuição</small></div><div><b>0</b><br><small>Seguir usuários</small></div><div><b>0</b><br><small>Calor de hoje</small></div></div><button class="btn" onclick="toast('✏️ Editor em breve')">Editor</button></div></div>
+<div id="roomInfo" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:99" onclick="toggleRoomInfo()"><div style="background:#1b1b2e;margin:70px 14px;border-radius:18px;padding:18px" onclick="event.stopPropagation()"><div style="display:flex;gap:12px;align-items:center"><div id="roomCoverThumb" style="width:64px;height:64px;border-radius:14px;background:linear-gradient(135deg,#7b2ff7,#f107a3);display:flex;align-items:center;justify-content:center;font-size:30px;overflow:hidden">💎</div><div><h3 id="roomInfoName">Sala</h3><small>ID: 100001 🇧🇷 Brasil</small></div></div><div style="display:flex;justify-content:space-around;text-align:center;margin:18px 0"><div><b>0</b><br><small>Contribuição</small></div><div><b>0</b><br><small>Seguir usuários</small></div><div><b>0</b><br><small>Calor de hoje</small></div></div><button class="btn main" onclick="openRoomCoverEditor()">🖼️ Editor — foto de capa da sala</button>
+<button class="btn" onclick="removeRoomCover()" style="margin-left:8px">Remover capa</button>
+<input type="file" id="roomCoverInput" accept="image/*" style="display:none" onchange="handleRoomCoverFile(this)"></div></div>
 <div class="chairs" id="chairs"></div>
 <div class="chat-tabs"><span class="sel" onclick="filterRoomChat(this,'tudo')">tudo</span><span onclick="filterRoomChat(this,'chat')">conversar com</span><span onclick="filterRoomChat(this,'presente')">Presente</span></div>
 <div id="roomMsgs"><div class="msg">📢 Bem-vindo à sala. Clique numa cadeira livre pra subir e falar.</div></div>
@@ -1229,11 +1231,56 @@ function refreshRoomHeader(){
   document.getElementById('roomLevel').textContent=localStorage.getItem('level')||1;
   document.getElementById('roomOnline').textContent=document.querySelectorAll('.chair.occupied').length+1;
 }
+function applyRoomCover(dataUrl){
+  const page=document.getElementById('roomPage');
+  const thumb=document.getElementById('roomCoverThumb');
+  if(dataUrl){
+    page.style.background="linear-gradient(180deg,rgba(10,6,30,.25),rgba(10,6,30,.12) 40%,rgba(8,4,24,.72)),url('"+dataUrl+"') center/cover no-repeat fixed,#160a33";
+    if(thumb)thumb.innerHTML='<img src="'+dataUrl+'" style="width:100%;height:100%;object-fit:cover">';
+  }else{
+    page.style.background='';
+    if(thumb)thumb.textContent='💎';
+  }
+}
+function openRoomCoverEditor(){
+  document.getElementById('roomCoverInput').click();
+}
+function handleRoomCoverFile(input){
+  const file=input.files&&input.files[0];input.value='';
+  if(!file)return;
+  const reader=new FileReader();
+  reader.onload=()=>{
+    const img=new Image();
+    img.onload=async()=>{
+      const maxW=720,maxH=1280;
+      const scale=Math.min(1,maxW/img.width,maxH/img.height);
+      const canvas=document.createElement('canvas');
+      canvas.width=Math.round(img.width*scale);canvas.height=Math.round(img.height*scale);
+      canvas.getContext('2d').drawImage(img,0,0,canvas.width,canvas.height);
+      const dataUrl=canvas.toDataURL('image/jpeg',0.82);
+      try{localStorage.setItem('roomCover_'+currentRoom,dataUrl);}catch(e){}
+      applyRoomCover(dataUrl);
+      toast('🖼️ Capa da sala atualizada!');
+      if(window.diamondSaveRoomCover){
+        const ok=await diamondSaveRoomCover(currentRoom,dataUrl);
+        if(ok)toast('☁️ Capa salva para todos verem!');
+      }
+    };
+    img.src=reader.result;
+  };
+  reader.readAsDataURL(file);
+}
+async function removeRoomCover(){
+  localStorage.removeItem('roomCover_'+currentRoom);
+  applyRoomCover('');
+  if(window.diamondSaveRoomCover)await diamondSaveRoomCover(currentRoom,'');
+  toast('🐯 Capa removida, voltou o tigre');
+}
 function openRoom(title){currentRoom=title;
   document.getElementById('roomTitle').textContent=title;
   document.getElementById('roomPage').style.display='block';
   document.getElementById('roomMsgs').innerHTML='<div class="msg">📢 Bem-vindo à sala. Clique numa cadeira livre pra subir e falar.</div>';
-  seated=false;const cfg=JSON.parse(localStorage.getItem('cfg_'+title)||'{}');buildChairs(Math.min(cfg.limit||15,15));document.getElementById('cfgRoomLimit').value=Math.min(cfg.limit||15,15);refreshRoomHeader();}
+  seated=false;const cfg=JSON.parse(localStorage.getItem('cfg_'+title)||'{}');buildChairs(Math.min(cfg.limit||15,15));document.getElementById('cfgRoomLimit').value=Math.min(cfg.limit||15,15);refreshRoomHeader();applyRoomCover(localStorage.getItem('roomCover_'+title)||'');if(window.diamondLoadRoomCover)diamondLoadRoomCover(title).then(c=>{if(c!==null&&currentRoom===title){applyRoomCover(c);try{c?localStorage.setItem('roomCover_'+title,c):localStorage.removeItem('roomCover_'+title);}catch(e){}}});}
 function closeRoom(){
   socket.emit('leave-room');
   Object.values(peers).forEach(pc=>pc.close());
@@ -1945,6 +1992,28 @@ window.avisoParaTodos = async function() {
     });
     panelToast('📢 Aviso enviado para todos!');
   } catch (e) { console.error(e); panelToast('❌ Não consegui enviar o aviso. Confira as regras do Firestore.'); }
+};
+
+function roomDocId(title) {
+  return String(title || 'sala').toLowerCase().normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'sala';
+}
+window.diamondSaveRoomCover = async function(title, dataUrl) {
+  const user = auth.currentUser;
+  if (!user) return false;
+  try {
+    await setDoc(doc(db, 'rooms', roomDocId(title)), {
+      title, cover: dataUrl, ownerUid: user.uid, updatedAt: serverTimestamp()
+    }, { merge: true });
+    return true;
+  } catch (e) { console.warn('Não foi possível salvar a capa:', e); return false; }
+};
+window.diamondLoadRoomCover = async function(title) {
+  if (!auth.currentUser) return null;
+  try {
+    const snap = await getDoc(doc(db, 'rooms', roomDocId(title)));
+    return snap.exists() ? (snap.data().cover || '') : null;
+  } catch (e) { return null; }
 };
 
 window.diamondSaveSettings = async function(partial) {
