@@ -1950,6 +1950,7 @@ function applyLanguage(){
     const orig = _origText.get(node);
     const trimmed = orig.trim();
     if (dict[trimmed]) node.nodeValue = orig.replace(trimmed, dict[trimmed]);
+    else if (trimmed.startsWith('Preferências VIP')) node.nodeValue = orig.replace('Preferências VIP', dict['Preferências VIP'] || 'Preferências VIP');
     else if (lang === 'pt') node.nodeValue = orig;
   }
   document.querySelectorAll('input[placeholder]').forEach(el => {
