@@ -328,6 +328,7 @@ input,select{width:100%;padding:13px;border:none;border-radius:12px;margin:8px 0
 <div class="row" onclick="openPoint()"><span>💎 Meus diamantes (Point)</span><span>›</span></div>
 <div class="row" onclick="openShop()"><span>🛍️ Loja</span><span>›</span></div>
 <div class="row" onclick="openMedals()"><span>🏅 Medalhas</span><span>›</span></div>
+<div class="row" onclick="openAgency()"><span>🏢 Agência</span><span>›</span></div>
 <div class="row" onclick="openVIP()"><span>👑 VIP</span><span>›</span></div>
 <div class="row" onclick="openSettings()"><span>⚙️ Configurações</span><span>›</span></div>
 <div class="row" onclick="diamondLogout()"><span>🚪 Sair da conta</span><span>›</span></div>
@@ -2082,7 +2083,7 @@ import {
   updatePassword, deleteUser
 } from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js';
 import {
-  getFirestore, doc, getDoc, setDoc, updateDoc, deleteDoc, collection, getDocs, increment, onSnapshot, deleteField, serverTimestamp
+  getFirestore, doc, getDoc, setDoc, updateDoc, deleteDoc, collection, getDocs, increment, onSnapshot, deleteField, serverTimestamp, arrayUnion, arrayRemove
 } from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js';
 
 const firebaseConfig = {
@@ -2456,6 +2457,89 @@ window.diamondLoadRoomCover = async function(title) {
     const snap = await getDoc(doc(db, 'rooms', roomDocId(title)));
     return snap.exists() ? (snap.data().cover || '') : null;
   } catch (e) { return null; }
+};
+
+
+/* ===== Agência ===== */
+window.openAgency = async function() {
+  const user = auth.currentUser;
+  if (!user) return toast('Faça login primeiro');
+  let old = document.getElementById('agencyPanel'); if (old) old.remove();
+  const panel = document.createElement('div');
+  panel.id = 'agencyPanel';
+  panel.style.cssText = 'position:fixed;inset:0;z-index:9998;background:linear-gradient(170deg,#171733,#0b0b1e);color:#fff;overflow:auto;padding:18px';
+  panel.innerHTML = '<div style="max-width:480px;margin:auto"><span onclick="document.getElementById(\'agencyPanel\').remove()" style="font-size:28px;cursor:pointer">‹</span><h2 style="text-align:center">🏢 Agência</h2><div id="agencyBody" style="text-align:center;padding:30px 0">Carregando...</div></div>';
+  document.body.appendChild(panel);
+  const body = panel.querySelector('#agencyBody');
+  const btn = 'display:block;width:100%;margin:10px 0;padding:15px;border:none;border-radius:14px;font-size:16px;font-weight:900;cursor:pointer';
+  const inp = 'display:block;width:100%;box-sizing:border-box;margin:10px 0;padding:15px;border:none;border-radius:14px;font-size:16px';
+  try {
+    const meSnap = await getDoc(doc(db, 'users', user.uid));
+    const me = meSnap.exists() ? meSnap.data() : {};
+    if (me.agencyId) {
+      const agSnap = await getDoc(doc(db, 'agencies', me.agencyId));
+      const ag = agSnap.exists() ? agSnap.data() : null;
+      if (ag) {
+        const isOwnerAg = ag.ownerUid === user.uid;
+        body.innerHTML = `
+          <div style="font-size:64px">🏢</div>
+          <h3 style="font-size:26px;margin:8px 0">${ag.name}</h3>
+          <p style="color:#aaa">Dono: ${ag.ownerName || ''} ${isOwnerAg ? '(você 👑)' : ''}</p>
+          <p style="color:#aaa">Membros: ${(ag.members || []).length}</p>
+          <div style="background:#1e2a4a;border-radius:14px;padding:16px;margin:18px 0">
+            <div style="color:#8fd8ff;font-size:13px">Código de convite da agência</div>
+            <div style="font-size:20px;font-weight:900;letter-spacing:1px;word-break:break-all">${ag.code || me.agencyId}</div>
+            <div style="color:#aaa;font-size:12px;margin-top:6px">Compartilhe este código para outros usuários entrarem</div>
+          </div>
+          ${isOwnerAg ? '' : `<button id="leaveAgency" style="${btn};background:#7f1d1d;color:#fff">Sair da agência</button>`}
+        `;
+        const leave = body.querySelector('#leaveAgency');
+        if (leave) leave.onclick = async () => {
+          if (!confirm('Sair da agência ' + ag.name + '?')) return;
+          await updateDoc(doc(db, 'agencies', me.agencyId), { members: arrayRemove(user.uid), updatedAt: serverTimestamp() });
+          await updateDoc(doc(db, 'users', user.uid), { agencyId: deleteField(), updatedAt: serverTimestamp() });
+          toast('Você saiu da agência'); openAgency();
+        };
+        return;
+      }
+    }
+    body.innerHTML = `
+      <p style="color:#ccc;line-height:1.6">Abra sua própria agência, reúna sua família de usuários e cresça junto no Black Diamond Lives.</p>
+      <input id="agencyName" placeholder="Nome da sua agência" maxlength="40" style="${inp}">
+      <button id="createAgency" style="${btn};background:linear-gradient(90deg,#b45309,#f59e0b);color:#fff">🏢 Abrir Agência</button>
+      <div style="color:#777;margin:22px 0 4px">— ou entre em uma agência —</div>
+      <input id="agencyCode" placeholder="Código de convite da agência" style="${inp}">
+      <button id="joinAgency" style="${btn};background:#26264a;color:#fff">Entrar na agência</button>
+    `;
+    body.querySelector('#createAgency').onclick = async () => {
+      const name = body.querySelector('#agencyName').value.trim();
+      if (name.length < 3) return toast('⚠️ Digita o nome da agência');
+      const code = 'AG-' + Math.random().toString(36).slice(2, 8).toUpperCase();
+      try {
+        await setDoc(doc(db, 'agencies', user.uid), {
+          name, code, ownerUid: user.uid,
+          ownerName: me.customName || me.name || user.displayName || 'Usuário',
+          members: [user.uid], createdAt: serverTimestamp(), updatedAt: serverTimestamp()
+        });
+        await updateDoc(doc(db, 'users', user.uid), { agencyId: user.uid, updatedAt: serverTimestamp() });
+        toast('🎉 Agência ' + name + ' aberta!');
+        openAgency();
+      } catch (e) { console.error(e); toast('❌ Não consegui abrir a agência. Confira as regras.'); }
+    };
+    body.querySelector('#joinAgency').onclick = async () => {
+      const code = body.querySelector('#agencyCode').value.trim().toUpperCase();
+      if (!code) return toast('⚠️ Digita o código da agência');
+      try {
+        const snap = await getDocs(collection(db, 'agencies'));
+        const found = snap.docs.find(d => String(d.data().code || '').toUpperCase() === code);
+        if (!found) return toast('⚠️ Agência não encontrada com esse código');
+        await updateDoc(doc(db, 'agencies', found.id), { members: arrayUnion(user.uid), updatedAt: serverTimestamp() });
+        await updateDoc(doc(db, 'users', user.uid), { agencyId: found.id, updatedAt: serverTimestamp() });
+        toast('🎉 Você entrou na agência ' + found.data().name + '!');
+        openAgency();
+      } catch (e) { console.error(e); toast('❌ Não consegui entrar. Confira as regras.'); }
+    };
+  } catch (e) { console.error(e); body.innerHTML = '❌ Erro ao carregar a agência.'; }
 };
 
 window.diamondSaveName = async function(name) {
