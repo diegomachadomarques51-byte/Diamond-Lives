@@ -4099,6 +4099,10 @@ window.toggleEquip=function(cat,name){
   openBackpack();
 };
 </script>
+
+<script>
+window.setBackpackCat=function(cat){window.backpackCat=cat;openBackpack();};
+</script>
 <script>if('serviceWorker' in navigator){navigator.serviceWorker.register('/sw.js').catch(()=>{})}</script>
 </body>
 </html>
