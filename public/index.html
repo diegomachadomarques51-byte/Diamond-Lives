@@ -1646,7 +1646,7 @@ function openRoom(title,key){currentRoom=title;currentRoomKey=key||title;if(wind
   document.getElementById('roomTitle').textContent=title;
   document.getElementById('roomPage').style.display='block';
   document.getElementById('roomMsgs').innerHTML='<div class="msg">📢 Bem-vindo à sala. Clique numa cadeira livre pra subir e falar.</div>';
-  seated=false;const cfg=JSON.parse(localStorage.getItem('cfg_'+title)||'{}');buildChairs(Math.min(cfg.limit||15,15));document.getElementById('cfgRoomLimit').value=Math.min(cfg.limit||15,15);refreshRoomHeader();applyRoomCover(localStorage.getItem('roomCover_'+title)||'');if(window.diamondLoadRoomCover)diamondLoadRoomCover(currentRoomKey).then(c=>{if(c!==null&&currentRoom===title){applyRoomCover(c);try{c?localStorage.setItem('roomCover_'+title,c):localStorage.removeItem('roomCover_'+title);}catch(e){}}});}
+  seated=false;const cfg=JSON.parse(localStorage.getItem('cfg_'+title)||'{}');buildChairs(20);document.getElementById('cfgRoomLimit').value=20;refreshRoomHeader();applyRoomCover(localStorage.getItem('roomCover_'+title)||'');if(window.diamondLoadRoomCover)diamondLoadRoomCover(currentRoomKey).then(c=>{if(c!==null&&currentRoom===title){applyRoomCover(c);try{c?localStorage.setItem('roomCover_'+title,c):localStorage.removeItem('roomCover_'+title);}catch(e){}}});}
 function closeRoom(){
   socket.emit('leave-room');
   Object.values(peers).forEach(pc=>pc.close());
@@ -4284,6 +4284,39 @@ window.showWinnerBanner=function(name,text,emoji){
 </style>
 <script>
 setTimeout(function(){if(window.buildChairs)buildChairs(20);},600);
+</script>
+
+<style>
+#roomPage{background:linear-gradient(180deg,rgba(10,6,30,.18),rgba(10,6,30,.05) 42%,rgba(8,4,24,.55)),url('/tiger-room.webp') center/cover no-repeat fixed,#160a33!important}
+.chair .seat{background:radial-gradient(circle at 35% 28%,rgba(216,180,254,.48),rgba(147,51,234,.34) 55%,rgba(88,28,135,.42))!important;backdrop-filter:blur(2px)}
+.chair.locked .seat-inner{filter:grayscale(1) brightness(2.4)!important}
+</style>
+
+<style>
+#roomPage{padding:8px 10px 0!important}
+.owner-pill{max-width:72vw!important}
+.owner-pill img,.owner-pill .avatar{width:46px!important;height:46px!important}
+.chairs{gap:22px 4px!important;margin:22px 0 10px!important}
+.chair .seat{width:54px!important;height:54px!important}
+.chair:first-child .seat{width:54px!important;height:54px!important}
+.chair small{font-size:11px!important;margin-top:5px!important;opacity:.92}
+.room-tabs,.chat-tabs{font-size:17px!important}
+#roomMsgs{max-height:24dvh!important}
+.room-bottom,.room-bar{padding:8px 4px 14px!important}
+</style>
+<script>
+setInterval(function(){
+  var room=document.getElementById('roomPage');
+  if(!room||room.style.display==='none')return;
+  if(!document.getElementById('roomSideIcons')){
+    var d=document.createElement('div'); d.id='roomSideIcons';
+    d.style.cssText='position:fixed;right:8px;bottom:150px;z-index:60;display:flex;flex-direction:column;gap:10px;align-items:center';
+    d.innerHTML='<button onclick="openRanking(\'familia\')" style="background:none;border:none;font-size:34px;cursor:pointer;filter:drop-shadow(0 4px 8px #000)">👑</button>'
+      +'<button onclick="openWallet()" style="background:none;border:none;font-size:32px;cursor:pointer;filter:drop-shadow(0 4px 8px #000)">🎁</button>'
+      +'<button onclick="toast(\'🎮 Jogos chegam em breve\')" style="background:none;border:none;font-size:36px;cursor:pointer;filter:drop-shadow(0 4px 8px #000)">🎮</button>';
+    document.body.appendChild(d);
+  }
+},800);
 </script>
 <script>if('serviceWorker' in navigator){navigator.serviceWorker.register('/sw.js').catch(()=>{})}</script>
 </body>
