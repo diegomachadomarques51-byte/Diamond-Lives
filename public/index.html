@@ -717,11 +717,14 @@ let bal=c?parseInt(c.textContent):0;
 if(bal<shopSel[2])return toast('⚠️ Moedas insuficientes, recarregue na carteira');
 bal-=shopSel[2];
 if(c)c.textContent=bal;
+if(typeof coins!=='undefined'){coins=bal;localStorage.setItem('coins',bal);if(typeof updateCoins==='function')updateCoins();}
 document.getElementById('shopCoins').textContent=bal;
 let owned=JSON.parse(localStorage.getItem('diamondOwned')||'[]');
-owned.push({cat:shopCat,name:shopSel[0],days:shopSel[3],date:new Date().toLocaleString('pt-BR')});
+owned.push({cat:shopCat,name:shopSel[0],icon:shopSel[1],color:shopSel[4],days:shopSel[3],until:Date.now()+shopSel[3]*86400000,date:new Date().toLocaleString('pt-BR')});
 localStorage.setItem('diamondOwned',JSON.stringify(owned));
-toast('✅ '+shopSel[0]+' comprado por '+shopSel[3]+' dias');
+if(window.diamondSaveSettings)diamondSaveSettings({shopOwned:owned});
+if(shopCat==='frame'){let av=document.querySelector('.avatar');if(av){av.style.border='4px solid '+shopSel[4];av.style.boxShadow='0 0 22px '+shopSel[4];}}
+toast('✅ '+shopSel[0]+' comprado por '+shopSel[3]+' dias e equipado');
 }function emojiImg(e,s){
 let code=[...e].map(c=>c.codePointAt(0).toString(16)).filter(c=>c!='fe0f').join('-');
 return `<img src="https://cdn.jsdelivr.net/gh/twitter/twemoji@14.0.2/assets/72x72/${code}.png" style="width:${s}px;height:${s}px;filter:drop-shadow(0 6px 10px rgba(0,0,0,.55))">`;
