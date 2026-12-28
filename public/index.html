@@ -330,6 +330,7 @@ input,select{width:100%;padding:13px;border:none;border-radius:12px;margin:8px 0
 <p style="color:#8fd8ff;font-size:11.5px;line-height:1.6;margin:4px 0 8px">Reservados: 000002–000010 equipe • 111111–999999 repetidos • 123456 • 654321 • 777777 sorte • 888888 prosperidade • 5201314 • 1314520 • 100000</p>
 <button onclick="adicionarBanner()" style="display:block;width:100%;margin:8px 0;padding:13px;border:none;border-radius:12px;background:linear-gradient(90deg,#7c3aed,#db2777);color:#fff;font-weight:800">🖼️ Adicionar Banner de Anúncio</button>
 <button onclick="removerBanners()" style="display:block;width:100%;margin:8px 0;padding:13px;border:none;border-radius:12px;background:#374151;color:#fff;font-weight:800">🗑️ Remover Banners</button>
+<button onclick="openRechargeOrders()" style="display:block;width:100%;margin:8px 0;padding:13px;border:none;border-radius:12px;background:linear-gradient(90deg,#059669,#10b981);color:#fff;font-weight:800">💰 Pedidos de Recarga Pix</button>
 <button onclick="avisoParaTodos()" style="display:block;width:100%;margin:8px 0;padding:13px;border:none;border-radius:12px;background:#123;color:#fff;font-weight:800">📢 Aviso para Todos</button>
 <button onclick="document.getElementById('painelOficial').style.display='none'" style="display:block;width:100%;margin:16px 0 0;padding:13px;border:none;border-radius:12px;background:linear-gradient(90deg,#0072ff,#9d00ff);color:#fff;font-weight:900">FECHAR</button>
 </div>
@@ -554,7 +555,7 @@ let old=document.getElementById('walletPanel');if(old)old.remove();
 let p=document.createElement('div');p.id='walletPanel';
 p.style.cssText='position:fixed;inset:0;background:#f4f4f6;color:#111;z-index:999;overflow:auto;padding:16px;font-family:sans-serif';
 let coins=document.querySelector('.coinVal')?document.querySelector('.coinVal').textContent:'1250';
-let packs=[[100,'R$ 5,99'],[500,'R$ 24,99'],[1000,'R$ 44,99'],[5000,'R$ 199,99'],[10000,'R$ 379,99'],[50000,'R$ 1.799,99']];
+let packs=[[23000,'R$ 4,29'],[46000,'R$ 8,58'],[92000,'R$ 16,90'],[138000,'R$ 25,35'],[184000,'R$ 33,67'],[230000,'R$ 42,12'],[276000,'R$ 50,44'],[322000,'R$ 58,76'],[368000,'R$ 67,21'],[414000,'R$ 75,66'],[460000,'R$ 83,98'],[552000,'R$ 100,75'],[782000,'R$ 143,00'],[928000,'R$ 167,70'],[1150000,'R$ 209,82'],[1564000,'R$ 285,35'],[2300000,'R$ 419,64'],[4600000,'R$ 839,15'],[9200000,'R$ 1.677,00']];
 p.innerHTML=`
 <style>#walletPanel>*{max-width:480px;margin-left:auto!important;margin-right:auto!important}</style>
 <div style="display:flex;align-items:center;gap:16px"><button onclick="document.getElementById('walletPanel').remove()" style="background:none;border:none;font-size:28px;cursor:pointer">‹</button><h2 style="margin:0 auto">A minha carteira</h2><button onclick="openInvoices()" style="background:none;border:none;font-size:15px;cursor:pointer">Faturas</button></div>
@@ -565,7 +566,7 @@ p.innerHTML=`
 </div>
 <h3 style="margin:22px auto 12px">Recarregar moedas</h3>
 <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px">
-${packs.map(pk=>`<button onclick="recharge(${pk[0]})" style="background:#fff;border:2px solid #f0d48a;border-radius:14px;padding:16px 4px;cursor:pointer"><div style="font-size:22px">🪙</div><b>${pk[0].toLocaleString('pt-BR')}</b><div style="color:#b8860b;font-size:13px;margin-top:4px">${pk[1]}</div></button>`).join('')}
+${packs.map(pk=>`<button onclick="openPixOrder(${pk[0]},'${pk[1]}')" style="background:#fff;border:2px solid #f0d48a;border-radius:14px;padding:16px 4px;cursor:pointer"><div style="font-size:22px">🪙</div><b>${pk[0].toLocaleString('pt-BR')}</b><div style="color:#b8860b;font-size:13px;margin-top:4px">${pk[1]}</div></button>`).join('')}
 </div>
 <div style="background:linear-gradient(90deg,#2b1055,#7597de);color:#fff;border-radius:16px;padding:18px;margin-top:20px;display:flex;justify-content:space-between;align-items:center">
 <div><b>Seja revendedor de moedas Oficial</b><div style="font-size:13px;opacity:.85;margin-top:4px">Venda moedas e ganhe comissão</div></div>
@@ -2739,6 +2740,57 @@ window.diamondFamilyXP = async function(coinsSpent){
 window.diamondGiftReceived = async function(amount){
   const user = auth.currentUser; if (!user) return;
   try { await setDoc(doc(db, 'publicProfiles', user.uid), { giftReceived: increment(amount), updatedAt: serverTimestamp() }, { merge: true }); } catch(e) {}
+};
+
+window.openPixOrder = function(coinsAmount, price){
+  let old=document.getElementById('pixPanel'); if(old)old.remove();
+  const p=document.createElement('div'); p.id='pixPanel';
+  p.style.cssText='position:fixed;inset:0;z-index:10002;background:linear-gradient(170deg,#2a0a3a,#0b0b1e);color:#fff;overflow:auto;padding:18px';
+  p.innerHTML='<div style="max-width:440px;margin:auto;text-align:center"><span onclick="document.getElementById(\'pixPanel\').remove()" style="float:left;font-size:28px;cursor:pointer">‹</span><h2>💰 Recarga via Pix</h2>'
+  +'<div style="background:rgba(255,215,0,.12);border:1px solid #ffd700;border-radius:18px;padding:22px;margin:18px 0"><div style="font-size:34px">🪙</div><b style="font-size:26px">'+coinsAmount.toLocaleString('pt-BR')+' moedas</b><div style="color:#ffd700;font-size:22px;font-weight:900;margin-top:6px">'+price+'</div></div>'
+  +'<p>Faça o Pix para a chave abaixo (CPF · Caixa Econômica Federal):</p>'
+  +'<div style="background:#fff;color:#111;border-radius:14px;padding:16px;font-size:24px;font-weight:900;letter-spacing:1px">87168766287</div>'
+  +'<button onclick="navigator.clipboard&&navigator.clipboard.writeText(\'87168766287\');toast(\'✅ Chave Pix copiada\')" style="width:100%;margin:12px 0;padding:14px;border:none;border-radius:12px;background:#374151;color:#fff;font-weight:800;cursor:pointer">📋 Copiar chave Pix</button>'
+  +'<p style="color:#cbb8e8">Depois de pagar, toque no botão abaixo. Suas moedas são liberadas após a confirmação do pagamento.</p>'
+  +'<button id="pixPaidBtn" style="width:100%;padding:16px;border:none;border-radius:14px;background:linear-gradient(90deg,#059669,#10b981);color:#fff;font-size:17px;font-weight:900;cursor:pointer">✅ Já paguei</button>'
+  +'<p style="color:#cbb8e8;font-size:13px">Dúvidas: WhatsApp 011 95859-1518</p></div>';
+  document.body.appendChild(p);
+  p.querySelector('#pixPaidBtn').onclick=async function(){
+    const user=auth.currentUser; if(!user)return toast('Faça login primeiro');
+    this.disabled=true; this.textContent='Enviando...';
+    try{
+      const me=await getDoc(doc(db,'users',user.uid)); const md=me.exists()?me.data():{};
+      await setDoc(doc(collection(db,'rechargeOrders')),{uid:user.uid,name:md.customName||md.name||user.displayName||'Usuário',appId:md.appId||'',coins:coinsAmount,price:price,status:'pending',createdAt:serverTimestamp()});
+      p.innerHTML='<div style="max-width:440px;margin:80px auto;text-align:center"><div style="font-size:60px">✅</div><h2>Pedido enviado!</h2><p style="color:#cbb8e8">Assim que o pagamento for confirmado, suas '+coinsAmount.toLocaleString('pt-BR')+' moedas caem na sua conta.</p><button onclick="document.getElementById(\'pixPanel\').remove()" style="width:100%;padding:15px;border:none;border-radius:12px;background:linear-gradient(90deg,#b45309,#f59e0b);color:#fff;font-weight:900;cursor:pointer">Voltar</button></div>';
+    }catch(e){console.error(e);this.disabled=false;this.textContent='✅ Já paguei';toast('❌ Não consegui enviar. Confira as regras.');}
+  };
+};
+window.openRechargeOrders = async function(){
+  let old=document.getElementById('ordersPanel'); if(old)old.remove();
+  const p=document.createElement('div'); p.id='ordersPanel';
+  p.style.cssText='position:fixed;inset:0;z-index:10003;background:linear-gradient(170deg,#2a0a3a,#0b0b1e);color:#fff;overflow:auto;padding:18px';
+  p.innerHTML='<div style="max-width:480px;margin:auto"><span onclick="document.getElementById(\'ordersPanel\').remove()" style="font-size:28px;cursor:pointer">‹</span><h2 style="text-align:center">💰 Pedidos de Recarga</h2><div id="ordersBody" style="text-align:center;padding:20px 0">Carregando...</div></div>';
+  document.body.appendChild(p);
+  const body=p.querySelector('#ordersBody');
+  try{
+    const snap=await getDocs(query(collection(db,'rechargeOrders'),where('status','==','pending')));
+    const list=[]; snap.forEach(d=>list.push({id:d.id,...d.data()}));
+    if(!list.length){body.textContent='Nenhum pedido pendente. 🎉';return;}
+    body.innerHTML=list.map(o=>'<div style="background:rgba(255,255,255,.07);border:1px solid rgba(255,215,0,.4);border-radius:16px;padding:14px;margin:10px 0;text-align:left"><b>'+o.name+'</b> <span style="color:#cbb8e8">ID '+(o.appId||'—')+'</span><div style="margin:6px 0">🪙 '+Number(o.coins).toLocaleString('pt-BR')+' moedas · <b style="color:#ffd700">'+o.price+'</b></div><div style="display:flex;gap:8px"><button onclick="confirmRecharge(\''+o.id+'\',\''+o.uid+'\','+o.coins+')" style="flex:1;padding:12px;border:none;border-radius:10px;background:#059669;color:#fff;font-weight:900;cursor:pointer">✅ Confirmar Pix</button><button onclick="rejectRecharge(\''+o.id+'\')" style="flex:1;padding:12px;border:none;border-radius:10px;background:#7f1d1d;color:#fff;font-weight:900;cursor:pointer">❌ Recusar</button></div></div>').join('');
+  }catch(e){console.error(e);body.textContent='Não consegui carregar. Confira as regras.';}
+};
+window.confirmRecharge = async function(orderId, uid, coinsAmount){
+  if(!confirm('Confirmar que o Pix caiu e liberar '+Number(coinsAmount).toLocaleString('pt-BR')+' moedas?'))return;
+  try{
+    await updateDoc(doc(db,'users',uid),{coins:increment(coinsAmount),updatedAt:serverTimestamp()});
+    await updateDoc(doc(db,'rechargeOrders',orderId),{status:'confirmed',confirmedAt:serverTimestamp()});
+    toast('✅ Moedas liberadas!'); openRechargeOrders();
+  }catch(e){console.error(e);toast('❌ Erro ao confirmar');}
+};
+window.rejectRecharge = async function(orderId){
+  if(!confirm('Recusar este pedido?'))return;
+  try{await updateDoc(doc(db,'rechargeOrders',orderId),{status:'rejected'});toast('Pedido recusado');openRechargeOrders();}
+  catch(e){toast('❌ Erro ao recusar');}
 };
 window.openRanking = async function(tab){
   tab = tab || 'riqueza';
