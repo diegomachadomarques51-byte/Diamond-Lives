@@ -3829,6 +3829,27 @@ window.grantVipItems=function(vip){
   }
 })();
 </script>
+
+<script>
+setInterval(function(){
+  var vip=+localStorage.getItem('vipLevel')||0;
+  if(vip>0&&window.grantVipItems&&localStorage.getItem('vipItemsGranted')!=String(vip)){
+    grantVipItems(vip);
+    localStorage.setItem('vipItemsGranted',String(vip));
+  }
+  var host=document.querySelector('#profile .iconRow');
+  if(!host)return;
+  var box=document.getElementById('myVipItems');
+  var owned=[]; try{owned=JSON.parse(localStorage.getItem('diamondOwned')||'[]');}catch(e){}
+  var vipItems=owned.filter(function(o){return o.vip;});
+  if(!vipItems.length){if(box)box.remove();return;}
+  if(!box){box=document.createElement('div');box.id='myVipItems';host.after(box);}
+  var html='<div style="background:#fff;border-radius:18px;padding:14px;margin:14px 0;box-shadow:0 4px 18px rgba(0,0,0,.06)"><b>👑 Meus itens VIP'+vip+'</b><div style="display:flex;gap:10px;overflow-x:auto;margin-top:12px">'
+    +vipItems.map(function(o){return '<div style="flex:none;text-align:center;width:84px"><img src="/vip'+o.vip+'.webp" style="width:64px;height:64px;border-radius:50%;object-fit:cover;animation:vipFloat 3s ease-in-out infinite"><div style="font-size:11px;color:#374151;margin-top:4px">'+o.name+'</div></div>';}).join('')
+    +'</div></div>';
+  if(box.innerHTML!==html)box.innerHTML=html;
+},1500);
+</script>
 <script>if('serviceWorker' in navigator){navigator.serviceWorker.register('/sw.js').catch(()=>{})}</script>
 </body>
 </html>
