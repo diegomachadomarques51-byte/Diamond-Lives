@@ -411,7 +411,7 @@ input,select{width:100%;padding:13px;border:none;border-radius:12px;margin:8px 0
 <button class="iconbtn" onclick="openMsgsFromRoom()">✉️</button>
 <button class="iconbtn" onclick="toggleRoomMenu()">🗂️</button>
 </div>
-<div id="roomMenu" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:99" onclick="toggleRoomMenu()"><div style="background:#1b1b2e;position:absolute;left:0;right:0;bottom:0;max-width:480px;margin:auto;border-radius:20px 20px 0 0;padding:18px" onclick="event.stopPropagation()"><div style="display:flex;gap:18px;margin-bottom:16px"><b>Sala</b><span style="opacity:.6">Interação</span><span style="opacity:.6">Efeitos</span></div><div style="display:grid;grid-template-columns:repeat(4,1fr);gap:12px;text-align:center;font-size:26px"><div onclick="openRoomConfig()">⚙️<br><small style="font-size:12px">Config. da sala</small></div><div onclick="toggleRoomMenu();openBlocks()">🚫<br><small style="font-size:12px">Lista de bloqueio</small></div><div onclick="document.getElementById('roomMsgs').innerHTML='';toggleRoomMenu()">🧹<br><small style="font-size:12px">Limpar tela</small></div><div onclick="toast('✨ Carisma limpo')">✨<br><small style="font-size:12px">Limpar carisma</small></div></div></div></div>
+<div id="roomMenu" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:99" onclick="toggleRoomMenu()"><div style="background:#1b1b2e;position:absolute;left:0;right:0;bottom:0;max-width:480px;margin:auto;border-radius:20px 20px 0 0;padding:18px" onclick="event.stopPropagation()"><div style="display:flex;gap:18px;margin-bottom:16px"><b>Sala</b><span style="opacity:.6">Interação</span><span style="opacity:.6">Efeitos</span></div><div style="display:grid;grid-template-columns:repeat(4,1fr);gap:12px;text-align:center;font-size:26px"><div onclick="openRoomConfig()">⚙️<br><small style="font-size:12px">Config. da sala</small></div><div onclick="toggleRoomMenu();openBlocks()">🚫<br><small style="font-size:12px">Lista de bloqueio</small></div><div onclick="document.getElementById('roomMsgs').innerHTML='';toggleRoomMenu()">🧹<br><small style="font-size:12px">Limpar tela</small></div><div onclick="deleteMyRoom()">🗑️<br><small style="font-size:12px">Excluir sala</small></div></div></div></div>
 <div id="roomConfig" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:100" onclick="closeRoomConfig()"><div style="background:#1b1b2e;position:absolute;left:0;right:0;bottom:0;max-width:480px;margin:auto;border-radius:20px 20px 0 0;padding:20px" onclick="event.stopPropagation()"><h3 style="margin:0 0 16px">⚙️ Config. da sala</h3><label><small>Nome da sala</small></label><input id="cfgRoomName" style="width:100%;box-sizing:border-box;padding:12px;margin:6px 0 14px;border-radius:12px;border:none;background:#2a2a44;color:#fff"><label><small>Senha (vazio = pública)</small></label><input id="cfgRoomPass" type="password" placeholder="Sem senha" style="width:100%;box-sizing:border-box;padding:12px;margin:6px 0 14px;border-radius:12px;border:none;background:#2a2a44;color:#fff"><label><small>Quantidade de cadeiras</small></label><select id="cfgRoomLimit" style="width:100%;box-sizing:border-box;padding:12px;margin:6px 0 18px;border-radius:12px;border:none;background:#2a2a44;color:#fff"><option>8</option><option>10</option><option>15</option><option selected>15</option></select><div style="display:flex;gap:12px"><button onclick="closeRoomConfig()" style="flex:1;padding:13px;border-radius:14px;border:none;background:#2a2a44;color:#fff">Cancelar</button><button onclick="saveRoomConfig()" style="flex:1;padding:13px;border-radius:14px;border:none;background:#7c3aed;color:#fff;font-weight:bold">Salvar</button></div></div></div>
 </div></div>
 <div id="toast"></div>
@@ -2775,6 +2775,21 @@ window.reportUser = async function(uid, name){
     await setDoc(doc(collection(db,'reports')),{targetUid:uid,targetName:name,reporterUid:auth.currentUser.uid,reason:reason.slice(0,300),status:'pending',createdAt:serverTimestamp()});
     toast('⚠️ Denúncia enviada à administração');
   }catch(e){console.error(e);toast('❌ Não consegui enviar. Confira as regras.');}
+};
+
+window.deleteMyRoom = async function(){
+  toggleRoomMenu();
+  if(!confirm('Excluir a sala "'+currentRoom+'" para sempre? Ela some da página inicial de todo mundo.'))return;
+  try{
+    const ref=doc(db,'rooms',currentRoomKey||currentRoom);
+    const snap=await getDoc(ref);
+    if(!snap.exists()){toast('Sala não encontrada no servidor');return;}
+    if(snap.data().ownerUid!==auth.currentUser.uid && !window.diamondIsOwner){toast('🚫 Só o dono pode excluir esta sala');return;}
+    await deleteDoc(ref);
+    toast('🗑️ Sala excluída');
+    if(window.diamondLoadRooms)diamondLoadRooms();
+    if(typeof closeRoom==='function')closeRoom();
+  }catch(e){console.error(e);toast('❌ Não consegui excluir. Confira as regras.');}
 };
 window.openReports = async function(){
   let old=document.getElementById('reportsPanel'); if(old)old.remove();
