@@ -2011,7 +2011,7 @@ socket.on('trophy-update',({room,trophy})=>{
 socket.on('gift-credit',({diamonds:amount,lucky,from})=>{
   if(!amount)return;
   diamonds=getPoints()+amount;setPoints(diamonds);updateDiamonds();
-  toast('💎 +'+amount.toLocaleString('pt-BR')+' diamantes de '+from+(lucky?' (20% presente da sorte)':''));if(window.diamondGiftReceived)diamondGiftReceived(amount);
+  if(window.diamondGiftReceived)diamondGiftReceived(amount);
 });
 socket.on('lucky-result',({name,multiplier,payout})=>{if(window.showWinnerBanner)showWinnerBanner(name,'ganhou '+multiplier+'x · +'+Number(payout).toLocaleString('pt-BR')+' moedas','🍀');
   if(multiplier<10)return;
