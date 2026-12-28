@@ -433,7 +433,7 @@ input,select{width:100%;padding:13px;border:none;border-radius:12px;margin:8px 0
 <div class="room-stats">
   <span class="stat-pill" onclick="openRoomRankings()" style="cursor:pointer">🏆 <span id="roomTrophy">0.0</span></span>
   <span class="stat-pill" onclick="openHourlyRanking()" style="cursor:pointer">🔥 <span id="roomHeat">10</span></span>
-  <span class="stat-pill lv" onclick="openRoomLevel()" style="cursor:pointer">⭐ LV<span id="roomLevel">1</span></span>
+  <span class="stat-pill lv" onclick="openRoomLevel()" style="cursor:pointer">⭐ LV<span id="roomLevel">0</span></span>
   <span class="stat-pill online-count">👑 <span id="roomOnline">1</span></span>
 </div>
 <div id="roomInfo" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:99" onclick="toggleRoomInfo()"><div style="background:#1b1b2e;margin:70px 14px;border-radius:18px;padding:18px" onclick="event.stopPropagation()"><div style="display:flex;gap:12px;align-items:center"><div id="roomCoverThumb" style="width:64px;height:64px;border-radius:14px;background:linear-gradient(135deg,#7b2ff7,#f107a3);display:flex;align-items:center;justify-content:center;font-size:30px;overflow:hidden">💎</div><div><h3 id="roomInfoName">Sala</h3><small>ID: 100001 🇧🇷 Brasil</small></div></div><div style="display:flex;justify-content:space-around;text-align:center;margin:18px 0"><div><b>0</b><br><small>Contribuição</small></div><div><b>0</b><br><small>Seguir usuários</small></div><div><b>0</b><br><small>Calor de hoje</small></div></div><button class="btn main" onclick="openRoomCoverEditor()">🖼️ Editor — foto de capa da sala</button>
@@ -1592,7 +1592,7 @@ function refreshRoomHeader(){
   const ph=document.getElementById('roomOwnerPhoto');
   const photo=myPhoto();
   ph.innerHTML=photo?'<img src="'+photo+'" referrerpolicy="no-referrer">':'💎';
-  document.getElementById('roomLevel').textContent=localStorage.getItem('level')||1;
+  document.getElementById('roomLevel').textContent=localStorage.getItem('hostLevel')||0;
   let _on=document.querySelectorAll('.chair.occupied').length+1;document.getElementById('roomOnline').textContent=_on;let _h=document.getElementById('roomHeat');if(_h)_h.textContent=_on*10;
 }
 function applyRoomCover(dataUrl){
@@ -3104,7 +3104,7 @@ window.openRoomLevel=async function(){
     snap.forEach(d=>{const g=d.data();const t=g.createdAt&&g.createdAt.toMillis?g.createdAt.toMillis():0;if(t>=monday.getTime())points+=Number(g.coins||0);});
   }catch(e){}
   const minutes=Number(localStorage.getItem('hostMinutesWeek')||0);
-  let selected=1;
+  let selected=0;
   for(const L of HOST_LEVELS)if(minutes>=L.minutes&&points>=L.points)selected=L.lv;
   window.renderHostLevel=function(lv){
     selected=lv;
@@ -3128,8 +3128,8 @@ window.openRoomLevel=async function(){
     if(window.buyCoins)buyCoins(L.reward);
     toast('🎉 Resgatou '+L.reward.toLocaleString('pt-BR')+' moedas do LV.'+lv);
   };
-  renderHostLevel(selected);
-  const el=document.getElementById('roomLevel'); if(el)el.textContent=selected;
+  renderHostLevel(Math.max(1,selected));
+  const el=document.getElementById('roomLevel'); if(el)el.textContent=selected; localStorage.setItem('hostLevel',String(selected));
 };
 setInterval(function(){
   const room=document.getElementById('roomPage');
