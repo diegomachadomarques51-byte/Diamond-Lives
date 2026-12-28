@@ -3746,6 +3746,36 @@ onAuthStateChanged(auth, async user => {
 });
 </script>
 
+
+<script>
+const VIP_THEMES=[['#78350f','#b45309'],['#44403c','#78716c'],['#065f46','#10b981'],['#86198f','#d946ef'],['#1e3a8a','#3b82f6'],['#14532d','#22c55e'],['#581c87','#a855f7'],['#7f1d1d','#ef4444'],['#831843','#ec4899'],['#713f12','#eab308'],['#164e63','#06b6d4'],['#111827','#d4af37']];
+window.openVIP=function(){
+  const atual=+localStorage.getItem('vipLevel')||0;
+  if(!window.vipSel||vipSel<1||vipSel>12)vipSel=Math.max(1,atual||1);
+  const v=VIPS[vipSel-1], th=VIP_THEMES[vipSel-1];
+  const old=document.getElementById('vipScreen'); if(old)old.remove();
+  const d=document.createElement('div'); d.id='vipScreen';
+  d.style.cssText='position:fixed;inset:0;z-index:9999;overflow-y:auto;background:#fff;color:#111;font-family:sans-serif';
+  const tabs=VIPS.map(x=>'<button onclick="vipSel='+x[0]+';openVIP()" style="flex:none;background:none;border:none;color:'+(x[0]==vipSel?'#fff':'#fde68a')+';font-weight:900;padding:10px 14px;cursor:pointer">'+(x[0]==atual?'● ':'')+'VIP '+x[0]+'</button>').join('');
+  const tiles=[['NAME','Nome especial'],['🪽','Moldura VIP'],['✨','Efeito de entrada'],['⭐','Bolha do microfone'],['Hi~','Balão de chat'],['🏅','Medalha VIP'],['🖼️','Moldura da sala'],['🪪','Cartão pessoal'],['🏠','Página pessoal']]
+    .map(t=>'<div style="background:rgba(255,255,255,.08);border:1px solid '+th[1]+'66;border-radius:14px;padding:18px 6px;text-align:center"><div style="font-size:34px;font-weight:900;color:#fde68a">'+t[0]+'</div><div style="font-size:12px;margin-top:8px">'+t[1]+'</div></div>').join('');
+  const privs=[['🏅','Medalha VIP'],['💬','Chat privado'],['➕','Slot de medalha'],['🚫','Anti-expulsão'],['🛡️','Anti-silêncio'],['👁️','Ver visitantes'],['👣','Não ser seguido'],['🕵️','Visita anônima'],['GIF','Foto GIF']]
+    .map((t,i)=>'<div style="background:rgba(255,255,255,.07);border-radius:14px;padding:16px 4px;text-align:center;opacity:'+(vipSel>=Math.min(8,i+1)?'1':'.45')+'"><div style="font-size:30px">'+t[0]+'</div><div style="font-size:12px;margin-top:6px">'+t[1]+'</div>'+(vipSel>=Math.min(8,i+1)?'':'<div>🔒</div>')+'</div>').join('');
+  d.innerHTML='<div style="max-width:480px;margin:0 auto;padding-bottom:110px">'
+    +'<div style="display:flex;align-items:center;padding:12px 16px"><button onclick="document.getElementById(\'vipScreen\').remove()" style="background:none;border:none;font-size:28px;cursor:pointer">‹</button><b style="margin:0 auto;font-size:20px">VIP Center</b><span style="width:28px"></span></div>'
+    +'<div style="background:radial-gradient(ellipse at 50% 30%,'+th[1]+'88,transparent 60%),linear-gradient(180deg,'+th[0]+',#0b0620);color:#fff;text-align:center;padding:0 14px 22px;border-radius:0 0 26px 26px">'
+    +'<div style="display:flex;overflow-x:auto;justify-content:flex-start">'+tabs+'</div>'
+    +'<div style="font-size:110px;line-height:1.15;filter:drop-shadow(0 0 26px '+th[1]+')">🪽'+v[2]+'🪽</div>'
+    +'<div style="display:inline-block;background:linear-gradient(90deg,#111,'+th[1]+',#111);border:2px solid #fde68a;border-radius:99px;padding:8px 26px;font-weight:900;letter-spacing:2px">👑 VIP '+v[0]+' · '+v[1]+'</div>'
+    +'<div style="margin-top:14px;background:rgba(0,0,0,.45);border:1px solid '+th[1]+';border-radius:99px;padding:10px">'+(atual>=vipSel?'✅ VIP ativado':'🔒 Ainda não ativado')+'</div>'
+    +'<div style="margin-top:12px;color:#fde68a;font-weight:800">VIP'+v[0]+' ('+Math.min(20,6+vipSel*2)+'/20) Permissões</div></div>'
+    +'<div style="background:linear-gradient(180deg,'+th[0]+',#120826);color:#fff;border-radius:24px;margin:16px;padding:18px"><h3 style="text-align:center;margin:0 0 16px">🪽 Identificação 🪽</h3><div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px">'+tiles+'</div></div>'
+    +'<div style="background:linear-gradient(180deg,'+th[0]+',#120826);color:#fff;border-radius:24px;margin:16px;padding:18px"><h3 style="text-align:center;margin:0 0 16px">🪽 Privilégios exclusivos 🪽</h3><div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px">'+privs+'</div></div>'
+    +'<div style="position:fixed;left:50%;transform:translateX(-50%);bottom:14px;width:min(94vw,460px);background:#111;border:2px solid #d4af37;border-radius:99px;display:flex;align-items:center;padding:6px;color:#fff"><b style="flex:1;text-align:center">🪙 '+v[3].toLocaleString('pt-BR')+' /30 DIAS</b><button onclick="buyVIP()" style="background:linear-gradient(90deg,#b45309,#fde68a);border:none;border-radius:99px;padding:14px 30px;font-weight:900;cursor:pointer">Entrar VIP</button></div>'
+    +'</div>';
+  document.body.appendChild(d);
+};
+</script>
 <script>if('serviceWorker' in navigator){navigator.serviceWorker.register('/sw.js').catch(()=>{})}</script>
 </body>
 </html>
