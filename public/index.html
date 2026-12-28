@@ -665,13 +665,14 @@ localStorage.setItem('diamondWithdraws',JSON.stringify(a));
 toast('✅ Saque de '+n+' diamantes solicitado via '+tipo);
 }let shopCat='frame',shopSel=null;
 const SHOP={
-frame:[['Anel Dourado','👑',500,7,'#ffd700',0],['Halo Roxo','💜',800,7,'#b26bff',1],['Asas de Cristal','🪽',1200,5,'#7be7ff',0],['Chamas Vivas','🔥',600,3,'#ff7a18',0],['Chuva de Estrelas','✨',400,1,'#ffe27a',0],['Coroa Diamante','💎',2000,30,'#00c6ff',1]],
+frame:[['Pantera Negra','🐆',50000,30,'#d4af37',1],['Diamante Real','💎',30000,30,'#7be7ff',1],['Fênix Imperial','🔥',20000,15,'#ff7a18',1],['Galáxia Roxa','🌌',15000,15,'#b26bff',0],['Ouro Líquido','👑',10000,7,'#ffd700',0],['Anel Dourado','👑',500,7,'#ffd700',0],['Halo Roxo','💜',800,7,'#b26bff',1],['Asas de Cristal','🪽',1200,5,'#7be7ff',0],['Chamas Vivas','🔥',600,3,'#ff7a18',0],['Chuva de Estrelas','✨',400,1,'#ffe27a',0],['Coroa Diamante','💎',2000,30,'#00c6ff',1]],
 vehicle:[['Carro de Luxo','🏎️',5000,7,'#ffd700',1],['Dragão Roxo','🐉',8000,7,'#b26bff',1],['Tapete Mágico','🪄',3000,5,'#ff6bcb',0],['Fênix Dourada','🦅',6000,7,'#ff9a3d',0],['Unicórnio','🦄',4500,5,'#ffb3e2',0],['Nave Neon','🛸',7000,7,'#00e5ff',1]],
 voice:[['Ondas Douradas','🎙️',300,7,'#ffd700',0],['Pulso Roxo','💜',350,7,'#b26bff',1],['Chamas da Voz','🔥',400,5,'#ff7a18',0],['Neon Azul','🔵',300,3,'#00c6ff',0],['Brilho Rosa','🌸',350,7,'#ff6bcb',0],['Raio Elétrico','⚡',500,7,'#ffe600',1]],
 balloon:[['Balão Dourado','💬',250,7,'#ffd700',0],['Balão Roxo','🟣',300,7,'#b26bff',1],['Balão Coração','💖',350,5,'#ff4d8d',0],['Balão Cristal','🔮',400,7,'#7be7ff',0],['Balão Chamas','🔥',450,3,'#ff7a18',0],['Balão Diamante','💎',600,30,'#00c6ff',1]],
+entrance:[['Entrada Pantera','🐆',80000,30,'#d4af37',1],['Entrada Diamante','💎',50000,30,'#7be7ff',1],['Entrada Fênix','🔥',35000,15,'#ff7a18',1],['Entrada Galáxia','🌌',25000,15,'#b26bff',0],['Entrada Ouro','👑',15000,7,'#ffd700',0]],
 float:[['Pétalas Rosas','🌸',200,7,'#ffb3e2',0],['Estrelas Caindo','⭐',250,7,'#ffe27a',1],['Borboletas','🦋',300,5,'#7be7ff',0],['Corações','💕',200,3,'#ff4d8d',0],['Neve Mágica','❄️',250,7,'#dff6ff',0],['Faíscas Ouro','✨',350,7,'#ffd700',1]]
 };
-const SHOP_TABS=[['frame','Moldura de perfil'],['vehicle','Veículo virtual'],['voice','Efeito de falando'],['balloon','Balão de chat'],['float','Efeito flutuante']];
+const SHOP_TABS=[['frame','Moldura de perfil'],['vehicle','Veículo virtual'],['voice','Efeito de falando'],['balloon','Balão de chat'],['entrance','Entrada na sala'],['float','Efeito flutuante']];
 function openShop(){
 let old=document.getElementById('shopPanel');if(old)old.remove();
 let p=document.createElement('div');p.id='shopPanel';
@@ -1478,7 +1479,7 @@ async function removeRoomCover(){
   if(window.diamondSaveRoomCover)await diamondSaveRoomCover(currentRoom,'');
   toast('🐯 Capa removida, voltou o tigre');
 }
-function openRoom(title,key){currentRoom=title;currentRoomKey=key||title;if(window.diamondIsOwner)setTimeout(()=>showOfficialEntrance(myName,myPhoto()),450);if(socket.connected)socket.emit('join-room',{room:currentRoomKey,name:myName,seat:0,photo:myPhoto(),official:!!window.diamondIsOwner,blocked:getBlocked().map(b=>b.uid)});
+function openRoom(title,key){currentRoom=title;currentRoomKey=key||title;if(window.diamondIsOwner)setTimeout(()=>showOfficialEntrance(myName,myPhoto()),450);else if(+localStorage.getItem('vipLevel')>0)setTimeout(()=>showVipEntrance(myName,myPhoto(),+localStorage.getItem('vipLevel')),450);if(socket.connected)socket.emit('join-room',{room:currentRoomKey,name:myName,seat:0,photo:myPhoto(),official:!!window.diamondIsOwner,vip:+localStorage.getItem('vipLevel')||0,blocked:getBlocked().map(b=>b.uid)});
   document.getElementById('roomTitle').textContent=title;
   document.getElementById('roomPage').style.display='block';
   document.getElementById('roomMsgs').innerHTML='<div class="msg">📢 Bem-vindo à sala. Clique numa cadeira livre pra subir e falar.</div>';
@@ -1539,7 +1540,7 @@ async function sit(el,locked){if(window.diamondTaskProgress)diamondTaskProgress(
   document.getElementById('micBtn').textContent='🎤';
   el.classList.add('occupied');
 showSeatPhoto(el,myName,myPhoto());refreshRoomHeader();
-  socket.emit('join-room',{room:currentRoomKey||currentRoom,name:myName,seat:Number(el.dataset.seat),photo:myPhoto(),official:!!window.diamondIsOwner,blocked:getBlocked().map(b=>b.uid)});
+  socket.emit('join-room',{room:currentRoomKey||currentRoom,name:myName,seat:Number(el.dataset.seat),photo:myPhoto(),official:!!window.diamondIsOwner,vip:+localStorage.getItem('vipLevel')||0,blocked:getBlocked().map(b=>b.uid)});
   toast('🎤 Você subiu na cadeira');
 }
 function placeUser(id,name,seat,photo,uid){
@@ -1601,7 +1602,7 @@ socket.on('room-counts', counts => {
 });
 socket.on('connect', () => socket.emit('get-room-counts'));
 socket.on('user-joined',u=>{
-  if(u.official)showOfficialEntrance(u.name,u.photo);
+  if(u.official)showOfficialEntrance(u.name,u.photo);else if(u.vip>0&&window.showVipEntrance)showVipEntrance(u.name,u.photo,u.vip);
   placeUser(u.id,u.name,u.seat,u.photo,u.uid);
   document.getElementById('roomMsgs').innerHTML+='<div class="msg">👋 <b>'+u.name+'</b> subiu na cadeira '+u.seat+'</div>';
 });
@@ -2789,6 +2790,20 @@ window.diamondGiftReceived = async function(amount){
 
 
 
+
+window.showVipEntrance = function(name, photo, vip){
+  if(!vip||vip<1)return;
+  let old=document.getElementById('vipEntrance'); if(old)old.remove();
+  const colors=['#b45309','#7c3aed','#0284c7','#db2777','#059669','#d4af37'];
+  const c=colors[Math.min(vip-1,colors.length-1)];
+  const d=document.createElement('div'); d.id='vipEntrance';
+  d.style.cssText='position:fixed;left:50%;top:22%;transform:translateX(-50%);z-index:10005;pointer-events:none;text-align:center;animation:vipIn .6s ease-out';
+  d.innerHTML='<style>@keyframes vipIn{from{opacity:0;transform:translateX(-50%) scale(.7)}to{opacity:1;transform:translateX(-50%) scale(1)}}</style>'
+    +(photo?'<img src="'+photo+'" style="width:92px;height:92px;border-radius:50%;object-fit:cover;border:4px solid '+c+';box-shadow:0 0 34px '+c+'">':'<div style="font-size:80px">👑</div>')
+    +'<div style="margin-top:8px;background:linear-gradient(90deg,#111,'+c+',#111);border:2px solid '+c+';color:#fff;border-radius:99px;padding:8px 22px;font-weight:900;box-shadow:0 0 24px '+c+'">👑 VIP'+vip+' · '+name+' entrou ✨</div>';
+  document.body.appendChild(d);
+  setTimeout(()=>{d.style.transition='opacity .5s';d.style.opacity='0';setTimeout(()=>d.remove(),520);},3200);
+};
 window.openCouple = async function(){
   const user=auth.currentUser; if(!user)return toast('Faça login primeiro');
   let old=document.getElementById('couplePanel'); if(old)old.remove();
