@@ -721,7 +721,7 @@ p.innerHTML=`
 .shopCard{background:linear-gradient(180deg,#6d28d9,#4c1d95);border:2px solid #a855f7;border-radius:14px;padding:14px 4px 10px;text-align:center;cursor:pointer;position:relative;color:#fff}
 .shopCard.on{border-color:#ffd700}
 #shopPanel img{max-width:86px;max-height:86px;object-fit:contain}
-#shopGrid .shopCard img[src*='twemoji']{width:18px!important;height:18px!important}
+#shopGrid .shopCard img[src*='twemoji'],#shopGrid .shopCard img[src*='1fa99'],#shopGrid .shopCard img[src*='notoemoji']{width:18px!important;height:18px!important;max-width:18px!important;max-height:18px!important}
 #shopGrid{grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:8px!important;padding:10px 10px 96px!important}
 .shopCard{min-width:0;overflow:hidden;padding:10px 2px 8px!important}
 .shopCard div{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -3865,6 +3865,16 @@ setInterval(function(){
     +'</div></div>';
   if(box.innerHTML!==html)box.innerHTML=html;
 },1500);
+</script>
+
+<script>
+setInterval(function(){
+  document.querySelectorAll('#shopGrid .shopCard img').forEach(function(img){
+    if(img.src.indexOf('frame')===-1&&img.src.indexOf('vip')===-1){
+      img.style.width='18px';img.style.height='18px';
+    }
+  });
+},800);
 </script>
 <script>if('serviceWorker' in navigator){navigator.serviceWorker.register('/sw.js').catch(()=>{})}</script>
 </body>
