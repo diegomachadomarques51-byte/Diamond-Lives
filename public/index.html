@@ -3,7 +3,11 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Diamond</title>
+<title>Black Diamond Lives</title>
+<link rel="manifest" href="/manifest.webmanifest">
+<meta name="theme-color" content="#171733">
+<link rel="icon" href="/icon-192.png">
+<link rel="apple-touch-icon" href="/icon-192.png">
 <style>
 :root{--bg:#0b0b1e;--bg2:#171733;--card:#1b1b38;--card2:#26264a;--accent:#00acc1;--accent2:#7c4dff;--muted:#aaa;--border:#2a2a50}
 *{margin:0;padding:0;box-sizing:border-box;font-family:Arial,sans-serif}
@@ -3237,5 +3241,6 @@ onAuthStateChanged(auth, async user => {
 });
 </script>
 
+<script>if('serviceWorker' in navigator){navigator.serviceWorker.register('/sw.js').catch(()=>{})}</script>
 </body>
 </html>
