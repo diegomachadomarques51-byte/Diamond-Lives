@@ -206,11 +206,11 @@ io.on('connection', (socket) => {
   });
 
   // Presentes da Sorte: sorteio no servidor, com margem da casa.
-  // Retorno médio (RTP) ≈ 83,4% do valor apostado; a casa fica com ≈ 16,6%
+  // Retorno médio (RTP) ≈ 88,4% do valor apostado; a casa fica com ≈ 11,6%
   // no longo prazo, mesmo pagando prêmios de até 1000x.
   const LUCKY_TABLE = [
-    [0, 699766], [1, 170000], [2, 75000], [5, 38000], [10, 15000],
-    [50, 1700], [100, 400], [250, 90], [500, 35], [1000, 9],
+    [0, 699056], [1, 170000], [2, 75000], [5, 38000], [10, 15000],
+    [50, 2200], [100, 550], [250, 130], [500, 50], [1000, 14],
   ]; // pesos em milionésimos (soma = 1.000.000)
   socket.on('lucky-roll', (payload = {}, ack) => {
     const reply = typeof ack === 'function' ? ack : () => {};
