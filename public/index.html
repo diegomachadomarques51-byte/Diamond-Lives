@@ -1508,6 +1508,7 @@ function openSlotMenu(el,locked){
   let html='';
   if(isOther){
     html+='<button style="'+b+';background:#7f1d1d" onclick="toggleBlockUser(\''+occUid+'\',\''+occName.replace(/'/g,'')+'\')">'+(isBlocked(occUid)?'✅ Desbloquear ':'🚫 Bloquear ')+occName+'</button>';
+    html+='<button style="'+b+';background:#4c1d95" onclick="openPublicProfile(\''+occUid+'\')">👤 Ver perfil</button>';
     html+='<button style="'+b+';background:#92400e" onclick="reportUser(\''+occUid+'\',\''+occName.replace(/'/g,'')+'\')">⚠️ Denunciar '+occName+'</button>';
   }else{
     html+='<button style="'+b+'" onclick="closeSlotMenu();sit(slotEl,slotLocked)">🎤 Ocupar Slot</button>';
@@ -2775,6 +2776,27 @@ window.diamondGiftReceived = async function(amount){
 
 
 
+
+window.openPublicProfile = async function(uid){
+  let old=document.getElementById('pubProfilePanel'); if(old)old.remove();
+  const p=document.createElement('div'); p.id='pubProfilePanel';
+  p.style.cssText='position:fixed;inset:0;z-index:10004;background:linear-gradient(170deg,#2a0a3a,#0b0b1e);color:#fff;overflow:auto;padding:18px';
+  p.innerHTML='<div style="max-width:480px;margin:auto;text-align:center"><span onclick="document.getElementById(\'pubProfilePanel\').remove()" style="font-size:28px;cursor:pointer;float:left">‹</span><div id="pubBody" style="padding:30px 0">Carregando...</div></div>';
+  document.body.appendChild(p);
+  const body=p.querySelector('#pubBody');
+  try{
+    const snap=await getDoc(doc(db,'publicProfiles',uid));
+    if(!snap.exists()){body.textContent='Perfil não encontrado.';return;}
+    const u=snap.data();
+    const fs=await getDocs(query(collection(db,'follows'),where('target','==',uid)));
+    const me=auth.currentUser;
+    body.innerHTML=(u.photo?'<img src="'+u.photo+'" style="width:120px;height:120px;border-radius:50%;object-fit:cover;border:3px solid #ffd700">':'<div style="font-size:90px">👤</div>')
+      +'<h2 style="margin:12px 0 4px">'+(u.name||'Usuário')+'</h2>'
+      +'<div style="color:#ffd700;font-weight:900">ID '+(u.appId||'—')+'</div>'
+      +'<div style="display:flex;justify-content:space-around;margin:24px 0;text-align:center"><div><b>'+fs.size+'</b><br><small style="color:#cbb8e8">Seguidores</small></div><div><b>'+Number(u.giftSent||0).toLocaleString('pt-BR')+'</b><br><small style="color:#cbb8e8">Moedas enviadas</small></div><div><b>'+Number(u.giftReceived||0).toLocaleString('pt-BR')+'</b><br><small style="color:#cbb8e8">Diamantes recebidos</small></div></div>'
+      +(me&&me.uid!==uid?'<div style="display:flex;gap:10px"><button onclick="diamondToggleFollow(\''+uid+'\',\''+String(u.name||'Usuário').replace(/'/g,'')+'\',this)" style="flex:1;padding:14px;border:none;border-radius:12px;background:linear-gradient(90deg,#7c3aed,#db2777);color:#fff;font-weight:900;cursor:pointer">➕ Seguir</button><button onclick="document.getElementById(\'pubProfilePanel\').remove();diamondStartChat(\''+uid+'\',\''+String(u.name||'Usuário').replace(/'/g,'')+'\',\''+(u.photo||'')+'\')" style="flex:1;padding:14px;border:none;border-radius:12px;background:linear-gradient(90deg,#b45309,#f59e0b);color:#fff;font-weight:900;cursor:pointer">💬 Mensagem</button></div>':'');
+  }catch(e){console.error(e);body.textContent='Não consegui carregar o perfil.';}
+};
 window.reportUser = async function(uid, name){
   const reason=prompt('Motivo da denúncia contra '+name+':');
   if(!reason)return;
