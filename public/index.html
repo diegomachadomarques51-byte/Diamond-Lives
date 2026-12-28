@@ -433,7 +433,7 @@ input,select{width:100%;padding:13px;border:none;border-radius:12px;margin:8px 0
 <div class="room-stats">
   <span class="stat-pill" onclick="openRoomRankings()" style="cursor:pointer">🏆 <span id="roomTrophy">0.0</span></span>
   <span class="stat-pill" onclick="openHourlyRanking()" style="cursor:pointer">🔥 <span id="roomHeat">10</span></span>
-  <span class="stat-pill lv">⭐ LV<span id="roomLevel">1</span></span>
+  <span class="stat-pill lv" onclick="openRoomLevel()" style="cursor:pointer">⭐ LV<span id="roomLevel">1</span></span>
   <span class="stat-pill online-count">👑 <span id="roomOnline">1</span></span>
 </div>
 <div id="roomInfo" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:99" onclick="toggleRoomInfo()"><div style="background:#1b1b2e;margin:70px 14px;border-radius:18px;padding:18px" onclick="event.stopPropagation()"><div style="display:flex;gap:12px;align-items:center"><div id="roomCoverThumb" style="width:64px;height:64px;border-radius:14px;background:linear-gradient(135deg,#7b2ff7,#f107a3);display:flex;align-items:center;justify-content:center;font-size:30px;overflow:hidden">💎</div><div><h3 id="roomInfoName">Sala</h3><small>ID: 100001 🇧🇷 Brasil</small></div></div><div style="display:flex;justify-content:space-around;text-align:center;margin:18px 0"><div><b>0</b><br><small>Contribuição</small></div><div><b>0</b><br><small>Seguir usuários</small></div><div><b>0</b><br><small>Calor de hoje</small></div></div><button class="btn main" onclick="openRoomCoverEditor()">🖼️ Editor — foto de capa da sala</button>
@@ -3064,6 +3064,80 @@ window.openHourlyRanking = async function(){
       :'<div style="text-align:center;color:#cbb8e8;margin-top:24px">Nenhum presente nesta hora ainda.<br>O ranking reinicia às '+fmtT(end)+'.</div>';
   }catch(e){body.textContent='Não consegui carregar o ranking por hora.';}
 };
+
+window.HOST_LEVELS=[
+ {lv:1,reward:32000,minutes:180,points:560000},
+ {lv:2,reward:40000,minutes:360,points:1400000},
+ {lv:3,reward:104000,minutes:540,points:3360000},
+ {lv:4,reward:144000,minutes:720,points:5600000},
+ {lv:5,reward:240000,minutes:900,points:11200000},
+ {lv:6,reward:320000,minutes:1080,points:16800000},
+ {lv:7,reward:336000,minutes:1260,points:22400000},
+ {lv:8,reward:384000,minutes:1440,points:28000000},
+ {lv:9,reward:560000,minutes:1620,points:39200000},
+ {lv:10,reward:880000,minutes:1860,points:56000000},
+ {lv:11,reward:2560000,minutes:2100,points:112000000},
+ {lv:12,reward:3200000,minutes:2340,points:168000000}
+];
+window.openRoomLevel=async function(){
+  let old=document.getElementById('roomLevelPanel'); if(old)old.remove();
+  const p=document.createElement('div'); p.id='roomLevelPanel';
+  p.style.cssText='position:fixed;left:0;right:0;bottom:0;top:24%;z-index:10004;background:linear-gradient(180deg,#3a2a12,#7f1d1d 34%,#450a0a);color:#fff;overflow:auto;border-radius:24px 24px 0 0;padding:18px 14px 36px;box-shadow:0 -18px 50px rgba(0,0,0,.65)';
+  const now=new Date(); const monday=new Date(now); const day=(now.getDay()+6)%7;
+  monday.setDate(now.getDate()-day); monday.setHours(0,0,0,0);
+  const end=new Date(monday.getTime()+7*86400000);
+  let remain=Math.max(0,end-now);
+  const dd=Math.floor(remain/86400000); remain%=86400000;
+  const hh=Math.floor(remain/3600000); remain%=3600000;
+  const mm=Math.floor(remain/60000); const ss=Math.floor(remain%60000/1000);
+  p.innerHTML='<div style="max-width:560px;margin:auto">'
+    +'<div style="display:flex;align-items:center"><h2 style="flex:1;margin:0;font-size:24px;color:#fde68a">Tarefas com classificação</h2><span onclick="document.getElementById(\'roomLevelPanel\').remove()" style="font-size:26px;cursor:pointer">✕</span></div>'
+    +'<div style="display:flex;justify-content:space-between;margin:16px 0 12px;color:#fde68a"><b>Nível de Host</b><span>'+String(dd).padStart(2,'0')+'d '+String(hh).padStart(2,'0')+' h '+String(mm).padStart(2,'0')+' m '+String(ss).padStart(2,'0')+' s</span></div>'
+    +'<div id="hostLevelCards" style="display:flex;gap:10px;overflow-x:auto;padding-bottom:8px"></div>'
+    +'<div id="hostLevelBody"></div>'
+    +'<div style="color:#fca5a5;font-size:13px;margin-top:14px">*Disponível apenas para hosts com tipo de agência [Voz]</div></div>';
+  document.body.appendChild(p);
+  let points=0;
+  try{
+    const room=String(window.currentRoomKey||window.currentRoom||'');
+    const snap=await getDocs(query(collection(db,'roomGifts'),where('room','==',room)));
+    snap.forEach(d=>{const g=d.data();const t=g.createdAt&&g.createdAt.toMillis?g.createdAt.toMillis():0;if(t>=monday.getTime())points+=Number(g.coins||0);});
+  }catch(e){}
+  const minutes=Number(localStorage.getItem('hostMinutesWeek')||0);
+  let selected=1;
+  for(const L of HOST_LEVELS)if(minutes>=L.minutes&&points>=L.points)selected=L.lv;
+  window.renderHostLevel=function(lv){
+    selected=lv;
+    document.getElementById('hostLevelCards').innerHTML=HOST_LEVELS.map(L=>
+      '<div style="min-width:92px;text-align:center"><button onclick="renderHostLevel('+L.lv+')" style="width:92px;padding:10px 4px;border-radius:14px;border:2px solid '+(L.lv===selected?'#f59e0b':'#7f1d1d')+';background:linear-gradient(180deg,#451a03,#7f1d1d);color:#fff;cursor:pointer">'
+      +'<div style="font-weight:1000;color:#fde68a">LV.'+L.lv+'</div><div style="font-size:38px">🪙</div><b>'+L.reward.toLocaleString('pt-BR')+'</b></button>'
+      +'<button onclick="redeemHostLevel('+L.lv+')" style="width:92px;margin-top:7px;padding:8px;border:none;border-radius:99px;background:#991b1b;color:#fff;font-weight:900;cursor:pointer">Resgatar</button></div>').join('');
+    const L=HOST_LEVELS[lv-1];
+    const bar=(v,max)=>'<div style="height:12px;border-radius:99px;background:#450a0a;overflow:hidden;margin-top:8px"><div style="height:100%;width:'+Math.min(100,Math.round(v/max*100))+'%;background:linear-gradient(90deg,#f59e0b,#fde68a)"></div></div>';
+    document.getElementById('hostLevelBody').innerHTML=
+      '<div style="text-align:center;margin:18px 0 12px;padding:10px;border-radius:14px;background:linear-gradient(90deg,#7f1d1d,#dc2626,#7f1d1d);border:2px solid #f59e0b;font-weight:1000;color:#fde68a">LV.'+L.lv+' Tarefas</div>'
+      +'<div style="padding:16px;border:1.5px solid #f59e0b;border-radius:16px;background:rgba(69,10,10,.72)"><div style="display:flex;gap:14px;align-items:center"><span style="font-size:44px">⏳</span><div style="flex:1"><b>Duração da transmissão ao vivo ('+minutes+'/'+L.minutes+') Minuto</b>'+bar(minutes,L.minutes)+'</div></div></div>'
+      +'<div style="padding:16px;border:1.5px solid #f59e0b;border-radius:16px;background:rgba(69,10,10,.72);margin-top:12px"><div style="display:flex;gap:14px;align-items:center"><span style="font-size:44px">🎁</span><div style="flex:1"><b>Total de presentes recebidos: ('+points.toLocaleString('pt-BR')+'/'+L.points.toLocaleString('pt-BR')+') pontos</b>'+bar(points,L.points)+'</div></div></div>';
+  };
+  window.redeemHostLevel=function(lv){
+    const L=HOST_LEVELS[lv-1];
+    const key='hostRedeemed_'+monday.toISOString().slice(0,10)+'_'+lv;
+    if(localStorage.getItem(key))return toast('✅ LV.'+lv+' já resgatado esta semana');
+    if(minutes<L.minutes||points<L.points)return toast('⏳ Complete as tarefas do LV.'+lv+' para resgatar');
+    localStorage.setItem(key,'1');
+    if(window.buyCoins)buyCoins(L.reward);
+    toast('🎉 Resgatou '+L.reward.toLocaleString('pt-BR')+' moedas do LV.'+lv);
+  };
+  renderHostLevel(selected);
+  const el=document.getElementById('roomLevel'); if(el)el.textContent=selected;
+};
+setInterval(function(){
+  const room=document.getElementById('roomPage');
+  if(room&&room.style.display!=='none'&&window.currentRoom){
+    localStorage.setItem('hostMinutesWeek',String(Number(localStorage.getItem('hostMinutesWeek')||0)+1));
+  }
+},60000);
+
 window.diamondGiftReceived = async function(amount){
   const user = auth.currentUser; if (!user) return;
   try { await setDoc(doc(db, 'publicProfiles', user.uid), { giftReceived: increment(amount), updatedAt: serverTimestamp() }, { merge: true }); } catch(e) {}
