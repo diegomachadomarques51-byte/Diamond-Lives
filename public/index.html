@@ -4175,7 +4175,7 @@ setInterval(function(){
   if(!img){if(old)old.remove();return;}
   if(!old){
     old=document.createElement('img'); old.id='roleFrameImg';
-    old.style.cssText='position:absolute;inset:-26%;width:152%;height:152%;object-fit:contain;pointer-events:none;z-index:5;mix-blend-mode:screen;animation:roleFrame3d 3.2s ease-in-out infinite;filter:drop-shadow(0 0 18px rgba(245,158,11,.75))';
+    old.style.cssText='position:absolute;left:50%;top:50%;width:215%;height:215%;transform:translate(-50%,-54%);object-fit:contain;pointer-events:none;z-index:5;animation:roleFramePulse 3.2s ease-in-out infinite;filter:drop-shadow(0 0 18px rgba(245,158,11,.75))';
     av.style.position='relative'; av.style.overflow='visible';
     av.appendChild(old);
   }
@@ -4185,6 +4185,11 @@ setInterval(function(){
 
 <style>
 @keyframes roleFrame3d{0%,100%{transform:perspective(500px) rotateY(-7deg) rotateX(3deg) scale(1)}50%{transform:perspective(500px) rotateY(7deg) rotateX(-3deg) scale(1.06)}}
+</style>
+
+<style>
+@keyframes roleFramePulse{0%,100%{transform:translate(-50%,-54%) scale(1)}50%{transform:translate(-50%,-56%) scale(1.045)}}
+#profile .avatar{margin-top:54px!important;margin-bottom:34px!important}
 </style>
 <script>if('serviceWorker' in navigator){navigator.serviceWorker.register('/sw.js').catch(()=>{})}</script>
 </body>
