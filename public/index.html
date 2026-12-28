@@ -572,7 +572,7 @@ ${packs.map(pk=>`<button onclick="openPixOrder(${pk[0]},'${pk[1]}')" style="back
 <button onclick="openWithdraw()" style="display:block;width:100%;margin-top:20px;padding:16px;border:none;border-radius:16px;background:linear-gradient(90deg,#0ea5e9,#2563eb);color:#fff;font-size:16px;font-weight:900;cursor:pointer">💎 Sacar diamantes</button>
 <div style="background:linear-gradient(90deg,#2b1055,#7597de);color:#fff;border-radius:16px;padding:18px;margin-top:20px;display:flex;justify-content:space-between;align-items:center">
 <div><b>Seja revendedor de moedas Oficial</b><div style="font-size:13px;opacity:.85;margin-top:4px">Venda moedas e ganhe comissão</div></div>
-<button onclick="toast('🏪 Revenda em breve')" style="background:#ffd700;border:none;border-radius:20px;padding:9px 16px;font-weight:bold;cursor:pointer">Entrar</button>
+<button onclick="openReseller()" style="background:#ffd700;border:none;border-radius:20px;padding:9px 16px;font-weight:bold;cursor:pointer">Entrar</button>
 </div>`;
 document.body.appendChild(p);
 }
@@ -2743,6 +2743,45 @@ window.diamondGiftReceived = async function(amount){
 };
 
 
+
+window.openReseller = async function(){
+  const user=auth.currentUser; if(!user)return toast('Faça login primeiro');
+  let role=''; try{const me=await getDoc(doc(db,'users',user.uid)); if(me.exists())role=me.data().role||'';}catch(e){}
+  let old=document.getElementById('resellerPanel'); if(old)old.remove();
+  const p=document.createElement('div'); p.id='resellerPanel';
+  p.style.cssText='position:fixed;inset:0;z-index:10002;background:linear-gradient(170deg,#2a0a3a,#0b0b1e);color:#fff;overflow:auto;padding:18px';
+  const packs=[[23000,'3,30'],[46000,'6,60'],[92000,'13,00'],[138000,'19,50'],[184000,'25,90'],[230000,'32,40'],[276000,'38,80'],[322000,'45,20'],[368000,'51,70'],[414000,'58,20'],[460000,'64,60'],[552000,'77,50'],[782000,'110,00'],[928000,'129,00'],[1150000,'161,40'],[1564000,'219,50'],[2300000,'322,80'],[4600000,'645,50'],[9200000,'1.290,00']];
+  let body='<div style="max-width:480px;margin:auto"><span onclick="document.getElementById(\'resellerPanel\').remove()" style="font-size:28px;cursor:pointer">‹</span><h2 style="text-align:center">🏪 Revendedor Oficial</h2>';
+  if(role!=='reseller'&&role!=='owner'){
+    body+='<div style="background:rgba(255,215,0,.1);border:1px solid #ffd700;border-radius:16px;padding:20px;text-align:center"><p>Compre moedas com preço de revenda e venda para seus clientes com lucro.</p><p style="color:#cbb8e8">Para virar revendedor oficial, fale com a administração:</p><b style="font-size:20px">WhatsApp 011 95859-1518</b></div>';
+  }else{
+    body+='<p style="text-align:center;color:#cbb8e8">Preço de revenda · Pix para a chave oficial</p><div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px">'
+    +packs.map(pk=>'<button onclick="openPixOrder('+pk[0]+',\'R$ '+pk[1]+' (revenda)\')" style="background:rgba(255,255,255,.07);border:1px solid #ffd700;border-radius:14px;padding:14px 4px;color:#fff;cursor:pointer"><div style="font-size:20px">🪙</div><b>'+pk[0].toLocaleString('pt-BR')+'</b><div style="color:#ffd700;font-size:13px;margin-top:4px">R$ '+pk[1]+'</div></button>').join('')
+    +'</div><h3 style="margin:24px 0 8px">📤 Enviar moedas para cliente</h3>'
+    +'<input id="rsClientId" placeholder="ID do cliente" inputmode="numeric" style="display:block;width:100%;margin:8px 0;padding:14px;border:none;border-radius:12px;font-size:16px;box-sizing:border-box">'
+    +'<input id="rsAmount" type="number" placeholder="Quantidade de moedas" style="display:block;width:100%;margin:8px 0;padding:14px;border:none;border-radius:12px;font-size:16px;box-sizing:border-box">'
+    +'<button id="rsSend" style="width:100%;padding:15px;border:none;border-radius:12px;background:linear-gradient(90deg,#b45309,#f59e0b);color:#fff;font-size:16px;font-weight:900;cursor:pointer">Enviar moedas</button>'
+    +'<p style="color:#cbb8e8;font-size:13px;text-align:center">As moedas saem do seu saldo e caem na conta do cliente na hora.</p>';
+  }
+  body+='</div>'; p.innerHTML=body; document.body.appendChild(p);
+  const btn=p.querySelector('#rsSend');
+  if(btn)btn.onclick=async function(){
+    const id=p.querySelector('#rsClientId').value.trim(); const n=parseInt(p.querySelector('#rsAmount').value||'0');
+    if(!id||!n||n<=0)return toast('Informe ID e quantidade');
+    this.disabled=true;this.textContent='Enviando...';
+    try{
+      const snap=await getDocs(query(collection(db,'publicProfiles'),where('appId','==',id)));
+      let targetUid=null; snap.forEach(d=>targetUid=d.id);
+      if(!targetUid){this.disabled=false;this.textContent='Enviar moedas';return toast('❌ Cliente não encontrado. Ele precisa entrar no app uma vez.');}
+      const me=await getDoc(doc(db,'users',user.uid)); const myCoins=me.exists()?(me.data().coins||0):0;
+      if(myCoins<n){this.disabled=false;this.textContent='Enviar moedas';return toast('❌ Seu saldo é '+myCoins.toLocaleString('pt-BR')+' moedas');}
+      await updateDoc(doc(db,'users',user.uid),{coins:increment(-n),updatedAt:serverTimestamp()});
+      await updateDoc(doc(db,'users',targetUid),{coins:increment(n),updatedAt:serverTimestamp()});
+      toast('✅ '+n.toLocaleString('pt-BR')+' moedas enviadas para o ID '+id);
+      this.disabled=false;this.textContent='Enviar moedas';
+    }catch(e){console.error(e);this.disabled=false;this.textContent='Enviar moedas';toast('❌ Erro ao enviar');}
+  };
+};
 window.openWithdraw = function(){
   let old=document.getElementById('withdrawPanel'); if(old)old.remove();
   const balance=(typeof getPoints==='function')?getPoints():0;
