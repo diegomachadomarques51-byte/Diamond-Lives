@@ -1175,7 +1175,7 @@ const VIPS=[
 ];
 const VIP_PRIV=['Moldura VIP exclusiva','Banner de entrada','Emblema VIP no perfil','Bolha de chat VIP','Veículo VIP','Não pode ser seguido (VIP4+)','Visita anônima (VIP5+)','Anti-expulsão da sala'];
 function openVIP(){
-let atual=+localStorage.getItem('vipLevel')||9;
+let atual=+localStorage.getItem('vipLevel')||0;
 let old=document.getElementById('vipScreen');if(old)old.remove();
 let v=VIPS[vipSel-1];
 let cards=VIPS.map(x=>`
@@ -1210,9 +1210,16 @@ ${vipSel==atual?'Renovar VIP'+vipSel:vipSel>atual?'Subir para VIP'+vipSel:'VIP'+
 document.body.appendChild(d);
 }
 function buyVIP(){
-let atual=+localStorage.getItem('vipLevel')||9;
+let atual=+localStorage.getItem('vipLevel')||0;
 if(vipSel<atual){alert('Você já é VIP'+atual+', maior que o VIP'+vipSel+' 👑');return;}
+let preco=VIPS[vipSel-1][3];
+let saldo=typeof coins==='number'?coins:+localStorage.getItem('coins')||0;
+if(saldo<preco){alert('🪙 Moedas insuficientes. VIP'+vipSel+' custa '+preco.toLocaleString('pt-BR')+' e você tem '+saldo.toLocaleString('pt-BR')+'. Recarrega na Carteira!');return;}
+if(!confirm('Comprar VIP'+vipSel+' por '+preco.toLocaleString('pt-BR')+' moedas (30 dias)?'))return;
+if(typeof coins==='number'){coins-=preco;if(typeof updateCoins==='function')updateCoins();}
+localStorage.setItem('coins',Math.max(0,saldo-preco));
 localStorage.setItem('vipLevel',vipSel);
+localStorage.setItem('vipUntil',Date.now()+30*864e5);
 alert('👑 VIP'+vipSel+' ativo por 30 dias!');
 openVIP();
 }
@@ -1228,7 +1235,7 @@ el=el.parentElement;
 }
 },true);
 function openVIP(){
-let atual=+localStorage.getItem('vipLevel')||9;
+let atual=+localStorage.getItem('vipLevel')||0;
 let old=document.getElementById('vipScreen');if(old)old.remove();
 let v=VIPS[vipSel-1];
 let cards=VIPS.map(x=>`
@@ -1265,7 +1272,7 @@ document.body.appendChild(d);
 let vipStyle=document.createElement('style');
 vipStyle.textContent='.vipRing{box-shadow:0 0 0 3px #fbbf24,0 0 18px #f59e0b!important;border-radius:50%!important}.vipBubble{background:linear-gradient(90deg,#451a03,#92400e)!important;border:1px solid #fbbf24!important;color:#fde68a!important}';
 document.head.appendChild(vipStyle);
-function vipAtual(){return +localStorage.getItem('vipLevel')||9;}
+function vipAtual(){return +localStorage.getItem('vipLevel')||0;}
 setInterval(()=>{
 let n=vipAtual();
 document.querySelectorAll('img').forEach(img=>{
