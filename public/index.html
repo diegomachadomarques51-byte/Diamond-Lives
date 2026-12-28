@@ -1084,14 +1084,6 @@ d.innerHTML=`<div style="display:flex;align-items:center;gap:14px;margin-bottom:
 document.body.appendChild(d);
 }
 setInterval(()=>{
-if(document.getElementById('shopGrid')&&!document.getElementById('myItemsBtn')&&document.getElementById('shopGrid').offsetParent){
-let b=document.createElement('button');
-b.style.cssText='background:#fff;color:#222;border:none;border-radius:20px;padding:8px 16px;font-weight:bold;margin:8px 0;cursor:pointer';
-b.onclick=openMyItems;
-document.getElementById('shopGrid').parentElement.insertBefore(b,document.getElementById('shopGrid'));
-}
-},800);
-setInterval(()=>{
 document.querySelectorAll('*').forEach(el=>{
 if(el.children.length==0&&el.textContent.trim()=='Medalhas'&&!el.dataset.medalOn){
 el.dataset.medalOn=1;
@@ -1239,16 +1231,6 @@ d.innerHTML=`<div style="display:flex;align-items:center;gap:16px;margin-bottom:
 <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;max-width:420px;margin:8px auto">${list}</div>`;
 document.body.appendChild(d);
 }
-setInterval(()=>{
-let anchor=document.getElementById('myItemsBtn');
-if(anchor&&!document.getElementById('medalBtn')){
-let b=document.createElement('button');
-b.id='medalBtn';b.textContent='🏅 Medalhas';
-b.style.cssText='background:#fff;color:#222;border:none;border-radius:20px;padding:8px 16px;font-weight:bold;margin:8px 0 8px 8px;cursor:pointer';
-b.onclick=openMedals;
-anchor.after(b);
-}
-},800);
 document.addEventListener('click',e=>{
 let el=e.target;
 for(let i=0;i<5&&el;i++){
@@ -3912,7 +3894,7 @@ setInterval(function(){
 <script>
 setInterval(function(){
   document.querySelectorAll('#shopGrid .shopCard img').forEach(function(img){
-    if(img.src.indexOf('frame')===-1&&img.src.indexOf('vip')===-1){
+    if(img.src.indexOf('frame')===-1&&img.src.indexOf('vip')===-1&&img.src.indexOf('vehicle')===-1){
       img.style.width='18px';img.style.height='18px';
     }
   });
