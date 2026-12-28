@@ -330,6 +330,7 @@ input,select{width:100%;padding:13px;border:none;border-radius:12px;margin:8px 0
 <p style="color:#8fd8ff;font-size:11.5px;line-height:1.6;margin:4px 0 8px">Reservados: 000002–000010 equipe • 111111–999999 repetidos • 123456 • 654321 • 777777 sorte • 888888 prosperidade • 5201314 • 1314520 • 100000</p>
 <button onclick="adicionarBanner()" style="display:block;width:100%;margin:8px 0;padding:13px;border:none;border-radius:12px;background:linear-gradient(90deg,#7c3aed,#db2777);color:#fff;font-weight:800">🖼️ Adicionar Banner de Anúncio</button>
 <button onclick="removerBanners()" style="display:block;width:100%;margin:8px 0;padding:13px;border:none;border-radius:12px;background:#374151;color:#fff;font-weight:800">🗑️ Remover Banners</button>
+<button onclick="openWithdrawOrders()" style="display:block;width:100%;margin:8px 0;padding:13px;border:none;border-radius:12px;background:linear-gradient(90deg,#0284c7,#0ea5e9);color:#fff;font-weight:800">💎 Pedidos de Saque</button>
 <button onclick="openRechargeOrders()" style="display:block;width:100%;margin:8px 0;padding:13px;border:none;border-radius:12px;background:linear-gradient(90deg,#059669,#10b981);color:#fff;font-weight:800">💰 Pedidos de Recarga Pix</button>
 <button onclick="avisoParaTodos()" style="display:block;width:100%;margin:8px 0;padding:13px;border:none;border-radius:12px;background:#123;color:#fff;font-weight:800">📢 Aviso para Todos</button>
 <button onclick="document.getElementById('painelOficial').style.display='none'" style="display:block;width:100%;margin:16px 0 0;padding:13px;border:none;border-radius:12px;background:linear-gradient(90deg,#0072ff,#9d00ff);color:#fff;font-weight:900">FECHAR</button>
@@ -568,6 +569,7 @@ p.innerHTML=`
 <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px">
 ${packs.map(pk=>`<button onclick="openPixOrder(${pk[0]},'${pk[1]}')" style="background:#fff;border:2px solid #f0d48a;border-radius:14px;padding:16px 4px;cursor:pointer"><div style="font-size:22px">🪙</div><b>${pk[0].toLocaleString('pt-BR')}</b><div style="color:#b8860b;font-size:13px;margin-top:4px">${pk[1]}</div></button>`).join('')}
 </div>
+<button onclick="openWithdraw()" style="display:block;width:100%;margin-top:20px;padding:16px;border:none;border-radius:16px;background:linear-gradient(90deg,#0ea5e9,#2563eb);color:#fff;font-size:16px;font-weight:900;cursor:pointer">💎 Sacar diamantes</button>
 <div style="background:linear-gradient(90deg,#2b1055,#7597de);color:#fff;border-radius:16px;padding:18px;margin-top:20px;display:flex;justify-content:space-between;align-items:center">
 <div><b>Seja revendedor de moedas Oficial</b><div style="font-size:13px;opacity:.85;margin-top:4px">Venda moedas e ganhe comissão</div></div>
 <button onclick="toast('🏪 Revenda em breve')" style="background:#ffd700;border:none;border-radius:20px;padding:9px 16px;font-weight:bold;cursor:pointer">Entrar</button>
@@ -2742,6 +2744,66 @@ window.diamondGiftReceived = async function(amount){
   try { await setDoc(doc(db, 'publicProfiles', user.uid), { giftReceived: increment(amount), updatedAt: serverTimestamp() }, { merge: true }); } catch(e) {}
 };
 
+
+window.openWithdraw = function(){
+  let old=document.getElementById('withdrawPanel'); if(old)old.remove();
+  const balance=(typeof getPoints==='function')?getPoints():0;
+  const p=document.createElement('div'); p.id='withdrawPanel';
+  p.style.cssText='position:fixed;inset:0;z-index:10002;background:linear-gradient(170deg,#2a0a3a,#0b0b1e);color:#fff;overflow:auto;padding:18px';
+  p.innerHTML='<div style="max-width:440px;margin:auto"><span onclick="document.getElementById(\'withdrawPanel\').remove()" style="font-size:28px;cursor:pointer">‹</span><h2 style="text-align:center">💎 Sacar diamantes</h2>'
+  +'<div style="background:rgba(56,189,248,.12);border:1px solid #38bdf8;border-radius:18px;padding:20px;text-align:center;margin:16px 0"><div>Seu saldo</div><b style="font-size:28px">💎 '+balance.toLocaleString('pt-BR')+'</b><div style="color:#bae6fd">10.000 diamantes = R$ 1,00 · mínimo R$ 10,00</div></div>'
+  +'<label>Quantos diamantes quer sacar?</label><input id="wdAmount" type="number" inputmode="numeric" placeholder="Ex: 100000" style="display:block;width:100%;margin:8px 0 4px;padding:14px;border:none;border-radius:12px;font-size:17px;box-sizing:border-box">'
+  +'<div id="wdValue" style="color:#ffd700;font-weight:900;margin:6px 0 14px">Você recebe: R$ 0,00</div>'
+  +'<label>Sua chave Pix</label><input id="wdPix" placeholder="CPF, telefone, e-mail ou chave aleatória" style="display:block;width:100%;margin:8px 0 16px;padding:14px;border:none;border-radius:12px;font-size:16px;box-sizing:border-box">'
+  +'<button id="wdBtn" style="width:100%;padding:16px;border:none;border-radius:14px;background:linear-gradient(90deg,#0284c7,#0ea5e9);color:#fff;font-size:17px;font-weight:900;cursor:pointer">Solicitar saque</button>'
+  +'<p style="color:#cbb8e8;font-size:13px;text-align:center">Os diamantes são reservados na hora e o pagamento é feito após conferência.</p></div>';
+  document.body.appendChild(p);
+  const amt=p.querySelector('#wdAmount'), val=p.querySelector('#wdValue');
+  amt.oninput=()=>{const n=parseInt(amt.value||'0');val.textContent='Você recebe: R$ '+(n/10000).toFixed(2).replace('.',',');};
+  p.querySelector('#wdBtn').onclick=async function(){
+    const n=parseInt(amt.value||'0'); const pix=p.querySelector('#wdPix').value.trim();
+    if(!n||n<100000)return toast('Saque mínimo: 100.000 diamantes (R$ 10,00)');
+    if(n>balance)return toast('Saldo insuficiente');
+    if(pix.length<5)return toast('Informe sua chave Pix');
+    const user=auth.currentUser; if(!user)return toast('Faça login primeiro');
+    this.disabled=true; this.textContent='Enviando...';
+    try{
+      const me=await getDoc(doc(db,'users',user.uid)); const md=me.exists()?me.data():{};
+      if((md.diamonds||0)<n){this.disabled=false;this.textContent='Solicitar saque';return toast('Saldo insuficiente na conta');}
+      await updateDoc(doc(db,'users',user.uid),{diamonds:increment(-n),updatedAt:serverTimestamp()});
+      await setDoc(doc(collection(db,'withdrawOrders')),{uid:user.uid,name:md.customName||md.name||user.displayName||'Usuário',appId:md.appId||'',diamonds:n,value:'R$ '+(n/10000).toFixed(2).replace('.',','),pixKey:pix,status:'pending',createdAt:serverTimestamp()});
+      if(typeof setPoints==='function')setPoints(balance-n);
+      p.innerHTML='<div style="max-width:440px;margin:80px auto;text-align:center"><div style="font-size:60px">✅</div><h2>Saque solicitado!</h2><p style="color:#cbb8e8">Você receberá R$ '+(n/10000).toFixed(2).replace('.',',')+' na sua chave Pix após a conferência.</p><button onclick="document.getElementById(\'withdrawPanel\').remove()" style="width:100%;padding:15px;border:none;border-radius:12px;background:linear-gradient(90deg,#b45309,#f59e0b);color:#fff;font-weight:900;cursor:pointer">Voltar</button></div>';
+    }catch(e){console.error(e);this.disabled=false;this.textContent='Solicitar saque';toast('❌ Não consegui enviar. Confira as regras.');}
+  };
+};
+window.openWithdrawOrders = async function(){
+  let old=document.getElementById('wdOrdersPanel'); if(old)old.remove();
+  const p=document.createElement('div'); p.id='wdOrdersPanel';
+  p.style.cssText='position:fixed;inset:0;z-index:10003;background:linear-gradient(170deg,#2a0a3a,#0b0b1e);color:#fff;overflow:auto;padding:18px';
+  p.innerHTML='<div style="max-width:480px;margin:auto"><span onclick="document.getElementById(\'wdOrdersPanel\').remove()" style="font-size:28px;cursor:pointer">‹</span><h2 style="text-align:center">💎 Pedidos de Saque</h2><div id="wdOrdersBody" style="text-align:center;padding:20px 0">Carregando...</div></div>';
+  document.body.appendChild(p);
+  const body=p.querySelector('#wdOrdersBody');
+  try{
+    const snap=await getDocs(query(collection(db,'withdrawOrders'),where('status','==','pending')));
+    const list=[]; snap.forEach(d=>list.push({id:d.id,...d.data()}));
+    if(!list.length){body.textContent='Nenhum saque pendente. 🎉';return;}
+    body.innerHTML=list.map(o=>'<div style="background:rgba(255,255,255,.07);border:1px solid rgba(56,189,248,.5);border-radius:16px;padding:14px;margin:10px 0;text-align:left"><b>'+o.name+'</b> <span style="color:#cbb8e8">ID '+(o.appId||'—')+'</span><div style="margin:6px 0">💎 '+Number(o.diamonds).toLocaleString('pt-BR')+' → <b style="color:#ffd700">'+o.value+'</b></div><div style="background:#fff;color:#111;border-radius:10px;padding:10px;font-weight:800;word-break:break-all">Pix: '+o.pixKey+'</div><div style="display:flex;gap:8px;margin-top:10px"><button onclick="confirmWithdraw(\''+o.id+'\')" style="flex:1;padding:12px;border:none;border-radius:10px;background:#059669;color:#fff;font-weight:900;cursor:pointer">✅ Já paguei</button><button onclick="rejectWithdraw(\''+o.id+'\',\''+o.uid+'\','+o.diamonds+')" style="flex:1;padding:12px;border:none;border-radius:10px;background:#7f1d1d;color:#fff;font-weight:900;cursor:pointer">❌ Recusar e devolver</button></div></div>').join('');
+  }catch(e){console.error(e);body.textContent='Não consegui carregar. Confira as regras.';}
+};
+window.confirmWithdraw = async function(orderId){
+  if(!confirm('Confirmar que você já pagou este saque via Pix?'))return;
+  try{await updateDoc(doc(db,'withdrawOrders',orderId),{status:'paid',paidAt:serverTimestamp()});toast('✅ Saque marcado como pago');openWithdrawOrders();}
+  catch(e){toast('❌ Erro ao confirmar');}
+};
+window.rejectWithdraw = async function(orderId, uid, diamonds){
+  if(!confirm('Recusar e devolver os diamantes ao usuário?'))return;
+  try{
+    await updateDoc(doc(db,'users',uid),{diamonds:increment(diamonds),updatedAt:serverTimestamp()});
+    await updateDoc(doc(db,'withdrawOrders',orderId),{status:'rejected'});
+    toast('Diamantes devolvidos');openWithdrawOrders();
+  }catch(e){toast('❌ Erro ao recusar');}
+};
 window.openPixOrder = function(coinsAmount, price){
   let old=document.getElementById('pixPanel'); if(old)old.remove();
   const p=document.createElement('div'); p.id='pixPanel';
