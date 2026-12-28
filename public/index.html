@@ -271,7 +271,7 @@ input,select{width:100%;padding:13px;border:none;border-radius:12px;margin:8px 0
 <section id="create" class="page">
 <h2>Criar sala</h2><br>
 <div class="card">
-<label>Nome da sala</label><input id="newName" placeholder="Ex: Resenha da Noite">
+<label>Nome da sala</label><input id="newName" placeholder="Ex: Resenha da Noite" autocomplete="off" style="position:relative;z-index:5;pointer-events:auto">
 <label>Tema</label>
 <select id="newTheme"><option>Conversa</option><option>Música</option><option>Jogos</option><option>Namoro</option></select>
 <button class="btn main" style="width:100%" onclick="createRoom()">Criar e entrar</button>
@@ -4109,12 +4109,6 @@ html,body{overscroll-behavior-y:none!important}
 #profile{overflow-y:auto!important;max-height:calc(100dvh - 130px)!important;padding-bottom:110px!important}
 </style>
 <script>
-document.addEventListener('touchstart',function(e){
-  if(window.scrollY===0&&e.touches.length===1)window.__pullY=e.touches[0].clientY;
-},{passive:true});
-document.addEventListener('touchmove',function(e){
-  if(window.__pullY&&e.touches[0].clientY-window.__pullY>70&&window.scrollY===0)e.preventDefault();
-},{passive:false});
 </script>
 <script>if('serviceWorker' in navigator){navigator.serviceWorker.register('/sw.js').catch(()=>{})}</script>
 </body>
