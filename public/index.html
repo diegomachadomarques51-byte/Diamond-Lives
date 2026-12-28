@@ -426,15 +426,16 @@ let coins = +(localStorage.getItem('coins') ?? 1250), micOn = true, seated = fal
 let currentRoom = '', currentRoomKey = '', localStream = null;
 const peers = {};
 
-const rooms = JSON.parse(localStorage.getItem('diamondRooms')||'null') || [
-["🎵","Resenha e Música","Ana Clara","Música",342,"#7c4dff"],
-["🔥","Sala do Brasil","Pedro H.","Conversa",518,"#ff5722"],
-["🎮","Gamers BR","Lucas","Jogos",204,"#009688"],
-["💘","Encontros","Maria","Namoro",429,"#e91e63"],
-["🌙","Madrugada Calma","João","Conversa",96,"#3f51b5"],
-["🎤","Karaokê Ao Vivo","Bia","Música",267,"#9c27b0"]];
+const FAKE_ROOM_KEYS = new Set(['resenha e música|ana clara','sala do brasil|pedro h.','gamers br|lucas','encontros|maria','madrugada calma|joão','karaokê ao vivo|bia']);
+const rooms = (JSON.parse(localStorage.getItem('diamondRooms')||'[]') || [])
+  .filter(r => Array.isArray(r) && !FAKE_ROOM_KEYS.has((String(r[1]||'')+'|'+String(r[2]||'')).toLowerCase()));
+localStorage.setItem('diamondRooms', JSON.stringify(rooms));
 
 function renderRooms(list){
+  if(!list.length){
+    document.getElementById('roomList').innerHTML = '<div style="grid-column:1/-1;text-align:center;padding:34px 18px;line-height:1.6"><div style="font-size:44px">💎</div><b>Nenhuma sala ao vivo ainda</b><br><span style="opacity:.75">Seja o primeiro: toque em Criar e abra a sua sala.</span></div>';
+    return;
+  }
   document.getElementById('roomList').innerHTML = list.map(r => {
     const cover = r[6] || localStorage.getItem('roomCover_' + r[1]) || '';
     return `<div class="room-grid-card" onclick="openRoom('${String(r[1]).replace(/'/g, '')}','${String(r[7] || r[1]).replace(/'/g, '')}')">
@@ -469,10 +470,10 @@ function renderBanners(images){
 }
 renderBanners([]);
 window.applyRealRooms = function(realRooms) {
-  if (!realRooms || !realRooms.length) return;
+  if (!Array.isArray(realRooms)) return;
   const seen = new Set();
   const merged = [];
-  for (const r of [...realRooms, ...rooms]) {
+  for (const r of realRooms) {
     const key = (r[1] + '|' + r[2]).toLowerCase();
     if (seen.has(key)) continue;
     seen.add(key); merged.push(r);
@@ -509,7 +510,7 @@ function editProfile(){
 let old=document.getElementById('editPanel');if(old)old.remove();
 let p=document.createElement('div');p.id='editPanel';
 p.style.cssText='position:fixed;inset:0;background:#f4f4f6;color:#111;z-index:999;overflow:auto;padding:16px;font-family:sans-serif';
-let photo=localStorage.getItem('diamondPhoto');
+let photo=localStorage.getItem('diamondPhoto')||localStorage.getItem('diamondPhotoURL');
 p.innerHTML=`
 <style>#editPanel>*{max-width:480px;margin-left:auto!important;margin-right:auto!important}#editPanel input,#editPanel select{background:transparent!important;color:#111!important}#editPanel select,#editPanel input[type=date]{width:auto!important;text-align:right}#editPanel textarea{background:#f4f4f6!important;color:#111!important}</style>
 <div style="display:flex;align-items:center;gap:16px"><button onclick="document.getElementById('editPanel').remove()" style="background:none;border:none;font-size:28px;cursor:pointer">‹</button><h2 style="margin:0 auto">Editar Perfil</h2><span style="width:28px"></span></div>
@@ -536,10 +537,16 @@ document.getElementById('epCountry').value=localStorage.getItem('diamondCountry'
 document.getElementById('epFile').onchange=e=>{
 let f=e.target.files[0];if(!f)return;
 let r=new FileReader();
-r.onload=()=>{localStorage.setItem('diamondPhoto',r.result);
-document.getElementById('epPhoto').innerHTML='<img src="'+r.result+'" style="width:100%;height:100%;object-fit:cover">';
+r.onload=()=>{let img=new Image();img.onload=()=>{
+let side=Math.min(img.width,img.height),canvas=document.createElement('canvas');canvas.width=canvas.height=320;
+canvas.getContext('2d').drawImage(img,(img.width-side)/2,(img.height-side)/2,side,side,0,0,320,320);
+let dataUrl=canvas.toDataURL('image/jpeg',0.82);
+localStorage.setItem('diamondPhoto',dataUrl);
+document.getElementById('epPhoto').innerHTML='<img src="'+dataUrl+'" style="width:100%;height:100%;object-fit:cover">';
 let a=document.querySelector('#profile .avatar');
-if(a){a.style.overflow='hidden';a.style.padding='0';a.innerHTML='<img src="'+r.result+'" style="width:100%;height:100%;object-fit:cover;border-radius:50%">';}};
+if(a){a.style.overflow='hidden';a.style.padding='0';a.innerHTML='<img src="'+dataUrl+'" style="width:100%;height:100%;object-fit:cover;border-radius:50%">';}
+if(window.diamondSavePhoto)diamondSavePhoto(dataUrl).then(ok=>toast(ok?'✅ Foto salva na sua conta':'⚠️ Foto salva neste aparelho; confira a conexão'));
+};img.src=r.result;};
 r.readAsDataURL(f);};
 document.getElementById('epSave').onclick=()=>{
 let n=document.getElementById('epName').value.trim();
@@ -1304,12 +1311,7 @@ async function createRoom(){const name=document.getElementById('newName').value.
   renderRooms(rooms);openRoom(name);toast('✅ Sala criada e salva');
   if(window.diamondSaveRoom)await diamondSaveRoom(name,theme,cover);}
 
-const chats=[["😍","Ana Clara","Oi, entra na minha sala",2],["😎","Pedro H.","Bora jogar hoje?",1],
-["🌸","Maria","Te mandei um presente 🎁",0],["🔥","Lucas","A sala tá lotada",3]];
-document.getElementById('chatList').innerHTML=chats.map(c=>
-`<div class="chatitem" onclick="openChat('${c[1]}')"><div class="pic">${c[0]}</div>
-<div style="flex:1"><b>${c[1]}</b><p class="muted">${c[2]}</p></div>
-${c[3]?`<span class="badge">${c[3]}</span>`:''}</div>`).join('');
+document.getElementById('chatList').innerHTML='<div style="text-align:center;color:#aaa;padding:18px">Carregando conversas...</div>';
 function openChat(name){document.getElementById('chatBox').style.display='block';
   document.getElementById('chatName').textContent=name;
   document.getElementById('chatMsgs').innerHTML='<div class="msg"><b>'+name+':</b> oi 😊</div>';}
@@ -2263,7 +2265,9 @@ async function saveProfile(user) {
     name: existing.customName || user.displayName || localStorage.getItem('diamondName') || '',
     email: user.email || '',
     phone: user.phoneNumber || '',
-    photoURL: user.photoURL || '',
+    photoURL: user.photoURL || existing.photoURL || '',
+    customPhoto: existing.customPhoto || existing.photo || '',
+    photo: existing.customPhoto || existing.photo || user.photoURL || existing.photoURL || '',
     provider: user.providerData?.[0]?.providerId || '',
     updatedAt: serverTimestamp()
   };
@@ -2296,8 +2300,8 @@ async function saveProfile(user) {
   await setDoc(ref, data, { merge: true });
     try {
       await setDoc(doc(db, 'publicProfiles', user.uid), {
-        name: data.customName || data.name || 'Usuário',
-        appId: data.appId || '', photo: data.photo || '', updatedAt: serverTimestamp()
+        name: existing.customName || data.name || 'Usuário',
+        appId: data.appId || existing.appId || '', photo: data.photo || '', updatedAt: serverTimestamp()
       }, { merge: true });
     } catch(e) {}
   return { ...existing, ...data };
@@ -3324,6 +3328,19 @@ window.diamondSaveName = async function(name) {
   } catch (e) { console.error(e); }
 };
 
+window.diamondSavePhoto = async function(dataUrl) {
+  if (!auth.currentUser || !dataUrl) return false;
+  try {
+    await updateDoc(doc(db, 'users', auth.currentUser.uid), {
+      customPhoto: dataUrl, photo: dataUrl, updatedAt: serverTimestamp()
+    });
+    await setDoc(doc(db, 'publicProfiles', auth.currentUser.uid), {
+      photo: dataUrl, updatedAt: serverTimestamp()
+    }, { merge: true });
+    return true;
+  } catch (e) { console.warn('Não foi possível salvar a foto na conta:', e); return false; }
+};
+
 window.diamondSaveSettings = async function(partial) {
   const user = auth.currentUser;
   if (!user) return;
@@ -3443,8 +3460,8 @@ onAuthStateChanged(auth, async user => {
 
   let profile = {};
   try { profile = await saveProfile(user); }
-  if (profile.role === 'banned') { screen.style.display='flex'; authMsg('🚫 Sua conta foi banida pela administração.'); await signOut(auth); return; }
   catch (e) { console.warn('Não foi possível salvar o perfil no Firestore:', e); }
+  if (profile.role === 'banned') { screen.style.display='flex'; authMsg('🚫 Sua conta foi banida pela administração.'); await signOut(auth); return; }
 
   window.diamondAccountInfo = {
     name: user.displayName || profile.displayName || '',
@@ -3507,16 +3524,33 @@ onAuthStateChanged(auth, async user => {
   try { myName = name; } catch (e) {}
   localStorage.setItem('diamondName', name);
   localStorage.setItem('diamondUid', user.uid);
-  window.diamondPhotoURL = user.photoURL || profile.photoURL || '';
+  const cloudPhoto = profile.customPhoto || profile.photo || '';
+  window.diamondPhotoURL = cloudPhoto || user.photoURL || profile.photoURL || '';
   if (window.diamondPhotoURL) localStorage.setItem('diamondPhotoURL', window.diamondPhotoURL);
+  if (cloudPhoto) localStorage.setItem('diamondPhoto', cloudPhoto);
+  else {
+    const localPhoto = localStorage.getItem('diamondPhoto');
+    if (localPhoto && localPhoto.startsWith('data:')) {
+      const img = new Image();
+      img.onload = () => {
+        const side = Math.min(img.width, img.height), canvas = document.createElement('canvas');
+        canvas.width = canvas.height = 320;
+        canvas.getContext('2d').drawImage(img, (img.width-side)/2, (img.height-side)/2, side, side, 0, 0, 320, 320);
+        const dataUrl = canvas.toDataURL('image/jpeg', 0.82);
+        localStorage.setItem('diamondPhoto', dataUrl);
+        if (window.diamondSavePhoto) diamondSavePhoto(dataUrl);
+      };
+      img.src = localPhoto;
+    }
+  }
   const profileName = $('profileName');
   if (profileName) profileName.textContent = name;
 
-  if (user.photoURL && !localStorage.getItem('diamondPhoto')) {
+  if (window.diamondPhotoURL) {
     const avatar = document.querySelector('#profile .avatar');
     if (avatar) {
       const img = document.createElement('img');
-      img.src = user.photoURL;
+      img.src = window.diamondPhotoURL;
       img.alt = '';
       img.referrerPolicy = 'no-referrer';
       img.style.cssText = 'width:100%;height:100%;object-fit:cover;border-radius:50%';
