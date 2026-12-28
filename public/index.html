@@ -330,6 +330,7 @@ input,select{width:100%;padding:13px;border:none;border-radius:12px;margin:8px 0
 <p style="color:#8fd8ff;font-size:11.5px;line-height:1.6;margin:4px 0 8px">Reservados: 000002–000010 equipe • 111111–999999 repetidos • 123456 • 654321 • 777777 sorte • 888888 prosperidade • 5201314 • 1314520 • 100000</p>
 <button onclick="adicionarBanner()" style="display:block;width:100%;margin:8px 0;padding:13px;border:none;border-radius:12px;background:linear-gradient(90deg,#7c3aed,#db2777);color:#fff;font-weight:800">🖼️ Adicionar Banner de Anúncio</button>
 <button onclick="removerBanners()" style="display:block;width:100%;margin:8px 0;padding:13px;border:none;border-radius:12px;background:#374151;color:#fff;font-weight:800">🗑️ Remover Banners</button>
+<button onclick="openReports()" style="display:block;width:100%;margin:8px 0;padding:13px;border:none;border-radius:12px;background:linear-gradient(90deg,#92400e,#b45309);color:#fff;font-weight:800">⚠️ Denúncias e Banimentos</button>
 <button onclick="openWithdrawOrders()" style="display:block;width:100%;margin:8px 0;padding:13px;border:none;border-radius:12px;background:linear-gradient(90deg,#0284c7,#0ea5e9);color:#fff;font-weight:800">💎 Pedidos de Saque</button>
 <button onclick="openRechargeOrders()" style="display:block;width:100%;margin:8px 0;padding:13px;border:none;border-radius:12px;background:linear-gradient(90deg,#059669,#10b981);color:#fff;font-weight:800">💰 Pedidos de Recarga Pix</button>
 <button onclick="avisoParaTodos()" style="display:block;width:100%;margin:8px 0;padding:13px;border:none;border-radius:12px;background:#123;color:#fff;font-weight:800">📢 Aviso para Todos</button>
@@ -1502,6 +1503,7 @@ function openSlotMenu(el,locked){
   let html='';
   if(isOther){
     html+='<button style="'+b+';background:#7f1d1d" onclick="toggleBlockUser(\''+occUid+'\',\''+occName.replace(/'/g,'')+'\')">'+(isBlocked(occUid)?'✅ Desbloquear ':'🚫 Bloquear ')+occName+'</button>';
+    html+='<button style="'+b+';background:#92400e" onclick="reportUser(\''+occUid+'\',\''+occName.replace(/'/g,'')+'\')">⚠️ Denunciar '+occName+'</button>';
   }else{
     html+='<button style="'+b+'" onclick="closeSlotMenu();sit(slotEl,slotLocked)">🎤 Ocupar Slot</button>';
     html+='<button style="'+b+'" onclick="toggleLock()">'+(locked?'🔓 Destrancar Este Slot':'🔒 Trancar Este Slot')+'</button>';
@@ -2751,6 +2753,40 @@ window.diamondGiftReceived = async function(amount){
 
 
 
+
+window.reportUser = async function(uid, name){
+  const reason=prompt('Motivo da denúncia contra '+name+':');
+  if(!reason)return;
+  try{
+    await setDoc(doc(collection(db,'reports')),{targetUid:uid,targetName:name,reporterUid:auth.currentUser.uid,reason:reason.slice(0,300),status:'pending',createdAt:serverTimestamp()});
+    toast('⚠️ Denúncia enviada à administração');
+  }catch(e){console.error(e);toast('❌ Não consegui enviar. Confira as regras.');}
+};
+window.openReports = async function(){
+  let old=document.getElementById('reportsPanel'); if(old)old.remove();
+  const p=document.createElement('div'); p.id='reportsPanel';
+  p.style.cssText='position:fixed;inset:0;z-index:10003;background:linear-gradient(170deg,#2a0a3a,#0b0b1e);color:#fff;overflow:auto;padding:18px';
+  p.innerHTML='<div style="max-width:480px;margin:auto"><span onclick="document.getElementById(\'reportsPanel\').remove()" style="font-size:28px;cursor:pointer">‹</span><h2 style="text-align:center">⚠️ Denúncias</h2><div id="reportsBody" style="text-align:center;padding:20px 0">Carregando...</div></div>';
+  document.body.appendChild(p);
+  const body=p.querySelector('#reportsBody');
+  try{
+    const snap=await getDocs(query(collection(db,'reports'),where('status','==','pending')));
+    const list=[]; snap.forEach(d=>list.push({id:d.id,...d.data()}));
+    if(!list.length){body.textContent='Nenhuma denúncia pendente. 🎉';return;}
+    body.innerHTML=list.map(r=>'<div style="background:rgba(255,255,255,.07);border:1px solid rgba(245,158,11,.5);border-radius:16px;padding:14px;margin:10px 0;text-align:left"><b>'+r.targetName+'</b><div style="color:#fde68a;margin:6px 0">“'+r.reason+'”</div><div style="display:flex;gap:8px"><button onclick="banUser(\''+r.id+'\',\''+r.targetUid+'\')" style="flex:1;padding:12px;border:none;border-radius:10px;background:#7f1d1d;color:#fff;font-weight:900;cursor:pointer">🚫 Banir usuário</button><button onclick="dismissReport(\''+r.id+'\')" style="flex:1;padding:12px;border:none;border-radius:10px;background:#374151;color:#fff;font-weight:900;cursor:pointer">Ignorar</button></div></div>').join('');
+  }catch(e){console.error(e);body.textContent='Não consegui carregar. Confira as regras.';}
+};
+window.banUser = async function(reportId, uid){
+  if(!confirm('Banir este usuário? Ele não conseguirá mais entrar no app.'))return;
+  try{
+    await updateDoc(doc(db,'users',uid),{role:'banned',updatedAt:serverTimestamp()});
+    await updateDoc(doc(db,'reports',reportId),{status:'banned'});
+    toast('🚫 Usuário banido');openReports();
+  }catch(e){toast('❌ Erro ao banir');}
+};
+window.dismissReport = async function(reportId){
+  try{await updateDoc(doc(db,'reports',reportId),{status:'dismissed'});openReports();}catch(e){toast('❌ Erro');}
+};
 window.openNotifications = async function(){
   const user=auth.currentUser; if(!user)return toast('Faça login primeiro');
   let old=document.getElementById('notifPanel'); if(old)old.remove();
@@ -3401,6 +3437,7 @@ onAuthStateChanged(auth, async user => {
 
   let profile = {};
   try { profile = await saveProfile(user); }
+  if (profile.role === 'banned') { screen.style.display='flex'; authMsg('🚫 Sua conta foi banida pela administração.'); await signOut(auth); return; }
   catch (e) { console.warn('Não foi possível salvar o perfil no Firestore:', e); }
 
   window.diamondAccountInfo = {
