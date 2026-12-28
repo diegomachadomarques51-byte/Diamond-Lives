@@ -2973,10 +2973,21 @@ window.openRoomRankings = async function(){
   document.body.appendChild(p);
   window.roomRankType='riqueza'; window.roomRankPeriod=0;
   const body=p.querySelector('#roomRankBody');
+  window.roomRankGifts=[];
+  window.renderRoomRank=function(){
+    document.getElementById('rankTabWealth').style.background=roomRankType==='riqueza'?'linear-gradient(90deg,#7c3aed,#db2777)':'#2a0a3a';
+    document.getElementById('rankTabCharm').style.background=roomRankType==='encanto'?'linear-gradient(90deg,#7c3aed,#db2777)':'#2a0a3a';
+    document.querySelectorAll('[data-rank-period]').forEach(b=>{
+      const on=+b.dataset.rankPeriod===roomRankPeriod;
+      b.style.background=on?'linear-gradient(90deg,#f59e0b,#fde68a)':'#2a0a3a';
+      b.style.color=on?'#5b3a00':'#fff';
+    });
+    body.innerHTML='<div style="text-align:center;color:#cbb8e8;margin-top:24px">'+(roomRankType==='riqueza'?'👑 Lista da Riqueza':'💎 lista de encanto')+'<br><br>Nenhum presente neste período ainda.</div>';
+  };
   try{
     const room=String(window.currentRoomKey||window.currentRoom||'');
     const snap=await getDocs(query(collection(db,'roomGifts'),where('room','==',room)));
-    const gifts=[]; snap.forEach(d=>gifts.push(d.data()));
+    window.roomRankGifts=[]; snap.forEach(d=>roomRankGifts.push(d.data())); const gifts=roomRankGifts;
     window.renderRoomRank=function(){
       document.getElementById('rankTabWealth').style.background=roomRankType==='riqueza'?'linear-gradient(90deg,#7c3aed,#db2777)':'#2a0a3a';
       document.getElementById('rankTabCharm').style.background=roomRankType==='encanto'?'linear-gradient(90deg,#7c3aed,#db2777)':'#2a0a3a';
