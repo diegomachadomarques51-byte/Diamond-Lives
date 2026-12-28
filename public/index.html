@@ -350,6 +350,7 @@ input,select{width:100%;padding:13px;border:none;border-radius:12px;margin:8px 0
 <div class="row" onclick="openMedals()"><span>🏅 Medalhas</span><span>›</span></div>
 <div class="row" onclick="openAgency()"><span>🏢 Agência</span><span>›</span></div>
 <div class="row" onclick="openMissions()"><span>🎯 Missões diárias</span><span>›</span></div>
+<div class="row" onclick="openNotifications()"><span>🔔 Notificações</span><span>›</span></div>
 <div class="row" onclick="openVIP()"><span>👑 VIP</span><span>›</span></div>
 <div class="row" onclick="openSettings()"><span>⚙️ Configurações</span><span>›</span></div>
 <div class="row" onclick="diamondLogout()"><span>🚪 Sair da conta</span><span>›</span></div>
@@ -2749,6 +2750,37 @@ window.diamondGiftReceived = async function(amount){
 
 
 
+
+window.openNotifications = async function(){
+  const user=auth.currentUser; if(!user)return toast('Faça login primeiro');
+  let old=document.getElementById('notifPanel'); if(old)old.remove();
+  const p=document.createElement('div'); p.id='notifPanel';
+  p.style.cssText='position:fixed;inset:0;z-index:10002;background:linear-gradient(170deg,#2a0a3a,#0b0b1e);color:#fff;overflow:auto;padding:18px';
+  p.innerHTML='<div style="max-width:480px;margin:auto"><span onclick="document.getElementById(\'notifPanel\').remove()" style="font-size:28px;cursor:pointer">‹</span><h2 style="text-align:center">🔔 Notificações</h2><div id="notifBody" style="text-align:center;padding:20px 0">Carregando...</div></div>';
+  document.body.appendChild(p);
+  const body=p.querySelector('#notifBody'); const items=[];
+  try{
+    const fs=await getDocs(query(collection(db,'follows'),where('target','==',user.uid)));
+    const followers=[]; fs.forEach(d=>followers.push(d.data().follower));
+    for(const uid of followers.slice(-20)){
+      try{const pp=await getDoc(doc(db,'publicProfiles',uid)); const n=pp.exists()?pp.data().name:'Alguém'; items.push({icon:'➕',text:'<b>'+n+'</b> começou a te seguir'});}catch(e){}
+    }
+  }catch(e){}
+  try{
+    const cs=await getDocs(query(collection(db,'chats'),where('participants','array-contains',user.uid)));
+    cs.forEach(d=>{const c=d.data(); const msgs=c.messages||[]; const last=msgs[msgs.length-1];
+      if(last&&last.from!==user.uid)items.push({icon:'💬',text:'Mensagem de <b>'+(c.names&&c.names[last.from]||'alguém')+'</b>: '+String(last.text||'').slice(0,60)});});
+  }catch(e){}
+  try{
+    const rs=await getDocs(query(collection(db,'rechargeOrders'),where('uid','==',user.uid)));
+    rs.forEach(d=>{const o=d.data(); if(o.status==='confirmed')items.push({icon:'💰',text:'Recarga confirmada: <b>'+Number(o.coins).toLocaleString('pt-BR')+' moedas</b>'});});
+  }catch(e){}
+  try{
+    const ws=await getDocs(query(collection(db,'withdrawOrders'),where('uid','==',user.uid)));
+    ws.forEach(d=>{const o=d.data(); if(o.status==='paid')items.push({icon:'💎',text:'Saque pago: <b>'+o.value+'</b>'});});
+  }catch(e){}
+  body.innerHTML=items.length?items.reverse().map(i=>'<div style="background:rgba(255,255,255,.07);border:1px solid rgba(255,215,0,.3);border-radius:14px;padding:14px;margin:10px 0;text-align:left">'+i.icon+' '+i.text+'</div>').join(''):'Nenhuma notificação ainda. 🔕';
+};
 window.openMissions = function(){
   let old=document.getElementById('missionsPanel'); if(old)old.remove();
   const st=taskState();
