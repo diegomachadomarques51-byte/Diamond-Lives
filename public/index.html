@@ -421,7 +421,7 @@ input,select{width:100%;padding:13px;border:none;border-radius:12px;margin:8px 0
 
 <div id="roomPage"><div class="inner">
 <div class="room-top">
-  <div class="owner-pill" onclick="toggleRoomInfo()">
+  <div class="owner-pill" onclick="openRoomOwnerProfile()">
     <div class="op-photo" id="roomOwnerPhoto">💎</div>
     <div style="min-width:0"><h3 id="roomTitle">Sala</h3><span class="op-id">ID <span id="roomOwnerId">000001</span></span></div>
   </div>
@@ -3025,6 +3025,12 @@ window.breakCouple = async function(id){
   if(!confirm('Desfazer o casal?'))return;
   try{await deleteDoc(doc(db,'couples',id));toast('💔 Casal desfeito');openCouple();}catch(e){toast('❌ Erro');}
 };
+window.diamondFindUidByAppId = async function(appId){
+  try{
+    const snap=await getDocs(query(collection(db,'publicProfiles'),where('appId','==',String(appId))));
+    return snap.empty?null:snap.docs[0].id;
+  }catch(e){return null;}
+};
 window.openPublicProfile = async function(uid){
   let old=document.getElementById('pubProfilePanel'); if(old)old.remove();
   const p=document.createElement('div'); p.id='pubProfilePanel';
@@ -4341,6 +4347,19 @@ setInterval(function(){
 <style>
 .room-bar,.room-bottom{padding-bottom:22px!important}
 </style>
+
+<script>
+window.openRoomOwnerProfile=async function(){
+  var idEl=document.getElementById('roomOwnerId');
+  var appId=idEl?idEl.textContent.trim():'';
+  if(window.diamondFindUidByAppId){
+    var uid=await diamondFindUidByAppId(appId);
+    if(uid&&window.openPublicProfile)return openPublicProfile(uid);
+  }
+  if(window.diamondUid&&window.openPublicProfile)return openPublicProfile(window.diamondUid);
+  toast('Perfil do dono da sala');
+};
+</script>
 <script>if('serviceWorker' in navigator){navigator.serviceWorker.register('/sw.js').catch(()=>{})}</script>
 </body>
 </html>
