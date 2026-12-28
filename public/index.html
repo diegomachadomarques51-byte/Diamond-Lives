@@ -471,12 +471,16 @@ function renderBanners(images){
 renderBanners([]);
 window.applyRealRooms = function(realRooms) {
   if (!Array.isArray(realRooms)) return;
+  const sorted = [...realRooms].sort((a,b)=>((b[2]!=='Usuário')-(a[2]!=='Usuário'))||((b[7]||'').length-(a[7]||'').length));
   const seen = new Set();
   const merged = [];
-  for (const r of realRooms) {
-    const key = (r[1] + '|' + r[2]).toLowerCase();
-    if (seen.has(key)) continue;
-    seen.add(key); merged.push(r);
+  for (const r of sorted) {
+    const title = r[1].trim().toLowerCase();
+    const coverKey = r[6] ? title+'|capa:'+r[6].slice(-60) : null;
+    const ownerKey = title+'|'+r[2].trim().toLowerCase();
+    if (seen.has(ownerKey) || (coverKey && seen.has(coverKey))) continue;
+    seen.add(ownerKey); if (coverKey) seen.add(coverKey);
+    merged.push(r);
   }
   rooms.length = 0; rooms.push(...merged);
   localStorage.setItem('diamondRooms', JSON.stringify(rooms.map(r => [...r.slice(0, 6), ''])));
