@@ -287,6 +287,21 @@ input,select{width:100%;padding:13px;border:none;border-radius:12px;margin:8px 0
 </section>
 
 <section id="profile" class="page">
+<style>
+#profile{background:linear-gradient(180deg,#f3e8ff 0,#e0f2fe 180px,#f8fafc 340px);color:#111827;border-radius:24px;padding:10px 14px 90px}
+#profile .muted{color:#6b7280}
+#profile .stats{display:flex;justify-content:space-around;text-align:center;margin:18px 0}
+#profile .stats b{font-size:26px;display:block}
+#profile .card{background:#fff;color:#111827;border-radius:18px;box-shadow:0 4px 18px rgba(0,0,0,.06)}
+#profile .row{color:#111827}
+.coinPoint{display:flex;gap:12px;margin:14px 0}
+.coinCard{flex:1;background:linear-gradient(120deg,#fef3c7,#f59e0b);border-radius:18px;padding:16px;color:#451a03;cursor:pointer;box-shadow:0 8px 20px rgba(245,158,11,.35)}
+.pointCard{flex:1;background:linear-gradient(120deg,#bae6fd,#0284c7);border-radius:18px;padding:16px;color:#082f49;cursor:pointer;box-shadow:0 8px 20px rgba(2,132,199,.35)}
+.iconRow{display:flex;justify-content:space-around;background:#fff;border-radius:18px;padding:16px 6px;margin:14px 0;text-align:center;box-shadow:0 4px 18px rgba(0,0,0,.06)}
+.iconRow div{cursor:pointer;font-size:13px;color:#374151}
+.iconRow span{font-size:34px;display:block}
+</style>
+
 <div style="text-align:right;padding:6px"><span onclick="editProfile()" style="cursor:pointer;font-size:20px;background:#1e2a4a;border-radius:50%;padding:9px 12px">✏️</span></div>
 <div class="center"><div class="avatar">😀</div><h2 style="margin-top:10px" id="profileName">Você</h2>
 <div id="ownerTag" style="display:none;margin-top:8px"><span class="official-tag"><span class="official-crown">👑</span><span class="official-text">OFICIAL</span><span class="official-gem">◆</span></span></div>
@@ -340,6 +355,24 @@ input,select{width:100%;padding:13px;border:none;border-radius:12px;margin:8px 0
 <div onclick="diamondShowFollows('following')" style="cursor:pointer"><b id="countFollowing">0</b><span class="muted">Seguindo</span></div>
 <div onclick="diamondShowFollows('followers')" style="cursor:pointer"><b id="countFollowers">0</b><span class="muted">Seguidores</span></div>
 <div onclick="diamondShowFollows('friends')" style="cursor:pointer"><b id="countFriends">0</b><span class="muted">Amigos</span></div>
+</div>
+<div class="coinPoint">
+<div class="coinCard" onclick="openWallet()"><b>Coin</b><div style="font-size:26px;font-weight:900">🪙 <span class="coinVal">0</span></div></div>
+<div class="pointCard" onclick="openPoint()"><b>Point</b><div style="font-size:26px;font-weight:900">💎 <span class="diamVal">0</span></div></div>
+</div>
+<div class="iconRow">
+<div onclick="openVIP()"><span>👑</span>VIP</div>
+<div onclick="openShop()"><span>🛒</span>Loja</div>
+<div onclick="openShop()"><span>🎒</span>Mochila</div>
+<div onclick="openMedals()"><span>🏅</span>Medalha</div>
+</div>
+<div class="card">
+<div class="row" onclick="showPage('home',document.querySelector('.nav button'))"><span>⭐ Sala</span><span>›</span></div>
+<div class="row" onclick="openAgency()"><span>👥 Agência</span><span>›</span></div>
+<div class="row" onclick="openCouple()"><span>💑 Relação</span><span>›</span></div>
+<div class="row" onclick="openMissions()"><span>🎯 Nota</span><span>›</span></div>
+<div class="row" onclick="openNotifications()"><span>🕐 História</span><span>›</span></div>
+<div class="row" onclick="openBlocks()"><span>🚫 Lista negra</span><span>›</span></div>
 </div>
 <div class="card"><b>⭐ Nível <span class="lvlVal">12</span></b><div class="levelbar"><div class="xpBar" style="width:65%"></div></div><span class="muted">Faltam <span class="xpLeft">350</span> XP para o nível <span class="lvlNext">13</span></span></div>
 <div class="card">
