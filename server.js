@@ -132,6 +132,17 @@ io.on('connection', (socket) => {
     socket.user.phone ||
     'Usuário';
 
+  function broadcastCounts(){
+    const counts = {};
+    Object.values(users).forEach(u => { counts[u.room] = (counts[u.room] || 0) + 1; });
+    io.emit('room-counts', counts);
+  }
+  socket.on('get-room-counts', () => {
+    const counts = {};
+    Object.values(users).forEach(u => { counts[u.room] = (counts[u.room] || 0) + 1; });
+    socket.emit('room-counts', counts);
+  });
+
   socket.on('join-room', (payload = {}) => {
     const room = cleanText(payload.room, 80);
     if (!room) return;
@@ -142,6 +153,7 @@ io.on('connection', (socket) => {
     socket.join(room);
     const blocked = Array.isArray(payload.blocked) ? payload.blocked.filter(x => typeof x === 'string').slice(0, 200) : [];
     users[socket.id] = { room, name, seat, uid: socket.user.uid, photo, blocked, official: payload.official === true };
+    broadcastCounts();
     const others = Object.entries(users)
       .filter(([id, u]) => id !== socket.id && u.room === room)
       .map(([id, u]) => ({ id, name: u.name, seat: u.seat, uid: u.uid, photo: u.photo || '', official: !!u.official }));
@@ -229,6 +241,7 @@ io.on('connection', (socket) => {
       socket.to(u.room).emit('user-left', socket.id);
       socket.leave(u.room);
       delete users[socket.id];
+      broadcastCounts();
     }
   });
 
@@ -237,6 +250,7 @@ io.on('connection', (socket) => {
     if (u) {
       socket.to(u.room).emit('user-left', socket.id);
       delete users[socket.id];
+      broadcastCounts();
     }
   });
 });

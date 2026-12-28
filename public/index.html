@@ -440,7 +440,7 @@ function renderRooms(list){
     const cover = r[6] || localStorage.getItem('roomCover_' + r[1]) || '';
     return `<div class="room-grid-card" onclick="openRoom('${String(r[1]).replace(/'/g, '')}','${String(r[7] || r[1]).replace(/'/g, '')}')">
     <div class="cover" style="background:${r[5] || '#00acc1'}">${cover ? `<img src="${cover}">` : r[0]}</div>
-    <span class="tagchip">${r[3]}</span><span class="online">● ${r[4]}</span>
+    <span class="tagchip">${r[3]}</span><span class="online" data-room-count="${String(r[7] || r[1]).replace(/"/g,'')}">● ${r[4]}</span>
     <div class="info"><h3>${r[1]}</h3><p>👑 ${r[2]}</p></div></div>`;
   }).join('');
 }
@@ -485,6 +485,7 @@ window.applyRealRooms = function(realRooms) {
   rooms.length = 0; rooms.push(...merged);
   localStorage.setItem('diamondRooms', JSON.stringify(rooms.map(r => [...r.slice(0, 6), ''])));
   renderRooms(rooms);
+  if (typeof socket !== 'undefined' && socket.connected) socket.emit('get-room-counts');
 };
 renderRooms(rooms);
 function filterRooms(){const q=document.getElementById('search').value.toLowerCase();
@@ -1582,6 +1583,12 @@ function showOfficialEntrance(name,photo){
   document.body.appendChild(el);
   setTimeout(()=>{el.style.transition='opacity .5s';el.style.opacity='0';setTimeout(()=>el.remove(),520);},3400);
 }
+socket.on('room-counts', counts => {
+  document.querySelectorAll('[data-room-count]').forEach(el => {
+    el.textContent = '● ' + (counts[el.dataset.roomCount] || 0);
+  });
+});
+socket.on('connect', () => socket.emit('get-room-counts'));
 socket.on('user-joined',u=>{
   if(u.official)showOfficialEntrance(u.name,u.photo);
   placeUser(u.id,u.name,u.seat,u.photo,u.uid);
