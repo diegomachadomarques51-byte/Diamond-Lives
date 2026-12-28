@@ -626,10 +626,8 @@ p.innerHTML=`
 </div>
 <div style="background:#fff;border-radius:16px;padding:18px;margin-top:16px">
 <h3 style="margin:0 0 6px">🏧 Saque</h3>
-<p style="color:#888;font-size:13px;margin:0 0 12px">Saque mínimo de 10 diamantes</p>
-<input id="wdAmount" type="number" placeholder="Quantidade de diamantes" style="width:100%;box-sizing:border-box;border:1px solid #ddd;border-radius:10px;padding:12px;font-size:15px;margin-bottom:10px">
-<button onclick="requestWithdraw('agente')" style="width:100%;background:#111;color:#fff;border:none;border-radius:10px;padding:13px;font-weight:bold;cursor:pointer;margin-bottom:8px">Sacar com agente</button>
-<button onclick="requestWithdraw('plataforma')" style="width:100%;background:#fff;color:#111;border:2px solid #111;border-radius:10px;padding:13px;font-weight:bold;cursor:pointer">Sacar com a plataforma</button>
+<p style="color:#888;font-size:13px;margin:0 0 12px">600.000 diamantes = US$ 10,00 (R$ 58,00 · dólar fixo R$ 5,80)</p>
+<button onclick="openWithdraw()" style="width:100%;background:linear-gradient(90deg,#0284c7,#0ea5e9);color:#fff;border:none;border-radius:10px;padding:14px;font-weight:bold;cursor:pointer">💎 Solicitar saque via Pix</button>
 </div>`;
 document.body.appendChild(p);
 }
@@ -2751,18 +2749,18 @@ window.openWithdraw = function(){
   const p=document.createElement('div'); p.id='withdrawPanel';
   p.style.cssText='position:fixed;inset:0;z-index:10002;background:linear-gradient(170deg,#2a0a3a,#0b0b1e);color:#fff;overflow:auto;padding:18px';
   p.innerHTML='<div style="max-width:440px;margin:auto"><span onclick="document.getElementById(\'withdrawPanel\').remove()" style="font-size:28px;cursor:pointer">‹</span><h2 style="text-align:center">💎 Sacar diamantes</h2>'
-  +'<div style="background:rgba(56,189,248,.12);border:1px solid #38bdf8;border-radius:18px;padding:20px;text-align:center;margin:16px 0"><div>Seu saldo</div><b style="font-size:28px">💎 '+balance.toLocaleString('pt-BR')+'</b><div style="color:#bae6fd">10.000 diamantes = R$ 1,00 · mínimo R$ 10,00</div></div>'
-  +'<label>Quantos diamantes quer sacar?</label><input id="wdAmount" type="number" inputmode="numeric" placeholder="Ex: 100000" style="display:block;width:100%;margin:8px 0 4px;padding:14px;border:none;border-radius:12px;font-size:17px;box-sizing:border-box">'
+  +'<div style="background:rgba(56,189,248,.12);border:1px solid #38bdf8;border-radius:18px;padding:20px;text-align:center;margin:16px 0"><div>Seu saldo</div><b style="font-size:28px">💎 '+balance.toLocaleString('pt-BR')+'</b><div style="color:#bae6fd">600.000 diamantes = US$ 10,00 (R$ 58,00 · dólar fixo R$ 5,80)</div></div>'
+  +'<label>Quantos diamantes quer sacar?</label><input id="wdAmount" type="number" inputmode="numeric" placeholder="Ex: 600000" style="display:block;width:100%;margin:8px 0 4px;padding:14px;border:none;border-radius:12px;font-size:17px;box-sizing:border-box">'
   +'<div id="wdValue" style="color:#ffd700;font-weight:900;margin:6px 0 14px">Você recebe: R$ 0,00</div>'
   +'<label>Sua chave Pix</label><input id="wdPix" placeholder="CPF, telefone, e-mail ou chave aleatória" style="display:block;width:100%;margin:8px 0 16px;padding:14px;border:none;border-radius:12px;font-size:16px;box-sizing:border-box">'
   +'<button id="wdBtn" style="width:100%;padding:16px;border:none;border-radius:14px;background:linear-gradient(90deg,#0284c7,#0ea5e9);color:#fff;font-size:17px;font-weight:900;cursor:pointer">Solicitar saque</button>'
   +'<p style="color:#cbb8e8;font-size:13px;text-align:center">Os diamantes são reservados na hora e o pagamento é feito após conferência.</p></div>';
   document.body.appendChild(p);
   const amt=p.querySelector('#wdAmount'), val=p.querySelector('#wdValue');
-  amt.oninput=()=>{const n=parseInt(amt.value||'0');val.textContent='Você recebe: R$ '+(n/10000).toFixed(2).replace('.',',');};
+  amt.oninput=()=>{const n=parseInt(amt.value||'0');val.textContent='Você recebe: R$ '+(n/600000*58).toFixed(2).replace('.',',');};
   p.querySelector('#wdBtn').onclick=async function(){
     const n=parseInt(amt.value||'0'); const pix=p.querySelector('#wdPix').value.trim();
-    if(!n||n<100000)return toast('Saque mínimo: 100.000 diamantes (R$ 10,00)');
+    if(!n||n<600000)return toast('Saque mínimo: 600.000 diamantes (US$ 10,00)');
     if(n>balance)return toast('Saldo insuficiente');
     if(pix.length<5)return toast('Informe sua chave Pix');
     const user=auth.currentUser; if(!user)return toast('Faça login primeiro');
@@ -2771,9 +2769,9 @@ window.openWithdraw = function(){
       const me=await getDoc(doc(db,'users',user.uid)); const md=me.exists()?me.data():{};
       if((md.diamonds||0)<n){this.disabled=false;this.textContent='Solicitar saque';return toast('Saldo insuficiente na conta');}
       await updateDoc(doc(db,'users',user.uid),{diamonds:increment(-n),updatedAt:serverTimestamp()});
-      await setDoc(doc(collection(db,'withdrawOrders')),{uid:user.uid,name:md.customName||md.name||user.displayName||'Usuário',appId:md.appId||'',diamonds:n,value:'R$ '+(n/10000).toFixed(2).replace('.',','),pixKey:pix,status:'pending',createdAt:serverTimestamp()});
+      await setDoc(doc(collection(db,'withdrawOrders')),{uid:user.uid,name:md.customName||md.name||user.displayName||'Usuário',appId:md.appId||'',diamonds:n,value:'R$ '+(n/600000*58).toFixed(2).replace('.',','),pixKey:pix,status:'pending',createdAt:serverTimestamp()});
       if(typeof setPoints==='function')setPoints(balance-n);
-      p.innerHTML='<div style="max-width:440px;margin:80px auto;text-align:center"><div style="font-size:60px">✅</div><h2>Saque solicitado!</h2><p style="color:#cbb8e8">Você receberá R$ '+(n/10000).toFixed(2).replace('.',',')+' na sua chave Pix após a conferência.</p><button onclick="document.getElementById(\'withdrawPanel\').remove()" style="width:100%;padding:15px;border:none;border-radius:12px;background:linear-gradient(90deg,#b45309,#f59e0b);color:#fff;font-weight:900;cursor:pointer">Voltar</button></div>';
+      p.innerHTML='<div style="max-width:440px;margin:80px auto;text-align:center"><div style="font-size:60px">✅</div><h2>Saque solicitado!</h2><p style="color:#cbb8e8">Você receberá R$ '+(n/600000*58).toFixed(2).replace('.',',')+' na sua chave Pix após a conferência.</p><button onclick="document.getElementById(\'withdrawPanel\').remove()" style="width:100%;padding:15px;border:none;border-radius:12px;background:linear-gradient(90deg,#b45309,#f59e0b);color:#fff;font-weight:900;cursor:pointer">Voltar</button></div>';
     }catch(e){console.error(e);this.disabled=false;this.textContent='Solicitar saque';toast('❌ Não consegui enviar. Confira as regras.');}
   };
 };
