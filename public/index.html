@@ -2952,7 +2952,7 @@ window.logRoomGift = async function(coinsSpent){
   try{
     await setDoc(doc(collection(db,'roomGifts')),{
       room: String(window.currentRoomKey||window.currentRoom||''),
-      senderUid:user.uid, senderName:window.myName||user.displayName||'Usuário',
+      senderUid:user.uid, senderName:(document.getElementById('profileName')||{}).textContent||window.myName||'Usuário', senderPhoto:window.myPhoto?myPhoto():'',
       receiverName:String(window.giftTo||'Todos'), coins:coinsSpent,
       createdAt:serverTimestamp()
     });
@@ -2987,7 +2987,7 @@ window.openRoomRankings = async function(){
   try{
     const room=String(window.currentRoomKey||window.currentRoom||'');
     const snap=await getDocs(query(collection(db,'roomGifts'),where('room','==',room)));
-    window.roomRankGifts=[]; snap.forEach(d=>roomRankGifts.push(d.data())); const gifts=roomRankGifts;
+    window.roomRankGifts=[]; snap.forEach(d=>roomRankGifts.push(d.data())); const gifts=roomRankGifts; window.roomRankProfiles={}; try{const ps=await getDocs(collection(db,'publicProfiles')); ps.forEach(d=>roomRankProfiles[d.id]=d.data());}catch(e){}
     window.renderRoomRank=function(){
       document.getElementById('rankTabWealth').style.background=roomRankType==='riqueza'?'linear-gradient(90deg,#7c3aed,#db2777)':'#2a0a3a';
       document.getElementById('rankTabCharm').style.background=roomRankType==='encanto'?'linear-gradient(90deg,#7c3aed,#db2777)':'#2a0a3a';
@@ -3001,17 +3001,17 @@ window.openRoomRankings = async function(){
       gifts.forEach(g=>{
         const t=g.createdAt&&g.createdAt.toMillis?g.createdAt.toMillis():0;
         if(t<now-ranges[roomRankPeriod])return;
-        const name=roomRankType==='riqueza'?g.senderName:g.receiverName;
-        totals[name]=(totals[name]||0)+Number(g.coins||0);
+        const prof=g.senderUid&&window.roomRankProfiles?roomRankProfiles[g.senderUid]:null; const name=roomRankType==='riqueza'?((prof&&prof.name)||g.senderName):g.receiverName;
+        if(!totals[name])totals[name]={coins:0,photo:(prof&&prof.photo)||g.senderPhoto||''}; totals[name].coins+=Number(g.coins||0);
       });
-      const arr=Object.entries(totals).sort((a,b)=>b[1]-a[1]).slice(0,20);
+      const arr=Object.entries(totals).map(([n,v])=>[n,v.coins,v.photo]).sort((a,b)=>b[1]-a[1]).slice(0,20);
       const fmt=n=>n>=1000000?(n/1000000).toFixed(1)+'M':n>=1000?(n/1000).toFixed(1)+'k':n.toLocaleString('pt-BR');
       const shield=(x,i)=>{
         const colors=['linear-gradient(180deg,#fde68a,#b45309)','linear-gradient(180deg,#e5e7eb,#6b7280)','linear-gradient(180deg,#fdba74,#9a3412)'];
         return '<div style="flex:1;text-align:center;'+(i===0?'transform:translateY(-14px) scale(1.08)':'')+'">'
           +'<div style="font-weight:1000;color:#ffd700;text-shadow:0 2px 8px #000">TOP'+(i+1)+'</div>'
           +'<div style="margin-top:6px;padding:16px 6px 12px;border-radius:18px 18px 28px 28px;background:linear-gradient(180deg,#6d28d9,#2a0a3a);border:3px solid '+(i===0?'#f59e0b':i===1?'#d1d5db':'#fb923c')+';box-shadow:0 12px 28px rgba(0,0,0,.55)">'
-          +'<div style="width:58px;height:58px;margin:auto;border-radius:50%;background:'+colors[i]+';display:flex;align-items:center;justify-content:center;font-size:30px;border:3px solid #fff3">⭐</div>'
+          +(x&&x[2]?'<img src="'+x[2]+'" style="width:58px;height:58px;margin:auto;border-radius:50%;object-fit:cover;border:3px solid #ffd700;display:block">':'<div style="width:58px;height:58px;margin:auto;border-radius:50%;background:'+colors[i]+';display:flex;align-items:center;justify-content:center;font-size:30px;border:3px solid #fff3">⭐</div>')
           +'<div style="margin-top:8px;font-weight:1000;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+(x?x[0]:'—')+'</div>'
           +'<div style="margin-top:6px;color:#fde68a;font-weight:1000">🪙 '+(x?fmt(x[1]):'-')+'</div></div></div>';
       };
