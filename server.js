@@ -141,13 +141,13 @@ io.on('connection', (socket) => {
 
     socket.join(room);
     const blocked = Array.isArray(payload.blocked) ? payload.blocked.filter(x => typeof x === 'string').slice(0, 200) : [];
-    users[socket.id] = { room, name, seat, uid: socket.user.uid, photo, blocked };
+    users[socket.id] = { room, name, seat, uid: socket.user.uid, photo, blocked, official: payload.official === true };
     const others = Object.entries(users)
       .filter(([id, u]) => id !== socket.id && u.room === room)
-      .map(([id, u]) => ({ id, name: u.name, seat: u.seat, uid: u.uid, photo: u.photo || '' }));
+      .map(([id, u]) => ({ id, name: u.name, seat: u.seat, uid: u.uid, photo: u.photo || '', official: !!u.official }));
     socket.emit('room-users', others);
     socket.emit('trophy-update', { room, trophy: roomTrophy[room] || 0 });
-    socket.to(room).emit('user-joined', { id: socket.id, name, seat, uid: socket.user.uid, photo });
+    socket.to(room).emit('user-joined', { id: socket.id, name, seat, uid: socket.user.uid, photo, official: payload.official === true });
   });
 
   socket.on('update-blocked', (payload = {}) => {

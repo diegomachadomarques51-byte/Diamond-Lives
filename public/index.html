@@ -295,6 +295,9 @@ input,select{width:100%;padding:13px;border:none;border-radius:12px;margin:8px 0
 .official-crown{font-size:17px;filter:drop-shadow(0 0 6px rgba(246,211,101,.9))}
 .official-gem{color:#111;background:linear-gradient(160deg,#fff3b0,#d4af37);width:19px;height:19px;display:inline-flex;align-items:center;justify-content:center;transform:rotate(45deg);border-radius:4px;font-size:10px;box-shadow:0 0 10px rgba(212,175,55,.8)}
 .official-text{background:linear-gradient(180deg,#fff8d6,#f6d365 45%,#b8860b);-webkit-background-clip:text;background-clip:text;color:transparent}
+.avatar.official-frame{position:relative;border:4px solid #d4af37!important;box-shadow:0 0 0 3px rgba(212,175,55,.35),0 0 34px rgba(212,175,55,.95),0 0 70px rgba(212,175,55,.5)!important;border-radius:50%}
+.avatar.official-frame::before{content:'👑';position:absolute;top:-24px;left:50%;transform:translateX(-50%) rotate(-8deg);font-size:30px;filter:drop-shadow(0 0 8px rgba(246,211,101,.95));z-index:3}
+.avatar.official-frame::after{content:'◆ OFICIAL ◆';position:absolute;left:50%;bottom:-13px;transform:translateX(-50%);white-space:nowrap;padding:4px 14px;border-radius:99px;background:linear-gradient(160deg,#2b2108,#0a0a0a 50%,#3a2a08);border:1.5px solid #d4af37;color:#f6d365;font-size:10px;font-weight:900;letter-spacing:3px;box-shadow:0 0 16px rgba(212,175,55,.75);z-index:3}
 </style>
 <div id="roleTag" style="display:none;margin-top:8px"></div><div id="roleMedal" style="display:none;margin-top:8px"></div>
 <div id="ownerPanelBtn" style="display:none;margin-top:10px"><button onclick="abrirPainelOficial()" style="padding:10px 22px;border:none;border-radius:20px;background:linear-gradient(90deg,#0072ff,#9d00ff);color:#fff;font-weight:900;font-size:14px;letter-spacing:1px;box-shadow:0 0 15px rgba(0,198,255,.7);cursor:pointer">👑 PAINEL OFICIAL</button></div>
@@ -1356,6 +1359,7 @@ function applyRoleVisual(role){
   const medal=document.getElementById('roleMedal');
   const avatar=document.querySelector('#profile .avatar');
   const v=ROLE_VISUALS[role];
+  if(avatar)avatar.classList.toggle('official-frame',role==='owner');
   if(!v){
     if(tag)tag.style.display='none';
     if(medal)medal.style.display='none';
@@ -1447,7 +1451,7 @@ async function removeRoomCover(){
   if(window.diamondSaveRoomCover)await diamondSaveRoomCover(currentRoom,'');
   toast('🐯 Capa removida, voltou o tigre');
 }
-function openRoom(title,key){currentRoom=title;currentRoomKey=key||title;if(socket.connected)socket.emit('join-room',{room:currentRoomKey,name:myName,seat:0,photo:myPhoto(),blocked:getBlocked().map(b=>b.uid)});
+function openRoom(title,key){currentRoom=title;currentRoomKey=key||title;if(window.diamondIsOwner)setTimeout(()=>showOfficialEntrance(myName,myPhoto()),450);if(socket.connected)socket.emit('join-room',{room:currentRoomKey,name:myName,seat:0,photo:myPhoto(),official:!!window.diamondIsOwner,blocked:getBlocked().map(b=>b.uid)});
   document.getElementById('roomTitle').textContent=title;
   document.getElementById('roomPage').style.display='block';
   document.getElementById('roomMsgs').innerHTML='<div class="msg">📢 Bem-vindo à sala. Clique numa cadeira livre pra subir e falar.</div>';
@@ -1506,7 +1510,7 @@ async function sit(el,locked){if(window.diamondTaskProgress)diamondTaskProgress(
   document.getElementById('micBtn').textContent='🎤';
   el.classList.add('occupied');
 showSeatPhoto(el,myName,myPhoto());refreshRoomHeader();
-  socket.emit('join-room',{room:currentRoomKey||currentRoom,name:myName,seat:Number(el.dataset.seat),photo:myPhoto(),blocked:getBlocked().map(b=>b.uid)});
+  socket.emit('join-room',{room:currentRoomKey||currentRoom,name:myName,seat:Number(el.dataset.seat),photo:myPhoto(),official:!!window.diamondIsOwner,blocked:getBlocked().map(b=>b.uid)});
   toast('🎤 Você subiu na cadeira');
 }
 function placeUser(id,name,seat,photo,uid){
@@ -1542,7 +1546,27 @@ async function createPeer(id,initiator){
 socket.on('room-users',users=>{
   users.forEach(u=>{placeUser(u.id,u.name,u.seat,u.photo,u.uid);if(!isBlocked(u.uid))createPeer(u.id,true);});
 });
+
+function showOfficialEntrance(name,photo){
+  let old=document.getElementById('officialEntrance');if(old)old.remove();
+  const el=document.createElement('div');
+  el.id='officialEntrance';
+  el.style.cssText='position:fixed;inset:0;z-index:10003;display:flex;align-items:center;justify-content:center;pointer-events:none;background:radial-gradient(circle at 50% 42%,rgba(212,175,55,.28),rgba(0,0,0,.55) 62%,transparent)';
+  const sparks=Array.from({length:26},(_,i)=>'<span style="position:absolute;left:'+(8+Math.random()*84)+'%;top:'+(12+Math.random()*70)+'%;font-size:'+(12+Math.random()*18)+'px;color:#f6d365;animation:officialSpark '+(1.4+Math.random())+'s ease-out forwards">✦</span>').join('');
+  el.innerHTML='<style>@keyframes officialSpark{0%{opacity:0;transform:translateY(18px) scale(.4)}35%{opacity:1}100%{opacity:0;transform:translateY(-52px) scale(1.25)}}@keyframes officialIn{0%{transform:translateY(46px) scale(.82);opacity:0}55%{transform:translateY(-6px) scale(1.04);opacity:1}100%{transform:none;opacity:1}}</style>'
+    +sparks
+    +'<div style="text-align:center;animation:officialIn .65s cubic-bezier(.2,1.4,.4,1) forwards;padding:0 18px">'
+    +(photo?'<img src="'+photo+'" style="width:104px;height:104px;border-radius:50%;object-fit:cover;border:4px solid #d4af37;box-shadow:0 0 0 3px rgba(212,175,55,.35),0 0 42px rgba(212,175,55,.95)">':'<div style="font-size:84px">👑</div>')
+    +'<div style="margin-top:16px;display:inline-block;padding:12px 34px;border-radius:99px;background:linear-gradient(160deg,#2b2108,#0a0a0a 48%,#3a2a08);border:2px solid #d4af37;box-shadow:0 0 34px rgba(212,175,55,.8),inset 0 1px 0 rgba(255,240,180,.8)">'
+    +'<div style="color:#f6d365;font-weight:900;letter-spacing:5px;font-size:15px">👑 CONTA OFICIAL ◆</div>'
+    +'<div style="color:#fff;font-weight:900;font-size:24px;margin-top:5px">'+name+'</div>'
+    +'<div style="color:#ffe9a8;font-size:13px;margin-top:3px">entrou na sala ✨</div>'
+    +'</div></div>';
+  document.body.appendChild(el);
+  setTimeout(()=>{el.style.transition='opacity .5s';el.style.opacity='0';setTimeout(()=>el.remove(),520);},3400);
+}
 socket.on('user-joined',u=>{
+  if(u.official)showOfficialEntrance(u.name,u.photo);
   placeUser(u.id,u.name,u.seat,u.photo,u.uid);
   document.getElementById('roomMsgs').innerHTML+='<div class="msg">👋 <b>'+u.name+'</b> subiu na cadeira '+u.seat+'</div>';
 });
