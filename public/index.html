@@ -349,6 +349,7 @@ input,select{width:100%;padding:13px;border:none;border-radius:12px;margin:8px 0
 <div class="row" onclick="openShop()"><span>🛍️ Loja</span><span>›</span></div>
 <div class="row" onclick="openMedals()"><span>🏅 Medalhas</span><span>›</span></div>
 <div class="row" onclick="openAgency()"><span>🏢 Agência</span><span>›</span></div>
+<div class="row" onclick="openMissions()"><span>🎯 Missões diárias</span><span>›</span></div>
 <div class="row" onclick="openVIP()"><span>👑 VIP</span><span>›</span></div>
 <div class="row" onclick="openSettings()"><span>⚙️ Configurações</span><span>›</span></div>
 <div class="row" onclick="diamondLogout()"><span>🚪 Sair da conta</span><span>›</span></div>
@@ -2747,6 +2748,33 @@ window.diamondGiftReceived = async function(amount){
 
 
 
+
+window.openMissions = function(){
+  let old=document.getElementById('missionsPanel'); if(old)old.remove();
+  const st=taskState();
+  let claimed={}; try{claimed=JSON.parse(localStorage.getItem('missionClaimed')||'{}');}catch(e){}
+  if(claimed.date!==st.date)claimed={date:st.date,done:{}};
+  const p=document.createElement('div'); p.id='missionsPanel';
+  p.style.cssText='position:fixed;inset:0;z-index:10002;background:linear-gradient(170deg,#2a0a3a,#0b0b1e);color:#fff;overflow:auto;padding:18px';
+  p.innerHTML='<div style="max-width:480px;margin:auto"><span onclick="document.getElementById(\'missionsPanel\').remove()" style="font-size:28px;cursor:pointer">‹</span><h2 style="text-align:center">🎯 Missões Diárias</h2><p style="text-align:center;color:#cbb8e8">Complete e colete moedas todos os dias!</p>'
+  +DAILY_TASKS.map(t=>{const prog=Math.min(st.progress[t.id]||0,t.goal);const done=prog>=t.goal;const got=claimed.done[t.id];const reward=t.xp*2;
+    return '<div style="background:rgba(255,255,255,.07);border:1px solid rgba(255,215,0,.35);border-radius:16px;padding:14px;margin:10px 0"><div style="display:flex;justify-content:space-between;align-items:center"><b>'+t.icon+' '+t.name+'</b><span style="color:#ffd700;font-weight:900">🪙 '+reward+'</span></div>'
+    +'<div style="background:#333;border-radius:99px;height:10px;margin:10px 0;overflow:hidden"><div style="background:linear-gradient(90deg,#f59e0b,#ffd700);height:100%;width:'+(prog/t.goal*100)+'%"></div></div>'
+    +'<div style="display:flex;justify-content:space-between;align-items:center"><span style="color:#cbb8e8">'+prog+'/'+t.goal+'</span>'
+    +(got?'<span style="color:#34d399;font-weight:900">✅ Coletado</span>':done?'<button onclick="claimMission(\''+t.id+'\','+reward+')" style="padding:10px 18px;border:none;border-radius:10px;background:linear-gradient(90deg,#b45309,#f59e0b);color:#fff;font-weight:900;cursor:pointer">Coletar</button>':'<span style="color:#cbb8e8">Em andamento</span>')
+    +'</div></div>';}).join('')+'</div>';
+  document.body.appendChild(p);
+};
+window.claimMission = function(id, reward){
+  const st=taskState();
+  let claimed={}; try{claimed=JSON.parse(localStorage.getItem('missionClaimed')||'{}');}catch(e){}
+  if(claimed.date!==st.date)claimed={date:st.date,done:{}};
+  if(claimed.done[id])return;
+  claimed.done[id]=true; localStorage.setItem('missionClaimed',JSON.stringify(claimed));
+  if(typeof buyCoins==='function')buyCoins(reward);
+  toast('🎉 +'+reward+' moedas da missão!');
+  openMissions();
+};
 window.openReseller = async function(){
   const user=auth.currentUser; if(!user)return toast('Faça login primeiro');
   let role=''; try{const me=await getDoc(doc(db,'users',user.uid)); if(me.exists())role=me.data().role||'';}catch(e){}
