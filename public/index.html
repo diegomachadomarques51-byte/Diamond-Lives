@@ -1501,7 +1501,7 @@ function seatHTML(i,locked){
   return (i===1?'<span class="crown">👑</span>':'')+
     '<div class="seat-inner">'+(locked?'🔒':'🎙️')+'</div><span class="mic-badge">🎤</span>';
 }
-function buildChairs(n){n=Math.min(n||15,15);document.getElementById('chairs').style.gridTemplateColumns='repeat('+(n==8?4:(n>=24?6:5))+',1fr)';loadLocks();let h='';for(let i=1;i<=(n||16);i++){
+function buildChairs(n){n=Math.min(n||20,20);document.getElementById('chairs').style.gridTemplateColumns='repeat('+(n==8?4:(n>=24?6:5))+',1fr)';loadLocks();let h='';for(let i=1;i<=(n||16);i++){
   const locked=lockedSeats.includes(i);
   h+=`<div class="chair${locked?' locked':''}" data-seat="${i}" onclick="openSlotMenu(this,${locked})">
   <div class="seat">${seatHTML(i,locked)}</div>
@@ -4273,6 +4273,17 @@ window.showWinnerBanner=function(name,text,emoji){
     setTimeout(next,4700);
   })();
 };
+</script>
+
+<style>
+.chairs{grid-template-columns:repeat(5,1fr)!important;gap:15px 4px!important;margin:16px 2px 8px!important}
+.chair .seat{width:58px!important;height:58px!important;margin:0 auto!important;border-radius:50%!important;background:radial-gradient(circle at 35% 28%,rgba(216,180,254,.82),rgba(147,51,234,.58) 55%,rgba(88,28,135,.68))!important;border:1.5px solid rgba(233,213,255,.85)!important;box-shadow:0 7px 18px rgba(0,0,0,.5),inset 0 2px 9px rgba(255,255,255,.38)!important}
+.chair:first-child .seat{width:58px!important;height:58px!important}
+.chair small{color:#fff!important;font-size:12px!important;margin-top:4px!important;text-shadow:0 1px 5px #000!important}
+.owner-pill{background:rgba(15,23,42,.62)!important;backdrop-filter:blur(8px);border-radius:99px!important;padding:6px 16px 6px 6px!important}
+</style>
+<script>
+setTimeout(function(){if(window.buildChairs)buildChairs(20);},600);
 </script>
 <script>if('serviceWorker' in navigator){navigator.serviceWorker.register('/sw.js').catch(()=>{})}</script>
 </body>
