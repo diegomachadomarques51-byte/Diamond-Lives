@@ -730,7 +730,7 @@ balloon:[['Balão Dourado','💬',250,7,'#ffd700',0],['Balão Roxo','🟣',300,7
 entrance:[['Entrada Pantera','🐆',80000,30,'#d4af37',1],['Entrada Diamante','💎',50000,30,'#7be7ff',1],['Entrada Fênix','🔥',35000,15,'#ff7a18',1],['Entrada Galáxia','🌌',25000,15,'#b26bff',0],['Entrada Ouro','👑',15000,7,'#ffd700',0]],
 float:[['Pétalas Rosas','🌸',200,7,'#ffb3e2',0],['Estrelas Caindo','⭐',250,7,'#ffe27a',1],['Borboletas','🦋',300,5,'#7be7ff',0],['Corações','💕',200,3,'#ff4d8d',0],['Neve Mágica','❄️',250,7,'#dff6ff',0],['Faíscas Ouro','✨',350,7,'#ffd700',1]]
 };
-const SHOP_TABS=[['frame','Moldura de perfil'],['vehicle','Veículo virtual'],['voice','Efeito de falando'],['balloon','Balão de chat'],['entrance','Entrada na sala'],['float','Efeito flutuante']];
+const SHOP_TABS=[['frame','Moldura de perfil'],['vehicle','Veículo virtual'],['voice','Efeito de falando'],['balloon','Balão de chat'],['float','Efeito flutuante na tela']];
 function openShop(){
 let old=document.getElementById('shopPanel');if(old)old.remove();
 let p=document.createElement('div');p.id='shopPanel';
@@ -1141,12 +1141,31 @@ row.onclick=openMedals;
 });
 },800);
 applyEquip();SHOP.float=SHOP.floating=SHOP.particle=SHOP.particles=[
-['Pétalas Rosas','🌸',200,7,'#ff6bcb',0],
-['Estrelas Caindo','⭐',250,7,'#ffd700',1],
-['Borboletas','🦋',300,5,'#7be7ff',0],
-['Corações','💗',250,7,'#ff4d8d',0],
-['Neve Mágica','❄️',300,5,'#a5f0ff',0],
-['Faíscas Ouro','✨',400,7,'#ffb300',1]
+['Ocean wheel','✨',200000,7,'#b26bff',0,'/float1.webp'],
+['Adventure Map','✨',200000,7,'#b26bff',0,'/float2.webp'],
+['Blue Heart','✨',200000,7,'#b26bff',0,'/float3.webp'],
+['Pink crown','✨',200000,7,'#b26bff',0,'/float4.webp'],
+['Golden football','✨',200000,7,'#b26bff',0,'/float5.webp'],
+['Sharpshooter','✨',200000,7,'#b26bff',0,'/float6.webp'],
+['Gold Watch','✨',200000,7,'#b26bff',0,'/float7.webp'],
+['Blue Ring','✨',200000,7,'#b26bff',0,'/float8.webp'],
+['Treasure Key','✨',999999,1,'#b26bff',1,'/float9.webp'],
+['Gilded Hourglass','✨',999999,1,'#b26bff',1,'/float10.webp'],
+['Ocean waves','✨',999999,1,'#b26bff',1,'/float11.webp'],
+['Coconut Tree','✨',999999,4,'#b26bff',1,'/float12.webp'],
+['Cruise Travel','✨',999999,1,'#b26bff',1,'/float13.webp'],
+['Gemstone Wolf','✨',999999,1,'#b26bff',1,'/float14.webp'],
+['Gilded Envelope','✨',999999,4,'#b26bff',1,'/float15.webp'],
+['Blue Flame Wealth','✨',999999,1,'#b26bff',1,'/float16.webp'],
+['Golden Supercar','✨',999999,1,'#b26bff',1,'/float17.webp'],
+['Magic Crystal','✨',999999,1,'#b26bff',1,'/float18.webp'],
+['Stellar Sphere','✨',999999,1,'#b26bff',1,'/float19.webp'],
+['Divine Cat','✨',999999,1,'#b26bff',1,'/float20.webp'],
+['Football Trophy','✨',999999,1,'#b26bff',1,'/float21.webp'],
+['Firepower Football','✨',999999,1,'#b26bff',1,'/float22.webp'],
+['Celebrating Football','✨',999999,1,'#b26bff',1,'/float23.webp'],
+['Wishing Fairy','✨',999999,1,'#b26bff',1,'/float24.webp'],
+['Waves and Seashells','✨',999999,1,'#b26bff',1,'/float25.webp']
 ];
 let floatTimer=null;
 function spawnFloat(container,emoji,n){
@@ -1183,12 +1202,31 @@ spawnFloat(stage,shopSel[1],18);
 }
 };
 SHOP.float=SHOP.floating=SHOP.particle=SHOP.particles=[
-['Pétalas Rosas','🌸',200,7,'#ff6bcb',0,'flutuante-petalas.png.jpeg'],
-['Estrelas Caindo','⭐',250,7,'#ffd700',1,'flutuante-estrelas.png.jpeg'],
-['Borboletas','🦋',300,5,'#7be7ff',0,'flutuante-borboletas.png.jpeg'],
-['Corações','💗',250,7,'#ff4d8d',0,'flutuante-coracoes.png.jpeg'],
-['Neve Mágica','❄️',300,5,'#a5f0ff',0,'flutuante-neve.png.jpeg'],
-['Faíscas Ouro','✨',400,7,'#ffb300',1,'flutuante-faisca.png.jpeg']
+['Ocean wheel','✨',200000,7,'#b26bff',0,'/float1.webp'],
+['Adventure Map','✨',200000,7,'#b26bff',0,'/float2.webp'],
+['Blue Heart','✨',200000,7,'#b26bff',0,'/float3.webp'],
+['Pink crown','✨',200000,7,'#b26bff',0,'/float4.webp'],
+['Golden football','✨',200000,7,'#b26bff',0,'/float5.webp'],
+['Sharpshooter','✨',200000,7,'#b26bff',0,'/float6.webp'],
+['Gold Watch','✨',200000,7,'#b26bff',0,'/float7.webp'],
+['Blue Ring','✨',200000,7,'#b26bff',0,'/float8.webp'],
+['Treasure Key','✨',999999,1,'#b26bff',1,'/float9.webp'],
+['Gilded Hourglass','✨',999999,1,'#b26bff',1,'/float10.webp'],
+['Ocean waves','✨',999999,1,'#b26bff',1,'/float11.webp'],
+['Coconut Tree','✨',999999,4,'#b26bff',1,'/float12.webp'],
+['Cruise Travel','✨',999999,1,'#b26bff',1,'/float13.webp'],
+['Gemstone Wolf','✨',999999,1,'#b26bff',1,'/float14.webp'],
+['Gilded Envelope','✨',999999,4,'#b26bff',1,'/float15.webp'],
+['Blue Flame Wealth','✨',999999,1,'#b26bff',1,'/float16.webp'],
+['Golden Supercar','✨',999999,1,'#b26bff',1,'/float17.webp'],
+['Magic Crystal','✨',999999,1,'#b26bff',1,'/float18.webp'],
+['Stellar Sphere','✨',999999,1,'#b26bff',1,'/float19.webp'],
+['Divine Cat','✨',999999,1,'#b26bff',1,'/float20.webp'],
+['Football Trophy','✨',999999,1,'#b26bff',1,'/float21.webp'],
+['Firepower Football','✨',999999,1,'#b26bff',1,'/float22.webp'],
+['Celebrating Football','✨',999999,1,'#b26bff',1,'/float23.webp'],
+['Wishing Fairy','✨',999999,1,'#b26bff',1,'/float24.webp'],
+['Waves and Seashells','✨',999999,1,'#b26bff',1,'/float25.webp']
 ];
 spawnFloat=function(container,src,n){
 for(let i=0;i<n;i++){
@@ -3930,7 +3968,7 @@ setInterval(function(){
 <script>
 setInterval(function(){
   document.querySelectorAll('#shopGrid .shopCard img').forEach(function(img){
-    if(img.src.indexOf('frame')===-1&&img.src.indexOf('vip')===-1&&img.src.indexOf('vehicle')===-1&&img.src.indexOf('voice')===-1&&img.src.indexOf('balloon')===-1){
+    if(img.src.indexOf('frame')===-1&&img.src.indexOf('vip')===-1&&img.src.indexOf('vehicle')===-1&&img.src.indexOf('voice')===-1&&img.src.indexOf('balloon')===-1&&img.src.indexOf('float')===-1){
       img.style.width='18px';img.style.height='18px';
     }
   });
@@ -3969,7 +4007,7 @@ setInterval(function(){
   btn.textContent='▶ Testar';
   btn.style.cssText='flex:1;background:linear-gradient(90deg,#7c3aed,#db2777);color:#fff;border:none;border-radius:22px;padding:12px;font-weight:bold;cursor:pointer';
   btn.onclick=function(){
-    if(typeof shopSel!=='undefined'&&shopSel&&shopSel[6]){if(shopCat==='balloon'&&window.previewBalloon)previewBalloon(shopSel[6],shopSel[0]);else if(window.previewVehicle)previewVehicle(shopSel[6],shopSel[0]);}
+    if(typeof shopSel!=='undefined'&&shopSel&&shopSel[6]){if(shopCat==='balloon'&&window.previewBalloon)previewBalloon(shopSel[6],shopSel[0]);else if(shopCat==='float'&&window.previewFloat)previewFloat(shopSel[6],shopSel[0]);else if(window.previewVehicle)previewVehicle(shopSel[6],shopSel[0]);}
     else if(window.toast)toast('Selecione um item para testar');
   };
   buy.parentElement.insertBefore(btn,buy);
@@ -3994,6 +4032,25 @@ window.previewBalloon=function(img,name){
     +'<div style="position:relative"><img src="'+img+'" style="width:92%;height:64px;object-fit:cover;border-radius:12px"><span style="position:absolute;left:18px;top:20px;font-weight:700">Prazer em conhecê-lo!</span></div>'
     +'<button onclick="buyShop();document.getElementById(\'balloonPreview\').remove()" style="display:block;margin:20px auto 0;background:linear-gradient(90deg,#f59e0b,#fde68a);border:none;border-radius:99px;padding:14px 70px;font-weight:900;font-size:17px;cursor:pointer">Compra</button></div>';
   document.body.appendChild(d);
+};
+</script>
+
+<script>
+window.previewFloat=function(img,name){
+  var old=document.getElementById('floatPreview'); if(old)old.remove();
+  var d=document.createElement('div'); d.id='floatPreview';
+  d.style.cssText='position:fixed;inset:0;z-index:10006;background:radial-gradient(circle at 50% 40%,#4c1d95,#12042e 75%);overflow:hidden';
+  var parts='';
+  for(var i=0;i<14;i++){
+    var left=Math.random()*88, delay=(Math.random()*2.4).toFixed(2), size=44+Math.random()*70;
+    parts+='<img src="'+img+'" style="position:absolute;left:'+left+'%;bottom:-18%;width:'+size+'px;height:'+size+'px;object-fit:contain;border-radius:50%;animation:floatUp 4.6s ease-in '+delay+'s forwards">';
+  }
+  d.innerHTML='<style>@keyframes floatUp{0%{transform:translateY(0) rotate(-6deg);opacity:0}15%{opacity:1}100%{transform:translateY(-118vh) rotate(8deg);opacity:0}}</style>'
+    +parts
+    +'<button onclick="document.getElementById(\'floatPreview\').remove()" style="position:absolute;top:16px;right:16px;background:#fff3;border:none;color:#fff;border-radius:50%;width:38px;height:38px;font-size:18px;cursor:pointer">✕</button>'
+    +'<div style="position:absolute;left:50%;bottom:9%;transform:translateX(-50%);background:linear-gradient(90deg,#111,#7c3aed,#111);border:2px solid #fde68a;color:#fff;border-radius:99px;padding:10px 26px;font-weight:900;white-space:nowrap">✨ '+name+' ✨</div>';
+  document.body.appendChild(d);
+  setTimeout(function(){if(d.parentNode)d.remove();},7600);
 };
 </script>
 <script>if('serviceWorker' in navigator){navigator.serviceWorker.register('/sw.js').catch(()=>{})}</script>
