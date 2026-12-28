@@ -3792,6 +3792,43 @@ setInterval(function(){
   av.insertBefore(ring,av.firstChild);
 },1500);
 </script>
+
+<script>
+window.grantVipItems=function(vip){
+  var items=[
+    {cat:'frame',name:'Moldura VIP'+vip,icon:'🪽',color:'#d4af37',days:30},
+    {cat:'entrance',name:'Entrada VIP'+vip,icon:'✨',color:'#d4af37',days:30},
+    {cat:'balloon',name:'Balão VIP'+vip,icon:'💬',color:'#d4af37',days:30},
+    {cat:'medal',name:'Medalha VIP'+vip,icon:'🏅',color:'#d4af37',days:30},
+    {cat:'vehicle',name:'Veículo VIP'+vip,icon:'👑',color:'#d4af37',days:30}
+  ];
+  var owned=[]; try{owned=JSON.parse(localStorage.getItem('diamondOwned')||'[]');}catch(e){}
+  items.forEach(function(it){
+    it.until=Date.now()+30*864e5; it.date=new Date().toLocaleString('pt-BR'); it.vip=vip;
+    owned=owned.filter(function(o){return o.name!==it.name;});
+    owned.unshift(it);
+  });
+  localStorage.setItem('diamondOwned',JSON.stringify(owned));
+  localStorage.setItem('vipFrameEquipped',String(vip));
+  if(window.diamondSaveSettings)diamondSaveSettings({shopOwned:owned,vipFrame:vip});
+  var av=document.querySelector('#profile .avatar');
+  if(av)delete av.dataset.vipFrame;
+};
+(function(){
+  var origBuy=window.buyVIP;
+  if(typeof origBuy==='function'&&!origBuy._wrapped){
+    var wrapped=function(){
+      var before=+localStorage.getItem('vipLevel')||0;
+      origBuy();
+      var after=+localStorage.getItem('vipLevel')||0;
+      if(after>0&&after!==before||after===vipSel&&before!==after)grantVipItems(after);
+      else if(after>0&&after===before&&after===vipSel)grantVipItems(after);
+    };
+    wrapped._wrapped=true;
+    window.buyVIP=wrapped;
+  }
+})();
+</script>
 <script>if('serviceWorker' in navigator){navigator.serviceWorker.register('/sw.js').catch(()=>{})}</script>
 </body>
 </html>
