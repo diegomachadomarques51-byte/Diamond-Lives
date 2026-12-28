@@ -3759,7 +3759,7 @@ onAuthStateChanged(auth, async user => {
   window.diamondLoadFollowCounts && diamondLoadFollowCounts();
   diamondLoadBanners();
   const isOwner = profile.role === 'owner';
-  window.diamondIsOwner = isOwner;
+  window.diamondUid=user.uid; window.diamondIsOwner = isOwner;
   const ownerTag = $('ownerTag');
   const ownerPanelBtn = $('ownerPanelBtn');
   if (ownerTag) ownerTag.style.display = isOwner ? 'block' : 'none';
@@ -4109,6 +4109,26 @@ html,body{overscroll-behavior-y:none!important}
 #profile{overflow-y:auto!important;max-height:calc(100dvh - 130px)!important;padding-bottom:110px!important}
 </style>
 <script>
+</script>
+
+<script>
+window.diamondFindMyRoom=async function(){
+  if(!window.diamondUid)return null;
+  var mine=(typeof rooms!=='undefined'?rooms:[]).find(function(r){return r[7]&&r[7].indexOf(window.diamondUid.slice(0,8))>-1;});
+  return mine||null;
+};
+(function(){
+  var origCreate=window.createRoom;
+  window.createRoom=async function(){
+    var mine=await diamondFindMyRoom();
+    if(mine){
+      toast('Você já tem uma sala salva: '+mine[1]+'. Entrando nela...');
+      if(window.openRoom)openRoom(mine[1],mine[7]);
+      return;
+    }
+    if(origCreate)return origCreate();
+  };
+})();
 </script>
 <script>if('serviceWorker' in navigator){navigator.serviceWorker.register('/sw.js').catch(()=>{})}</script>
 </body>
