@@ -4069,7 +4069,7 @@ window.openBackpack=function(){
   var cards=mine.length?mine.map(function(o){
     var days=o.until?Math.max(1,Math.ceil((o.until-Date.now())/86400000)):30;
     var on=equip[cat]===o.name;
-    var img=o.icon&&o.icon.charAt(0)==='/'?o.icon:((typeof SHOP!=='undefined'&&SHOP[cat])?(SHOP[cat].find(function(i){return i[0]===o.name;})||[])[6]:null);
+    var img=window.backpackArt?backpackArt(o,cat):null;
     return '<div onclick="toggleEquip(\''+cat+'\',\''+o.name.replace(/'/g,"\\'")+'\')" style="background:linear-gradient(180deg,#6d28d9,#4c1d95);border:2px solid '+(on?'#fbbf24':'#a855f7')+';border-radius:14px;padding:8px 4px;text-align:center;cursor:pointer;position:relative">'
       +'<div style="display:flex;justify-content:space-between;font-size:11px;color:#e9d5ff"><span>◷ '+days+'Dia</span><span style="background:#f59e0b;color:#451a03;border-radius:6px;padding:1px 6px;font-weight:800">Atividade</span></div>'
       +'<div style="height:96px;display:flex;align-items:center;justify-content:center;position:relative">'+(img?'<img src="'+img+'" style="width:96px;height:96px;object-fit:contain;border-radius:10px">':'<span style="font-size:54px">'+(o.icon||'🎒')+'</span>')
@@ -4127,6 +4127,25 @@ window.diamondFindMyRoom=async function(){
     if(origCreate)return origCreate();
   };
 })();
+</script>
+
+<script>
+window.backpackArt=function(o,cat){
+  if(o.icon&&o.icon.charAt(0)==='/')return o.icon;
+  var m=o.name.match(/VIP(\d+)/);
+  if(m)return '/vip'+m[1]+'.webp';
+  if(typeof SHOP!=='undefined'&&SHOP[cat]){
+    var it=SHOP[cat].find(function(i){return i[0]===o.name;});
+    if(it&&it[6])return it[6];
+  }
+  if(o.name.indexOf('Anel Dourado')>-1)return '/frame14.webp';
+  if(cat==='frame')return '/frame1.webp';
+  if(cat==='vehicle')return '/vehicle1.webp';
+  if(cat==='voice')return '/voice1.webp';
+  if(cat==='balloon')return '/balloon1.webp';
+  if(cat==='float')return '/float1.webp';
+  return null;
+};
 </script>
 <script>if('serviceWorker' in navigator){navigator.serviceWorker.register('/sw.js').catch(()=>{})}</script>
 </body>
