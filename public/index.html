@@ -943,12 +943,30 @@ document.getElementById('shopBalloon').style.display=shopCat=='balloon'?'block':
 let sc=document.getElementById('shopCoins');
 if(sc)sc.parentElement.innerHTML=emojiImg('🪙',20)+' <span id="shopCoins">'+sc.textContent+'</span>';
 }SHOP.voice=SHOP.fx=SHOP.speak=SHOP.talk=[
-['Ondas Douradas','🎙️',600,7,'#ffd700',0,'efeito-ondas.png.jpeg'],
-['Pulso Roxo','💜',900,7,'#b26bff',1,'efeito-pulso.png.jpeg'],
-['Chamas da Voz','🔥',1300,7,'#ff6a00',0,'efeito-chamas.png.jpeg'],
-['Cristal de Gelo','❄️',1100,5,'#7be7ff',0,'efeito-gelo.png.jpeg'],
-['Flor de Cerejeira','🌸',800,5,'#ff6bcb',1,'efeito-flor.png.jpeg'],
-['Raio Neon','⚡',1500,7,'#ffe600',0,'efeito-raio.png.jpeg']
+['Color Waveform','🎙️',160000,3,'#b26bff',0,'/voice1.webp'],
+['Colorful Ringtone','🎙️',160000,3,'#b26bff',0,'/voice2.webp'],
+['White Tiger','🎙️',160000,3,'#b26bff',0,'/voice3.webp'],
+['Green Ripple','🎙️',160000,3,'#b26bff',0,'/voice4.webp'],
+['Fireworks','🎙️',160000,3,'#b26bff',0,'/voice5.webp'],
+['Colorful Waves','🎙️',160000,3,'#b26bff',0,'/voice6.webp'],
+['Blessing of the Sacrifice','🎙️',160000,3,'#b26bff',0,'/voice7.webp'],
+['Moon Ring Golden Dream','🎙️',160000,3,'#b26bff',0,'/voice8.webp'],
+['Golden Halo','🎙️',999999,1,'#b26bff',1,'/voice9.webp'],
+['Flame Halo','🎙️',999999,1,'#b26bff',1,'/voice10.webp'],
+['Astral Halo','🎙️',999999,1,'#b26bff',1,'/voice11.webp'],
+['Orange Halo','🎙️',999999,1,'#b26bff',1,'/voice12.webp'],
+['Blue Wave Aura','🎙️',999999,1,'#b26bff',1,'/voice13.webp'],
+['Violet Halo','🎙️',999999,1,'#b26bff',1,'/voice14.webp'],
+['Surrounded by Stars','🎙️',999999,1,'#b26bff',1,'/voice15.webp'],
+['Happy Sheep','🎙️',999999,1,'#b26bff',1,'/voice16.webp'],
+['Stars Shining','🎙️',999999,1,'#b26bff',1,'/voice17.webp'],
+['Blue Seashell','🎙️',999999,1,'#b26bff',1,'/voice18.webp'],
+['Cosmic Stars','🎙️',999999,1,'#b26bff',1,'/voice19.webp'],
+['Flame Dragon','🎙️',999999,1,'#b26bff',1,'/voice20.webp'],
+['Spinning Star','🎙️',999999,1,'#b26bff',1,'/voice21.webp'],
+['Ice and Fire','🎙️',999999,1,'#b26bff',1,'/voice22.webp'],
+['Flame Phoenix','🎙️',999999,1,'#b26bff',1,'/voice23.webp'],
+['Emerald Star','🎙️',999999,1,'#b26bff',1,'/voice24.webp']
 ];
 function renderShop(){
 document.getElementById('shopTabs').innerHTML=SHOP_TABS.map(t=>`<button class="shopTab ${t[0]==shopCat?'on':''}" onclick="shopCat='${t[0]}';shopSel=null;renderShop()">${t[1]}</button>`).join('');
@@ -3894,7 +3912,7 @@ setInterval(function(){
 <script>
 setInterval(function(){
   document.querySelectorAll('#shopGrid .shopCard img').forEach(function(img){
-    if(img.src.indexOf('frame')===-1&&img.src.indexOf('vip')===-1&&img.src.indexOf('vehicle')===-1){
+    if(img.src.indexOf('frame')===-1&&img.src.indexOf('vip')===-1&&img.src.indexOf('vehicle')===-1&&img.src.indexOf('voice')===-1){
       img.style.width='18px';img.style.height='18px';
     }
   });
