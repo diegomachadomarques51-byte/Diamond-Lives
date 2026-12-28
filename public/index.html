@@ -363,7 +363,7 @@ input,select{width:100%;padding:13px;border:none;border-radius:12px;margin:8px 0
 <div class="iconRow">
 <div onclick="openVIP()"><span>👑</span>VIP</div>
 <div onclick="openShop()"><span>🛒</span>Loja</div>
-<div onclick="openShop()"><span>🎒</span>Mochila</div>
+<div onclick="openBackpack()"><span>🎒</span>Mochila</div>
 <div onclick="openMedals()"><span>🏅</span>Medalha</div>
 </div>
 <div class="card">
@@ -4051,6 +4051,52 @@ window.previewFloat=function(img,name){
     +'<div style="position:absolute;left:50%;bottom:9%;transform:translateX(-50%);background:linear-gradient(90deg,#111,#7c3aed,#111);border:2px solid #fde68a;color:#fff;border-radius:99px;padding:10px 26px;font-weight:900;white-space:nowrap">✨ '+name+' ✨</div>';
   document.body.appendChild(d);
   setTimeout(function(){if(d.parentNode)d.remove();},7600);
+};
+</script>
+
+<script>
+window.backpackCat='frame';
+window.openBackpack=function(){
+  var old=document.getElementById('backpackScreen'); if(old)old.remove();
+  var cats=[['frame','Moldura de perfil'],['vehicle','Veículo virtual'],['voice','Efeito de falando'],['balloon','Balão de chat'],['float','Efeito flutuante na tela']];
+  var owned=[]; try{owned=JSON.parse(localStorage.getItem('diamondOwned')||'[]');}catch(e){}
+  var equip={}; try{equip=JSON.parse(localStorage.getItem('myEquip')||'{}');}catch(e){}
+  var cat=window.backpackCat;
+  var chips=cats.map(function(c){
+    var eq=(typeof SHOP!=='undefined'&&SHOP[c[0]])?SHOP[c[0]].find(function(i){return i[0]===equip[c[0]];}):null;
+    return '<button onclick="backpackCat=\''+c[0]+'\';openBackpack()" style="flex:0 0 104px;background:#fff;border:'+(cat===c[0]?'2px solid #a855f7':'2px solid transparent')+';border-radius:14px;padding:10px 4px;box-shadow:0 2px 8px #0002;cursor:pointer">'
+      +'<div style="font-size:12px;font-weight:bold;min-height:28px;color:#222">'+c[1]+'</div>'
+      +'<div style="height:52px;display:flex;align-items:center;justify-content:center">'+(eq&&eq[6]?'<img src="'+eq[6]+'" style="max-width:64px;max-height:52px;object-fit:contain;border-radius:8px">':'<span style="color:#bbb;font-size:22px">—</span>')+'</div>'
+      +'<div style="font-size:11px;color:#888">'+(eq?eq[0]:'Nenhum')+'</div></button>';
+  }).join('');
+  var mine=owned.filter(function(o){return o.cat===cat&&(!o.until||o.until>Date.now());});
+  var cards=mine.length?mine.map(function(o){
+    var days=o.until?Math.max(1,Math.ceil((o.until-Date.now())/86400000)):30;
+    var on=equip[cat]===o.name;
+    var img=o.icon&&o.icon.charAt(0)==='/'?o.icon:((typeof SHOP!=='undefined'&&SHOP[cat])?(SHOP[cat].find(function(i){return i[0]===o.name;})||[])[6]:null);
+    return '<div style="background:#fff;border-radius:16px;padding:12px;box-shadow:0 2px 8px #0001">'
+      +'<div style="display:flex;justify-content:space-between;font-size:12px;color:#999"><span>◷ '+days+' dia</span>'+(on?'<span>Vinculando</span>':'')+'</div>'
+      +'<div style="height:120px;display:flex;align-items:center;justify-content:center;background:#1a0b2e;border-radius:12px;margin:8px 0;overflow:hidden">'+(img?'<img src="'+img+'" style="width:130px;height:110px;object-fit:contain">':'<span style="font-size:54px">'+(o.icon||'🎒')+'</span>')+'</div>'
+      +'<div style="text-align:center;font-weight:bold;font-size:13px;margin-bottom:8px;color:#222">'+o.name+'</div>'
+      +'<button onclick="toggleEquip(\''+cat+'\',\''+o.name.replace(/'/g,"\\'")+'\')" style="width:100%;padding:11px;border:none;border-radius:10px;font-size:15px;cursor:pointer;'+(on?'background:#eee;color:#666':'background:#a855f7;color:#fff')+'">'+(on?'Desvincular':'vincular')+'</button></div>';
+  }).join(''):'<div style="grid-column:1/-1;text-align:center;color:#999;padding:60px 0;font-size:15px">🐱<br><br>Sem dados disponíveis<br><span style="font-size:12px">Compre na loja e o item aparece aqui</span></div>';
+  var d=document.createElement('div'); d.id='backpackScreen';
+  d.style.cssText='position:fixed;inset:0;z-index:9999;overflow-y:auto;background:linear-gradient(180deg,#e9d5ff,#f5f0ff 40%,#fff);color:#222;font-family:sans-serif;padding:14px';
+  d.innerHTML='<div style="display:flex;align-items:center;gap:14px;margin-bottom:14px">'
+    +'<button onclick="document.getElementById(\'backpackScreen\').remove()" style="background:none;border:none;font-size:26px;cursor:pointer">‹</button>'
+    +'<b style="font-size:18px">Meu Perfil</b><span style="color:#999">Minha Sala</span></div>'
+    +'<div style="display:flex;gap:10px;overflow-x:auto;padding-bottom:10px">'+chips+'</div>'
+    +'<div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:6px">'+cards+'</div>';
+  document.body.appendChild(d);
+};
+window.toggleEquip=function(cat,name){
+  var equip={}; try{equip=JSON.parse(localStorage.getItem('myEquip')||'{}');}catch(e){}
+  if(equip[cat]===name)delete equip[cat]; else equip[cat]=name;
+  localStorage.setItem('myEquip',JSON.stringify(equip));
+  if(typeof myEquip!=='undefined'){Object.keys(myEquip).forEach(function(k){delete myEquip[k];});Object.assign(myEquip,equip);}
+  if(window.applyEquip)applyEquip();
+  if(window.diamondSaveSettings)diamondSaveSettings({myEquip:equip});
+  openBackpack();
 };
 </script>
 <script>if('serviceWorker' in navigator){navigator.serviceWorker.register('/sw.js').catch(()=>{})}</script>
