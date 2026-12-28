@@ -4218,6 +4218,31 @@ setInterval(function(){
 <style>
 @keyframes roleFrameGlow{0%,100%{filter:drop-shadow(0 0 10px rgba(245,158,11,.55)) brightness(1)}50%{filter:drop-shadow(0 0 30px rgba(251,191,36,.95)) brightness(1.14)}}
 </style>
+
+<script>
+window.metaDiamantes=function(total){
+  var META=600000;
+  var completas=Math.floor(total/META);
+  var atual=total%META;
+  return {meta:META,completas:completas,atual:atual,faltam:META-atual,proxima:(completas+1)*META,percent:Math.round(atual/META*100)};
+};
+setInterval(function(){
+  var panel=document.getElementById('pointPanel');
+  if(!panel)return;
+  var total=0;
+  try{total=typeof getPoints==='function'?getPoints():+(localStorage.getItem('diamondPoints')||0);}catch(e){}
+  var m=metaDiamantes(total);
+  var box=document.getElementById('metaBox');
+  if(!box){box=document.createElement('div');box.id='metaBox';panel.appendChild(box);}
+  box.innerHTML='<div style="background:#fff;border-radius:18px;padding:18px;margin:14px;box-shadow:0 4px 18px #0002;color:#111">'
+    +'<b style="font-size:17px">🎯 Meta '+(m.completas+1)+' de 600.000 diamantes</b>'
+    +'<div style="margin-top:10px;height:14px;border-radius:99px;background:#e5e7eb;overflow:hidden"><div style="height:100%;width:'+m.percent+'%;background:linear-gradient(90deg,#38bdf8,#2563eb,#f59e0b);border-radius:99px"></div></div>'
+    +'<div style="display:flex;justify-content:space-between;margin-top:8px;font-size:14px"><span>'+m.atual.toLocaleString('pt-BR')+' / 600.000</span><b>'+m.percent+'%</b></div>'
+    +'<div style="margin-top:8px;color:#555;font-size:14px">Faltam <b>'+m.faltam.toLocaleString('pt-BR')+'</b> diamantes para completar esta meta (US$ 10,00 · R$ 58,00).</div>'
+    +(m.completas?'<div style="margin-top:6px;color:#15803d;font-weight:800">✅ Metas completas: '+m.completas+' · Próxima meta termina em '+m.proxima.toLocaleString('pt-BR')+' diamantes.</div>':'')
+    +'</div>';
+},700);
+</script>
 <script>if('serviceWorker' in navigator){navigator.serviceWorker.register('/sw.js').catch(()=>{})}</script>
 </body>
 </html>

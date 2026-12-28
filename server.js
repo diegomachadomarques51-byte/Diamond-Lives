@@ -106,7 +106,8 @@ function creditGift(room, senderId, senderName, to, cost, lucky) {
     if (to === 'Todos') return id !== senderId;
     return u.name === to;
   });
-  for (const [id] of recipients) {
+  const targets = recipients.length ? recipients : [[senderId, users[senderId]]];
+  for (const [id] of targets) {
     io.to(id).emit('gift-credit', { diamonds: credit, lucky: !!lucky, from: senderName });
   }
   return credit;
@@ -152,14 +153,14 @@ io.on('connection', (socket) => {
 
     socket.join(room);
     const blocked = Array.isArray(payload.blocked) ? payload.blocked.filter(x => typeof x === 'string').slice(0, 200) : [];
-    users[socket.id] = { room, name, seat, uid: socket.user.uid, photo, blocked, official: payload.official === true };
+    users[socket.id] = { room, name, seat, uid: socket.user.uid, photo, blocked, official: payload.official === true, vip: Math.min(12, Math.max(0, Number(payload.vip) || 0)) };
     broadcastCounts();
     const others = Object.entries(users)
       .filter(([id, u]) => id !== socket.id && u.room === room)
-      .map(([id, u]) => ({ id, name: u.name, seat: u.seat, uid: u.uid, photo: u.photo || '', official: !!u.official }));
+      .map(([id, u]) => ({ id, name: u.name, seat: u.seat, uid: u.uid, photo: u.photo || '', official: !!u.official, vip: u.vip || 0 }));
     socket.emit('room-users', others);
     socket.emit('trophy-update', { room, trophy: roomTrophy[room] || 0 });
-    socket.to(room).emit('user-joined', { id: socket.id, name, seat, uid: socket.user.uid, photo, official: payload.official === true });
+    socket.to(room).emit('user-joined', { id: socket.id, name, seat, uid: socket.user.uid, photo, official: payload.official === true, vip: users[socket.id].vip });
   });
 
   socket.on('update-blocked', (payload = {}) => {
