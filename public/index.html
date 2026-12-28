@@ -257,17 +257,15 @@ input,select{width:100%;padding:13px;border:none;border-radius:12px;margin:8px 0
 </section>
 
 <section id="discover" class="page">
-<h2>🏆 Ranking</h2><br>
+<h2>🧭 Descobrir</h2><br>
 <div class="card">
-<div class="row"><span>🥇 ReiDaSala</span><b>98.500</b></div>
-<div class="row"><span>🥈 Ana Clara</span><b>87.200</b></div>
-<div class="row"><span>🥉 Pedro H.</span><b>76.900</b></div>
+<div class="row" onclick="openRanking('riqueza')"><span>👑 Ranking de Riqueza</span><span>›</span></div>
+<div class="row" onclick="openRanking('anfitrioes')"><span>🎤 Ranking de Anfitriões</span><span>›</span></div>
+<div class="row" onclick="openRanking('familia')"><span>👨‍👩‍👧 Ranking de Famílias</span><span>›</span></div>
+<div class="row" onclick="openMissions()"><span>🎯 Missões diárias</span><span>›</span></div>
 </div>
-<h2>👨‍👩‍👧 Famílias</h2><br>
-<div class="card"><div class="row"><span>🔥 Família Fênix</span><span>1.240 membros</span></div>
-<div class="row"><span>🌙 Noite Eterna</span><span>980 membros</span></div></div>
 <h2>🎁 Eventos</h2><br>
-<div class="banner"><h2>Sorteio de Moedas</h2><p>Participe todos os dias às 20h</p></div>
+<div class="banner"><h2>🍀 Presentes da Sorte</h2><p>Retorno de até 1000x nas salas</p></div>
 </section>
 
 <section id="create" class="page">
@@ -389,7 +387,7 @@ input,select{width:100%;padding:13px;border:none;border-radius:12px;margin:8px 0
 </div>
 <div class="room-stats">
   <span class="stat-pill">🏆 <span id="roomTrophy">0.0</span></span>
-  <span class="stat-pill">🔥 <span id="roomHeat">50+</span></span>
+  <span class="stat-pill">🔥 <span id="roomHeat">10</span></span>
   <span class="stat-pill lv">⭐ LV<span id="roomLevel">1</span></span>
   <span class="stat-pill online-count">👑 <span id="roomOnline">1</span></span>
 </div>
@@ -409,11 +407,11 @@ input,select{width:100%;padding:13px;border:none;border-radius:12px;margin:8px 0
 <button class="iconbtn" id="volBtn" onclick="toggleVolume()">🔊</button>
 <button class="iconbtn" id="micBtn" onclick="toggleMic()">🎤</button>
 <button class="iconbtn gift-big" onclick="toggleGifts();buildRecipients()">🎁</button>
-<button class="iconbtn" onclick="toast('😀 Emojis em breve')">😀</button>
+<button class="iconbtn" onclick="toggleEmojiPicker()">😀</button>
 <button class="iconbtn" onclick="openMsgsFromRoom()">✉️</button>
 <button class="iconbtn" onclick="toggleRoomMenu()">🗂️</button>
 </div>
-<div id="roomMenu" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:99" onclick="toggleRoomMenu()"><div style="background:#1b1b2e;position:absolute;left:0;right:0;bottom:0;max-width:480px;margin:auto;border-radius:20px 20px 0 0;padding:18px" onclick="event.stopPropagation()"><div style="display:flex;gap:18px;margin-bottom:16px"><b>Sala</b><span style="opacity:.6">Interação</span><span style="opacity:.6">Efeitos</span></div><div style="display:grid;grid-template-columns:repeat(4,1fr);gap:12px;text-align:center;font-size:26px"><div onclick="openRoomConfig()">⚙️<br><small style="font-size:12px">Config. da sala</small></div><div onclick="toast('🚫 Lista de bloqueio vazia')">🚫<br><small style="font-size:12px">Lista de bloqueio</small></div><div onclick="document.getElementById('roomMsgs').innerHTML='';toggleRoomMenu()">🧹<br><small style="font-size:12px">Limpar tela</small></div><div onclick="toast('✨ Carisma limpo')">✨<br><small style="font-size:12px">Limpar carisma</small></div></div></div></div>
+<div id="roomMenu" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:99" onclick="toggleRoomMenu()"><div style="background:#1b1b2e;position:absolute;left:0;right:0;bottom:0;max-width:480px;margin:auto;border-radius:20px 20px 0 0;padding:18px" onclick="event.stopPropagation()"><div style="display:flex;gap:18px;margin-bottom:16px"><b>Sala</b><span style="opacity:.6">Interação</span><span style="opacity:.6">Efeitos</span></div><div style="display:grid;grid-template-columns:repeat(4,1fr);gap:12px;text-align:center;font-size:26px"><div onclick="openRoomConfig()">⚙️<br><small style="font-size:12px">Config. da sala</small></div><div onclick="toggleRoomMenu();openBlocks()">🚫<br><small style="font-size:12px">Lista de bloqueio</small></div><div onclick="document.getElementById('roomMsgs').innerHTML='';toggleRoomMenu()">🧹<br><small style="font-size:12px">Limpar tela</small></div><div onclick="toast('✨ Carisma limpo')">✨<br><small style="font-size:12px">Limpar carisma</small></div></div></div></div>
 <div id="roomConfig" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:100" onclick="closeRoomConfig()"><div style="background:#1b1b2e;position:absolute;left:0;right:0;bottom:0;max-width:480px;margin:auto;border-radius:20px 20px 0 0;padding:20px" onclick="event.stopPropagation()"><h3 style="margin:0 0 16px">⚙️ Config. da sala</h3><label><small>Nome da sala</small></label><input id="cfgRoomName" style="width:100%;box-sizing:border-box;padding:12px;margin:6px 0 14px;border-radius:12px;border:none;background:#2a2a44;color:#fff"><label><small>Senha (vazio = pública)</small></label><input id="cfgRoomPass" type="password" placeholder="Sem senha" style="width:100%;box-sizing:border-box;padding:12px;margin:6px 0 14px;border-radius:12px;border:none;background:#2a2a44;color:#fff"><label><small>Quantidade de cadeiras</small></label><select id="cfgRoomLimit" style="width:100%;box-sizing:border-box;padding:12px;margin:6px 0 18px;border-radius:12px;border:none;background:#2a2a44;color:#fff"><option>8</option><option>10</option><option>15</option><option selected>15</option></select><div style="display:flex;gap:12px"><button onclick="closeRoomConfig()" style="flex:1;padding:13px;border-radius:14px;border:none;background:#2a2a44;color:#fff">Cancelar</button><button onclick="saveRoomConfig()" style="flex:1;padding:13px;border-radius:14px;border:none;background:#7c3aed;color:#fff;font-weight:bold">Salvar</button></div></div></div>
 </div></div>
 <div id="toast"></div>
@@ -1414,7 +1412,7 @@ function refreshRoomHeader(){
   const photo=myPhoto();
   ph.innerHTML=photo?'<img src="'+photo+'" referrerpolicy="no-referrer">':'💎';
   document.getElementById('roomLevel').textContent=localStorage.getItem('level')||1;
-  document.getElementById('roomOnline').textContent=document.querySelectorAll('.chair.occupied').length+1;
+  let _on=document.querySelectorAll('.chair.occupied').length+1;document.getElementById('roomOnline').textContent=_on;let _h=document.getElementById('roomHeat');if(_h)_h.textContent=_on*10;
 }
 function applyRoomCover(dataUrl){
   const page=document.getElementById('roomPage');
@@ -1623,6 +1621,14 @@ function toggleMic(){
   document.getElementById('micBtn').textContent=micOn?'🎤':'🔇';
   toast(micOn?'🎤 Microfone ligado':'🔇 Microfone desligado');
 }
+function toggleEmojiPicker(){
+let old=document.getElementById('emojiPicker');if(old){old.remove();return;}
+let d=document.createElement('div');d.id='emojiPicker';
+d.style.cssText='position:fixed;left:50%;transform:translateX(-50%);bottom:130px;z-index:10003;background:#1b1b2e;border:1px solid #ffd700;border-radius:18px;padding:14px;display:grid;grid-template-columns:repeat(6,44px);gap:6px;box-shadow:0 18px 44px rgba(0,0,0,.6)';
+d.innerHTML=['😀','😂','😍','🥰','😎','🤩','👏','🔥','💎','👑','❤️','💜','🎉','🍀','⭐','🙏','😴','🤔','😱','🥳','💋','🌹','🎤','🎵'].map(e=>'<button style="font-size:26px;background:none;border:none;cursor:pointer" onclick="pickEmoji(\''+e+'\')">'+e+'</button>').join('');
+document.body.appendChild(d);
+}
+function pickEmoji(e){let i=document.getElementById('roomInput')||document.querySelector('#room input');if(i){i.value+=e;i.focus();}let d=document.getElementById('emojiPicker');if(d)d.remove();}
 function sendRoomMsg(){const i=document.getElementById('roomInput');if(!i.value.trim())return;
   if(window.diamondTaskProgress)diamondTaskProgress('msg',1);socket.emit('room-message',{room:currentRoomKey||currentRoom,name:myName,text:i.value});i.value='';}
 
