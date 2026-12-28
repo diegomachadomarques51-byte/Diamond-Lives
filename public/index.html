@@ -240,9 +240,9 @@ input,select{width:100%;padding:13px;border:none;border-radius:12px;margin:8px 0
 <div class="banner-carousel"><div class="banner-track" id="bannerTrack"></div><div class="banner-dots" id="bannerDots"></div></div>
 <input id="search" placeholder="🔍 Buscar sala ou usuário" oninput="filterRooms()">
 <div class="home-cards">
-<div class="home-card riqueza" onclick="showPage('discover')"></div>
-<div class="home-card familia" onclick="showPage('discover')"></div>
-<div class="home-card cp" onclick="showPage('discover')"></div>
+<div class="home-card riqueza" onclick="openRanking('riqueza')"></div>
+<div class="home-card familia" onclick="openRanking('familia')"></div>
+<div class="home-card cp" onclick="openRanking('cp')"></div>
 </div>
 <div class="country-chips">
 <button class="sel" onclick="selChip(this)">🔥 HOT</button>
@@ -1808,7 +1808,7 @@ socket.on('trophy-update',({room,trophy})=>{
 socket.on('gift-credit',({diamonds:amount,lucky,from})=>{
   if(!amount)return;
   diamonds=getPoints()+amount;setPoints(diamonds);updateDiamonds();
-  toast('💎 +'+amount.toLocaleString('pt-BR')+' diamantes de '+from+(lucky?' (20% presente da sorte)':''));
+  toast('💎 +'+amount.toLocaleString('pt-BR')+' diamantes de '+from+(lucky?' (20% presente da sorte)':''));if(window.diamondGiftReceived)diamondGiftReceived(amount);
 });
 socket.on('lucky-result',({name,multiplier,payout})=>{
   if(multiplier<10)return;
@@ -2722,6 +2722,7 @@ window.diamondTaskProgress = function(id, amount){
 window.diamondFamilyXP = async function(coinsSpent){
   window.diamondTaskProgress('gift', 1);
   const user = auth.currentUser; if (!user) return;
+  try { await setDoc(doc(db, 'publicProfiles', user.uid), { giftSent: increment(coinsSpent), updatedAt: serverTimestamp() }, { merge: true }); } catch(e) {}
   try {
     const meSnap = await getDoc(doc(db, 'users', user.uid));
     const meData = meSnap.exists() ? meSnap.data() : {};
@@ -2731,6 +2732,48 @@ window.diamondFamilyXP = async function(coinsSpent){
     if (!meData.familyId) return;
     await updateDoc(doc(db, 'families', meData.familyId), { xp: increment(coinsSpent), updatedAt: serverTimestamp() });
   } catch(e) { console.error(e); }
+};
+
+window.diamondGiftReceived = async function(amount){
+  const user = auth.currentUser; if (!user) return;
+  try { await setDoc(doc(db, 'publicProfiles', user.uid), { giftReceived: increment(amount), updatedAt: serverTimestamp() }, { merge: true }); } catch(e) {}
+};
+window.openRanking = async function(tab){
+  tab = tab || 'riqueza';
+  let old = document.getElementById('rankingPanel'); if (old) old.remove();
+  const panel = document.createElement('div');
+  panel.id = 'rankingPanel';
+  panel.style.cssText = 'position:fixed;inset:0;z-index:9999;background:linear-gradient(170deg,#2a0a3a,#0b0b1e);color:#fff;overflow:auto;padding:18px';
+  const tabBtn = (id,label)=>'<button onclick="openRanking(\''+id+'\')" style="flex:1;padding:12px 4px;border:none;border-radius:12px;font-weight:900;cursor:pointer;background:'+(tab===id?'linear-gradient(90deg,#ffd700,#ff9d00);color:#3a2400':'rgba(255,255,255,.12);color:#fff')+'">'+label+'</button>';
+  panel.innerHTML = '<div style="max-width:480px;margin:auto"><span onclick="document.getElementById(\'rankingPanel\').remove()" style="font-size:28px;cursor:pointer">‹</span><h2 style="text-align:center">🏆 Rankings</h2>'
+    + '<div style="display:flex;gap:8px;margin:14px 0">' + tabBtn('riqueza','👑 Riqueza') + tabBtn('anfitrioes','🎤 Anfitriões') + tabBtn('familia','👨‍👩‍👧 Família') + tabBtn('cp','💑 CP') + '</div>'
+    + '<div id="rankingBody" style="text-align:center;padding:20px 0">Carregando...</div></div>';
+  document.body.appendChild(panel);
+  const body = panel.querySelector('#rankingBody');
+  const medal = i => ['🥇','🥈','🥉'][i] || ('<b style="display:inline-block;width:28px">'+(i+1)+'</b>');
+  const row = (i, photo, name, sub, value) => '<div style="display:flex;align-items:center;gap:12px;background:rgba(255,255,255,.07);border:1px solid rgba(255,215,0,'+(i<3?'.55':'.15')+');border-radius:16px;padding:12px;margin:8px 0;text-align:left">'
+    + '<div style="font-size:24px;width:34px;text-align:center">'+medal(i)+'</div>'
+    + (photo ? '<img src="'+photo+'" style="width:48px;height:48px;border-radius:50%;object-fit:cover;border:2px solid #ffd700">' : '<div style="width:48px;height:48px;border-radius:50%;background:#5b2a86;display:flex;align-items:center;justify-content:center;font-size:22px">💎</div>')
+    + '<div style="flex:1;min-width:0"><b>'+name+'</b><div style="color:#cbb8e8;font-size:13px">'+sub+'</div></div>'
+    + '<b style="color:#ffd700">'+value+'</b></div>';
+  try {
+    if (tab === 'cp') { body.innerHTML = '<div style="padding:30px 10px">💑<br><br>O ranking de casais (CP) chega quando ativarmos os casais no app. Por enquanto, confira Riqueza, Anfitriões e Família.</div>'; return; }
+    if (tab === 'familia') {
+      const snap = await getDocs(collection(db, 'families'));
+      const list = []; snap.forEach(d => list.push(d.data()));
+      list.sort((a,b)=>(b.xp||0)-(a.xp||0));
+      body.innerHTML = list.length ? list.slice(0,50).map((f,i)=>row(i,'',f.name||'Família','👑 '+(f.ownerName||'')+' · '+(f.members?f.members.length:1)+' membros',(f.xp||0).toLocaleString('pt-BR')+' XP')).join('')
+        : 'Nenhuma família criada ainda.';
+      return;
+    }
+    const field = tab === 'riqueza' ? 'giftSent' : 'giftReceived';
+    const snap = await getDocs(collection(db, 'publicProfiles'));
+    const list = []; snap.forEach(d => { const v=d.data(); if ((v[field]||0)>0) list.push(v); });
+    list.sort((a,b)=>(b[field]||0)-(a[field]||0));
+    const label = tab === 'riqueza' ? '🪙 moedas presenteadas' : '💎 diamantes recebidos';
+    body.innerHTML = list.length ? list.slice(0,50).map((u,i)=>row(i,u.photo||'',u.name||'Usuário','ID '+(u.appId||'—'),(u[field]||0).toLocaleString('pt-BR'))).join('') + '<p style="color:#cbb8e8">'+label+'</p>'
+      : 'Ainda sem dados. Assim que os presentes começarem, o ranking aparece aqui.';
+  } catch(e) { console.error(e); body.textContent = 'Não consegui carregar o ranking. Confira as regras do Firestore.'; }
 };
 window.openFamily = async function() {
   const user = auth.currentUser;
