@@ -718,14 +718,14 @@ p.innerHTML=`
 @keyframes floaty{0%,100%{transform:translateY(0)}50%{transform:translateY(-8px)}}
 .shopTab{white-space:nowrap;background:none;border:none;color:#cbb8ff;padding:12px 10px;font-size:14px;cursor:pointer}
 .shopTab.on{color:#ffd700;font-weight:bold;border-bottom:3px solid #ffd700}
-.shopCard{background:linear-gradient(160deg,#3b1663,#241040);border:2px solid transparent;border-radius:14px;padding:14px 4px 10px;text-align:center;cursor:pointer;position:relative;color:#fff}
+.shopCard{background:linear-gradient(180deg,#6d28d9,#4c1d95);border:2px solid #a855f7;border-radius:14px;padding:14px 4px 10px;text-align:center;cursor:pointer;position:relative;color:#fff}
 .shopCard.on{border-color:#ffd700}
 #shopPanel img{max-width:86px;max-height:86px;object-fit:contain}
 #shopPanel>div:last-child img{width:20px!important;height:20px!important;vertical-align:middle}
 </style>
-<div style="background:radial-gradient(ellipse at 50% 110%,#ffd70055,transparent 60%),linear-gradient(180deg,#2b1055,#4a1a7a 70%,#6b21a8);padding:14px 16px 26px;text-align:center;position:relative">
+<div style="background:url(/shop-stage.webp) center/cover;padding:14px 16px 40px;min-height:340px;text-align:center;position:relative">
 <button onclick="document.getElementById('shopPanel').remove()" style="position:absolute;left:14px;top:10px;background:none;border:none;color:#fff;font-size:28px;cursor:pointer">‹</button>
-<h2 style="margin:4px 0 14px">Loja</h2>
+<h2 style="margin:4px 0 14px;text-shadow:0 2px 10px #000">Loja</h2><span style="position:absolute;right:16px;top:10px;font-size:22px">❓ 🎒</span>
 <div style="position:relative;width:118px;height:118px;margin:0 auto">
 <div id="shopRing" style="position:absolute;inset:0;border-radius:50%;border:5px dashed #ffd700;animation:spinRing 9s linear infinite"></div>
 <div style="position:absolute;inset:12px;border-radius:50%;background:linear-gradient(135deg,#7597de,#b26bff);display:flex;align-items:center;justify-content:center;font-size:46px">👤</div>
@@ -798,18 +798,30 @@ document.getElementById('shopBalloon').style.display=shopCat=='balloon'?'block':
 let sc=document.getElementById('shopCoins');
 sc.parentElement.innerHTML=emojiImg('🪙',20)+' <span id="shopCoins">'+sc.textContent+'</span>';
 }SHOP.frame=[
-['Anel Dourado','👑',500,7,'#ffd700',0,'moldura-ouro.png.jpeg'],
-['Ametista Roxa','💜',800,7,'#b26bff',1,'moldura-ametista.png.jpeg'],
-['Cristal de Gelo','❄️',1200,5,'#7be7ff',0,'moldura-gelo.png.jpeg'],
-['Fênix Rubi','🔥',1500,7,'#ff4d4d',1,'moldura-fenix.png.jpeg'],
-['Dragão Esmeralda','🐉',2000,7,'#00c853',0,'moldura-dragao.png.jpeg'],
-['Diamante Negro','💎',3000,30,'#ffd700',1,'moldura-negra.png.jpeg'],
-['Anjo Rosa','🌸',1000,5,'#ff6bcb',0,'moldura-rosa.png.jpeg'],
-['Admin','🛡️',5000,30,'#ffd700',1,'moldura-admin.png.jpeg'],
-['Super Admin','👑',10000,30,'#ffd700',1,'moldura-super-admin.png.jpeg'],
-['Manager','💼',4000,30,'#00c853',1,'moldura-manager.png.jpeg'],
-['Teste Admin','🧪',3000,30,'#b26bff',1,'moldura-teste-admin.png.jpeg'],
-['Teste Super Admin','💎',6000,30,'#ff4d4d',1,'moldura-teste-super-admin.png.jpeg'],
+['Asas de Gelo Azul','🖼️',999999,1,'#b26bff',1,'/frame1.webp'],
+['Louro Verde Ouro','🖼️',999999,1,'#b26bff',1,'/frame2.webp'],
+['Asas Rosa Cristal','🖼️',999999,1,'#b26bff',1,'/frame3.webp'],
+['Asas de Prata','🖼️',999999,1,'#b26bff',1,'/frame4.webp'],
+['Balão Roxo','🖼️',20000,5,'#b26bff',0,'/frame5.webp'],
+['Asas Roxo Ouro','🖼️',40000,5,'#b26bff',0,'/frame6.webp'],
+['Fantasma Extremo','🖼️',40000,5,'#b26bff',0,'/frame7.webp'],
+['Concha Dourada','🖼️',40000,5,'#b26bff',0,'/frame8.webp'],
+['Música Branca','🖼️',50000,5,'#b26bff',0,'/frame9.webp'],
+['Asas Duas Cores','🖼️',50000,5,'#b26bff',0,'/frame10.webp'],
+['Brilho Azul Ouro','🖼️',60000,5,'#b26bff',0,'/frame11.webp'],
+['Asas Safira','🖼️',70000,7,'#b26bff',0,'/frame12.webp'],
+['Águia Vermelho Ouro','🖼️',80000,7,'#b26bff',0,'/frame13.webp'],
+['Aniversário Dourado','🖼️',80000,7,'#b26bff',0,'/frame14.webp'],
+['Brilho Divino','🖼️',130000,7,'#b26bff',0,'/frame15.webp'],
+['Robô Vermelho','🖼️',120000,7,'#b26bff',0,'/frame16.webp'],
+['Anel Amor Rosa','🖼️',150000,7,'#b26bff',0,'/frame17.webp'],
+['Anel Amor Azul','🖼️',150000,7,'#b26bff',0,'/frame18.webp'],
+['Pégaso Roxo','🖼️',150000,10,'#b26bff',0,'/frame19.webp'],
+['Estrela Azul','🖼️',170000,10,'#b26bff',0,'/frame20.webp'],
+['Leão Dourado','🖼️',400000,15,'#b26bff',0,'/frame21.webp'],
+['Tigre de Chamas','🖼️',900000,15,'#b26bff',0,'/frame22.webp'],
+['Tigre Supremo','🖼️',1200000,15,'#b26bff',1,'/frame23.webp'],
+['Halo Esmeralda','🖼️',999999,1,'#b26bff',1,'/frame24.webp']
 ];
 function frameImg(it,size){
 return `<div style="position:relative;width:${size}px;height:${size}px;margin:0 auto">
