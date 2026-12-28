@@ -1592,7 +1592,7 @@ function refreshRoomHeader(){
   const ph=document.getElementById('roomOwnerPhoto');
   const photo=myPhoto();
   ph.innerHTML=photo?'<img src="'+photo+'" referrerpolicy="no-referrer">':'💎';
-  document.getElementById('roomLevel').textContent=localStorage.getItem('hostLevel')||0;
+  document.getElementById('roomLevel').textContent=0;
   let _on=document.querySelectorAll('.chair.occupied').length+1;document.getElementById('roomOnline').textContent=_on;let _h=document.getElementById('roomHeat');if(_h)_h.textContent=_on*10;
 }
 function applyRoomCover(dataUrl){
@@ -3129,7 +3129,7 @@ window.openRoomLevel=async function(){
     toast('🎉 Resgatou '+L.reward.toLocaleString('pt-BR')+' moedas do LV.'+lv);
   };
   renderHostLevel(Math.max(1,selected));
-  const el=document.getElementById('roomLevel'); if(el)el.textContent=selected; localStorage.setItem('hostLevel',String(selected));
+  const el=document.getElementById('roomLevel'); if(el)el.textContent=selected; localStorage.setItem('hostLevel',String(selected)); window.hostLevelDone=selected>0;
 };
 setInterval(function(){
   const room=document.getElementById('roomPage');
@@ -4503,6 +4503,7 @@ setTimeout(function(){if(window.buildChairs)buildChairs(20);},600);
 .room-bottom,.room-bar{padding:8px 4px 14px!important}
 </style>
 <script>
+setInterval(function(){var e=document.getElementById('roomLevel');if(e&&!window.hostLevelDone)e.textContent='0';},500);
 setInterval(function(){
   var room=document.getElementById('roomPage');
   if(!room||room.style.display==='none')return;
