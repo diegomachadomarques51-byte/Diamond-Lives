@@ -4438,6 +4438,17 @@ window.openRoomOwnerProfile=async function(){
   toast('Perfil do dono da sala');
 };
 </script>
+
+<script>
+setInterval(function(){
+  var t=document.getElementById('roomTrophy');
+  if(t&&t.parentElement&&!t.parentElement.dataset.rankClick){
+    t.parentElement.dataset.rankClick='1';
+    t.parentElement.style.cursor='pointer';
+    t.parentElement.onclick=function(){if(window.openRoomRankings)openRoomRankings();};
+  }
+},600);
+</script>
 <script>if('serviceWorker' in navigator){navigator.serviceWorker.register('/sw.js').catch(()=>{})}</script>
 </body>
 </html>
