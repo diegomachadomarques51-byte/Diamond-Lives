@@ -437,9 +437,9 @@ function renderRooms(list){
     return;
   }
   document.getElementById('roomList').innerHTML = list.map(r => {
-    const cover = r[6] || localStorage.getItem('roomCover_' + r[1]) || '';
+    const cover = r[6] || localStorage.getItem('roomCover_' + r[1]) || 'banner-home.webp';
     return `<div class="room-grid-card" onclick="openRoom('${String(r[1]).replace(/'/g, '')}','${String(r[7] || r[1]).replace(/'/g, '')}')">
-    <div class="cover" style="background:${r[5] || '#00acc1'}">${cover ? `<img src="${cover}">` : r[0]}</div>
+    <div class="cover" style="background:#171733"><img src="${cover}"></div>
     <span class="tagchip">${r[3]}</span><span class="online" data-room-count="${String(r[7] || r[1]).replace(/"/g,'')}">● ${r[4]}</span>
     <div class="info"><h3>${r[1]}</h3><p>👑 ${r[2]}</p></div></div>`;
   }).join('');
