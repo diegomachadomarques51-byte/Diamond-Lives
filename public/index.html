@@ -990,12 +990,30 @@ document.getElementById('shopBalloon').style.display=shopCat=='balloon'?'block':
 let sc=document.getElementById('shopCoins');
 if(sc)sc.parentElement.innerHTML=emojiImg('🪙',20)+' <span id="shopCoins">'+sc.textContent+'</span>';
 }SHOP.balloon=[
-['Balão Dourado','💬',700,7,'#ffd700',0,'balao-dourado.png.jpeg','#ffd700'],
-['Balão Roxo','💬',900,7,'#b26bff',1,'balao-roxo.png.jpeg','#d9b3ff'],
-['Balão Coração','💗',800,5,'#ff6bcb',0,'balao-coracao.png.jpeg','#ff9ed2'],
-['Balão Cristal','💬',1100,5,'#7be7ff',0,'balao-cristal.png.jpeg','#a5f0ff'],
-['Balão Chamas','🔥',1300,7,'#ff6a00',1,'balao-chamas.png.jpeg','#ffb066'],
-['Balão Diamante','💎',2000,30,'#00e5ff',1,'balao-diamante.png.jpeg','#8ff5ff']
+['Royal Treasure Frame','💬',999999,1,'#b26bff',1,'/balloon1.webp'],
+['Tome Orb Frame','💬',999999,1,'#b26bff',1,'/balloon2.webp'],
+['Pearl Seashell Frame','💬',999999,1,'#b26bff',1,'/balloon3.webp'],
+['Amethyst Crown Frame','💬',999999,1,'#b26bff',1,'/balloon4.webp'],
+['Fairy Bloom Frame','💬',999999,1,'#b26bff',1,'/balloon5.webp'],
+['Blazing Vine Frame','💬',999999,1,'#b26bff',1,'/balloon6.webp'],
+['Aurora Ice Frame','💬',999999,1,'#b26bff',1,'/balloon7.webp'],
+['Neon Glow','💬',15000,5,'#b26bff',0,'/balloon8.webp'],
+['Lunar Dream','💬',30000,5,'#b26bff',0,'/balloon9.webp'],
+['Cosmic Voyage','💬',50000,5,'#b26bff',0,'/balloon10.webp'],
+['Flaming Blade','💬',90000,7,'#b26bff',0,'/balloon11.webp'],
+['Flaming Sword','💬',120000,7,'#b26bff',0,'/balloon12.webp'],
+['Emerald Diamond','💬',200000,10,'#b26bff',0,'/balloon13.webp'],
+['Crimson Glory','💬',300000,10,'#b26bff',0,'/balloon14.webp'],
+['Prism Wings','💬',600000,15,'#b26bff',0,'/balloon15.webp'],
+['Diamond Wings','💬',999999,1,'#b26bff',1,'/balloon16.webp'],
+['Royal Crown','💬',999999,1,'#b26bff',1,'/balloon17.webp'],
+['Royal Glory','💬',999999,1,'#b26bff',1,'/balloon18.webp'],
+['Ocean Drifting','💬',999999,1,'#b26bff',1,'/balloon19.webp'],
+['Blue Wings','💬',999999,1,'#b26bff',1,'/balloon20.webp'],
+['Football','💬',999999,1,'#b26bff',1,'/balloon21.webp'],
+['NEW User','💬',999999,1,'#b26bff',1,'/balloon22.webp'],
+['Golden Luxury','💬',999999,1,'#b26bff',1,'/balloon23.webp'],
+['Pink Crystal','💬',999999,1,'#b26bff',1,'/balloon24.webp']
 ];
 function balloonImg(it,w,txt){
 return `<div style="position:relative;width:${w}px;height:${w*0.48}px;margin:0 auto">
@@ -3912,7 +3930,7 @@ setInterval(function(){
 <script>
 setInterval(function(){
   document.querySelectorAll('#shopGrid .shopCard img').forEach(function(img){
-    if(img.src.indexOf('frame')===-1&&img.src.indexOf('vip')===-1&&img.src.indexOf('vehicle')===-1&&img.src.indexOf('voice')===-1){
+    if(img.src.indexOf('frame')===-1&&img.src.indexOf('vip')===-1&&img.src.indexOf('vehicle')===-1&&img.src.indexOf('voice')===-1&&img.src.indexOf('balloon')===-1){
       img.style.width='18px';img.style.height='18px';
     }
   });
@@ -3951,7 +3969,7 @@ setInterval(function(){
   btn.textContent='▶ Testar';
   btn.style.cssText='flex:1;background:linear-gradient(90deg,#7c3aed,#db2777);color:#fff;border:none;border-radius:22px;padding:12px;font-weight:bold;cursor:pointer';
   btn.onclick=function(){
-    if(typeof shopSel!=='undefined'&&shopSel&&shopSel[6]&&window.previewVehicle)previewVehicle(shopSel[6],shopSel[0]);
+    if(typeof shopSel!=='undefined'&&shopSel&&shopSel[6]){if(shopCat==='balloon'&&window.previewBalloon)previewBalloon(shopSel[6],shopSel[0]);else if(window.previewVehicle)previewVehicle(shopSel[6],shopSel[0]);}
     else if(window.toast)toast('Selecione um item para testar');
   };
   buy.parentElement.insertBefore(btn,buy);
@@ -3962,6 +3980,21 @@ setInterval(function(){
 setInterval(function(){
   ['myItemsBtn','medalBtn'].forEach(function(id){var el=document.getElementById(id);if(el)el.remove();});
 },500);
+</script>
+
+<script>
+window.previewBalloon=function(img,name){
+  var old=document.getElementById('balloonPreview'); if(old)old.remove();
+  var d=document.createElement('div'); d.id='balloonPreview';
+  d.style.cssText='position:fixed;inset:0;z-index:10006;background:rgba(10,4,30,.82);display:flex;align-items:center;justify-content:center';
+  d.innerHTML='<div style="width:min(92vw,430px);background:#3b0764;border:2px solid #f59e0b;border-radius:18px;padding:18px;color:#fff">'
+    +'<div style="display:flex;gap:16px;margin-bottom:14px"><b>tudo</b><span style="opacity:.7">conversar com</span><span style="opacity:.7">Presente</span><button onclick="document.getElementById(\'balloonPreview\').remove()" style="margin-left:auto;background:#fff3;border:none;color:#fff;border-radius:50%;width:34px;height:34px;cursor:pointer">✕</button></div>'
+    +'<div style="background:#581c87;border-radius:12px;padding:12px;color:#fde68a;margin-bottom:14px">Aviso do Sistema: Bem-vindo ao Black Diamond Lives, obedeça às especificações da plataforma.</div>'
+    +'<div style="position:relative;margin-bottom:12px"><img src="'+img+'" style="width:62%;height:64px;object-fit:cover;border-radius:12px"><span style="position:absolute;left:18px;top:20px;font-weight:700">Olá!</span></div>'
+    +'<div style="position:relative"><img src="'+img+'" style="width:92%;height:64px;object-fit:cover;border-radius:12px"><span style="position:absolute;left:18px;top:20px;font-weight:700">Prazer em conhecê-lo!</span></div>'
+    +'<button onclick="buyShop();document.getElementById(\'balloonPreview\').remove()" style="display:block;margin:20px auto 0;background:linear-gradient(90deg,#f59e0b,#fde68a);border:none;border-radius:99px;padding:14px 70px;font-weight:900;font-size:17px;cursor:pointer">Compra</button></div>';
+  document.body.appendChild(d);
+};
 </script>
 <script>if('serviceWorker' in navigator){navigator.serviceWorker.register('/sw.js').catch(()=>{})}</script>
 </body>
