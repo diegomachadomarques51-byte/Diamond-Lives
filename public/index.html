@@ -602,13 +602,13 @@ let packs=[[23000,'R$ 4,29'],[46000,'R$ 8,58'],[92000,'R$ 16,90'],[138000,'R$ 25
 p.innerHTML=`
 <style>#walletPanel>*{max-width:480px;margin-left:auto!important;margin-right:auto!important}</style>
 <div style="display:flex;align-items:center;gap:16px"><button onclick="document.getElementById('walletPanel').remove()" style="background:none;border:none;font-size:28px;cursor:pointer">‹</button><h2 style="margin:0 auto">A minha carteira</h2><button onclick="openInvoices()" style="background:none;border:none;font-size:15px;cursor:pointer">Faturas</button></div>
-<div style="background:linear-gradient(135deg,#f5a623,#ffd700);border-radius:18px;padding:22px;margin-top:20px;color:#5b3a00">
-<div style="font-size:15px">🪙 Coin</div>
+<div style="background:linear-gradient(120deg,#4c1d95,#7c3aed 60%,#2563eb);border-radius:18px;padding:22px;margin-top:20px;color:#fff">
+<div style="font-size:15px">saldo: <span style="float:right;font-size:54px">🪙</span></div>
 <div id="wCoins" style="font-size:38px;font-weight:bold;margin-top:6px">${coins}</div>
 <div style="font-size:13px;opacity:.75">moedas disponíveis</div>
 </div>
 <h3 style="margin:22px auto 12px">Recarregar moedas</h3>
-<div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px">
+<div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
 ${packs.map(pk=>`<button onclick="openPixOrder(${pk[0]},'${pk[1]}')" style="background:#fff;border:2px solid #f0d48a;border-radius:14px;padding:16px 4px;cursor:pointer"><div style="font-size:22px">🪙</div><b>${pk[0].toLocaleString('pt-BR')}</b><div style="color:#b8860b;font-size:13px;margin-top:4px">${pk[1]}</div></button>`).join('')}
 </div>
 <button onclick="openWithdraw()" style="display:block;width:100%;margin-top:20px;padding:16px;border:none;border-radius:16px;background:linear-gradient(90deg,#0ea5e9,#2563eb);color:#fff;font-size:16px;font-weight:900;cursor:pointer">💎 Sacar diamantes</button>
@@ -655,9 +655,9 @@ let p=document.createElement('div');p.id='pointPanel';
 p.style.cssText='position:fixed;inset:0;background:#f4f4f6;color:#111;z-index:999;overflow:auto;padding:16px;font-family:sans-serif';
 p.innerHTML=`
 <style>#pointPanel>*{max-width:480px;margin-left:auto!important;margin-right:auto!important}</style>
-<div style="display:flex;align-items:center;gap:16px"><button onclick="document.getElementById('pointPanel').remove()" style="background:none;border:none;font-size:28px;cursor:pointer">‹</button><h2 style="margin:0 auto">Point</h2><span style="width:28px"></span></div>
-<div style="background:linear-gradient(135deg,#7b2ff7,#00c6ff);border-radius:18px;padding:22px;margin-top:20px;color:#fff">
-<div style="font-size:15px">💎 Diamantes</div>
+<div style="display:flex;align-items:center;gap:16px"><button onclick="document.getElementById('pointPanel').remove()" style="background:none;border:none;font-size:28px;cursor:pointer">‹</button><h2 style="margin:0 auto">Central de Pontos do Streamer</h2><span style="width:28px"></span></div>
+<div style="background:linear-gradient(120deg,#0369a1,#0ea5e9 60%,#38bdf8);border-radius:18px;padding:22px;margin-top:20px;color:#fff">
+<div style="font-size:15px">💎 Saldo de Pontos <span style="float:right;font-size:44px">🅿️</span></div><div style="font-size:12px;opacity:.85">600.000 pontos = US$ 10,00</div>
 <div id="pPoints" style="font-size:38px;font-weight:bold;margin-top:6px">${getPoints()}</div>
 <div style="font-size:13px;opacity:.85">recebidos dos presentes</div>
 </div>
@@ -670,6 +670,11 @@ p.innerHTML=`
 <h3 style="margin:0 0 6px">🏧 Saque</h3>
 <p style="color:#888;font-size:13px;margin:0 0 12px">600.000 diamantes = US$ 10,00 (R$ 58,00 · dólar fixo R$ 5,80)</p>
 <button onclick="openWithdraw()" style="width:100%;background:linear-gradient(90deg,#0284c7,#0ea5e9);color:#fff;border:none;border-radius:10px;padding:14px;font-weight:bold;cursor:pointer">💎 Solicitar saque via Pix</button>
+</div>
+<div style="background:#fff;border-radius:16px;padding:6px 18px;margin-top:16px">
+<div class="row" onclick="openWithdraw()"><span>💳 Canais de Pagamento</span><span>›</span></div>
+<div class="row" onclick="openRanking('anfitrioes')"><span>🎤 Nível de Host</span><span>›</span></div>
+<div class="row" onclick="openNotifications()"><span>📊 Dados da Transmissão ao Vivo</span><span>›</span></div>
 </div>`;
 document.body.appendChild(p);
 }
