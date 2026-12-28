@@ -350,6 +350,7 @@ input,select{width:100%;padding:13px;border:none;border-radius:12px;margin:8px 0
 <div class="row" onclick="openAgency()"><span>🏢 Agência</span><span>›</span></div>
 <div class="row" onclick="openMissions()"><span>🎯 Missões diárias</span><span>›</span></div>
 <div class="row" onclick="openNotifications()"><span>🔔 Notificações</span><span>›</span></div>
+<div class="row" onclick="openCouple()"><span>💑 Casal (CP)</span><span>›</span></div>
 <div class="row" onclick="openVIP()"><span>👑 VIP</span><span>›</span></div>
 <div class="row" onclick="openSettings()"><span>⚙️ Configurações</span><span>›</span></div>
 <div class="row" onclick="diamondLogout()"><span>🚪 Sair da conta</span><span>›</span></div>
@@ -2761,6 +2762,7 @@ window.diamondFamilyXP = async function(coinsSpent){
     if (meData.agencyId) {
       try { await updateDoc(doc(db, 'agencies', meData.agencyId), { points: increment(coinsSpent), updatedAt: serverTimestamp() }); } catch(e) {}
     }
+    try { const cs=await getDocs(query(collection(db,'couples'),where('members','array-contains',user.uid))); for(const d of cs.docs){ if(d.data().status==='active') await updateDoc(doc(db,'couples',d.id),{points:increment(coinsSpent)}); } } catch(e) {}
     if (!meData.familyId) return;
     await updateDoc(doc(db, 'families', meData.familyId), { xp: increment(coinsSpent), updatedAt: serverTimestamp() });
   } catch(e) { console.error(e); }
@@ -2777,6 +2779,60 @@ window.diamondGiftReceived = async function(amount){
 
 
 
+
+window.openCouple = async function(){
+  const user=auth.currentUser; if(!user)return toast('Faça login primeiro');
+  let old=document.getElementById('couplePanel'); if(old)old.remove();
+  const p=document.createElement('div'); p.id='couplePanel';
+  p.style.cssText='position:fixed;inset:0;z-index:10004;background:linear-gradient(170deg,#3a0a2a,#0b0b1e);color:#fff;overflow:auto;padding:18px';
+  p.innerHTML='<div style="max-width:480px;margin:auto"><span onclick="document.getElementById(\'couplePanel\').remove()" style="font-size:28px;cursor:pointer">‹</span><h2 style="text-align:center">💑 Casal (CP)</h2><div id="coupleBody" style="text-align:center;padding:20px 0">Carregando...</div></div>';
+  document.body.appendChild(p);
+  const body=p.querySelector('#coupleBody');
+  try{
+    const snap=await getDocs(query(collection(db,'couples'),where('members','array-contains',user.uid)));
+    const mine=[]; snap.forEach(d=>mine.push({id:d.id,...d.data()}));
+    const active=mine.find(c=>c.status==='active');
+    const received=mine.find(c=>c.status==='pending'&&c.invitedBy!==user.uid);
+    const sent=mine.find(c=>c.status==='pending'&&c.invitedBy===user.uid);
+    if(active){
+      const other=active.names[active.members.indexOf(user.uid)===0?1:0];
+      body.innerHTML='<div style="font-size:70px">💑</div><h3>Você & '+other+'</h3><p style="color:#f9a8d4">Pontos do casal: <b>'+Number(active.points||0).toLocaleString('pt-BR')+'</b></p><p style="color:#cbb8e8">Os pontos sobem quando vocês enviam presentes.</p><button onclick="breakCouple(\''+active.id+'\')" style="margin-top:16px;padding:13px 22px;border:none;border-radius:12px;background:#7f1d1d;color:#fff;font-weight:900;cursor:pointer">💔 Desfazer casal</button>';
+    }else if(received){
+      body.innerHTML='<div style="font-size:60px">💌</div><h3>'+received.names[received.members.indexOf(user.uid)===0?1:0]+' te convidou para ser casal!</h3><div style="display:flex;gap:10px;margin-top:16px"><button onclick="answerCouple(\''+received.id+'\',true)" style="flex:1;padding:14px;border:none;border-radius:12px;background:linear-gradient(90deg,#db2777,#f59e0b);color:#fff;font-weight:900;cursor:pointer">💑 Aceitar</button><button onclick="answerCouple(\''+received.id+'\',false)" style="flex:1;padding:14px;border:none;border-radius:12px;background:#374151;color:#fff;font-weight:900;cursor:pointer">Recusar</button></div>';
+    }else{
+      body.innerHTML=(sent?'<p style="color:#f9a8d4">💌 Convite enviado, aguardando aceite...</p>':'<p style="color:#cbb8e8">Convida alguém pelo ID para formar casal e entrar no ranking CP.</p>')
+      +'<input id="cpInviteId" placeholder="ID da pessoa (ex: 000002)" style="width:100%;box-sizing:border-box;padding:14px;border-radius:12px;border:none;background:rgba(255,255,255,.1);color:#fff;margin:12px 0;text-align:center;font-size:17px"><button onclick="inviteCouple()" style="width:100%;padding:15px;border:none;border-radius:12px;background:linear-gradient(90deg,#db2777,#f59e0b);color:#fff;font-weight:900;font-size:16px;cursor:pointer">💌 Enviar convite</button>';
+    }
+  }catch(e){console.error(e);body.textContent='Não consegui carregar. Confira as regras.';}
+};
+window.inviteCouple = async function(){
+  const user=auth.currentUser;
+  const id=document.getElementById('cpInviteId').value.trim();
+  if(!id)return toast('⚠️ Digita o ID');
+  try{
+    const snap=await getDocs(query(collection(db,'publicProfiles'),where('appId','==',id)));
+    if(snap.empty)return toast('❌ ID não encontrado');
+    const other=snap.docs[0];
+    if(other.id===user.uid)return toast('⚠️ Não dá para convidar você mesmo');
+    const meSnap=await getDoc(doc(db,'publicProfiles',user.uid));
+    const meName=meSnap.exists()?meSnap.data().name:'Usuário';
+    const members=[user.uid,other.id].sort();
+    const names=members[0]===user.uid?[meName,other.data().name||'Usuário']:[other.data().name||'Usuário',meName];
+    await setDoc(doc(db,'couples',members.join('_')),{members,names,invitedBy:user.uid,status:'pending',points:0,createdAt:serverTimestamp()});
+    toast('💌 Convite enviado!');openCouple();
+  }catch(e){console.error(e);toast('❌ Erro ao convidar. Confira as regras.');}
+};
+window.answerCouple = async function(id,accept){
+  try{
+    if(accept)await updateDoc(doc(db,'couples',id),{status:'active'});
+    else await deleteDoc(doc(db,'couples',id));
+    toast(accept?'💑 Casal formado!':'Convite recusado');openCouple();
+  }catch(e){toast('❌ Erro');}
+};
+window.breakCouple = async function(id){
+  if(!confirm('Desfazer o casal?'))return;
+  try{await deleteDoc(doc(db,'couples',id));toast('💔 Casal desfeito');openCouple();}catch(e){toast('❌ Erro');}
+};
 window.openPublicProfile = async function(uid){
   let old=document.getElementById('pubProfilePanel'); if(old)old.remove();
   const p=document.createElement('div'); p.id='pubProfilePanel';
@@ -3067,7 +3123,14 @@ window.openRanking = async function(tab){
     + '<div style="flex:1;min-width:0"><b>'+name+'</b><div style="color:#cbb8e8;font-size:13px">'+sub+'</div></div>'
     + '<b style="color:#ffd700">'+value+'</b></div>';
   try {
-    if (tab === 'cp') { body.innerHTML = '<div style="padding:30px 10px">💑<br><br>O ranking de casais (CP) chega quando ativarmos os casais no app. Por enquanto, confira Riqueza, Anfitriões e Família.</div>'; return; }
+    if (tab === 'cp') {
+      const cs = await getDocs(query(collection(db,'couples'),where('status','==','active')));
+      const couples=[]; cs.forEach(d=>couples.push(d.data()));
+      if(!couples.length){body.innerHTML='<div style="padding:30px 10px">💑<br><br>Nenhum casal ainda. Forma o teu em Perfil → Casal (CP).</div>';return;}
+      couples.sort((a,b)=>(b.points||0)-(a.points||0));
+      body.innerHTML=couples.slice(0,50).map((c,i)=>'<div style="display:flex;align-items:center;gap:12px;background:rgba(255,255,255,.07);border-radius:14px;padding:12px;margin:8px 0;text-align:left"><b style="font-size:20px">'+(i===0?'🥇':i===1?'🥈':i===2?'🥉':(i+1)+'º')+'</b><div style="flex:1"><b>💑 '+c.names[0]+' & '+c.names[1]+'</b></div><b style="color:#ffd700">'+Number(c.points||0).toLocaleString('pt-BR')+'</b></div>').join('');
+      return;
+    }
     if (tab === 'familia') {
       const snap = await getDocs(collection(db, 'families'));
       const list = []; snap.forEach(d => list.push(d.data()));
