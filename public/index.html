@@ -286,7 +286,16 @@ input,select{width:100%;padding:13px;border:none;border-radius:12px;margin:8px 0
 <section id="profile" class="page">
 <div style="text-align:right;padding:6px"><span onclick="editProfile()" style="cursor:pointer;font-size:20px;background:#1e2a4a;border-radius:50%;padding:9px 12px">✏️</span></div>
 <div class="center"><div class="avatar">😀</div><h2 style="margin-top:10px" id="profileName">Você</h2>
-<div id="ownerTag" style="display:none;margin-top:6px"><span style="display:inline-block;padding:5px 16px;border-radius:20px;background:linear-gradient(90deg,#0072ff,#00c6ff,#9d00ff);color:#fff;font-weight:900;font-size:13px;letter-spacing:3px;border:1px solid rgba(255,255,255,.6)">👑 OFICIAL 💎</span></div>
+<div id="ownerTag" style="display:none;margin-top:8px"><span class="official-tag"><span class="official-crown">👑</span><span class="official-text">OFICIAL</span><span class="official-gem">◆</span></span></div>
+<style>
+.official-tag{position:relative;display:inline-flex;align-items:center;gap:10px;padding:9px 26px;border-radius:99px;background:linear-gradient(160deg,#2b2108,#0a0a0a 45%,#3a2a08);border:2px solid #d4af37;color:#f6d365;font-weight:900;font-size:15px;letter-spacing:5px;box-shadow:0 0 0 3px rgba(212,175,55,.18),0 0 26px rgba(212,175,55,.55),inset 0 1px 0 rgba(255,240,180,.75),inset 0 -8px 16px rgba(0,0,0,.65);overflow:hidden;text-shadow:0 1px 0 #6b4e00,0 0 12px rgba(246,211,101,.65)}
+.official-tag::before{content:'';position:absolute;top:-40%;left:-70%;width:45%;height:190%;background:linear-gradient(100deg,transparent,rgba(255,248,200,.75),transparent);transform:rotate(18deg);animation:officialShine 2.8s ease-in-out infinite}
+.official-tag::after{content:'✦ ✦ ✦';position:absolute;left:0;right:0;bottom:1px;font-size:7px;letter-spacing:14px;color:rgba(246,211,101,.8);text-align:center}
+@keyframes officialShine{0%{left:-70%}55%,100%{left:130%}}
+.official-crown{font-size:17px;filter:drop-shadow(0 0 6px rgba(246,211,101,.9))}
+.official-gem{color:#111;background:linear-gradient(160deg,#fff3b0,#d4af37);width:19px;height:19px;display:inline-flex;align-items:center;justify-content:center;transform:rotate(45deg);border-radius:4px;font-size:10px;box-shadow:0 0 10px rgba(212,175,55,.8)}
+.official-text{background:linear-gradient(180deg,#fff8d6,#f6d365 45%,#b8860b);-webkit-background-clip:text;background-clip:text;color:transparent}
+</style>
 <div id="ownerPanelBtn" style="display:none;margin-top:10px"><button onclick="abrirPainelOficial()" style="padding:10px 22px;border:none;border-radius:20px;background:linear-gradient(90deg,#0072ff,#9d00ff);color:#fff;font-weight:900;font-size:14px;letter-spacing:1px;box-shadow:0 0 15px rgba(0,198,255,.7);cursor:pointer">👑 PAINEL OFICIAL</button></div>
 <div id="painelOficial" style="display:none;position:fixed;inset:0;background:rgba(0,0,20,.85);z-index:9999;align-items:center;justify-content:center">
 <div style="background:#0b1530;border:2px solid #00c6ff;border-radius:20px;padding:24px;width:85%;max-width:340px;max-height:92vh;overflow-y:auto;text-align:center;box-shadow:0 0 30px rgba(0,198,255,.8)">
