@@ -4103,6 +4103,19 @@ window.toggleEquip=function(cat,name){
 <script>
 window.setBackpackCat=function(cat){window.backpackCat=cat;openBackpack();};
 </script>
+
+<style>
+html,body{overscroll-behavior-y:none!important}
+#profile{overflow-y:auto!important;max-height:calc(100dvh - 130px)!important;padding-bottom:110px!important}
+</style>
+<script>
+document.addEventListener('touchstart',function(e){
+  if(window.scrollY===0&&e.touches.length===1)window.__pullY=e.touches[0].clientY;
+},{passive:true});
+document.addEventListener('touchmove',function(e){
+  if(window.__pullY&&e.touches[0].clientY-window.__pullY>70&&window.scrollY===0)e.preventDefault();
+},{passive:false});
+</script>
 <script>if('serviceWorker' in navigator){navigator.serviceWorker.register('/sw.js').catch(()=>{})}</script>
 </body>
 </html>
