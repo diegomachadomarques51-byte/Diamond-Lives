@@ -3917,7 +3917,7 @@ document.addEventListener('click',function(e){
   var card=e.target.closest&&e.target.closest('.shopCard');
   if(!card||typeof shopCat==='undefined'||shopCat!=='vehicle')return;
   setTimeout(function(){
-    if(window.shopSel&&shopSel[6])previewVehicle(shopSel[6],shopSel[0]);
+    if(typeof shopSel!=='undefined'&&shopSel&&shopSel[6])previewVehicle(shopSel[6],shopSel[0]);
   },60);
 },true);
 </script>
@@ -3933,7 +3933,7 @@ setInterval(function(){
   btn.textContent='▶ Testar';
   btn.style.cssText='flex:1;background:linear-gradient(90deg,#7c3aed,#db2777);color:#fff;border:none;border-radius:22px;padding:12px;font-weight:bold;cursor:pointer';
   btn.onclick=function(){
-    if(window.shopSel&&shopSel[6]&&window.previewVehicle)previewVehicle(shopSel[6],shopSel[0]);
+    if(typeof shopSel!=='undefined'&&shopSel&&shopSel[6]&&window.previewVehicle)previewVehicle(shopSel[6],shopSel[0]);
     else if(window.toast)toast('Selecione um item para testar');
   };
   buy.parentElement.insertBefore(btn,buy);
