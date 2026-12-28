@@ -2148,7 +2148,7 @@ import {
   createUserWithEmailAndPassword, signInWithEmailAndPassword,
   sendEmailVerification, sendPasswordResetEmail,
   RecaptchaVerifier, signInWithPhoneNumber,
-  onAuthStateChanged, signOut, updateProfile,
+  onAuthStateChanged, signOut, updateProfile, setPersistence, browserLocalPersistence,
   EmailAuthProvider, reauthenticateWithCredential, reauthenticateWithPopup,
   updatePassword, deleteUser
 } from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js';
@@ -2168,6 +2168,7 @@ const firebaseConfig = {
 
 const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
+const diamondPersistenceReady = setPersistence(auth, browserLocalPersistence).catch(()=>{});
 const db = getFirestore(app);
 let confirmationResult = null;
 let recaptchaVerifier = null;
