@@ -431,7 +431,7 @@ input,select{width:100%;padding:13px;border:none;border-radius:12px;margin:8px 0
   </div>
 </div>
 <div class="room-stats">
-  <span class="stat-pill">🏆 <span id="roomTrophy">0.0</span></span>
+  <span class="stat-pill" onclick="openRoomRankings()" style="cursor:pointer">🏆 <span id="roomTrophy">0.0</span></span>
   <span class="stat-pill">🔥 <span id="roomHeat">10</span></span>
   <span class="stat-pill lv">⭐ LV<span id="roomLevel">1</span></span>
   <span class="stat-pill online-count">👑 <span id="roomOnline">1</span></span>
@@ -2931,7 +2931,7 @@ window.diamondTaskProgress = function(id, amount){
   localStorage.setItem('familyTasks', JSON.stringify(st));
 };
 window.diamondFamilyXP = async function(coinsSpent){
-  window.diamondTaskProgress('gift', 1);
+  window.diamondTaskProgress('gift', 1); if(window.logRoomGift)logRoomGift(coinsSpent);
   const user = auth.currentUser; if (!user) return;
   try { await setDoc(doc(db, 'publicProfiles', user.uid), { giftSent: increment(coinsSpent), updatedAt: serverTimestamp() }, { merge: true }); } catch(e) {}
   try {
@@ -2944,6 +2944,73 @@ window.diamondFamilyXP = async function(coinsSpent){
     if (!meData.familyId) return;
     await updateDoc(doc(db, 'families', meData.familyId), { xp: increment(coinsSpent), updatedAt: serverTimestamp() });
   } catch(e) { console.error(e); }
+};
+
+
+window.logRoomGift = async function(coinsSpent){
+  const user=auth.currentUser; if(!user)return;
+  try{
+    await setDoc(doc(collection(db,'roomGifts')),{
+      room: String(window.currentRoomKey||window.currentRoom||''),
+      senderUid:user.uid, senderName:window.myName||user.displayName||'Usuário',
+      receiverName:String(window.giftTo||'Todos'), coins:coinsSpent,
+      createdAt:serverTimestamp()
+    });
+  }catch(e){}
+};
+window.openRoomRankings = async function(){
+  let old=document.getElementById('roomRankPanel'); if(old)old.remove();
+  const p=document.createElement('div'); p.id='roomRankPanel';
+  p.style.cssText='position:fixed;inset:0;z-index:10004;background:radial-gradient(circle at 50% 0,#5b21b6,#2a0a3a 45%,#16051f);color:#fff;overflow:auto;padding:16px 14px 40px';
+  p.innerHTML='<div style="max-width:540px;margin:auto">'
+    +'<div style="display:flex;align-items:center"><span onclick="document.getElementById(\'roomRankPanel\').remove()" style="font-size:30px;cursor:pointer">‹</span><h2 style="flex:1;text-align:center;margin:0;font-size:20px">Lista de contribuições</h2><span style="width:30px"></span></div>'
+    +'<div style="display:flex;margin-top:16px;border:2px solid #d4af37;border-radius:16px;overflow:hidden">'
+    +'<button id="rankTabWealth" onclick="roomRankType=\'riqueza\';renderRoomRank()" style="flex:1;padding:12px;border:none;background:linear-gradient(90deg,#7c3aed,#db2777);color:#fff;font-weight:1000;cursor:pointer">Lista da Riqueza</button>'
+    +'<button id="rankTabCharm" onclick="roomRankType=\'encanto\';renderRoomRank()" style="flex:1;padding:12px;border:none;background:#2a0a3a;color:#ffd700;font-weight:1000;cursor:pointer">lista de encanto</button></div>'
+    +'<div style="display:flex;margin-top:12px;border:1.5px solid #a855f7;border-radius:99px;overflow:hidden">'
+    +['Dias','Semanal','Mensal'].map((x,i)=>'<button onclick="roomRankPeriod='+i+';renderRoomRank()" data-rank-period="'+i+'" style="flex:1;padding:11px;border:none;background:#2a0a3a;color:#fff;font-weight:900;cursor:pointer">'+x+'</button>').join('')
+    +'</div><div id="roomRankBody" style="margin-top:18px">Carregando...</div></div>';
+  document.body.appendChild(p);
+  window.roomRankType='riqueza'; window.roomRankPeriod=0;
+  const body=p.querySelector('#roomRankBody');
+  try{
+    const room=String(window.currentRoomKey||window.currentRoom||'');
+    const snap=await getDocs(query(collection(db,'roomGifts'),where('room','==',room)));
+    const gifts=[]; snap.forEach(d=>gifts.push(d.data()));
+    window.renderRoomRank=function(){
+      document.getElementById('rankTabWealth').style.background=roomRankType==='riqueza'?'linear-gradient(90deg,#7c3aed,#db2777)':'#2a0a3a';
+      document.getElementById('rankTabCharm').style.background=roomRankType==='encanto'?'linear-gradient(90deg,#7c3aed,#db2777)':'#2a0a3a';
+      document.querySelectorAll('[data-rank-period]').forEach(b=>{
+        const on=+b.dataset.rankPeriod===roomRankPeriod;
+        b.style.background=on?'linear-gradient(90deg,#f59e0b,#fde68a)':'#2a0a3a';
+        b.style.color=on?'#5b3a00':'#fff';
+      });
+      const now=Date.now(), ranges=[86400000,7*86400000,30*86400000];
+      const totals={};
+      gifts.forEach(g=>{
+        const t=g.createdAt&&g.createdAt.toMillis?g.createdAt.toMillis():0;
+        if(t<now-ranges[roomRankPeriod])return;
+        const name=roomRankType==='riqueza'?g.senderName:g.receiverName;
+        totals[name]=(totals[name]||0)+Number(g.coins||0);
+      });
+      const arr=Object.entries(totals).sort((a,b)=>b[1]-a[1]).slice(0,20);
+      const fmt=n=>n>=1000000?(n/1000000).toFixed(1)+'M':n>=1000?(n/1000).toFixed(1)+'k':n.toLocaleString('pt-BR');
+      const shield=(x,i)=>{
+        const colors=['linear-gradient(180deg,#fde68a,#b45309)','linear-gradient(180deg,#e5e7eb,#6b7280)','linear-gradient(180deg,#fdba74,#9a3412)'];
+        return '<div style="flex:1;text-align:center;'+(i===0?'transform:translateY(-14px) scale(1.08)':'')+'">'
+          +'<div style="font-weight:1000;color:#ffd700;text-shadow:0 2px 8px #000">TOP'+(i+1)+'</div>'
+          +'<div style="margin-top:6px;padding:16px 6px 12px;border-radius:18px 18px 28px 28px;background:linear-gradient(180deg,#6d28d9,#2a0a3a);border:3px solid '+(i===0?'#f59e0b':i===1?'#d1d5db':'#fb923c')+';box-shadow:0 12px 28px rgba(0,0,0,.55)">'
+          +'<div style="width:58px;height:58px;margin:auto;border-radius:50%;background:'+colors[i]+';display:flex;align-items:center;justify-content:center;font-size:30px;border:3px solid #fff3">⭐</div>'
+          +'<div style="margin-top:8px;font-weight:1000;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+(x?x[0]:'—')+'</div>'
+          +'<div style="margin-top:6px;color:#fde68a;font-weight:1000">🪙 '+(x?fmt(x[1]):'-')+'</div></div></div>';
+      };
+      let html='<div style="display:flex;gap:10px;align-items:flex-start;margin-top:22px">'+shield(arr[1],1)+shield(arr[0],0)+shield(arr[2],2)+'</div>';
+      html+=arr.slice(3).map((x,i)=>'<div style="display:flex;align-items:center;gap:12px;margin-top:10px;padding:12px 14px;border-radius:16px;background:linear-gradient(90deg,#3b0764,#2a0a3a);border:1px solid #7c3aed"><b style="width:24px">'+(i+4)+'</b><span style="flex:1;font-weight:900;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+x[0]+'</span><b style="color:#fde68a">🪙 '+fmt(x[1])+'</b></div>').join('');
+      if(!arr.length)html+='<div style="text-align:center;color:#cbb8e8;margin-top:18px">Nenhum presente neste período ainda.</div>';
+      body.innerHTML=html;
+    };
+    renderRoomRank();
+  }catch(e){body.textContent='Não consegui carregar o ranking. Confira as regras do Firestore.';}
 };
 
 window.diamondGiftReceived = async function(amount){
