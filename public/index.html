@@ -432,7 +432,7 @@ input,select{width:100%;padding:13px;border:none;border-radius:12px;margin:8px 0
 </div>
 <div class="room-stats">
   <span class="stat-pill" onclick="openRoomRankings()" style="cursor:pointer">🏆 <span id="roomTrophy">0.0</span></span>
-  <span class="stat-pill">🔥 <span id="roomHeat">10</span></span>
+  <span class="stat-pill" onclick="openHourlyRanking()" style="cursor:pointer">🔥 <span id="roomHeat">10</span></span>
   <span class="stat-pill lv">⭐ LV<span id="roomLevel">1</span></span>
   <span class="stat-pill online-count">👑 <span id="roomOnline">1</span></span>
 </div>
@@ -3024,6 +3024,46 @@ window.openRoomRankings = async function(){
   }catch(e){body.textContent='Não consegui carregar o ranking. Confira as regras do Firestore.';}
 };
 
+
+window.openHourlyRanking = async function(){
+  let old=document.getElementById('hourRankPanel'); if(old)old.remove();
+  const p=document.createElement('div'); p.id='hourRankPanel';
+  p.style.cssText='position:fixed;inset:0;z-index:10004;background:radial-gradient(circle at 50% 0,#7c2d12,#2a0a3a 48%,#16051f);color:#fff;overflow:auto;padding:16px 14px 40px';
+  const now=new Date(); const start=new Date(now); start.setMinutes(0,0,0);
+  const end=new Date(start.getTime()+3600000);
+  const fmtT=d=>String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');
+  p.innerHTML='<div style="max-width:540px;margin:auto">'
+    +'<div style="display:flex;align-items:center"><span onclick="document.getElementById(\'hourRankPanel\').remove()" style="font-size:30px;cursor:pointer">‹</span><h2 style="flex:1;text-align:center;margin:0;font-size:20px">🔥 Ranking por Hora</h2><span style="width:30px"></span></div>'
+    +'<div style="text-align:center;color:#fde68a;margin:10px 0 4px;font-weight:900">'+fmtT(start)+' — '+fmtT(end)+'</div>'
+    +'<div style="text-align:center;color:#cbb8e8;margin-bottom:16px">Zera de hora em hora · Top 1 ao Top 50</div>'
+    +'<div id="hourRankBody">Carregando...</div></div>';
+  document.body.appendChild(p);
+  const body=p.querySelector('#hourRankBody');
+  try{
+    const room=String(window.currentRoomKey||window.currentRoom||'');
+    const snap=await getDocs(query(collection(db,'roomGifts'),where('room','==',room)));
+    const profiles={};
+    try{const ps=await getDocs(collection(db,'publicProfiles')); ps.forEach(d=>profiles[d.id]=d.data());}catch(e){}
+    const totals={};
+    snap.forEach(d=>{
+      const g=d.data(); const t=g.createdAt&&g.createdAt.toMillis?g.createdAt.toMillis():0;
+      if(t<start.getTime()||t>=end.getTime())return;
+      const prof=g.senderUid?profiles[g.senderUid]:null;
+      const name=(prof&&prof.name)||g.senderName||'Usuário';
+      if(!totals[name])totals[name]={coins:0,photo:(prof&&prof.photo)||g.senderPhoto||''};
+      totals[name].coins+=Number(g.coins||0);
+    });
+    const arr=Object.entries(totals).map(([n,v])=>[n,v.coins,v.photo]).sort((a,b)=>b[1]-a[1]).slice(0,50);
+    const fmt=n=>n>=1000000?(n/1000000).toFixed(1)+'M':n>=1000?(n/1000).toFixed(1)+'k':n.toLocaleString('pt-BR');
+    body.innerHTML=arr.length?arr.map((x,i)=>
+      '<div style="display:flex;align-items:center;gap:12px;margin-top:10px;padding:10px 14px;border-radius:16px;background:linear-gradient(90deg,'+(i===0?'#92400e,#7c2d12':'#3b0764,#2a0a3a')+');border:1px solid '+(i===0?'#f59e0b':'#7c3aed')+'">'
+      +'<b style="width:34px;color:#ffd700">'+(i===0?'🥇':i===1?'🥈':i===2?'🥉':'TOP'+(i+1))+'</b>'
+      +(x[2]?'<img src="'+x[2]+'" style="width:46px;height:46px;border-radius:50%;object-fit:cover;border:2px solid #ffd700">':'<div style="width:46px;height:46px;border-radius:50%;background:#6d28d9;display:flex;align-items:center;justify-content:center;font-size:24px">⭐</div>')
+      +'<span style="flex:1;font-weight:900;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+x[0]+'</span>'
+      +'<b style="color:#fde68a">🪙 '+fmt(x[1])+'</b></div>').join('')
+      :'<div style="text-align:center;color:#cbb8e8;margin-top:24px">Nenhum presente nesta hora ainda.<br>O ranking reinicia às '+fmtT(end)+'.</div>';
+  }catch(e){body.textContent='Não consegui carregar o ranking por hora.';}
+};
 window.diamondGiftReceived = async function(amount){
   const user = auth.currentUser; if (!user) return;
   try { await setDoc(doc(db, 'publicProfiles', user.uid), { giftReceived: increment(amount), updatedAt: serverTimestamp() }, { merge: true }); } catch(e) {}
