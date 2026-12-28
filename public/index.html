@@ -3757,7 +3757,7 @@ window.openVIP=function(){
   const d=document.createElement('div'); d.id='vipScreen';
   d.style.cssText='position:fixed;inset:0;z-index:9999;overflow-y:auto;background:#fff;color:#111;font-family:sans-serif';
   const tabs=VIPS.map(x=>'<button onclick="vipSel='+x[0]+';openVIP()" style="flex:none;background:none;border:none;color:'+(x[0]==vipSel?'#fff':'#fde68a')+';font-weight:900;padding:10px 14px;cursor:pointer">'+(x[0]==atual?'● ':'')+'VIP '+x[0]+'</button>').join('');
-  const tiles=[['NAME','Nome especial'],['🪽','Moldura VIP'],['✨','Efeito de entrada'],['⭐','Bolha do microfone'],['Hi~','Balão de chat'],['🏅','Medalha VIP'],['🖼️','Moldura da sala'],['🪪','Cartão pessoal'],['🏠','Página pessoal']]
+  const tiles=[['NAME','Nome especial'],['<span style="position:relative;display:inline-block;width:74px;height:74px"><img src="/vip'+vipSel+'.webp" style="width:74px;height:74px;border-radius:50%;object-fit:cover;animation:vipFloat 3s ease-in-out infinite"><span style="position:absolute;inset:14px;border-radius:50%;background:linear-gradient(135deg,#7597de,#b26bff);display:flex;align-items:center;justify-content:center;font-size:24px;border:2px solid #fde68a">👤</span></span>','Moldura VIP'],['✨','Efeito de entrada'],['⭐','Bolha do microfone'],['Hi~','Balão de chat'],['🏅','Medalha VIP'],['🖼️','Moldura da sala'],['🪪','Cartão pessoal'],['🏠','Página pessoal']]
     .map(t=>'<div style="background:rgba(255,255,255,.08);border:1px solid '+th[1]+'66;border-radius:14px;padding:18px 6px;text-align:center"><div style="font-size:34px;font-weight:900;color:#fde68a">'+t[0]+'</div><div style="font-size:12px;margin-top:8px">'+t[1]+'</div></div>').join('');
   const privs=[['🏅','Medalha VIP'],['💬','Chat privado'],['➕','Slot de medalha'],['🚫','Anti-expulsão'],['🛡️','Anti-silêncio'],['👁️','Ver visitantes'],['👣','Não ser seguido'],['🕵️','Visita anônima'],['GIF','Foto GIF']]
     .map((t,i)=>'<div style="background:rgba(255,255,255,.07);border-radius:14px;padding:16px 4px;text-align:center;opacity:'+(vipSel>=Math.min(8,i+1)?'1':'.45')+'"><div style="font-size:30px">'+t[0]+'</div><div style="font-size:12px;margin-top:6px">'+t[1]+'</div>'+(vipSel>=Math.min(8,i+1)?'':'<div>🔒</div>')+'</div>').join('');
@@ -3775,6 +3775,22 @@ window.openVIP=function(){
     +'</div>';
   document.body.appendChild(d);
 };
+</script>
+
+<script>
+setInterval(function(){
+  var vip=+localStorage.getItem('vipLevel')||0;
+  var av=document.querySelector('#profile .avatar');
+  if(!av||vip<1||window.diamondIsOwner)return;
+  if(av.dataset.vipFrame==String(vip))return;
+  av.dataset.vipFrame=String(vip);
+  av.style.position='relative';
+  av.style.boxShadow='0 0 0 4px rgba(253,230,138,.9),0 0 28px rgba(212,175,55,.9)';
+  var ring=document.createElement('img');
+  ring.src='/vip'+vip+'.webp';
+  ring.style.cssText='position:absolute;inset:-22px;width:calc(100% + 44px);height:calc(100% + 44px);border-radius:50%;object-fit:cover;opacity:.92;pointer-events:none;z-index:0;animation:vipFloat 3s ease-in-out infinite';
+  av.insertBefore(ring,av.firstChild);
+},1500);
 </script>
 <script>if('serviceWorker' in navigator){navigator.serviceWorker.register('/sw.js').catch(()=>{})}</script>
 </body>
