@@ -3759,7 +3759,7 @@ onAuthStateChanged(auth, async user => {
   window.diamondLoadFollowCounts && diamondLoadFollowCounts();
   diamondLoadBanners();
   const isOwner = profile.role === 'owner';
-  window.diamondUid=user.uid; window.diamondIsOwner = isOwner;
+  window.diamondUid=user.uid; window.diamondIsOwner = isOwner; window.diamondRole=profile.role||'';
   const ownerTag = $('ownerTag');
   const ownerPanelBtn = $('ownerPanelBtn');
   if (ownerTag) ownerTag.style.display = isOwner ? 'block' : 'none';
@@ -3777,7 +3777,7 @@ onAuthStateChanged(auth, async user => {
     applyAccountSettings(data.settings);
     if (typeof applyIdBadge === 'function') applyIdBadge(data.appId);
     const ownerNow = data.role === 'owner';
-    window.diamondIsOwner = ownerNow;
+    window.diamondIsOwner = ownerNow; window.diamondRole=data.role||'';
     if (ownerTag) ownerTag.style.display = ownerNow ? 'block' : 'none';
     if (typeof applyRoleVisual === 'function') applyRoleVisual(data.role);
     if (ownerPanelBtn) ownerPanelBtn.style.display = ownerNow ? 'block' : 'none';
@@ -4147,6 +4147,29 @@ window.backpackArt=function(o,cat){
   return null;
 };
 </script>
+
+<script>
+setInterval(function(){
+  var av=document.querySelector('#profile .avatar');
+  if(!av)return;
+  var role=window.diamondRole||'';
+  var map={admin:'/role-admin.webp',super_admin:'/role-super-admin.webp',manager:'/role-bd-admin.webp',reseller:'/role-seller.webp',owner:'/role-official.webp'};
+  var img=map[role];
+  var old=document.getElementById('roleFrameImg');
+  if(!img){if(old)old.remove();return;}
+  if(!old){
+    old=document.createElement('img'); old.id='roleFrameImg';
+    old.style.cssText='position:absolute;inset:-26%;width:152%;height:152%;object-fit:contain;pointer-events:none;z-index:5;mix-blend-mode:screen;animation:roleFrame3d 3.2s ease-in-out infinite;filter:drop-shadow(0 0 18px rgba(245,158,11,.75))';
+    av.style.position='relative'; av.style.overflow='visible';
+    av.appendChild(old);
+  }
+  if(old.getAttribute('src')!==img)old.src=img;
+},900);
+</script>
+
+<style>
+@keyframes roleFrame3d{0%,100%{transform:perspective(500px) rotateY(-7deg) rotateX(3deg) scale(1)}50%{transform:perspective(500px) rotateY(7deg) rotateX(-3deg) scale(1.06)}}
+</style>
 <script>if('serviceWorker' in navigator){navigator.serviceWorker.register('/sw.js').catch(()=>{})}</script>
 </body>
 </html>
