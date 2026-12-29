@@ -4969,5 +4969,16 @@ document.addEventListener('pointerdown',function(e){
 .bar .iconbtn{width:46px!important;height:46px!important;min-width:46px!important;font-size:21px!important}
 .bar .gift-big{width:58px!important;height:58px!important;min-width:58px!important}
 </style>
+
+<style>
+.bar .iconbtn{background:rgba(255,255,255,.16)!important;border:1px solid rgba(255,255,255,.28)!important;color:#fff!important;backdrop-filter:blur(6px)!important;box-shadow:0 6px 16px rgba(0,0,0,.35)!important}
+.bar .gift-big{background:radial-gradient(circle at 35% 28%,#fde68a,#f59e0b 45%,#db2777)!important;border:2px solid #fde68a!important;box-shadow:0 8px 22px rgba(219,39,119,.65)!important}
+</style>
+<script>
+(function(){
+  var icons=['★','🔊','🎙️','🎁','😊','✉️','🗂️'];
+  document.querySelectorAll('.bar .iconbtn').forEach(function(b,i){if(icons[i])b.textContent=icons[i]});
+})();
+</script>
 </body>
 </html>
