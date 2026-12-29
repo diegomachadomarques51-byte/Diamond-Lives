@@ -4898,5 +4898,20 @@ document.addEventListener('pointerdown',function(e){
  }
 })();
 </script>
+
+<script>
+setInterval(function(){
+  var tab=[...document.querySelectorAll('.gtab')].find(function(t){return t.style.borderBottom.includes('255')||t.style.borderBottom.includes('#fff')});
+  if(!tab||tab.textContent.trim()!=='CP')return;
+  var types=[['💑 CP','#db2777'],['🤝 Amizade','#2563eb'],['👬 Irmão','#059669']];
+  document.querySelectorAll('#gifts .gift').forEach(function(g,i){
+    if(g.querySelector('.rel-badge'))return;
+    var b=document.createElement('span'); b.className='rel-badge';
+    b.textContent=types[i%3][0];
+    b.style.cssText='position:absolute;top:4px;left:4px;z-index:3;background:'+types[i%3][1]+';color:#fff;font-size:9px;font-weight:1000;padding:2px 7px;border-radius:99px';
+    g.style.position='relative'; g.appendChild(b);
+  });
+},600);
+</script>
 </body>
 </html>
