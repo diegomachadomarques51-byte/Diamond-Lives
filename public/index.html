@@ -5028,5 +5028,19 @@ document.addEventListener('pointerdown',function(e){
 #roomPage .bar .iconbtn{width:44px!important;height:44px!important;min-width:44px!important;background:rgba(255,255,255,.18)!important;border:none!important;box-shadow:none!important}
 #roomPage .bar button[onclick*="toggleGifts"]{width:54px!important;height:54px!important;min-width:54px!important;background:radial-gradient(circle at 50% 35%,#312e81,#1e1b4b)!important;border:2px solid #f59e0b!important}
 </style>
+
+<script>
+setInterval(function(){
+  document.querySelectorAll('.bar .iconbtn').forEach(function(b){
+    var oc=b.getAttribute('onclick')||'';
+    if(oc.includes('toggleGifts')){
+      b.style.cssText='width:56px!important;height:56px!important;min-width:56px!important;background:radial-gradient(circle at 50% 35%,#312e81,#1e1b4b)!important;border:2px solid #f59e0b!important;border-radius:50%!important';
+    }else{
+      var sz=oc.includes('toggleEmojiPicker')?'36px':'44px';b.style.width=sz;b.style.height=sz;b.style.minWidth=sz;
+      b.style.background='rgba(255,255,255,.18)';b.style.border='none';b.style.boxShadow='none';
+    }
+  });
+},400);
+</script>
 </body>
 </html>
