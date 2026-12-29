@@ -5126,7 +5126,7 @@ window.toggleRoomChat=function(){
  function toggle(label,desc,on){return '<div style="display:flex;justify-content:space-between;gap:14px;background:#fff;padding:18px;margin:0 14px;border-bottom:1px solid #eee"><div><b>'+label+'</b>'+(desc?'<div style="color:#9ca3af;font-size:13px;margin-top:5px">'+desc+'</div>':'')+'</div><input type="checkbox" '+(on?'checked':'')+' style="width:52px;height:30px;accent-color:#7c3aed"></div>'}
  window.openRoomConfigNew=function(){
   page('Configuração dos quartos',
-   '<div style="background:#fff;margin:14px;border-radius:18px;overflow:hidden"><div style="display:flex;justify-content:space-between;padding:18px"><b>Nome do quarto</b><span>'+(window.currentRoom||'Minha Sala')+'</span></div><div style="display:flex;justify-content:space-between;padding:18px;border-top:1px solid #eee"><b>Senha</b><span>••••</span></div></div>'
+   '<div style="background:#fff;margin:14px;border-radius:18px;overflow:hidden"><div style="display:flex;justify-content:space-between;padding:18px"><b>Nome do quarto</b><input id="cfgNameNew" value="'+(window.currentRoom||'Minha Sala')+'" style="border:none;text-align:right;font-size:16px;outline:none;width:150px"></div><div style="display:flex;justify-content:space-between;padding:18px;border-top:1px solid #eee"><b>Senha</b><input id="cfgPassNew" type="password" placeholder="Sem senha" style="border:none;text-align:right;font-size:16px;outline:none;width:150px"></div></div>'
    +row('Tema','','openThemes()')+row('Cobertura do quarto','','openPhotoChat()')+row('Modo de sala','Modo clássico','openModeControl()')
    +toggle('Informações do quarto','Incluindo barragem de entrada na sala, banner de entrada na sala e efeitos especiais de veículos.',true)
    +toggle('Efeitos especiais para pequenos presentes','',true)
@@ -5149,6 +5149,16 @@ window.toggleRoomChat=function(){
  var sheet=document.getElementById('folhaSheet');
  if(sheet)sheet.innerHTML=sheet.innerHTML.replace('openRoomConfig()','openRoomConfigNew()').replace("toast('👤 Gerente de quarto')","openRoomAdmin('administração do quarto')").replace('openBlocks()',"openRoomAdmin('Lista negra')");
 })();
+</script>
+
+<script>
+document.addEventListener('click',function(e){
+ if(e.target.textContent.trim()!=='Guardar')return;
+ var n=document.getElementById('cfgNameNew'),pw=document.getElementById('cfgPassNew');
+ if(n&&n.value.trim()){window.currentRoom=n.value.trim();localStorage.setItem('diamondRoomName',window.currentRoom);var t=document.querySelector('#roomPage .room-title,#roomTitle');if(t)t.textContent=window.currentRoom}
+ if(pw)localStorage.setItem('diamondRoomPass',pw.value);
+ if(n||pw)toast(pw&&pw.value?'🔒 Sala privada, nome e senha guardados':'✅ Nome da sala guardado');
+},true);
 </script>
 </body>
 </html>
