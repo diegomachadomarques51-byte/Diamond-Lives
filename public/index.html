@@ -5300,7 +5300,7 @@ setInterval(function(){
   av.style.position='relative';av.style.overflow='visible';
   var v=document.createElement('video');
   v.id='oficialFrame';v.src='/moldura-oficial.webm';v.autoplay=true;v.loop=true;v.muted=true;v.playsInline=true;
-  v.style.cssText='position:absolute;inset:-22%;width:144%;height:144%;object-fit:contain;pointer-events:none;z-index:5';
+  v.style.cssText='position:absolute;inset:-22%;width:144%;height:144%;object-fit:contain;pointer-events:none;z-index:5;mix-blend-mode:screen';
   av.appendChild(v);
  }
 },2500);
@@ -5309,7 +5309,7 @@ setInterval(function(){
 <script>
 setInterval(function(){
  var av=document.querySelector('#profile .avatar');
- if(av)Array.from(av.children).forEach(function(c){if(c.tagName!=='IMG'&&c.id!=='oficialFrame')c.style.display='none'});
+ if(av)Array.from(av.children).forEach(function(c){if(c.id!=='oficialFrame')c.style.display='none'});
 },2500);
 </script>
 </body>
