@@ -5255,5 +5255,34 @@ window.openMyProfileDetail=function(){
 <script>
 setInterval(function(){var av=document.querySelector('#profile .avatar');if(av)av.onclick=function(){openMyProfileDetail()}},2500);
 </script>
+
+<script>
+(function(){
+ window.addAlbumPhoto=function(input){
+  Array.from(input.files).forEach(function(f){
+   var r=new FileReader();r.onload=function(){
+    var album=[];try{album=JSON.parse(localStorage.getItem('diamondAlbum')||'[]')}catch(e){}
+    album.push(r.result);localStorage.setItem('diamondAlbum',JSON.stringify(album));
+    renderAlbum();toast('📸 Foto adicionada ao álbum');
+   };r.readAsDataURL(f);
+  });
+ };
+ window.renderAlbum=function(){
+  var box=document.getElementById('albumGrid');if(!box)return;
+  var album=[];try{album=JSON.parse(localStorage.getItem('diamondAlbum')||'[]')}catch(e){}
+  box.innerHTML=album.map(function(src){return '<img src="'+src+'" style="width:100%;height:110px;object-fit:cover;border-radius:14px">'}).join('')
+   +'<label style="height:110px;border:2px dashed #c4b5fd;border-radius:14px;display:flex;align-items:center;justify-content:center;font-size:36px;color:#7c3aed;cursor:pointer">+<input type="file" accept="image/*" multiple hidden onchange="addAlbumPhoto(this)"></label>';
+ };
+ setInterval(function(){
+  var panel=document.getElementById('editPanel');
+  if(panel&&!document.getElementById('albumGrid')){
+   var sec=document.createElement('div');
+   sec.style.cssText='background:#fff;border-radius:18px;padding:18px;margin:16px 0';
+   sec.innerHTML='<h3>📸 Álbum de fotos</h3><div style="color:#9ca3af;margin-bottom:12px">Adicione mais fotos além da foto de perfil.</div><div id="albumGrid" style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px"></div>';
+   panel.appendChild(sec);renderAlbum();
+  }
+ },2500);
+})();
+</script>
 </body>
 </html>
