@@ -4771,7 +4771,7 @@ document.addEventListener('click',function(e){
   if(t){
     var name=t.textContent.trim();
     if(name==='Desconto'&&window.descontoGifts){
-      e.stopImmediatePropagation();
+      e.preventDefault();e.stopPropagation();e.stopImmediatePropagation();
       document.querySelectorAll('.gtab').forEach(function(x){x.style.borderBottom='3px solid transparent'});
       t.style.borderBottom='3px solid #fff';
       document.getElementById('gifts').innerHTML=window.descontoGifts.map(function(g){
@@ -4781,5 +4781,10 @@ document.addEventListener('click',function(e){
   }
 },true);
 </script>
+
+<style>
+.gift,.gtab,button{touch-action:manipulation!important;-webkit-tap-highlight-color:transparent!important}
+.gift:active{transform:scale(.94)!important;transition:transform .05s!important}
+</style>
 </body>
 </html>
