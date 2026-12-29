@@ -5228,5 +5228,28 @@ document.addEventListener('click',function(e){
  if(av){av.style.cursor='pointer';av.onclick=openMyProfileDetail}
 })();
 </script>
+
+<script>
+window.openMyProfileDetail=function(){
+ var name=(document.getElementById('profileName')||{}).textContent||'Conta Oficial';
+ var vip=localStorage.getItem('vipLevel')||9;
+ var owned=[];try{owned=JSON.parse(localStorage.getItem('diamondOwned')||'[]')}catch(e){}
+ var gifts=[];try{gifts=JSON.parse(localStorage.getItem('diamondBackpackGifts')||'[]')}catch(e){}
+ function grid(list,empty){return list.length?'<div style="display:grid;grid-template-columns:repeat(4,1fr);gap:12px;text-align:center">'+list.map(function(o){return '<div><div style="width:64px;height:64px;margin:auto;border-radius:18px;background:linear-gradient(135deg,#ede9fe,#fce7f3);display:flex;align-items:center;justify-content:center;font-size:32px">'+(o.icon||'🎁')+'</div><div style="font-size:12px;margin-top:6px">'+(o.name||o[1])+'</div></div>'}).join('')+'</div>':'<div style="color:#9ca3af">'+empty+'</div>'}
+ var d=document.createElement('div');d.style.cssText='position:fixed;inset:0;background:#fff;color:#1e1b4b;z-index:170;overflow-y:auto';
+ d.innerHTML='<div style="height:210px;background:url(/tema8.webp) center/cover;position:relative"><button onclick="this.closest(\'div[style*=fixed]\').remove()" style="position:absolute;left:16px;top:16px;border:none;background:rgba(0,0,0,.35);color:#fff;width:38px;height:38px;border-radius:50%;font-size:22px">‹</button><span style="position:absolute;right:16px;top:20px;color:#fff;font-size:24px">⋮</span></div>'
+ +'<div style="padding:0 18px 40px;margin-top:-52px;position:relative"><div style="width:104px;height:104px;border-radius:50%;border:5px solid #f59e0b;background:linear-gradient(135deg,#7c3aed,#ec4899);display:flex;align-items:center;justify-content:center;font-size:52px">💎</div>'
+ +'<h2 style="margin:12px 0 4px">'+name+' <span style="color:#3b82f6">✔</span></h2><div style="color:#6b7280">💎 ID 000001 • 🇧🇷 Brasil</div>'
+ +'<div style="display:flex;gap:8px;flex-wrap:wrap;margin:14px 0"><span style="background:linear-gradient(90deg,#f59e0b,#fde68a);padding:6px 12px;border-radius:99px;font-weight:900">👑 VIP'+vip+'</span><span style="background:#ede9fe;color:#6d28d9;padding:6px 12px;border-radius:99px;font-weight:900">⭐ Nível '+(localStorage.getItem('diamondLevel')||0)+'</span><span style="background:#111827;color:#fbbf24;padding:6px 12px;border-radius:99px;font-weight:900">💎 OFICIAL</span></div>'
+ +'<div style="display:flex;justify-content:space-around;text-align:center;background:#f9fafb;border-radius:18px;padding:16px"><div><b>'+(document.getElementById('countFriends')||{}).textContent+'</b><div style="color:#9ca3af">Amigos</div></div><div><b>'+(document.getElementById('countFollowing')||{}).textContent+'</b><div style="color:#9ca3af">Seguir</div></div><div><b>'+(document.getElementById('countFollowers')||{}).textContent+'</b><div style="color:#9ca3af">Fãs</div></div></div>'
+ +'<h3>🏢 Agência</h3><div style="background:linear-gradient(90deg,#312e81,#7c3aed);color:#fff;border-radius:18px;padding:18px"><b>Black Diamond Oficial</b><div style="opacity:.85">Agência oficial do app</div></div>'
+ +'<h3>💖 Apoiadores</h3><div style="color:#9ca3af">Seus apoiadores reais aparecem aqui, com foto e moedas enviadas.</div>'
+ +'<h3>🎁 Presentes recebidos</h3>'+grid(gifts,'Nenhum presente recebido ainda.')
+ +'<h3>🖼️ Molduras que tenho</h3>'+grid(owned.filter(function(o){return o.cat==='frame'}),'Nenhuma moldura ainda.')
+ +'<h3>🚪 Entradas</h3>'+grid(owned.filter(function(o){return o.cat==='vehicle'||o.cat==='float'}),'Nenhuma entrada ainda.')
+ +'</div>';
+ document.body.appendChild(d);
+};
+</script>
 </body>
 </html>
