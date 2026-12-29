@@ -4810,7 +4810,7 @@ document.addEventListener('pointerdown',function(e){
   var mine=[]; try{mine=JSON.parse(localStorage.getItem('diamondCelebGifts')||'[]')}catch(err){}
   var head='<div style="grid-column:1/-1;background:linear-gradient(135deg,#2a0a3a,#16051f);border:1px solid #f5c542;border-radius:18px;padding:16px;color:#fff;text-align:center">'
     +'<div style="font-size:34px">⭐</div><div style="font-weight:1000;font-size:17px">Presente de Celebridade</div>'
-    +'<div style="color:#cbb8e8;margin:6px 0 12px">Ao alcançar o <b style="color:#ffd700">nível 40</b>, o usuário pode criar o seu próprio presente de celebridade.</div>'
+    +'<div style="color:#cbb8e8;margin:6px 0 12px">Ao alcançar o <b style="color:#ffd700">nível 40</b>, o usuário pode criar o seu próprio presente de celebridade, no valor de <b style="color:#ffd700">40.000 coins</b>.</div>'
     +'<div style="color:#ffd700;font-weight:900;margin-bottom:12px">Seu nível: '+level+' / 40</div>'
     +(level>=40?'<button onclick="createCelebGift()" style="width:100%;padding:13px;border:none;border-radius:14px;background:linear-gradient(90deg,#f59e0b,#ffd700);color:#111;font-weight:1000;cursor:pointer">✨ Criar meu presente</button>'
       :'<button disabled style="width:100%;padding:13px;border:none;border-radius:14px;background:#374151;color:#9ca3af;font-weight:1000">🔒 Liberado no nível 40</button>')
@@ -4821,11 +4821,36 @@ document.addEventListener('pointerdown',function(e){
 },true);
 window.createCelebGift=function(){
   var name=prompt('Nome do seu presente de celebridade:'); if(!name)return;
-  var price=Number(prompt('Preço em moedas:','1000')||1000);
+  var price=40000;
   var mine=[]; try{mine=JSON.parse(localStorage.getItem('diamondCelebGifts')||'[]')}catch(e){}
   mine.unshift(['⭐',name,price]);
   localStorage.setItem('diamondCelebGifts',JSON.stringify(mine));
   toast('⭐ Presente de celebridade criado!');
+};
+</script>
+
+<script>
+document.addEventListener('pointerdown',function(e){
+  var t=e.target.closest('.gtab'); if(!t||t.textContent.trim()!=='Celebridades da agência')return;
+  var level=Number(localStorage.getItem('diamondAgencyLevel')||0);
+  var mine=[]; try{mine=JSON.parse(localStorage.getItem('diamondAgencyCelebGifts')||'[]')}catch(err){}
+  var head='<div style="grid-column:1/-1;background:linear-gradient(135deg,#2a0a3a,#16051f);border:1px solid #f5c542;border-radius:18px;padding:16px;color:#fff;text-align:center">'
+    +'<div style="font-size:34px">🏢⭐</div><div style="font-weight:1000;font-size:17px">Presente de Celebridade da Agência</div>'
+    +'<div style="color:#cbb8e8;margin:6px 0 12px">Ao a agência alcançar o <b style="color:#ffd700">nível 40</b>, ela pode criar o seu presente personalizado, no valor de <b style="color:#ffd700">40.000 coins</b>.</div>'
+    +'<div style="color:#ffd700;font-weight:900;margin-bottom:12px">Nível da agência: '+level+' / 40</div>'
+    +(level>=40?'<button onclick="createAgencyCelebGift()" style="width:100%;padding:13px;border:none;border-radius:14px;background:linear-gradient(90deg,#f59e0b,#ffd700);color:#111;font-weight:1000;cursor:pointer">✨ Criar presente da agência</button>'
+      :'<button disabled style="width:100%;padding:13px;border:none;border-radius:14px;background:#374151;color:#9ca3af;font-weight:1000">🔒 Liberado no nível 40 da agência</button>')
+    +'</div>';
+  document.getElementById('gifts').innerHTML=head+(mine.length?mine.map(function(g){
+    return '<div class="gift" onclick="selectGift(this,\''+g[0]+'\','+g[2]+',\''+g[1]+'\',false)"><span class="gi">'+emojiImg(g[0])+'</span><span class="gift-name">'+g[1]+'</span><span class="gift-price">🪙 '+g[2].toLocaleString('pt-BR')+'</span><button class="send-btn" onclick="event.stopPropagation();sendSelectedGift()">Enviar</button></div>';
+  }).join(''):'');
+},true);
+window.createAgencyCelebGift=function(){
+  var name=prompt('Nome do presente personalizado da agência:'); if(!name)return;
+  var mine=[]; try{mine=JSON.parse(localStorage.getItem('diamondAgencyCelebGifts')||'[]')}catch(e){}
+  mine.unshift(['⭐',name,40000]);
+  localStorage.setItem('diamondAgencyCelebGifts',JSON.stringify(mine));
+  toast('⭐ Presente da agência criado por 40.000 coins!');
 };
 </script>
 </body>
