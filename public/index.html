@@ -4784,5 +4784,23 @@ document.addEventListener('click',function(e){
 #gifts{overscroll-behavior:contain!important;-webkit-overflow-scrolling:touch!important;touch-action:pan-y!important}
 #giftPanel{touch-action:pan-y!important}
 </style>
+
+<script>
+window.renderGiftList=function(list,lucky){
+  document.getElementById('gifts').innerHTML=list.map(function(g,idx){
+    return '<div class="gift" onclick="selectGift(this,\''+g[0]+'\','+g[2]+',\''+g[1]+'\','+(lucky?'true':'false')+')"><span class="gi" style="position:relative"><img src="'+g[3]+'">'+((lucky&&(idx===1||idx===2))?'<span style="position:absolute;top:2px;right:2px;background:linear-gradient(90deg,#7c3aed,#db2777);color:#fff;font-size:9px;font-weight:1000;padding:2px 7px;border-radius:99px">Diamond</span>':'')+'</span><span class="gift-name">'+g[1]+'</span><span class="gift-price">🪙 '+g[2].toLocaleString('pt-BR')+'</span><button class="send-btn" onclick="event.stopPropagation();sendSelectedGift()">Enviar</button></div>';
+  }).join('');
+  document.getElementById('gifts').scrollTop=0;
+};
+document.addEventListener('pointerdown',function(e){
+  var t=e.target.closest('.gtab'); if(!t)return;
+  var name=t.textContent.trim();
+  document.querySelectorAll('.gtab').forEach(function(x){x.style.borderBottom='3px solid transparent'});
+  t.style.borderBottom='3px solid #fff';
+  if(name==='Desconto')renderGiftList(window.descontoGifts,true);
+  else if(name==='Presente')renderGiftList(window.presenteGifts,false);
+  else if(name==='Emoji')renderGiftList(window.emojiGifts,false);
+},true);
+</script>
 </body>
 </html>
