@@ -504,7 +504,7 @@ let bannerTimer=null;
 function renderBanners(images){
   const track=document.getElementById('bannerTrack'),dots=document.getElementById('bannerDots');
   if(!track)return;
-  const slides=(images&&images.length)?images.map(src=>`<div class="banner-slide" style="background-image:url(${src})"></div>`)
+  const slides=(images&&images.length)?['banner-home.webp'].concat(images).map(src=>`<div class="banner-slide" style="background-image:url(${src})"></div>`)
     :DEFAULT_BANNERS.map(b=>b.img?`<div class="banner-slide" style="background-image:url(${b.img})"></div>`:`<div class="banner-slide" style="background:${b.bg}"><h2>${b.title}</h2><p>${b.sub}</p></div>`);
   track.innerHTML=slides.join('');
   dots.innerHTML=slides.map((_,i)=>`<i class="${i===0?'on':''}"></i>`).join('');
@@ -2664,7 +2664,7 @@ window.adicionarBanner = function() {
           const ref = doc(db, 'banners', 'current');
           const snap = await getDoc(ref);
           const images = snap.exists() && Array.isArray(snap.data().images) ? snap.data().images : [];
-          if (images.length >= 8) return panelToast('⚠️ Máximo de 8 banners. Remova os antigos primeiro.');
+          if (images.length >= 30) return panelToast('⚠️ Máximo de 30 banners. Remova os antigos primeiro.');
           images.push(dataUrl);
           await setDoc(ref, { images, authorUid: auth.currentUser.uid, updatedAt: serverTimestamp() });
           panelToast('🖼️ Banner adicionado na página inicial!');
