@@ -5060,12 +5060,11 @@ document.addEventListener('pointerdown',function(e){
 #roomPage .bar .iconbtn,#roomPage .bar .iconbtn *{animation:none!important;transition:none!important;transform:none!important}
 </style>
 
-<style>.room-input-row{display:none!important}.room-input-row.open{display:flex!important}</style>
+
 <script>
 window.toggleRoomChat=function(){
   var row=document.querySelector('.room-input-row');
-  row.classList.toggle('open');
-  if(row.classList.contains('open'))document.getElementById('roomInput').focus();
+  document.getElementById('roomInput').focus();
 };
 </script>
 </body>
