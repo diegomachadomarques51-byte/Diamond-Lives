@@ -4947,5 +4947,12 @@ document.addEventListener('pointerdown',function(e){
   }
 })();
 </script>
+
+<style>
+.gift .gi img{animation:none!important}
+.gift.selected .gi img{animation:giftPulse .55s ease-in-out infinite!important}
+@keyframes giftPulse{0%,100%{transform:scale(1)}50%{transform:scale(1.14)}}
+.gift::after{display:none!important}
+</style>
 </body>
 </html>
