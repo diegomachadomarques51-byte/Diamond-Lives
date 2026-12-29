@@ -2664,7 +2664,7 @@ window.adicionarBanner = function() {
           const ref = doc(db, 'banners', 'current');
           const snap = await getDoc(ref);
           const images = snap.exists() && Array.isArray(snap.data().images) ? snap.data().images : [];
-          if (images.length >= 30) return panelToast('⚠️ Máximo de 30 banners. Remova os antigos primeiro.');
+          if (images.length >= 8) return panelToast('⚠️ Máximo de 8 banners. Remova os antigos primeiro.');
           images.push(dataUrl);
           await setDoc(ref, { images, authorUid: auth.currentUser.uid, updatedAt: serverTimestamp() });
           panelToast('🖼️ Banner adicionado na página inicial!');
