@@ -1917,7 +1917,7 @@ let targets=to==='Todos'?[...document.querySelectorAll('.chair.occupied')]:[chai
 if(!targets.length)targets=[document.querySelector('.chair')].filter(Boolean);
 if(!targets.length)return;
 targets.forEach((t,ti)=>{
-  for(let i=0;i<5;i++){
+  for(let i=0;i<3;i++){
     setTimeout(()=>{
       let r=t.getBoundingClientRect();
       let sx=innerWidth/2, sy=innerHeight-70;
@@ -1932,8 +1932,8 @@ targets.forEach((t,ti)=>{
         {transform:'translate(-50%,-50%) scale(.75)',opacity:1},
         {transform:'translate(calc(-50% + '+(dx*.5)+'px),calc(-50% + '+(dy*.5)+'px)) scale(1.15)',opacity:1,offset:.55},
         {transform:'translate(calc(-50% + '+dx+'px),calc(-50% + '+dy+'px)) scale(.65)',opacity:1}
-      ],{duration:1100,easing:'linear'}).onfinish=()=>el.remove();
-    },ti*90+i*120);
+      ],{duration:900,easing:'linear'}).onfinish=()=>el.remove();
+    },ti*60+i*90);
   }
   setTimeout(()=>t.animate([{transform:'scale(1)'},{transform:'scale(1.22)'},{transform:'scale(1)'}],{duration:320}),1350+ti*90);
 });
