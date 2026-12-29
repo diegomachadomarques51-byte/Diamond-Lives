@@ -391,7 +391,7 @@ input,select{width:100%;padding:13px;border:none;border-radius:12px;margin:8px 0
 <div onclick="openMedals()"><span>🏅</span>Medalha</div>
 </div>
 <div class="card">
-<div class="row" onclick="openCreate(this)"><span>⭐ Sala</span><span>›</span></div>
+<div class="row" onclick="openMyRoomOrCreate(this)"><span>⭐ Sala</span><span>›</span></div>
 <div class="row" onclick="openAgency()"><span>👥 Agência</span><span>›</span></div>
 <div class="row" onclick="openCouple()"><span>💑 Relação</span><span>›</span></div>
 <div class="row" onclick="openMissions()"><span>🎯 Nível</span><span>›</span></div>
@@ -5283,6 +5283,14 @@ setInterval(function(){var av=document.querySelector('#profile .avatar');if(av)a
   }
  },2500);
 })();
+</script>
+
+<script>
+window.openMyRoomOrCreate=async function(el){
+ var mine=window.diamondFindMyRoom?await diamondFindMyRoom():null;
+ if(mine&&window.openRoom){openRoom(mine[1],mine[7]);return}
+ if(window.openCreate)openCreate(el);
+};
 </script>
 </body>
 </html>
