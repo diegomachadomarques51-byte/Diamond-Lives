@@ -5042,5 +5042,22 @@ setInterval(function(){
   });
 },400);
 </script>
+
+<script>
+setInterval(function(){
+  document.querySelectorAll('.bar .iconbtn').forEach(function(b){
+    var oc=b.getAttribute('onclick')||'';
+    b.classList.remove('gift-big');
+    if(oc.includes('toggleGifts')){
+      b.style.setProperty('width','56px','important');b.style.setProperty('height','56px','important');b.style.setProperty('min-width','56px','important');
+      b.style.setProperty('background','radial-gradient(circle at 50% 35%,#312e81,#1e1b4b)','important');
+      b.style.setProperty('border','2px solid #f59e0b','important');
+    }else if(oc.includes('toggleEmojiPicker')){
+      b.style.setProperty('width','36px','important');b.style.setProperty('height','36px','important');b.style.setProperty('min-width','36px','important');
+      b.style.setProperty('background','rgba(255,255,255,.18)','important');b.style.setProperty('border','none','important');
+    }
+  });
+},300);
+</script>
 </body>
 </html>
