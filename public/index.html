@@ -5067,5 +5067,52 @@ window.toggleRoomChat=function(){
 </script>
 
 <style>*{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}</style>
+
+<script>
+(function(){
+ var sheet=document.createElement('div'); sheet.id='folhaSheet';
+ sheet.style.cssText='display:none;position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:120';
+ sheet.innerHTML='<div style="position:absolute;left:0;right:0;bottom:0;background:#fff;color:#1e1b4b;border-radius:24px 24px 0 0;padding:20px 16px 30px;max-width:480px;margin:auto">'
+ +'<h3 style="margin:0 0 14px">Ferramentas de entretenimento</h3><div style="display:grid;grid-template-columns:repeat(4,1fr);gap:16px;text-align:center;font-size:12px">'
+ +tool('🏠','Modo de sala','openModeControl()')+tool('🎵','jogar música','openMusicPlayer()')+tool('🖼️','foto','openPhotoChat()')
+ +'</div><h3 style="margin:22px 0 14px">Ferramentas básicas</h3><div style="display:grid;grid-template-columns:repeat(4,1fr);gap:16px;text-align:center;font-size:12px">'
+ +tool('⚙️','Configuração dos quartos','openRoomConfig()')+tool('👤','gerente de quarto',"toast('👤 Gerente de quarto')")+tool('🚫','Lista negra de sala','openBlocks()')+tool('💬','Feedback',"toast('💬 Feedback enviado')")
+ +tool('🎁','Registro de presente',"toast('🎁 Registro de presentes')")+tool('🔗','Partilhar','shareRoom()')+tool('🧹','Limpeza Anômala',"toast('🧹 Limpeza feita')")+tool('📱','Limpar tela',"document.getElementById('roomMsgs').innerHTML=''")
+ +'</div></div>';
+ function tool(icon,label,fn){return '<div onclick="closeFolha();'+fn+'" style="cursor:pointer"><div style="width:58px;height:58px;margin:auto;border:1px solid #e5e7eb;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:26px;color:#2e1065">'+icon+'</div><div style="margin-top:6px;color:#4b5563">'+label+'</div></div>'}
+ sheet.onclick=function(e){if(e.target===sheet)closeFolha()};
+ document.body.appendChild(sheet);
+ window.closeFolha=function(){sheet.style.display='none'};
+ window.openFolha=function(){sheet.style.display='block'};
+ var btns=document.querySelectorAll('#roomPage .bar .iconbtn');
+ if(btns.length)btns[btns.length-1].setAttribute('onclick','openFolha()');
+ window.shareRoom=function(){if(navigator.share)navigator.share({title:currentRoom,text:'Entre na minha sala Black Diamond Lives',url:location.href});else toast('🔗 Link da sala copiado')};
+ window.openModeControl=function(){
+   var counts=[8,12,15,20,30],cur=Number(localStorage.getItem('diamondSeatCount')||20);
+   var box=document.createElement('div');box.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:130;display:flex;align-items:flex-end';
+   box.innerHTML='<div style="background:#fff;color:#1e1b4b;width:100%;max-width:480px;margin:auto;border-radius:24px 24px 0 0;padding:20px;text-align:center"><h3>Controle de modo</h3><div id="modePreview" style="background:linear-gradient(180deg,#7c3aed,#3b0764);border-radius:18px;padding:18px;margin:14px auto;max-width:280px;color:#fff"></div><div style="display:flex;gap:8px;overflow-x:auto;justify-content:center">'+counts.map(function(c){return '<button onclick="previewMode('+c+',this)" style="padding:10px 14px;border-radius:99px;border:none;background:'+(c===cur?'#e9d5ff':'#f3f4f6')+';font-weight:700">'+c+' pessoas</button>'}).join('')+'</div><button id="modeUse" style="width:100%;padding:15px;border:none;border-radius:99px;background:linear-gradient(90deg,#7c3aed,#ec4899);color:#fff;font-weight:1000;margin-top:16px">Uso</button></div>';
+   document.body.appendChild(box);
+   var chosen=cur;
+   window.previewMode=function(c,el){chosen=c;document.getElementById('modePreview').innerHTML=Array.from({length:c},function(_,i){return '<span style="display:inline-flex;width:34px;height:34px;margin:4px;border-radius:50%;background:rgba(255,255,255,.25);align-items:center;justify-content:center">🪑</span>'}).join('')};
+   previewMode(cur);
+   box.querySelector('#modeUse').onclick=function(){localStorage.setItem('diamondSeatCount',chosen);box.remove();toast('🪑 Sala com '+chosen+' cadeiras');if(window.buildChairs)buildChairs()};
+   box.onclick=function(e){if(e.target===box)box.remove()};
+ };
+ window.openMusicPlayer=function(){
+   var bar=document.getElementById('musicBar');
+   if(!bar){bar=document.createElement('div');bar.id='musicBar';bar.style.cssText='position:fixed;top:110px;left:12px;right:12px;z-index:125;background:rgba(255,255,255,.96);color:#111;border-radius:16px;padding:14px;box-shadow:0 10px 30px rgba(0,0,0,.35)';
+   bar.innerHTML='<b id="musicName">Nenhuma música tocando ainda</b><div style="display:flex;align-items:center;gap:12px;margin-top:10px"><span>🔊</span><input type="range" min="0" max="100" value="70" style="flex:1" oninput="document.getElementById(\'roomAudio\').volume=this.value/100"><button onclick="document.getElementById(\'roomAudio\').play()" style="border:none;background:none;font-size:22px">▶️</button><button onclick="document.getElementById(\'roomAudio\').pause()" style="border:none;background:none;font-size:22px">⏸️</button><button onclick="document.getElementById(\'musicFile\').click()" style="border:none;background:none;font-size:22px">📂</button></div><audio id="roomAudio"></audio><input id="musicFile" type="file" accept="audio/*" style="display:none">';
+   document.body.appendChild(bar);
+   bar.querySelector('#musicFile').onchange=function(e){var f=e.target.files[0];if(!f)return;var a=document.getElementById('roomAudio');a.src=URL.createObjectURL(f);document.getElementById('musicName').textContent='🎵 '+f.name;a.play()};
+   }
+   bar.style.display='block';
+ };
+ window.openPhotoChat=function(){
+   var input=document.createElement('input');input.type='file';input.accept='image/*';
+   input.onchange=function(){var f=input.files[0];if(!f)return;var r=new FileReader();r.onload=function(){var m=document.getElementById('roomMsgs');m.innerHTML+='<div class="msg"><b>Eu:</b><br><img src="'+r.result+'" style="max-width:220px;border-radius:14px"></div>';m.scrollTop=m.scrollHeight};r.readAsDataURL(f)};
+   input.click();
+ };
+})();
+</script>
 </body>
 </html>
