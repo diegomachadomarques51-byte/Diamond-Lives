@@ -749,7 +749,7 @@ balloon:[['Balão Dourado','💬',250,7,'#ffd700',0],['Balão Roxo','🟣',300,7
 entrance:[['Entrada Pantera','🐆',80000,30,'#d4af37',1],['Entrada Diamante','💎',50000,30,'#7be7ff',1],['Entrada Fênix','🔥',35000,15,'#ff7a18',1],['Entrada Galáxia','🌌',25000,15,'#b26bff',0],['Entrada Ouro','👑',15000,7,'#ffd700',0]],
 float:[['Pétalas Rosas','🌸',200,7,'#ffb3e2',0],['Estrelas Caindo','⭐',250,7,'#ffe27a',1],['Borboletas','🦋',300,5,'#7be7ff',0],['Corações','💕',200,3,'#ff4d8d',0],['Neve Mágica','❄️',250,7,'#dff6ff',0],['Faíscas Ouro','✨',350,7,'#ffd700',1]]
 };
-const SHOP_TABS=[['frame','Moldura de perfil'],['vehicle','Veículo virtual'],['voice','Efeito de falando'],['balloon','Balão de chat'],['float','Efeito flutuante na tela']];
+const SHOP_TABS=[['frame','Moldura de perfil'],['vehicle','Veículo virtual'],['voice','Efeito de falando'],['balloon','Balão de chat'],['float','Efeito flutuante na tela'],['vip','Itens VIP'],['gift','Presentes']];
 function openShop(){
 let old=document.getElementById('shopPanel');if(old)old.remove();
 let p=document.createElement('div');p.id='shopPanel';
@@ -4292,7 +4292,7 @@ window.openBackpack=function(){
       +'<div style="height:96px;display:flex;align-items:center;justify-content:center;position:relative">'+(img?'<img src="'+img+'" style="width:96px;height:96px;object-fit:contain;border-radius:10px">':'<span style="font-size:54px">'+(o.icon||'🎒')+'</span>')
       +((cat==='vehicle'||cat==='float')&&img?'<span onclick="event.stopPropagation();'+(cat==='vehicle'?'previewVehicle':'previewFloat')+'(\''+img+'\',\''+o.name.replace(/'/g,"\\'")+'\')" style="position:absolute;right:6px;bottom:2px;background:#0008;border:1px solid #fbbf24;color:#fbbf24;border-radius:50%;width:30px;height:30px;display:flex;align-items:center;justify-content:center">▶</span>':'')+'</div>'
       +'<div style="font-weight:800;font-size:13px;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+o.name+'</div>'
-      +'<div style="color:#fde68a;font-size:13px;margin-top:3px">🪙 '+(on?'Vinculando':'Renovar')+'</div></div>';
+      +'<div style="color:#fde68a;font-size:13px;margin-top:3px">'+(on?'✅ Desativar':'▶️ Ativar')+'</div></div>';
   }).join(''):'<div style="grid-column:1/-1;text-align:center;color:#e9d5ff;padding:90px 0;font-size:16px"><div style="font-size:84px">📦</div>Sem dados</div>';
   var d=document.createElement('div'); d.id='backpackScreen';
   d.style.cssText='position:fixed;inset:0;z-index:9999;overflow-y:auto;background:linear-gradient(180deg,#2a1660,#160a38 60%,#0d0524);color:#fff;font-family:sans-serif';
@@ -5201,5 +5201,7 @@ document.addEventListener('click',function(e){
 <style>
 #profilePage .card .row{padding:14px 16px!important}
 </style>
+
+<style>#myVipItems{display:none!important}</style>
 </body>
 </html>
