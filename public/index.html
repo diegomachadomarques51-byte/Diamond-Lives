@@ -4873,5 +4873,30 @@ document.addEventListener('pointerdown',function(e){
  }).join('');
 },true);
 </script>
+
+<script>
+window.cpGifts=[['💑','Magic Rose',999,'/cp-rose.webp'],['💑','Prince Confession',9999,'/cp-prince.webp'],['💑','Terrace Romance',99999,'/cp-terrace.webp'],['💑','Romantic Ball',999999,'/cp-ball.webp'],['💑','Corações Gêmeos',3000,'/cp-rings.webp'],['💑','Royal Ruby Heart',9999,'/cp-ruby.webp'],['💑','Angel Kiss',999,'/cp-angel.webp'],['💑','Flores Amor',180000,'/cp-flowers.webp'],['💑','Amor no Oriente',180000,'/cp-orient.webp'],['💑','Amor no Reino',210000,'/cp-carpet.webp'],['💑','Triunfo',210000,'/cp-triumph.webp'],['💑','Mil Noites',210000,'/cp-nights.webp'],['💑','Amor Dourado',210000,'/cp-ball.webp'],['💑','Amor na Areia',210000,'/cp-terrace.webp'],['💑','Noite de Rosas',210000,'/cp-flowers.webp']];
+document.addEventListener('pointerdown',function(e){
+ var t=e.target.closest('.gtab'); if(!t||t.textContent.trim()!=='CP')return;
+ renderGiftList(window.cpGifts,false);
+},true);
+(function(){
+ var original=window.sendGift;
+ if(original&&!original.cpWrapped){
+  var wrapped=function(emoji,cost,name){
+   var isCp=window.cpGifts&&window.cpGifts.some(function(g){return g[1]===name});
+   var r=original.apply(this,arguments);
+   if(isCp){
+    var pts=Number(localStorage.getItem('diamondCpPoints')||0)+cost;
+    localStorage.setItem('diamondCpPoints',pts);
+    toast('💑 CP +'+cost.toLocaleString('pt-BR')+' pontos para o casal!');
+    if(window.openCP){/* função CP ativa */}
+   }
+   return r;
+  };
+  wrapped.cpWrapped=true; window.sendGift=wrapped;
+ }
+})();
+</script>
 </body>
 </html>
