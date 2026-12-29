@@ -4759,5 +4759,27 @@ setInterval(function(){
  });
 },700);
 </script>
+
+<script>
+document.addEventListener('click',function(e){
+  var g=e.target.closest('.gift');
+  if(g){
+    document.querySelectorAll('.gift.selected').forEach(function(x){x.classList.remove('selected')});
+    g.classList.add('selected');
+  }
+  var t=e.target.closest('.gtab');
+  if(t){
+    var name=t.textContent.trim();
+    if(name==='Desconto'&&window.descontoGifts){
+      e.stopImmediatePropagation();
+      document.querySelectorAll('.gtab').forEach(function(x){x.style.borderBottom='3px solid transparent'});
+      t.style.borderBottom='3px solid #fff';
+      document.getElementById('gifts').innerHTML=window.descontoGifts.map(function(g){
+        return '<div class="gift" onclick="selectGift(this,\''+g[0]+'\','+g[2]+',\''+g[1]+'\',true)"><span class="gi"><img src="'+g[3]+'" loading="eager"></span><span class="gift-name">'+g[1]+'</span><span class="gift-price">🪙 '+g[2].toLocaleString('pt-BR')+'</span><button class="send-btn" onclick="event.stopPropagation();sendSelectedGift()">Enviar</button></div>';
+      }).join('');
+    }
+  }
+},true);
+</script>
 </body>
 </html>
