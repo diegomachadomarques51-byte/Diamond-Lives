@@ -4853,5 +4853,13 @@ window.createAgencyCelebGift=function(){
   toast('⭐ Presente da agência criado por 40.000 coins!');
 };
 </script>
+
+<script>
+window.paisGifts=[['🏳️','Bangladesh-Ahsan',30000,'/pais-bangladesh.webp'],['🏳️','Bangladesh',9999,'https://flagcdn.com/w320/bd.png'],['🏳️','Bangladesh Palace',30000,'/pais-palacio.webp'],['🏳️','Síria',9999,'https://flagcdn.com/w320/sy.png'],['🏳️','Syria-Sword Monument',30000,'/pais-siria.webp'],['🏳️','UAE',9999,'https://flagcdn.com/w320/ae.png'],['🏳️','Qasdar Al-Hajjar',30000,'/pais-qasdar.webp'],['🏳️','Iêmen',9999,'https://flagcdn.com/w320/ye.png'],['🏳️','Civilização Egípcia',30000,'/pais-egito.webp'],['🏳️','Egito',9999,'https://flagcdn.com/w320/eg.png'],['🏳️','Torre Marroquina',30000,'/pais-marrocos.webp'],['🏳️','Marrocos',9999,'https://flagcdn.com/w320/ma.png'],['🏳️','Philippines Rizal',30000,'/pais-filipinas.webp'],['🏳️','Arábia Saudita',9999,'https://flagcdn.com/w320/sa.png'],['🏳️','Pakistan-Faisal Mosque',30000,'/pais-paquistao.webp'],['🏳️','Philippines',9999,'https://flagcdn.com/w320/ph.png'],['🏳️','Brasil-Christ the Redeemer',30000,'/pais-brasil.webp'],['🏳️','Paquistão',9999,'https://flagcdn.com/w320/pk.png'],['🏳️','India-Taj Mahal',30000,'/pais-india.webp'],['🏳️','Argélia',9999,'https://flagcdn.com/w320/dz.png'],['🏳️','Algeria-Bordj',30000,'/pais-argelia.webp'],['🏳️','Brasil',9999,'https://flagcdn.com/w320/br.png'],['🏳️','Castelo do Baalbek',30000,'/pais-libano.webp'],['🏳️','India',9999,'https://flagcdn.com/w320/in.png'],['🏳️','Brazil',30000,'/pais-brasil.webp'],['🏳️','Mexico',9999,'https://flagcdn.com/w320/mx.png'],['🏳️','Peace to Palestine',30000,'/pais-libano.webp'],['🏳️','Libano',9999,'https://flagcdn.com/w320/lb.png'],['🏳️','Iraq Vision',30000,'/pais-siria.webp'],['🏳️','Colombia',9999,'https://flagcdn.com/w320/co.png'],['🏳️','Jordan-Petra',30000,'/pais-qasdar.webp'],['🏳️','Palestina',9999,'https://flagcdn.com/w320/ps.png'],['🏳️','Kurdistan',30000,'/pais-palacio.webp'],['🏳️','Iraque',9999,'https://flagcdn.com/w320/iq.png'],['🏳️','Afeganistão',30000,'/pais-paquistao.webp'],['🏳️','United States',9999,'https://flagcdn.com/w320/us.png'],['🏳️','Irã',30000,'/pais-egito.webp'],['🏳️','Jordânia',9999,'https://flagcdn.com/w320/jo.png']];
+document.addEventListener('pointerdown',function(e){
+ var t=e.target.closest('.gtab'); if(!t||t.textContent.trim()!=='País')return;
+ renderGiftList(window.paisGifts,false);
+},true);
+</script>
 </body>
 </html>
