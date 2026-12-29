@@ -209,9 +209,9 @@ io.on('connection', (socket) => {
   // Retorno médio (RTP) ≈ 88,4% do valor apostado; a casa fica com ≈ 11,6%
   // no longo prazo, mesmo pagando prêmios de até 1000x.
   const LUCKY_TABLE = [
-    [0, 699056], [1, 170000], [2, 75000], [5, 38000], [10, 15000],
-    [50, 2200], [100, 550], [250, 130], [500, 50], [1000, 14],
-  ]; // pesos em milionésimos (soma = 1.000.000)
+    [0, 687679], [1, 180000], [2, 75000], [5, 38000], [10, 16000],
+    [50, 2500], [100, 600], [250, 150], [500, 55], [1000, 16],
+  ];; // pesos em milionésimos (soma = 1.000.000)
   socket.on('lucky-roll', (payload = {}, ack) => {
     const reply = typeof ack === 'function' ? ack : () => {};
     const me = users[socket.id];
