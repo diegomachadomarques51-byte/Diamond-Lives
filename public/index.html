@@ -4975,7 +4975,7 @@ document.addEventListener('pointerdown',function(e){
 </style>
 <script>
 (function(){
-  var icons=['★','🔊','🎙️','🎁','😊','✉️','🗂️'];
+  var icons=['🔊','🎙️','🎁','😊','✉️','🗂️'];
   document.querySelectorAll('#roomPage .bar .iconbtn').forEach(function(b,i){if(icons[i])b.textContent=icons[i]});
 })();
 </script>
@@ -4984,7 +4984,6 @@ document.addEventListener('pointerdown',function(e){
 (function(){
   var svg=function(path){return '<svg viewBox="0 0 24 24" width="24" height="24" fill="#fff"><path d="'+path+'"/></svg>'};
   var icons=[
-    svg('M12 2l2.9 6.6 7.1.6-5.4 4.7 1.6 7-6.2-3.7-6.2 3.7 1.6-7L2 9.2l7.1-.6z'),
     svg('M3 9v6h4l5 5V4L7 9H3zm13.5 3a4.5 4.5 0 0 0-2.5-4v8a4.5 4.5 0 0 0 2.5-4zM14 3.2v2.1a7 7 0 0 1 0 13.4v2.1a9 9 0 0 0 0-17.6z'),
     svg('M12 14a3 3 0 0 0 3-3V5a3 3 0 1 0-6 0v6a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.9V21h2v-3.1A7 7 0 0 0 19 11h-2z'),
     '🎁',
