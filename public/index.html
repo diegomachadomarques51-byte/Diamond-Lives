@@ -4913,5 +4913,39 @@ setInterval(function(){
   });
 },600);
 </script>
+
+<script>
+window.backpackGifts=function(){try{return JSON.parse(localStorage.getItem('diamondBackpackGifts')||'[]')}catch(e){return[]}};
+window.addToBackpack=function(emoji,name,cost,img){
+  var list=window.backpackGifts();
+  var found=list.find(function(g){return g[1]===name});
+  if(found)found[4]=(found[4]||1)+1; else list.unshift([emoji,name,cost,img||'',1]);
+  localStorage.setItem('diamondBackpackGifts',JSON.stringify(list));
+};
+setInterval(function(){
+  document.querySelectorAll('.gtab').forEach(function(t){
+    if(t.textContent.trim()==='Relação')t.textContent='🎒 Mochila';
+  });
+},500);
+document.addEventListener('pointerdown',function(e){
+  var t=e.target.closest('.gtab'); if(!t||t.textContent.trim()!=='🎒 Mochila')return;
+  var list=window.backpackGifts();
+  document.getElementById('gifts').innerHTML=list.length?list.map(function(g){
+    return '<div class="gift" onclick="selectGift(this,\''+g[0]+'\',0,\''+g[1]+'\',false)"><span class="gi" style="position:relative">'+(g[3]?'<img src="'+g[3]+'">':emojiImg(g[0]))+'<span style="position:absolute;top:2px;right:2px;background:#ffd21f;color:#111;font-size:10px;font-weight:1000;padding:2px 7px;border-radius:99px">x'+(g[4]||1)+'</span></span><span class="gift-name">'+g[1]+'</span><span class="gift-price">🎒 Na mochila</span><button class="send-btn" onclick="event.stopPropagation();sendSelectedGift()">Enviar</button></div>';
+  }).join(''):'<div style="grid-column:1/-1;text-align:center;color:#9ca3af;padding:34px 12px">🎒 Sua mochila está vazia.<br>Presentes ganhos em bombas e atividades aparecem aqui automaticamente.</div>';
+},true);
+(function(){
+  var original=window.explodeBomb;
+  if(original&&!original.backpackWrapped){
+    var wrapped=function(cost){
+      var r=original.apply(this,arguments);
+      window.addToBackpack('🎁','Presente da Bomba',cost,'/room-bomb.webp');
+      toast('🎒 Presente guardado na mochila!');
+      return r;
+    };
+    wrapped.backpackWrapped=true; window.explodeBomb=wrapped;
+  }
+})();
+</script>
 </body>
 </html>
