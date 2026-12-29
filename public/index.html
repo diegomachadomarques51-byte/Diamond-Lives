@@ -4723,5 +4723,23 @@ setInterval(function(){
   };
 })();
 </script>
+
+<script>
+window.presenteGifts=[['🎉','Festa',45000,'/presente-festa.webp'],['🎅','Papai Noel Bol...',25500,'/presente-papainoel.webp'],['🔮','Globo de neve',54000,'/presente-globo.webp'],['🎁','Fábrica de Pre...',84000,'/presente-fabrica.webp'],['🍀','Pacote da Sorte',1000,'/presente-pacote.webp'],['🎧','Festa com DJ',150000,'/presente-dj.webp'],['🎆','O Ano-Novo',192000,'/presente-ano.webp'],['🎄','Surpresa de Natal',270000,'/presente-surpresa.webp'],['🚂','Expresso do P...',450000,'/presente-expresso.webp'],['💎','Purple Jewel Box',7999,'/presente-joia.webp'],['🏺','Glass lamps',8999,'/presente-lampada.webp'],['🏎️','Platinum Super',19999,'/presente-carro.webp'],['🦁','Magic Lion',29999,'/presente-leao.webp'],['👑','Powerful New',300000,'/presente-trono.webp'],['🏍️','Wild Rider',180000,'/presente-moto.webp'],['👑','Baron',210000,'/presente-barao.webp'],['💼','Big Boss',180000,'/presente-chefao.webp'],['🎤','Diva',210000,'/presente-diva.webp'],['✨','Ornamento',75000,'/presente-ornamento.webp'],['🎆','Festa de Ano 2026',89999,'/presente-2026.webp'],['💄','Golden Lipstick',14999,'/presente-batom.webp'],['💍','Golden Diamond',29999,'/presente-anel.webp'],['🪄','Vara Luminosa',500,'/presente-vara.webp'],['🌹','Rosa',50,'/presente-rosa.webp'],['⭐','Estrelinha',50,'/presente-estrela.webp'],['⛵','Barco Estelar',500,'/presente-barco.webp'],['👻','Fantasma',89999,'/presente-fantasma.webp'],['🎃','Doçura ou trav...',159999,'/presente-docura.webp'],['🎭','Carnaval',299999,'/presente-carnaval.webp'],['🦅','Rei Falcão',210000,'/presente-falcao.webp'],['🌙','Moon Queen',210000,'/presente-lua.webp'],['🏰','Castle spaceship',180000,'/presente-castelo.webp'],['🛡️','Honor Shield',180000,'/presente-escudo.webp'],['👑','Coroa de Diamante',3000,'/presente-coroa.webp'],['🦪','Caixa de Pérolas',2000,'/presente-perolas.webp'],['💎','Travesseiro de Diamante',2000,'/presente-travesseiro.webp']];
+setInterval(function(){
+  document.querySelectorAll('.gtab').forEach(function(t){
+    if(t.textContent.trim()==='Presente'&&!t.dataset.presente){
+      t.dataset.presente='1';
+      t.onclick=function(){
+        document.querySelectorAll('.gtab').forEach(function(x){x.style.borderBottom='3px solid transparent'});
+        t.style.borderBottom='3px solid #fff';
+        document.getElementById('gifts').innerHTML=window.presenteGifts.map(function(g){
+          return '<div class="gift" onclick="selectGift(this,\''+g[0]+'\','+g[2]+',\''+g[1]+'\',false)"><span class="gi"><img src="'+g[3]+'"></span><span class="gift-name">'+g[1]+'</span><span class="gift-price">🪙 '+g[2].toLocaleString('pt-BR')+'</span><button class="send-btn" onclick="event.stopPropagation();sendSelectedGift()">Enviar</button></div>';
+        }).join('');
+      };
+    }
+  });
+},700);
+</script>
 </body>
 </html>
