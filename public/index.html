@@ -4672,5 +4672,41 @@ setInterval(function(){
   });
 },700);
 </script>
+
+<script>
+window.recentGifts=function(){
+  try{return JSON.parse(localStorage.getItem('diamondRecentGifts')||'[]')}catch(e){return[]}
+};
+window.saveRecentGift=function(emoji,cost,name){
+  var list=window.recentGifts().filter(function(g){return !(g[0]===emoji&&g[1]===name)});
+  list.unshift([emoji,name||'Presente',cost]);
+  localStorage.setItem('diamondRecentGifts',JSON.stringify(list.slice(0,40)));
+};
+(function(){
+  var original=window.sendGift;
+  if(original&&!original.recentWrapped){
+    var wrapped=function(emoji,cost,name){
+      window.saveRecentGift(emoji,cost,name);
+      return original.apply(this,arguments);
+    };
+    wrapped.recentWrapped=true; window.sendGift=wrapped;
+  }
+})();
+setInterval(function(){
+  document.querySelectorAll('.gtab').forEach(function(t){
+    if(t.textContent.trim()==='Comumente usado'&&!t.dataset.recent){
+      t.dataset.recent='1';
+      t.onclick=function(){
+        document.querySelectorAll('.gtab').forEach(function(x){x.style.borderBottom='3px solid transparent'});
+        t.style.borderBottom='3px solid #fff';
+        var list=window.recentGifts();
+        document.getElementById('gifts').innerHTML=list.length?list.map(function(g){
+          return '<div class="gift" onclick="selectGift(this,\''+g[0]+'\','+g[2]+',\''+g[1]+'\',false)"><span class="gi">'+emojiImg(g[0])+'</span><span class="gift-name">'+g[1]+'</span><span class="gift-price">🪙 '+Number(g[2]).toLocaleString('pt-BR')+'</span><button class="send-btn" onclick="event.stopPropagation();sendSelectedGift()">Enviar</button></div>';
+        }).join(''):'<div style="grid-column:1/-1;text-align:center;color:#9ca3af;padding:34px 12px">Nenhum presente jogado ainda.<br>Os presentes que você enviar aparecem aqui para jogar de novo.</div>';
+      };
+    }
+  });
+},700);
+</script>
 </body>
 </html>
