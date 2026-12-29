@@ -195,6 +195,15 @@ input,select{width:100%;padding:13px;border:none;border-radius:12px;margin:8px 0
 .room-grid-card .online{position:absolute;top:8px;right:8px;background:rgba(0,0,0,.55);color:#4ade80;font-size:11px;font-weight:800;padding:4px 9px;border-radius:99px}
 .room-grid-card .tagchip{position:absolute;top:8px;left:8px;background:linear-gradient(90deg,#b45309,#f59e0b);color:#fff;font-size:11px;font-weight:900;padding:4px 10px;border-radius:8px}
 </style>
+
+<style>
+.seat-inner{position:relative;overflow:visible!important;background:transparent!important;box-shadow:none!important}
+.seat-art{width:112%;height:112%;object-fit:contain;filter:drop-shadow(0 8px 14px rgba(0,0,0,.55)) drop-shadow(0 0 10px rgba(168,85,247,.55));animation:seatGlow 2.8s ease-in-out infinite alternate}
+@keyframes seatGlow{from{filter:drop-shadow(0 8px 14px rgba(0,0,0,.55)) drop-shadow(0 0 6px rgba(168,85,247,.4))}to{filter:drop-shadow(0 8px 14px rgba(0,0,0,.55)) drop-shadow(0 0 16px rgba(245,158,11,.65))}}
+.mic-badge{background:transparent!important;box-shadow:none!important}
+.mic-badge img{width:26px;height:26px;object-fit:contain;filter:drop-shadow(0 4px 8px rgba(0,0,0,.6))}
+.chair.occupied .seat-inner img{border-radius:50%}
+</style>
 </head>
 <body>
 <style>
@@ -1499,7 +1508,7 @@ function sendChat(){const i=document.getElementById('chatInput');if(!i.value.tri
 
 function seatHTML(i,locked){
   return (i===1?'<span class="crown">👑</span>':'')+
-    '<div class="seat-inner">'+(locked?'🔒':'🎙️')+'</div><span class="mic-badge">🎤</span>';
+    '<div class="seat-inner"><img class="seat-art" src="/'+(locked?'chair-locked.webp':'chair-open.webp')+'" alt=""></div><span class="mic-badge"><img src="/'+(locked?'mic-off.webp':'mic-on.webp')+'" alt=""></span>';
 }
 function buildChairs(n){n=Math.min(n||20,20);document.getElementById('chairs').style.gridTemplateColumns='repeat('+(n==8?4:(n>=24?6:5))+',1fr)';loadLocks();let h='';for(let i=1;i<=(n||16);i++){
   const locked=lockedSeats.includes(i);
