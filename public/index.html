@@ -4866,10 +4866,10 @@ document.addEventListener('pointerdown',function(e){
 window.vipGifts=[['⚔️','Squire',9999,'/vip1.webp',1],['⚔️','Apprentice Knight',49999,'/vip2.webp',2],['⚔️','Standard-Bearer',97777,'/vip3.webp',3],['⚔️','Duelist',199999,'/vip4.webp',4],['⚔️','Knight',399999,'/vip5.webp',5],['⚔️','Armored Cavalier',877777,'/vip6.webp',6],['⚔️','Knight Commander',999999,'/vip7.webp',7],['⚔️','Champion',1333333,'/vip8.webp',8],['⚔️','Knight of Legend',1777777,'/vip9.webp',9],['⚔️','Lord of the Knights',2999999,'/vip10.webp',10]];
 document.addEventListener('pointerdown',function(e){
  var t=e.target.closest('.gtab'); if(!t||t.textContent.trim()!=='VIP')return;
- var myVip=Number(localStorage.getItem('diamondVip')||window.myVip||0);
+ var myVip=Number(localStorage.getItem('vipLevel')||0);
  document.getElementById('gifts').innerHTML=window.vipGifts.map(function(g){
   var locked=myVip<g[4];
-  return '<div class="gift" style="'+(locked?'opacity:.55':'')+'" onclick="'+(locked?'toast(\'🔒 Este presente é só para VIP'+g[4]+'\')':'selectGift(this,\''+g[0]+'\','+g[2]+',\''+g[1]+'\',false)')+'"><span class="gi" style="position:relative"><img src="'+g[3]+'"><span style="position:absolute;top:2px;right:2px;background:linear-gradient(90deg,#f59e0b,#ffd700);color:#111;font-size:9px;font-weight:1000;padding:2px 7px;border-radius:99px">VIP'+g[4]+'</span>'+(locked?'<span style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:26px">🔒</span>':'')+'</span><span class="gift-name">'+g[1]+'</span><span class="gift-price">🪙 '+g[2].toLocaleString('pt-BR')+'</span><button class="send-btn" onclick="event.stopPropagation();sendSelectedGift()">Enviar</button></div>';
+  return '<div class="gift"  onclick="'+(locked?'toast(\'🔒 Este presente é só para VIP'+g[4]+'\')':'selectGift(this,\''+g[0]+'\','+g[2]+',\''+g[1]+'\',false)')+'"><span class="gi" style="position:relative"><img src="'+g[3]+'"><span style="position:absolute;top:2px;right:2px;background:linear-gradient(90deg,#f59e0b,#ffd700);color:#111;font-size:9px;font-weight:1000;padding:2px 7px;border-radius:99px">VIP'+g[4]+'</span>'+(locked?'<span style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:26px">🔒</span>':'')+'</span><span class="gift-name">'+g[1]+'</span><span class="gift-price">🪙 '+g[2].toLocaleString('pt-BR')+'</span><button class="send-btn" onclick="event.stopPropagation();sendSelectedGift()">Enviar</button></div>';
  }).join('');
 },true);
 </script>
