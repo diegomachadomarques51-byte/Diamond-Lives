@@ -5114,5 +5114,41 @@ window.toggleRoomChat=function(){
  };
 })();
 </script>
+
+<script>
+(function(){
+ function page(title,body){
+  var d=document.createElement('div');d.style.cssText='position:fixed;inset:0;background:#f6f6f8;color:#1e1b4b;z-index:140;overflow-y:auto';
+  d.innerHTML='<div style="display:flex;align-items:center;justify-content:space-between;padding:18px"><button onclick="this.closest(\'div[style*=fixed]\').remove()" style="border:none;background:none;font-size:24px">‹</button><b style="font-size:19px">'+title+'</b><span style="color:#7c3aed;font-weight:700" onclick="toast(\'Guardado\');this.closest(\'div[style*=fixed]\').remove()">Guardar</span></div>'+body;
+  document.body.appendChild(d);return d;
+ }
+ function row(label,value,fn){return '<div onclick="'+fn+'" style="display:flex;justify-content:space-between;align-items:center;background:#fff;padding:18px;margin:0 14px;border-bottom:1px solid #eee;cursor:pointer"><b>'+label+'</b><span style="color:#7c3aed">'+value+' ›</span></div>'}
+ function toggle(label,desc,on){return '<div style="display:flex;justify-content:space-between;gap:14px;background:#fff;padding:18px;margin:0 14px;border-bottom:1px solid #eee"><div><b>'+label+'</b>'+(desc?'<div style="color:#9ca3af;font-size:13px;margin-top:5px">'+desc+'</div>':'')+'</div><input type="checkbox" '+(on?'checked':'')+' style="width:52px;height:30px;accent-color:#7c3aed"></div>'}
+ window.openRoomConfigNew=function(){
+  page('Configuração dos quartos',
+   '<div style="background:#fff;margin:14px;border-radius:18px;overflow:hidden"><div style="display:flex;justify-content:space-between;padding:18px"><b>Nome do quarto</b><span>'+(window.currentRoom||'Minha Sala')+'</span></div><div style="display:flex;justify-content:space-between;padding:18px;border-top:1px solid #eee"><b>Senha</b><span>••••</span></div></div>'
+   +row('Tema','','openThemes()')+row('Cobertura do quarto','','openPhotoChat()')+row('Modo de sala','Modo clássico','openModeControl()')
+   +toggle('Informações do quarto','Incluindo barragem de entrada na sala, banner de entrada na sala e efeitos especiais de veículos.',true)
+   +toggle('Efeitos especiais para pequenos presentes','',true)
+   +toggle('Minimizar efeitos especiais','Inclui efeitos de reprodução para veículos e presentes; essa ação se aplica apenas a você.',false)
+   +toggle('Abra a zona de bate-papo','',true)
+   +toggle('Redução de ruído','',false)
+   +row('Dicas para salas','','openRoomTopic()')+row('Definir o tópico da sala','','openRoomTopic()'));
+ };
+ window.openThemes=function(){
+  var cards='';for(var i=1;i<=8;i++)cards+='<div onclick="applyTheme('+i+')" style="position:relative;border-radius:18px;overflow:hidden;cursor:pointer"><img src="/tema'+i+'.webp" style="width:100%;height:230px;object-fit:cover;display:block"><span style="position:absolute;left:10px;bottom:10px;background:rgba(0,0,0,.45);color:#fff;padding:4px 10px;border-radius:99px;font-size:12px">◷ Para sempre</span></div>';
+  page('Tema','<div style="text-align:right;padding:0 18px 10px">Personalizar</div><div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;padding:14px">'+cards+'</div>');
+ };
+ window.applyTheme=function(i){localStorage.setItem('diamondRoomTheme','/tema'+i+'.webp');var r=document.getElementById('roomPage');if(r)r.style.backgroundImage='url(/tema'+i+'.webp)';toast('🎨 Tema aplicado')};
+ window.openRoomTopic=function(){
+  page('Definir o tópico da sala','<div style="background:#fff;margin:14px;border-radius:18px;padding:18px"><b>Tema</b><input id="topicTitle" placeholder="Digite um assunto" style="width:100%;box-sizing:border-box;padding:14px;margin:10px 0;border:1px solid #eee;border-radius:12px"><b>Conteúdo</b><textarea id="topicBody" placeholder="Insira o conteúdo" style="width:100%;box-sizing:border-box;padding:14px;margin:10px 0;border:1px solid #eee;border-radius:12px;min-height:120px"></textarea><button onclick="localStorage.setItem(\'diamondRoomTopic\',document.getElementById(\'topicBody\').value);toast(\'📌 Tópico guardado\')" style="width:100%;padding:15px;border:none;border-radius:99px;background:#7c3aed;color:#fff;font-weight:1000">Guardar</button></div>');
+ };
+ window.openRoomAdmin=function(title){
+  page(title,'<div style="padding:30px;text-align:center;color:#9ca3af">Nenhum usuário nesta lista ainda.</div>');
+ };
+ var sheet=document.getElementById('folhaSheet');
+ if(sheet)sheet.innerHTML=sheet.innerHTML.replace('openRoomConfig()','openRoomConfigNew()').replace("toast('👤 Gerente de quarto')","openRoomAdmin('administração do quarto')").replace('openBlocks()',"openRoomAdmin('Lista negra')");
+})();
+</script>
 </body>
 </html>
