@@ -1482,7 +1482,7 @@ document.addEventListener('click',e=>{
 let el=e.target;
 for(let i=0;i<6&&el;i++){
 let oc=el.getAttribute&&el.getAttribute('onclick');
-if(oc&&/entrar|sala|room/i.test(oc)){setTimeout(vipEntryBanner,600);return;}
+if(oc&&/entrar|sala|room/i.test(oc)){setTimeout(vipEntryBanner,2500);return;}
 el=el.parentElement;
 }
 },true);
@@ -4240,7 +4240,7 @@ setInterval(function(){
 <script>
 setInterval(function(){
   ['myItemsBtn','medalBtn'].forEach(function(id){var el=document.getElementById(id);if(el)el.remove();});
-},500);
+},2500);
 </script>
 
 <script>
@@ -4419,7 +4419,7 @@ setInterval(function(){
     if(img.getAttribute('src')!==art)img.src=art;
     img.style.display='block';
   }else if(img)img.style.display='none';
-},500);
+},2500);
 </script>
 
 <style>
@@ -4485,7 +4485,7 @@ window.showWinnerBanner=function(name,text,emoji){
 .owner-pill{background:rgba(15,23,42,.62)!important;backdrop-filter:blur(8px);border-radius:99px!important;padding:6px 16px 6px 6px!important}
 </style>
 <script>
-setTimeout(function(){if(window.buildChairs)buildChairs(20);},600);
+setTimeout(function(){if(window.buildChairs)buildChairs(20);},2500);
 </script>
 
 <style>
@@ -4507,7 +4507,7 @@ setTimeout(function(){if(window.buildChairs)buildChairs(20);},600);
 .room-bottom,.room-bar{padding:8px 4px 14px!important}
 </style>
 <script>
-setInterval(function(){var e=document.getElementById('roomLevel');if(e&&!window.hostLevelDone)e.textContent='0';},500);
+setInterval(function(){var e=document.getElementById('roomLevel');if(e&&!window.hostLevelDone)e.textContent='0';},2500);
 window.openBomb=function(){
   let old=document.getElementById('bombPanel'); if(old)old.remove();
   const p=document.createElement('div'); p.id='bombPanel';
@@ -4538,7 +4538,7 @@ setInterval(function(){
     d.innerHTML='<button onclick="openBomb()" style="background:none;border:none;cursor:pointer;padding:0"><img src="/room-bomb.webp" style="width:52px;height:52px;object-fit:contain;filter:drop-shadow(0 8px 16px rgba(0,0,0,.6))"></button>';
     document.body.appendChild(d);
   }
-},500);
+},2500);
 </script>
 
 <script>
@@ -4557,7 +4557,7 @@ setInterval(function(){
       img.style.maskImage='radial-gradient(circle,#000 62%,transparent 72%)';
     });
   }
-},500);
+},2500);
 </script>
 
 <style>
@@ -4585,7 +4585,7 @@ setInterval(function(){
     t.parentElement.style.cursor='pointer';
     t.parentElement.onclick=function(){if(window.openRoomRankings)openRoomRankings();};
   }
-},600);
+},2500);
 </script>
 
 <script>
@@ -4598,7 +4598,7 @@ window.clearRoomOverlays=function(){
 setInterval(function(){
   var room=document.getElementById('roomPage');
   if(room&&room.style.display==='none')clearRoomOverlays();
-},400);
+},2500);
 </script>
 <script>if('serviceWorker' in navigator){navigator.serviceWorker.register('/sw.js').catch(()=>{})}</script>
 
@@ -4802,7 +4802,7 @@ document.addEventListener('pointerdown',function(e){
   else if(name==='Emoji')renderGiftList(window.emojiGifts,false);
 },true);
 </script>
-<script>setInterval(function(){document.querySelectorAll('.gtab').forEach(function(t){if(t.textContent.trim()==='Sorteio')t.remove()})},500);</script>
+<script>setInterval(function(){document.querySelectorAll('.gtab').forEach(function(t){if(t.textContent.trim()==='Sorteio')t.remove()})},2500);</script>
 <script>
 document.addEventListener('pointerdown',function(e){
   var t=e.target.closest('.gtab'); if(!t||t.textContent.trim()!=='Celebridade')return;
@@ -4911,7 +4911,7 @@ setInterval(function(){
     b.style.cssText='position:absolute;top:4px;left:4px;z-index:3;background:'+types[i%3][1]+';color:#fff;font-size:9px;font-weight:1000;padding:2px 7px;border-radius:99px';
     g.style.position='relative'; g.appendChild(b);
   });
-},600);
+},2500);
 </script>
 
 <script>
@@ -4926,7 +4926,7 @@ setInterval(function(){
   document.querySelectorAll('.gtab').forEach(function(t){
     if(t.textContent.trim()==='Relação')t.textContent='🎒 Mochila';
   });
-},500);
+},2500);
 document.addEventListener('pointerdown',function(e){
   var t=e.target.closest('.gtab'); if(!t||t.textContent.trim()!=='🎒 Mochila')return;
   var list=window.backpackGifts();
@@ -5038,7 +5038,7 @@ document.addEventListener('pointerdown',function(e){
       b.style.background='rgba(255,255,255,.18)';b.style.border='none';b.style.boxShadow='none';
     }
   });
-},400);
+},2500);
 </script>
 
 <script>
@@ -5053,7 +5053,7 @@ document.addEventListener('pointerdown',function(e){
       b.style.setProperty('background','rgba(255,255,255,.18)','important');b.style.setProperty('border','none','important');
     }
   });
-},300);
+},2500);
 </script>
 
 <style>
@@ -5067,5 +5067,7 @@ window.toggleRoomChat=function(){
   document.getElementById('roomInput').focus();
 };
 </script>
+
+<style>*{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}</style>
 </body>
 </html>
