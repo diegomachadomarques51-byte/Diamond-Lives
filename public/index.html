@@ -1536,7 +1536,7 @@ function resetSeat(el){
   el.querySelector('.seat').innerHTML=seatHTML(+el.dataset.seat,locked);
   el.querySelector('small').textContent=el.dataset.seat;
 }
-function openCreate(btn){const mine=rooms.find(r=>r[2]===myName);if(mine){openRoom(mine[1]);}else{showPage('create',btn);}}
+function openCreate(btn){const mine=rooms.find(r=>r[2]===myName)||rooms.find(r=>r[1]==='Black Diamond');if(mine){openRoom(mine[1]);}else if(localStorage.getItem('diamondRoomName')){openRoom(localStorage.getItem('diamondRoomName'));}else{showPage('create',btn);}}
 function filterRoomChat(el,mode){
   document.querySelectorAll('.chat-tabs span').forEach(t=>t.classList.remove('sel'));
   el.classList.add('sel');
@@ -5292,7 +5292,7 @@ setInterval(function(){var av=document.querySelector('#profile .avatar');if(av)a
 <script>
 window.openMyRoomOrCreate=async function(el){
  var mine=window.diamondFindMyRoom?await diamondFindMyRoom():null;
- if(mine&&window.openRoom){openRoom(mine[1],mine[7]);return}
+ if(mine&&window.openRoom){openRoom(mine[1],mine[7]);return} var saved=localStorage.getItem('diamondRoomName')||'Black Diamond'; if(window.openRoom){openRoom(saved,'');return}
  if(window.openCreate)openCreate(el);
 };
 </script>
