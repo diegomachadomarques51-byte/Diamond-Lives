@@ -5015,7 +5015,7 @@ document.addEventListener('pointerdown',function(e){
 <script>
 (function(){
   var btns=document.querySelectorAll('.bar .iconbtn');
-  if(btns.length)btns[btns.length-1].style.display='none';
+  
 })();
 </script>
 
@@ -5030,9 +5030,7 @@ document.addEventListener('pointerdown',function(e){
 </style>
 
 <script>
-setInterval(function(){
-  document.querySelectorAll('.bar .iconbtn').forEach(function(b){
-    var oc=b.getAttribute('onclick')||'';
+(function(){document.querySelectorAll('#roomPage .bar .iconbtn').forEach(function(b){var oc=b.getAttribute('onclick')||'';
     if(oc.includes('toggleGifts')){
       b.style.cssText='width:56px!important;height:56px!important;min-width:56px!important;background:radial-gradient(circle at 50% 35%,#312e81,#1e1b4b)!important;border:2px solid #f59e0b!important;border-radius:50%!important';
     }else{
@@ -5044,9 +5042,7 @@ setInterval(function(){
 </script>
 
 <script>
-setInterval(function(){
-  document.querySelectorAll('.bar .iconbtn').forEach(function(b){
-    var oc=b.getAttribute('onclick')||'';
+(function(){document.querySelectorAll('#roomPage .bar .iconbtn').forEach(function(b){var oc=b.getAttribute('onclick')||'';
     b.classList.remove('gift-big');
     if(oc.includes('toggleGifts')){
       b.style.setProperty('width','56px','important');b.style.setProperty('height','56px','important');b.style.setProperty('min-width','56px','important');
