@@ -391,7 +391,7 @@ input,select{width:100%;padding:13px;border:none;border-radius:12px;margin:8px 0
 <div onclick="openMedals()"><span>🏅</span>Medalha</div>
 </div>
 <div class="card">
-<div class="row" onclick="showPage('home',document.querySelector('.nav button'))"><span>⭐ Sala</span><span>›</span></div>
+<div class="row" onclick="openCreate(this)"><span>⭐ Sala</span><span>›</span></div>
 <div class="row" onclick="openAgency()"><span>👥 Agência</span><span>›</span></div>
 <div class="row" onclick="openCouple()"><span>💑 Relação</span><span>›</span></div>
 <div class="row" onclick="openMissions()"><span>🎯 Nível</span><span>›</span></div>
@@ -417,7 +417,7 @@ input,select{width:100%;padding:13px;border:none;border-radius:12px;margin:8px 0
 <nav class="nav">
 <button class="sel" onclick="showPage('home',this)">🏠<small>Início</small></button>
 <button onclick="showPage('discover',this)">🧭<small>Descobrir</small></button>
-<button class="plus" onclick="openCreate(this)">+</button>
+
 <button onclick="showPage('messages',this);if(window.diamondLoadChats)diamondLoadChats()">💬<small>Mensagens</small></button>
 <button onclick="showPage('profile',this)">👤<small>Perfil</small></button>
 </nav>
