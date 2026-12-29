@@ -287,7 +287,6 @@ input,select{width:100%;padding:13px;border:none;border-radius:12px;margin:8px 0
 <div class="row" onclick="openRanking('riqueza')"><span>👑 Ranking de Riqueza</span><span>›</span></div>
 <div class="row" onclick="openRanking('anfitrioes')"><span>🎤 Ranking de Anfitriões</span><span>›</span></div>
 <div class="row" onclick="openRanking('familia')"><span>👨‍👩‍👧 Ranking de Famílias</span><span>›</span></div>
-<div class="row" onclick="openMissions()"><span>🎯 Missões diárias</span><span>›</span></div>
 </div>
 <h2>🎁 Eventos</h2><br>
 <div class="banner"><h2>🍀 Presentes da Sorte</h2><p>Retorno de até 1000x nas salas</p></div>
@@ -395,16 +394,12 @@ input,select{width:100%;padding:13px;border:none;border-radius:12px;margin:8px 0
 <div class="row" onclick="showPage('home',document.querySelector('.nav button'))"><span>⭐ Sala</span><span>›</span></div>
 <div class="row" onclick="openAgency()"><span>👥 Agência</span><span>›</span></div>
 <div class="row" onclick="openCouple()"><span>💑 Relação</span><span>›</span></div>
-<div class="row" onclick="openMissions()"><span>🎯 Nota</span><span>›</span></div>
+<div class="row" onclick="openMissions()"><span>🎯 Nível</span><span>›</span></div>
 <div class="row" onclick="openNotifications()"><span>🕐 História</span><span>›</span></div>
 <div class="row" onclick="openBlocks()"><span>🚫 Lista negra</span><span>›</span></div>
 </div>
-<div class="card"><b>⭐ Nível <span class="lvlVal">12</span></b><div class="levelbar"><div class="xpBar" style="width:65%"></div></div><span class="muted">Faltam <span class="xpLeft">350</span> XP para o nível <span class="lvlNext">13</span></span></div>
 <div class="card">
-<div class="row" onclick="openAgency()"><span>🏢 Agência</span><span>›</span></div>
 <div class="row" onclick="openMissions()"><span>🎯 Missões diárias</span><span>›</span></div>
-<div class="row" onclick="openNotifications()"><span>🔔 Notificações</span><span>›</span></div>
-<div class="row" onclick="openCouple()"><span>💑 Casal (CP)</span><span>›</span></div>
 <div class="row" onclick="openSettings()"><span>⚙️ Configurações</span><span>›</span></div>
 <div class="row" onclick="diamondLogout()"><span>🚪 Sair da conta</span><span>›</span></div>
 </div>
@@ -5202,5 +5197,9 @@ document.addEventListener('click',function(e){
  window.openBomb=function(){openBombRules()};
 })();
 </script>
+
+<style>
+#profilePage .card .row{padding:14px 16px!important}
+</style>
 </body>
 </html>
