@@ -4608,5 +4608,40 @@ setInterval(function(){
 },400);
 </script>
 <script>if('serviceWorker' in navigator){navigator.serviceWorker.register('/sw.js').catch(()=>{})}</script>
+
+<style>
+#giftPanel{background:#050505!important}
+#gifts{grid-template-columns:repeat(4,1fr)!important;gap:14px 6px!important}
+.gift{padding:2px!important}
+.gift .gi{height:64px!important}
+.gift .gi img{width:62px!important;height:62px!important;border-radius:14px!important}
+.gift-name{font-size:11.5px!important}
+.gift-price{font-size:11px!important}
+</style>
+<script>
+setInterval(function(){
+  document.querySelectorAll('.gtab').forEach(function(t){
+    var bar=t.parentElement;
+    if(bar&&!bar.dataset.scrollable){
+      bar.dataset.scrollable='1';
+      bar.style.overflowX='auto'; bar.style.overflowY='hidden';
+      bar.style.scrollbarWidth='none'; bar.style.webkitOverflowScrolling='touch';
+      bar.style.whiteSpace='nowrap';
+      ['Celebridade','Celebridades da agência','País','VIP','CP','Relação'].forEach(function(n){
+        var sp=document.createElement('span'); sp.className='gtab'; sp.textContent=n;
+        sp.style.cssText='cursor:pointer;border-bottom:3px solid transparent;padding-bottom:4px;flex:0 0 auto';
+        sp.onclick=function(){tabGift(sp,giftList)};
+        bar.appendChild(sp);
+      });
+    }
+  });
+  var map={'Golden Crown':'/gift-crown.webp','Rosa CP':'/gift-rose.webp','Anel':'/gift-ring.webp','Ursinho':'/gift-bear.webp','Golden Sports':'/gift-car.webp','Treasure Chest':'/gift-chest.webp','Gold Dragon':'/gift-dragon.webp','Diamond Castle':'/gift-castle.webp'};
+  document.querySelectorAll('.gift').forEach(function(g){
+    var name=(g.querySelector('.gift-name')||{}).textContent;
+    var img=g.querySelector('.gi img');
+    if(name&&map[name]&&img&&!img.src.includes(map[name]))img.src=map[name];
+  });
+},700);
+</script>
 </body>
 </html>
