@@ -4708,5 +4708,20 @@ setInterval(function(){
   });
 },700);
 </script>
+
+<script>
+(function(){
+  var oldToggle=window.toggleGifts;
+  window.toggleGifts=function(){
+    var p=document.getElementById('giftPanel');
+    var opening=p.style.display!=='block';
+    if(opening){
+      var tab=[...document.querySelectorAll('.gtab')].find(function(t){return t.textContent.trim()==='Comumente usado'});
+      if(tab)tab.click();
+    }
+    if(oldToggle)oldToggle();
+  };
+})();
+</script>
 </body>
 </html>
