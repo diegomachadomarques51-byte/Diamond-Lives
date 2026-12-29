@@ -4643,5 +4643,34 @@ setInterval(function(){
   });
 },700);
 </script>
+
+<style>
+.gift,.gift.tier-raro,.gift.tier-epico,.gift.tier-lendario,.gift.tier-comum{background:transparent!important;border:2px solid transparent!important;box-shadow:none!important;border-radius:14px!important;padding:2px!important}
+.gift-badge{display:none!important}
+.gift .gi{height:66px!important;background:transparent!important}
+.gift .gi img{width:64px!important;height:64px!important;border:none!important;box-shadow:none!important}
+.gift-shadow{display:none!important}
+.gift-name{min-height:15px!important;font-size:11.5px!important}
+.gift-price{margin-top:1px!important}
+#giftPanel h3{display:none!important}
+</style>
+
+<script>
+window.emojiGifts=[['🎉','Feliz Aniversário',3000,'/emoji-happy.webp'],['👋','Hello~',999,'/emoji-hello.webp'],['💋','Love U',999,'/emoji-love.webp'],['🚀',"Let's go!",999,'/emoji-letsgo.webp'],['😂','HAHAHA!',999,'/emoji-hahaha.webp'],['🥰','Shy',999,'/emoji-shy.webp'],['😡','Angry',999,'/emoji-angry.webp'],['🎊','Cheer',999,'/emoji-cheer.webp']];
+setInterval(function(){
+  document.querySelectorAll('.gtab').forEach(function(t){
+    if(t.textContent.trim()==='Emoji'&&!t.dataset.panther){
+      t.dataset.panther='1';
+      t.onclick=function(){
+        document.querySelectorAll('.gtab').forEach(function(x){x.style.borderBottom='3px solid transparent'});
+        t.style.borderBottom='3px solid #fff';
+        document.getElementById('gifts').innerHTML=window.emojiGifts.map(function(g){
+          return '<div class="gift" onclick="selectGift(this,\''+g[0]+'\','+g[2]+',\''+g[1]+'\',false)"><span class="gi"><img src="'+g[3]+'"></span><span class="gift-name">'+g[1]+'</span><span class="gift-price">🪙 '+g[2].toLocaleString('pt-BR')+'</span><button class="send-btn" onclick="event.stopPropagation();sendSelectedGift()">Enviar</button></div>';
+        }).join('');
+      };
+    }
+  });
+},700);
+</script>
 </body>
 </html>
