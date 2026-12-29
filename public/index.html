@@ -4741,5 +4741,23 @@ setInterval(function(){
   });
 },700);
 </script>
+
+<script>
+window.descontoGifts=[['🍪','Evil Gingerbread',55,'/sorte-ginger.webp'],['⛄','Snowman Boss',99,'/sorte-snowman.webp'],['🎅','Santa Claus',500,'/sorte-santa.webp'],['🦌','Cute Deer',200,'/sorte-deer.webp'],['❤️','Love Heart',100,'/sorte-heart1.webp'],['✨','Shining Heart',50,'/sorte-heart2.webp'],['💚','Love Heart Verde',100,'/sorte-heart3.webp'],['🌹','Pink Rose',35,'/sorte-rose.webp'],['🫐','Mulberry',25,'/sorte-mulberry.webp'],['🍊','Oranges',25,'/sorte-oranges.webp'],['🫒','Olives',25,'/sorte-olives.webp'],['☁️','Cotton',25,'/sorte-cotton.webp'],['🌾','Wheat',20,'/sorte-wheat.webp'],['🦋','Blue Butterfly',45,'/sorte-butterfly.webp'],['🐦','Swallow',40,'/sorte-swallow.webp'],['🦌','Gazelle',55,'/sorte-gazelle.webp'],['🐎','White Horse',65,'/sorte-horse.webp'],['🐦','Sparrow',35,'/sorte-sparrow.webp'],['🦅','Syrian Eagle',150,'/sorte-eagle.webp'],['👑','Crown',200,'/sorte-crown1.webp'],['☕','Pumpkin Latte',15,'/sorte-latte.webp'],['🦢','Royal Swans',55,'/sorte-swans.webp'],['💎','Sapphire Gem',45,'/sorte-sapphire.webp'],['🔮','Amethyst Treasure',55,'/sorte-amethyst.webp'],['🏰','Heart Palace',69,'/sorte-palace.webp'],['🎈','Sky Balloon',39,'/sorte-balloon.webp'],['👑','King's Crown',99,'/sorte-kingcrown.webp'],['🚁','Gold Chopper',199,'/sorte-chopper.webp'],['✈️','Gold Jet',299,'/sorte-jet.webp'],['🏎️','Golden Supercar',200,'/sorte-supercar.webp'],['🦁','Golden Lion',300,'/sorte-lion.webp'],['🐎','Golden Steed',300,'/sorte-steed.webp'],['🧁','Bat Cupcakes',30,'/sorte-cupcakes.webp'],['🪆','Voodoo doll',35,'/sorte-voodoo.webp'],['🐱','Dark Magic Cat',55,'/sorte-cat.webp'],['🪔','Lamp Thali',35,'/sorte-lamp.webp'],['🐚','Golden Shankha',20,'/sorte-conch.webp'],['🎤','Gold Microphone',20,'/sorte-mic.webp'],['👑','Purple Crown',85,'/sorte-purplecrown.webp'],['🐼','Panda with Bamboo',55,'/sorte-panda.webp'],['🌹','Red Roses',99,'/sorte-roses.webp'],['🍷','Wine Cup',65,'/sorte-wine.webp'],['🔥','Fire',25,'/sorte-fire.webp'],['💍','Purple Ring',100,'/sorte-purplering.webp'],['🐼','Rich Panda',150,'/sorte-richpanda.webp'],['💎','Blue Diamond',110,'/sorte-bluediamond.webp'],['🦆','Yellow Duck',65,'/sorte-duck.webp'],['👑','Green Crown',95,'/sorte-greencrown.webp']];
+setInterval(function(){
+ document.querySelectorAll('.gtab').forEach(function(t){
+  if(t.textContent.trim()==='Desconto'&&!t.dataset.desconto){
+   t.dataset.desconto='1';
+   t.onclick=function(){
+    document.querySelectorAll('.gtab').forEach(function(x){x.style.borderBottom='3px solid transparent'});
+    t.style.borderBottom='3px solid #fff';
+    document.getElementById('gifts').innerHTML=window.descontoGifts.map(function(g){
+     return '<div class="gift" onclick="selectGift(this,\''+g[0]+'\','+g[2]+',\''+g[1]+'\',true)"><span class="gi"><img src="'+g[3]+'"></span><span class="gift-name">'+g[1]+'</span><span class="gift-price">🪙 '+g[2].toLocaleString('pt-BR')+'</span><button class="send-btn" onclick="event.stopPropagation();sendSelectedGift()">Enviar</button></div>';
+    }).join('');
+   };
+  }
+ });
+},700);
+</script>
 </body>
 </html>
