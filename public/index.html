@@ -2822,6 +2822,7 @@ window.enviarSaldoReal = async function(tipo, qtd) {
       [tipo === 'moedas' ? 'coins' : 'diamonds']: increment(qtd),
       updatedAt: serverTimestamp()
     });
+    window.diamondNotify(destino,{type:'recharge',title:tipo==='moedas'?'Recarga confirmada':'Diamantes recebidos',resellerId:window.diamondMyAppId||'000001',coins:tipo==='moedas'?qtd:0,text:tipo==='moedas'?('Parabéns, você recarregou com sucesso através do agente de recarga (id: '+(window.diamondMyAppId||'000001')+'), '+qtd.toLocaleString('pt-BR')+' moedas de ouro foram recebidas, verifique'):('Parabéns, você recebeu '+qtd.toLocaleString('pt-BR')+' diamantes da Black Diamond Oficial, verifique sua carteira'),preview:(tipo==='moedas'?'Recarga de ':'+')+qtd.toLocaleString('pt-BR')+(tipo==='moedas'?' moedas confirmada':' diamantes'),action:'wallet'});
     panelToast((tipo === 'moedas' ? '🪙 +' : '💎 +') + qtd.toLocaleString('pt-BR') + (tipo === 'moedas' ? ' moedas' : ' diamantes') + ' enviados para ' + (target?.name || target?.email || 'usuário') + '!');
     await loadRealUsers($('novoReseller').value);
     $('destinoEnvio').value = destino;
@@ -2898,6 +2899,7 @@ window.avisoParaTodos = async function() {
       authorUid: auth.currentUser.uid,
       updatedAt: serverTimestamp()
     });
+    try{await setDoc(doc(collection(db,'broadcasts')),{type:'event',title:'Novo evento na Black Diamond',text:text.trim(),action:'home',authorUid:auth.currentUser.uid,at:Date.now(),createdAt:serverTimestamp()});}catch(e){console.warn('Broadcast não gravado (regras?):',e);}
     panelToast('📢 Aviso enviado para todos!');
   } catch (e) { console.error(e); panelToast('❌ Não consegui enviar o aviso. Confira as regras do Firestore.'); }
 };
@@ -3329,6 +3331,7 @@ window.openRoomLevel=async function(){
     if(minutes<L.minutes||points<L.points)return toast('⏳ Complete as tarefas do LV.'+lv+' para resgatar');
     localStorage.setItem(key,'1');
     if(window.buyCoins)buyCoins(L.reward);
+    if(window.diamondNotifyMe)diamondNotifyMe({type:'reward',title:'Recompensa de Nível de Host',text:'Parabéns! Você resgatou '+L.reward.toLocaleString('pt-BR')+' moedas do Nível de Host LV.'+lv+'. A recompensa já caiu na sua carteira~',preview:'Host LV.'+lv+': +'+L.reward.toLocaleString('pt-BR')+' moedas',action:'wallet'});
     toast('🎉 Resgatou '+L.reward.toLocaleString('pt-BR')+' moedas do LV.'+lv);
   };
   renderHostLevel(Math.max(1,selected));
@@ -3720,6 +3723,7 @@ window.claimMission = function(id, reward){
   if(claimed.done[id])return;
   claimed.done[id]=true; localStorage.setItem('missionClaimed',JSON.stringify(claimed));
   if(typeof buyCoins==='function')buyCoins(reward);
+  if(window.diamondNotifyMe)diamondNotifyMe({type:'reward',title:'Recompensa de missão',text:'Parabéns! Você completou uma missão diária e ganhou '+reward.toLocaleString('pt-BR')+' moedas. A recompensa já caiu na sua carteira~',preview:'Recompensa de missão: +'+reward.toLocaleString('pt-BR')+' moedas',action:'wallet'});
   toast('🎉 +'+reward+' moedas da missão!');
   openMissions();
 };
@@ -3756,6 +3760,7 @@ window.openReseller = async function(){
       if(myCoins<n){this.disabled=false;this.textContent='Enviar moedas';return toast('❌ Seu saldo é '+myCoins.toLocaleString('pt-BR')+' moedas');}
       await updateDoc(doc(db,'users',user.uid),{coins:increment(-n),updatedAt:serverTimestamp()});
       await updateDoc(doc(db,'users',targetUid),{coins:increment(n),updatedAt:serverTimestamp()});
+      window.diamondNotify(targetUid,{type:'recharge',title:'Recarga confirmada',resellerId:window.diamondMyAppId||(me.exists()?me.data().appId:'')||'',coins:n,text:'Parabéns, você recarregou com sucesso através do agente de recarga (id: '+(window.diamondMyAppId||(me.exists()?me.data().appId:'')||'—')+'), '+n.toLocaleString('pt-BR')+' moedas de ouro foram recebidas, verifique',preview:'Recarga de '+n.toLocaleString('pt-BR')+' moedas confirmada',action:'wallet'});
       toast('✅ '+n.toLocaleString('pt-BR')+' moedas enviadas para o ID '+id);
       this.disabled=false;this.textContent='Enviar moedas';
     }catch(e){console.error(e);this.disabled=false;this.textContent='Enviar moedas';toast('❌ Erro ao enviar');}
@@ -3804,12 +3809,14 @@ window.openWithdrawOrders = async function(){
     const snap=await getDocs(query(collection(db,'withdrawOrders'),where('status','==','pending')));
     const list=[]; snap.forEach(d=>list.push({id:d.id,...d.data()}));
     if(!list.length){body.textContent='Nenhum saque pendente. 🎉';return;}
-    body.innerHTML=list.map(o=>'<div style="background:rgba(255,255,255,.07);border:1px solid rgba(56,189,248,.5);border-radius:16px;padding:14px;margin:10px 0;text-align:left"><b>'+o.name+'</b> <span style="color:#cbb8e8">ID '+(o.appId||'—')+'</span><div style="margin:6px 0">💎 '+Number(o.diamonds).toLocaleString('pt-BR')+' → <b style="color:#ffd700">'+o.value+'</b></div><div style="background:#fff;color:#111;border-radius:10px;padding:10px;font-weight:800;word-break:break-all">Pix: '+o.pixKey+'</div><div style="display:flex;gap:8px;margin-top:10px"><button onclick="confirmWithdraw(\''+o.id+'\')" style="flex:1;padding:12px;border:none;border-radius:10px;background:#059669;color:#fff;font-weight:900;cursor:pointer">✅ Já paguei</button><button onclick="rejectWithdraw(\''+o.id+'\',\''+o.uid+'\','+o.diamonds+')" style="flex:1;padding:12px;border:none;border-radius:10px;background:#7f1d1d;color:#fff;font-weight:900;cursor:pointer">❌ Recusar e devolver</button></div></div>').join('');
+    body.innerHTML=list.map(o=>'<div style="background:rgba(255,255,255,.07);border:1px solid rgba(56,189,248,.5);border-radius:16px;padding:14px;margin:10px 0;text-align:left"><b>'+o.name+'</b> <span style="color:#cbb8e8">ID '+(o.appId||'—')+'</span><div style="margin:6px 0">💎 '+Number(o.diamonds).toLocaleString('pt-BR')+' → <b style="color:#ffd700">'+o.value+'</b></div><div style="background:#fff;color:#111;border-radius:10px;padding:10px;font-weight:800;word-break:break-all">Pix: '+o.pixKey+'</div><div style="display:flex;gap:8px;margin-top:10px"><button onclick="confirmWithdraw(\''+o.id+'\',\''+o.uid+'\','+o.diamonds+')" style="flex:1;padding:12px;border:none;border-radius:10px;background:#059669;color:#fff;font-weight:900;cursor:pointer">✅ Já paguei</button><button onclick="rejectWithdraw(\''+o.id+'\',\''+o.uid+'\','+o.diamonds+')" style="flex:1;padding:12px;border:none;border-radius:10px;background:#7f1d1d;color:#fff;font-weight:900;cursor:pointer">❌ Recusar e devolver</button></div></div>').join('');
   }catch(e){console.error(e);body.textContent='Não consegui carregar. Confira as regras.';}
 };
-window.confirmWithdraw = async function(orderId){
+window.confirmWithdraw = async function(orderId, uid, diamonds){
   if(!confirm('Confirmar que você já pagou este saque via Pix?'))return;
-  try{await updateDoc(doc(db,'withdrawOrders',orderId),{status:'paid',paidAt:serverTimestamp()});toast('✅ Saque marcado como pago');openWithdrawOrders();}
+  try{await updateDoc(doc(db,'withdrawOrders',orderId),{status:'paid',paidAt:serverTimestamp()});
+    if(uid)window.diamondNotify(uid,{type:'reward',title:'Saque pago',text:'Parabéns, seu saque de '+Number(diamonds||0).toLocaleString('pt-BR')+' diamantes foi pago via Pix. Verifique sua conta!',preview:'Saque pago via Pix',action:'wallet'});
+    toast('✅ Saque marcado como pago');openWithdrawOrders();}
   catch(e){toast('❌ Erro ao confirmar');}
 };
 window.rejectWithdraw = async function(orderId, uid, diamonds){
@@ -3862,6 +3869,7 @@ window.confirmRecharge = async function(orderId, uid, coinsAmount){
   try{
     await updateDoc(doc(db,'users',uid),{coins:increment(coinsAmount),updatedAt:serverTimestamp()});
     await updateDoc(doc(db,'rechargeOrders',orderId),{status:'confirmed',confirmedAt:serverTimestamp()});
+    window.diamondNotify(uid,{type:'recharge',title:'Recarga confirmada',resellerId:window.diamondMyAppId||'000001',coins:Number(coinsAmount),text:'Parabéns, você recarregou com sucesso através do agente de recarga (id: '+(window.diamondMyAppId||'000001')+'), '+Number(coinsAmount).toLocaleString('pt-BR')+' moedas de ouro foram recebidas, verifique',preview:'Recarga de '+Number(coinsAmount).toLocaleString('pt-BR')+' moedas confirmada',action:'wallet'});
     toast('✅ Moedas liberadas!'); openRechargeOrders();
   }catch(e){console.error(e);toast('❌ Erro ao confirmar');}
 };
@@ -4054,14 +4062,160 @@ function diamondChatTime(ts){
 function diamondVerifiedBadge(){
   return '<svg class="msgVerified" viewBox="0 0 24 24" aria-label="Verificado" style="width:22px;height:22px;flex:0 0 22px;display:inline-block;vertical-align:middle"><path fill="#9333ea" d="M12 1.8l2.5 2 3.2-.4 1 3.1 2.9 1.4-1.2 3 1.2 3-2.9 1.4-1 3.1-3.2-.4-2.5 2-2.5-2-3.2.4-1-3.1L2.4 14l1.2-3L2.4 8.9l2.9-1.4 1-3.1 3.2.4z"/><path fill="#fff" d="M10.7 15.6l-2.8-2.8 1.4-1.4 1.4 1.4 4-4 1.4 1.4z"/></svg>';
 }
+
+/* ===== Canal Black Diamond Oficial: central de notificações ===== */
+window.diamondOfficialCache=[];
+let diamondNotifUid=null, diamondNotifUnsubs=[];
+function diamondNotifId(){return 'n'+Date.now().toString(36)+Math.random().toString(36).slice(2,9);}
+function diamondLocalNotifs(uid){try{return JSON.parse(localStorage.getItem('diamondLocalNotifs_'+uid)||'[]')}catch(e){return[]}}
+function diamondSaveLocalNotif(uid,item){
+  const list=diamondLocalNotifs(uid).filter(x=>x.id!==item.id);
+  list.unshift(item); localStorage.setItem('diamondLocalNotifs_'+uid,JSON.stringify(list.slice(0,100)));
+}
+window.diamondNotify=async function(targetUid,data){
+  if(!targetUid)return false;
+  const item=Object.assign({id:diamondNotifId(),type:'info',title:'',text:'',at:Date.now(),read:false},data||{});
+  if(auth.currentUser&&targetUid===auth.currentUser.uid)diamondSaveLocalNotif(targetUid,item);
+  try{
+    await setDoc(doc(db,'notifications',targetUid,'items',item.id),Object.assign({},item,{createdAt:serverTimestamp()}));
+    return true;
+  }catch(e){console.warn('Notificação não gravada no Firestore (regras?):',e);return false;}
+};
+window.diamondNotifyMe=function(data){
+  const u=auth.currentUser; if(!u)return;
+  window.diamondNotify(u.uid,data);
+  setTimeout(diamondRefreshOfficialRow,300);
+};
+function diamondOfficialReadAt(){return Number(localStorage.getItem('diamondOfficialReadAt')||0)}
+function diamondOfficialUnread(){const r=diamondOfficialReadAt();return window.diamondOfficialCache.filter(x=>(x.at||0)>r).length;}
+function diamondRefreshOfficialRow(){
+  const items=window.diamondOfficialCache, last=items[0];
+  const prev=document.getElementById('officialPreview'), time=document.getElementById('officialTime'), badge=document.getElementById('officialBadge');
+  if(prev)prev.textContent=last?(last.preview||last.text||last.title||'Nova notificação'):'Bem-vindo à Black Diamond, divirta-se...';
+  if(time)time.textContent=last?diamondChatTime(last.at):diamondChatTime(Date.now());
+  if(badge){const n=diamondOfficialUnread();badge.textContent=n>99?'99+':n;badge.style.display=n?'flex':'none';}
+}
+function diamondMergeOfficial(remote,broadcasts){
+  const u=auth.currentUser; if(!u)return;
+  const map={};
+  diamondLocalNotifs(u.uid).forEach(x=>map[x.id]=x);
+  (remote||[]).forEach(x=>map[x.id]=Object.assign({},map[x.id]||{},x));
+  (broadcasts||[]).forEach(x=>{if(!map[x.id])map[x.id]=x;});
+  window.diamondOfficialCache=Object.values(map).sort((a,b)=>(b.at||0)-(a.at||0)).slice(0,200);
+  diamondRefreshOfficialRow();
+  const body=document.getElementById('officialChannelBody');
+  if(body)diamondRenderOfficialChannel(body);
+}
+let diamondRemoteNotifs=[], diamondBroadcasts=[];
+function diamondStartOfficialListener(){
+  const u=auth.currentUser; if(!u||diamondNotifUid===u.uid)return;
+  diamondNotifUid=u.uid;
+  diamondNotifUnsubs.forEach(f=>{try{f()}catch(e){}}); diamondNotifUnsubs=[];
+  diamondMergeOfficial([],[]);
+  try{
+    diamondNotifUnsubs.push(onSnapshot(collection(db,'notifications',u.uid,'items'),snap=>{
+      diamondRemoteNotifs=snap.docs.map(d=>Object.assign({id:d.id},d.data(),{at:d.data().at||(d.data().createdAt&&d.data().createdAt.toMillis?d.data().createdAt.toMillis():0)}));
+      diamondMergeOfficial(diamondRemoteNotifs,diamondBroadcasts);
+    },e=>console.warn('Listener notificações:',e)));
+  }catch(e){}
+  try{
+    diamondNotifUnsubs.push(onSnapshot(collection(db,'broadcasts'),snap=>{
+      diamondBroadcasts=snap.docs.map(d=>{const x=d.data();return{id:'bc_'+d.id,type:x.type||'event',title:x.title||'Novo evento na Black Diamond',text:x.text||'',preview:x.text||x.title||'',at:x.at||(x.createdAt&&x.createdAt.toMillis?x.createdAt.toMillis():0),action:x.action||'home'};});
+      diamondMergeOfficial(diamondRemoteNotifs,diamondBroadcasts);
+    },e=>console.warn('Listener broadcasts:',e)));
+  }catch(e){}
+  try{
+    diamondNotifUnsubs.push(onSnapshot(doc(db,'announcements','current'),snap=>{
+      if(!snap.exists())return; const x=snap.data(); if(!x.text)return;
+      const at=x.updatedAt&&x.updatedAt.toMillis?x.updatedAt.toMillis():0;
+      const item={id:'ann_'+at,type:'event',title:'Novo evento na Black Diamond',text:x.text,preview:x.text,at:at,action:'home'};
+      if(!diamondBroadcasts.some(b=>b.text===x.text&&Math.abs((b.at||0)-at)<120000)){
+        diamondBroadcasts=diamondBroadcasts.filter(b=>String(b.id).indexOf('ann_')!==0).concat([item]);
+        diamondMergeOfficial(diamondRemoteNotifs,diamondBroadcasts);
+      }
+    },e=>console.warn('Listener aviso oficial:',e)));
+  }catch(e){}
+}
+setInterval(diamondStartOfficialListener,3000);
+/* Ranking de quarto de hora: nos primeiros minutos da hora, confere a hora fechada na sala atual */
+setInterval(async function(){
+  try{
+    const u=auth.currentUser, room=String(window.currentRoomKey||window.currentRoom||'');
+    if(!u||!room||new Date().getMinutes()>5)return;
+    const end=new Date(); end.setMinutes(0,0,0); const start=new Date(end.getTime()-3600000);
+    const key='diamondHourRankNotif_'+room+'_'+start.getTime();
+    if(localStorage.getItem(key))return;
+    const snap=await getDocs(query(collection(db,'roomGifts'),where('room','==',room)));
+    const totals={};
+    snap.forEach(d=>{const g=d.data();const t=g.createdAt&&g.createdAt.toMillis?g.createdAt.toMillis():0;
+      if(t>=start.getTime()&&t<end.getTime()&&g.senderUid)totals[g.senderUid]=(totals[g.senderUid]||0)+Number(g.coins||0);});
+    const arr=Object.entries(totals).sort((a,b)=>b[1]-a[1]).slice(0,50);
+    const pos=arr.findIndex(x=>x[0]===u.uid);
+    localStorage.setItem(key,'1');
+    if(pos>=0)window.diamondNotifyMe({type:'ranking',title:'Ranking de Quarto de Hora',text:'Parabéns! Você ficou em '+(pos+1)+'º lugar no ranking de quarto de hora da sala '+room+', com '+arr[pos][1].toLocaleString('pt-BR')+' moedas enviadas. Sua recompensa já foi enviada, dá uma conferida~',preview:'Você ficou em '+(pos+1)+'º no Ranking de Quarto de Hora',action:'hourRank'});
+  }catch(e){}
+},60000);
+function diamondOfficialCard(x){
+  const d=new Date(x.at||Date.now());
+  const date=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+  let inner='';
+  if(x.type==='follow'){
+    inner='<div style="display:flex;gap:16px;align-items:center;cursor:pointer" onclick="'+(x.fromUid?'openPublicProfile(\''+x.fromUid+'\')':'')+'">'
+      +(x.photo?'<img src="'+diamondEsc(x.photo)+'" referrerpolicy="no-referrer" style="width:74px;height:74px;object-fit:cover;border-radius:6px">':'<div style="width:74px;height:74px;background:linear-gradient(135deg,#7c3aed,#ec4899);border-radius:6px;display:flex;align-items:center;justify-content:center;font-size:36px">👤</div>')
+      +'<div><div style="font-size:21px;font-weight:800;color:#111">'+diamondEsc(x.name||'Usuário')+'</div><div style="color:#8a8a93;font-size:17px;margin-top:5px">Seguiu você</div></div></div>';
+  }else if(x.type==='event'||x.type==='ranking'){
+    inner='<div style="font-size:20px;line-height:1.35;color:#111">'+diamondEsc(x.title||'Black Diamond')+'</div>'
+      +'<div style="margin:12px 0;border-radius:8px;overflow:hidden;background:linear-gradient(120deg,#2e1065,#7c3aed 45%,#db2777);color:#fff;padding:26px 16px;text-align:center;position:relative">'
+      +'<div style="font-size:13px;letter-spacing:3px;color:#fde68a;font-weight:900">💎 BLACK DIAMOND 💎</div>'
+      +'<div style="font-size:25px;font-weight:1000;text-transform:uppercase;margin-top:6px;text-shadow:0 3px 14px rgba(0,0,0,.6)">'+diamondEsc(x.title||'Evento')+'</div>'
+      +'<div style="font-size:30px;margin-top:4px">🎤⭐🏆</div></div>'
+      +'<div style="color:#8a8a93;font-size:16px;line-height:1.55">'+diamondEsc(x.text||'')+'</div>'
+      +'<div onclick="diamondOfficialAction(\''+(x.action||'home')+'\')" style="display:flex;justify-content:space-between;align-items:center;margin-top:14px;padding-top:14px;border-top:1px solid #f0f0f3;cursor:pointer"><span style="color:#7c3aed;font-size:17px">Clique para ver</span><span style="color:#b6b6bf;font-size:24px">›</span></div>';
+  }else{
+    inner=(x.title?'<div style="font-size:19px;font-weight:800;color:#111;margin-bottom:6px">'+diamondEsc(x.title)+'</div>':'')
+      +'<div style="font-size:17px;line-height:1.55;color:#222">'+diamondEsc(x.text||'')+'</div>';
+  }
+  return '<div style="text-align:center;color:#9a9aa3;font-size:15px;margin:22px 0 10px">'+date+'</div>'
+    +'<div style="display:flex;gap:10px;align-items:flex-start"><img src="/logo-black-diamond.webp" alt="Black Diamond" style="width:52px;height:52px;border-radius:50%;object-fit:cover;border:2px solid #f59e0b;flex:none">'
+    +'<div style="flex:1;min-width:0;background:#fff;border-radius:6px 26px 26px 26px;padding:20px;box-shadow:0 4px 18px rgba(30,10,60,.06)">'+inner+'</div></div>';
+}
+window.diamondOfficialAction=function(action){
+  const p=document.getElementById('systemMessagePanel'); if(p)p.remove();
+  if(action==='hourRank'&&window.openHourlyRanking)openHourlyRanking();
+  else if(action==='wallet'&&window.openWallet)openWallet();
+  else if(typeof showPage==='function')showPage('home');
+};
+function diamondRenderOfficialChannel(body){
+  const items=window.diamondOfficialCache;
+  body.innerHTML=items.length?items.map(diamondOfficialCard).join('')
+    :diamondOfficialCard({type:'info',title:'Bem-vindo à Black Diamond!',text:'Aqui você recebe avisos de recargas, novos seguidores, rankings, eventos e todas as recompensas que ganhar na plataforma.',at:Date.now()});
+}
+window.diamondOpenOfficialChannel=function(){
+  diamondStartOfficialListener();
+  let old=document.getElementById('systemMessagePanel'); if(old)old.remove();
+  const p=document.createElement('div'); p.id='systemMessagePanel';
+  p.style.cssText='position:fixed;inset:0;z-index:10006;background:#f6f6f8;color:#111;display:flex;flex-direction:column';
+  p.innerHTML='<div style="display:flex;align-items:center;gap:12px;padding:14px 16px;background:linear-gradient(120deg,#f5d0fe,#e0e7ff)">'
+    +'<button id="sysBack" aria-label="Voltar" style="background:rgba(255,255,255,.92);border:none;width:48px;height:48px;border-radius:50%;font-size:30px;cursor:pointer;color:#9333ea;flex:none">‹</button>'
+    +'<img src="/logo-black-diamond.webp" alt="Black Diamond" style="width:56px;height:56px;border-radius:50%;object-fit:cover;border:3px solid #f59e0b">'
+    +'<div style="flex:1;min-width:0"><b style="font-size:19px;display:flex;align-items:center;gap:5px;white-space:nowrap">Black Diamond Oficial'+diamondVerifiedBadge()+'</b><small style="color:#9333ea;font-weight:800">Recargas · Seguidores · Rankings · Eventos · Recompensas</small></div></div>'
+    +'<div id="officialChannelBody" style="flex:1;overflow:auto;padding:6px 16px 30px;max-width:640px;width:100%;margin:0 auto;box-sizing:border-box"></div>';
+  document.body.appendChild(p);
+  diamondRenderOfficialChannel(p.querySelector('#officialChannelBody'));
+  localStorage.setItem('diamondOfficialReadAt',String(Date.now()));
+  setTimeout(diamondRefreshOfficialRow,50);
+  p.querySelector('#sysBack').onclick=function(){p.remove();if(window.diamondLoadChats)diamondLoadChats();};
+};
+
 function diamondSystemMessagesHtml(){
   const now=Date.now();
   return ''
   + '<div class="msgRow" onclick="diamondOpenSystemMessage(\'official\')">'
   +   '<img class="msgAvatar official" src="/logo-black-diamond.webp" alt="Black Diamond">'
   +   '<div class="msgMain"><div class="msgName officialName">Black Diamond Oficial'+diamondVerifiedBadge()+'</div>'
-  +   '<div class="msgPreview">Bem-vindo à Black Diamond, divirta-se...</div></div>'
-  +   '<div class="msgTime">'+diamondChatTime(now)+'</div>'
+  +   '<div class="msgPreview" id="officialPreview">Bem-vindo à Black Diamond, divirta-se...</div></div>'
+  +   '<div style="display:flex;flex-direction:column;align-items:flex-end;gap:6px"><div class="msgTime" id="officialTime">'+diamondChatTime(now)+'</div>'
+  +   '<span id="officialBadge" style="display:none;min-width:24px;height:24px;padding:0 7px;border-radius:99px;background:#e11d48;color:#fff;font-size:13px;font-weight:900;align-items:center;justify-content:center">0</span></div>'
   + '</div>'
   + '<div class="msgRow" onclick="diamondOpenSystemMessage(\'assistant\')">'
   +   '<img class="msgAvatar assistant" src="/assistant-black-diamond.webp" alt="Assistant Black Diamond">'
@@ -4071,6 +4225,7 @@ function diamondSystemMessagesHtml(){
   + '</div>';
 }
 window.diamondOpenSystemMessage=function(kind){
+  if(kind==='official')return window.diamondOpenOfficialChannel();
   let old=document.getElementById('systemMessagePanel'); if(old)old.remove();
   const official=kind==='official';
   const p=document.createElement('div');
@@ -4090,6 +4245,7 @@ window.diamondOpenSystemMessage=function(kind){
   p.querySelector('#sysBack').onclick=function(){p.remove();};
 };
 window.diamondLoadChats = async function() {
+  diamondStartOfficialListener(); setTimeout(diamondRefreshOfficialRow,400);
   const user = auth.currentUser;
   const list = document.getElementById('chatList');
   if (!user || !list) return;
@@ -4266,6 +4422,7 @@ window.diamondToggleFollow = async function(targetUid, targetName, btn) {
       if (btn) { btn.textContent = '➕ Seguir'; btn.style.background = 'linear-gradient(90deg,#7c3aed,#db2777)'; }
     } else {
       await setDoc(ref, { follower: user.uid, target: targetUid, createdAt: serverTimestamp() });
+      window.diamondNotify(targetUid,{type:'follow',fromUid:user.uid,name:localStorage.getItem('diamondCustomName')||localStorage.getItem('diamondName')||user.displayName||'Usuário',photo:window.diamondPhotoURL||localStorage.getItem('diamondPhotoURL')||'',appId:window.diamondMyAppId||'',text:'Seguiu você',preview:(localStorage.getItem('diamondCustomName')||localStorage.getItem('diamondName')||'Alguém')+' seguiu você'});
       toast('✅ Agora você segue ' + targetName);
       if (btn) { btn.textContent = '✅ Seguindo'; btn.style.background = '#26264a'; }
     }
@@ -5769,6 +5926,7 @@ document.addEventListener('click',function(e){
  window.bombLevel=function(){var p=bombPowder(),lv=0;levels.forEach(function(m,i){if(p>=m)lv=i+1});return lv};
  function explode(lv){
    toast('💣 BOOM! Bomba LV'+lv+' estourou!');
+   if(window.diamondNotifyMe)diamondNotifyMe({type:'reward',title:'Bomba LV'+lv+' estourou!',text:'Parabéns! A bomba LV'+lv+' estourou e seus prêmios (presente Top 1, presente Top 2, entrada e moldura Top 3) foram enviados para a sua Mochila, dá uma conferida~',preview:'Bomba LV'+lv+' estourou! Prêmios na Mochila'});
    if(window.addToBackpack){
      addToBackpack('👑','Presente Top 1 da Bomba LV'+lv,300000,'/presente-festa.webp');
      addToBackpack('🎁','Presente Top 2 da Bomba LV'+lv,50000,'/gift-crown.webp');
@@ -6199,7 +6357,7 @@ setInterval(function(){
    }
   });
   if(changed){localStorage.setItem('diamondOwned',JSON.stringify(list));if(window.diamondSaveSettings)diamondSaveSettings({shopOwned:list});}
-  news.forEach(function(lv,i){setTimeout(function(){alert('🎉 Você alcançou o nível '+lv+' e recebeu o Kit Lobo Lv.'+lv+' na Mochila!')},600+i*800)});
+  news.forEach(function(lv,i){if(window.diamondNotifyMe)diamondNotifyMe({type:'reward',title:'Kit Lobo Lv.'+lv,text:'Parabéns! Você alcançou o nível '+lv+' e recebeu o Kit Lobo Lv.'+lv+' (moldura, brasão e entrada) na sua Mochila, dá uma conferida~',preview:'Kit Lobo Lv.'+lv+' na Mochila'});setTimeout(function(){alert('🎉 Você alcançou o nível '+lv+' e recebeu o Kit Lobo Lv.'+lv+' na Mochila!')},600+i*800)});
  }
  // brasão no perfil, abaixo do nome
  function showBrasao(){
@@ -6300,6 +6458,7 @@ setInterval(function(){
   autoEquip(eq2,true); // ativacao automatica dos 3 itens
   localStorage.setItem(flagKey,'1');
   saveAll(list2,eq2,{grantedAt:Date.now(),until:until});
+  if(window.diamondNotifyMe)diamondNotifyMe({type:'reward',title:'Kit NEW de boas-vindas',text:'Bem-vindo(a) à Black Diamond! Você ganhou o Kit NEW por 7 dias: moldura, balão e entrada já ativados na sua conta~',preview:'Kit NEW por 7 dias ativado'});
   setTimeout(function(){alert('🎉 Bem-vindo(a) à Black Diamond! Você ganhou o Kit NEW por 7 dias: moldura, balão e entrada já ativados!')},900);
  }
  // balao NEW: arte atras das proprias mensagens na sala
@@ -6406,7 +6565,8 @@ setInterval(function(){
   var xp=getXP(key)+amount;
   localStorage.setItem(key,String(xp));
   var after=levelFrom(xp,needFn);
-  if(after>before)parabens('🎉 Parabéns! Você alcançou o '+nome+' '+after+' '+emoji);
+  if(after>before){parabens('🎉 Parabéns! Você alcançou o '+nome+' '+after+' '+emoji);
+   if(window.diamondNotifyMe)diamondNotifyMe({type:'reward',title:nome+' '+after,text:'Parabéns! Você alcançou o '+nome+' '+after+'. Continue assim para desbloquear novas plaquinhas e recompensas~',preview:'Você alcançou o '+nome+' '+after});}
   syncDiamondLevel(); persist(); refreshBadges();
  }
  window.diamondAddWealthXP=function(coins){addXP('diamondWealthXP',coins,needWealth,'Nível de Riqueza','🛡️');};
