@@ -567,8 +567,7 @@ p.innerHTML=`
 <div style="display:flex;align-items:center;gap:16px"><button onclick="document.getElementById('editPanel').remove()" style="background:none;border:none;font-size:28px;cursor:pointer">‹</button><h2 style="margin:0 auto">Editar Perfil</h2><span style="width:28px"></span></div>
 <div style="text-align:center;margin:24px 0;position:relative">
 <div id="epPhoto" style="width:110px;height:110px;border-radius:50%;margin:auto;background:#ddd;display:flex;align-items:center;justify-content:center;font-size:52px;overflow:hidden">${photo?'<img src="'+photo+'" style="width:100%;height:100%;object-fit:cover">':'😎'}</div>
-<button onclick="document.getElementById('epFile').click()" style="position:absolute;left:calc(50% + 28px);bottom:0;background:#f5a623;border:2px solid #fff;border-radius:50%;width:36px;height:36px;font-size:17px;cursor:pointer">📷</button>
-<input id="epFile" type="file" accept="image/*" style="display:none">
+<label style="position:absolute;left:calc(50% + 28px);bottom:0;background:#f5a623;border:2px solid #fff;border-radius:50%;width:36px;height:36px;font-size:17px;cursor:pointer;display:flex;align-items:center;justify-content:center">📷<input id="epFile" type="file" accept="image/*" hidden></label>
 </div>
 <div style="background:#fff;border-radius:14px;padding:6px 16px">
 <h3>Informações Básicas</h3>
@@ -585,20 +584,29 @@ p.innerHTML=`
 document.body.appendChild(p);
 document.getElementById('epGender').value=localStorage.getItem('diamondGender')||'masculino';
 document.getElementById('epCountry').value=localStorage.getItem('diamondCountry')||'🇧🇷 Brazil';
-document.getElementById('epFile').onchange=e=>{
-let f=e.target.files[0];if(!f)return;
-let r=new FileReader();
-r.onload=()=>{let img=new Image();img.onload=()=>{
-let side=Math.min(img.width,img.height),canvas=document.createElement('canvas');canvas.width=canvas.height=320;
-canvas.getContext('2d').drawImage(img,(img.width-side)/2,(img.height-side)/2,side,side,0,0,320,320);
-let dataUrl=canvas.toDataURL('image/jpeg',0.82);
-localStorage.setItem('diamondPhoto',dataUrl);
-document.getElementById('epPhoto').innerHTML='<img src="'+dataUrl+'" style="width:100%;height:100%;object-fit:cover">';
+document.getElementById('epFile').onchange=async e=>{
+let f=e.target.files&&e.target.files[0];e.target.value='';if(!f)return;
+toast('📷 Processando a foto...');
+try{
+let bmp=null;
+try{bmp=await createImageBitmap(f,{imageOrientation:'from-image'});}catch(_){try{bmp=await createImageBitmap(f);}catch(_){}}
+if(!bmp){
+ bmp=await new Promise((res,rej)=>{let r=new FileReader();
+  r.onload=()=>{let img=new Image();img.onload=()=>res(img);img.onerror=()=>rej(new Error('formato'));img.src=r.result;};
+  r.onerror=()=>rej(new Error('leitura'));r.readAsDataURL(f);});
+}
+let side=Math.min(bmp.width,bmp.height),canvas=document.createElement('canvas');canvas.width=canvas.height=512;
+canvas.getContext('2d').drawImage(bmp,(bmp.width-side)/2,(bmp.height-side)/2,side,side,0,0,512,512);
+let dataUrl=canvas.toDataURL('image/jpeg',0.85);
+let ep=document.getElementById('epPhoto');if(ep)ep.innerHTML='<img src="'+dataUrl+'" style="width:100%;height:100%;object-fit:cover">';
 let a=document.querySelector('#profile .avatar');
-if(a){a.style.overflow='hidden';a.style.padding='0';a.innerHTML='<img src="'+dataUrl+'" style="width:100%;height:100%;object-fit:cover;border-radius:50%">';}
-if(window.diamondSavePhoto)diamondSavePhoto(dataUrl).then(ok=>toast(ok?'✅ Foto salva na sua conta':'⚠️ Foto salva neste aparelho; confira a conexão'));
-};img.src=r.result;};
-r.readAsDataURL(f);};
+if(a){a.style.overflow='hidden';a.style.padding='0';a.querySelectorAll('img').forEach(i=>i.remove());let im=document.createElement('img');im.src=dataUrl;im.style.cssText='width:100%;height:100%;object-fit:cover;border-radius:50%';a.prepend(im);}
+window.diamondPhotoURL=dataUrl;
+try{localStorage.setItem('diamondPhoto',dataUrl);localStorage.setItem('diamondPhotoURL',dataUrl);localStorage.setItem('diamondPhotoAt',String(Date.now()));}
+catch(_){/* memória do aparelho cheia: foto segue na tela e na conta */}
+if(window.diamondSavePhoto){let ok=await diamondSavePhoto(dataUrl);toast(ok?'✅ Foto de perfil atualizada e salva na sua conta':'⚠️ Foto atualizada neste aparelho, mas não salvou na conta. Confira a conexão e tente de novo.');}
+else toast('✅ Foto de perfil atualizada');
+}catch(err){console.error(err);toast('❌ Não consegui usar essa foto. Tente outra foto da galeria (JPG ou PNG).');}};
 document.getElementById('epSave').onclick=()=>{
 let n=document.getElementById('epName').value.trim();
 if(n){myName=n;localStorage.setItem('diamondName',n);
@@ -2518,17 +2526,25 @@ async function saveProfile(user) {
   if (typeof existing.coins !== 'number') lastSyncedBalances = currentBalances();
   if (!snap.exists()) data.createdAt = serverTimestamp();
   await setDoc(ref, data, { merge: true });
+    const pubBase = {
+        name: existing.customName || data.name || 'Usuário',
+        appId: data.appId || existing.appId || '',
+        photo: existing.customPhoto || data.photo || '',
+        updatedAt: serverTimestamp()
+      };
     try {
       await setDoc(doc(db, 'publicProfiles', user.uid), {
-        name: existing.customName || data.name || 'Usuário',
-        appId: data.appId || existing.appId || '', photo: data.photo || '',
+        ...pubBase,
         role: existing.role || 'user',
         vipLevel: (typeof existing.vipLevel === 'number' ? existing.vipLevel : localNumber('vipLevel', 0)),
         agencyId: existing.agencyId || '',
-        country: localStorage.getItem('diamondCountry') || '🇧🇷 Brazil',
-        updatedAt: serverTimestamp()
+        country: localStorage.getItem('diamondCountry') || '🇧🇷 Brazil'
       }, { merge: true });
-    } catch(e) {}
+    } catch(e) {
+      // Regras atuais só permitem name/appId/photo/giftSent/giftReceived/updatedAt:
+      // garante nome, ID e foto públicos mesmo sem os campos extras.
+      try { await setDoc(doc(db, 'publicProfiles', user.uid), pubBase, { merge: true }); } catch(_e) {}
+    }
   return { ...existing, ...data };
 }
 
@@ -3893,15 +3909,19 @@ window.diamondSaveName = async function(name) {
 
 window.diamondSavePhoto = async function(dataUrl) {
   if (!auth.currentUser || !dataUrl) return false;
+  let okUser = false;
   try {
-    await updateDoc(doc(db, 'users', auth.currentUser.uid), {
+    await setDoc(doc(db, 'users', auth.currentUser.uid), {
       customPhoto: dataUrl, photo: dataUrl, updatedAt: serverTimestamp()
-    });
+    }, { merge: true });
+    okUser = true;
+  } catch (e) { console.warn('Não foi possível salvar a foto no perfil:', e); }
+  try {
     await setDoc(doc(db, 'publicProfiles', auth.currentUser.uid), {
       photo: dataUrl, updatedAt: serverTimestamp()
     }, { merge: true });
-    return true;
-  } catch (e) { console.warn('Não foi possível salvar a foto na conta:', e); return false; }
+  } catch (e) { console.warn('Não foi possível salvar a foto pública:', e); }
+  return okUser;
 };
 
 window.diamondSaveSettings = async function(partial) {
@@ -4093,11 +4113,19 @@ onAuthStateChanged(auth, async user => {
   try { myName = name; } catch (e) {}
   localStorage.setItem('diamondName', name);
   localStorage.setItem('diamondUid', user.uid);
-  const cloudPhoto = profile.customPhoto || profile.photo || '';
-  window.diamondPhotoURL = cloudPhoto || user.photoURL || profile.photoURL || '';
+  const cloudPhoto = profile.customPhoto || '';
+  const localCustom = localStorage.getItem('diamondPhoto');
+  if (!cloudPhoto && localCustom && localCustom.startsWith('data:')) {
+    // Foto trocada neste aparelho ainda não está na conta: mantém e reenvia,
+    // sem deixar a foto do Google sobrescrever a escolha do usuário.
+    window.diamondPhotoURL = localCustom;
+    if (window.diamondSavePhoto) diamondSavePhoto(localCustom);
+  } else {
+    window.diamondPhotoURL = cloudPhoto || profile.photo || user.photoURL || profile.photoURL || '';
+  }
   if (window.diamondPhotoURL) localStorage.setItem('diamondPhotoURL', window.diamondPhotoURL);
   if (cloudPhoto) localStorage.setItem('diamondPhoto', cloudPhoto);
-  else {
+  else if (!(localCustom && localCustom.startsWith('data:'))) {
     const localPhoto = localStorage.getItem('diamondPhoto');
     if (localPhoto && localPhoto.startsWith('data:')) {
       const img = new Image();
