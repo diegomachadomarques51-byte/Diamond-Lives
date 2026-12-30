@@ -4290,7 +4290,7 @@ window.previewFloat=function(img,name){
 window.backpackCat='frame';
 window.openBackpack=function(){
   var old=document.getElementById('backpackScreen'); if(old)old.remove();
-  var cats=[['frame','Moldura de perfil'],['vehicle','Veículo virtual'],['voice','Efeito de falando'],['balloon','Balão de chat'],['float','Efeito flutuante na tela']];
+  var cats=[['frame','Moldura de perfil'],['vehicle','Veículo virtual'],['voice','Efeito de falando'],['balloon','Balão de chat'],['float','Efeito flutuante na tela'],['brasao','Brasão de nível'],['entrada','Entrada de nível']];
   var owned=[]; try{owned=JSON.parse(localStorage.getItem('diamondOwned')||'[]');}catch(e){}
   var equip={}; try{equip=JSON.parse(localStorage.getItem('myEquip')||'{}');}catch(e){}
   var cat=window.backpackCat||'frame';
@@ -5312,7 +5312,7 @@ window.openMyRoomOrCreate=async function(el){
 setInterval(function(){
  var av=document.querySelector('#profile .avatar');
  var eq={}; try{eq=JSON.parse(localStorage.getItem('myEquip')||'{}');}catch(e){}
- var animadas=['Moldura do Rei','Moldura King','Moldura Cavaleiro Roxo','Moldura Fênix Dourada','Moldura Manager','Moldura Coroa Dourada','Moldura Coração Rosa','Moldura Louros Dourados','Moldura Rosa e Azul','Moldura Flores Roxas','Moldura Lua Dourada','Moldura Cristal Rosa','Moldura Asas Douradas'];
+ var animadas=['Moldura do Rei','Moldura King','Moldura Cavaleiro Roxo','Moldura Fênix Dourada','Moldura Manager','Moldura Coroa Dourada','Moldura Coração Rosa','Moldura Louros Dourados','Moldura Rosa e Azul','Moldura Flores Roxas','Moldura Lua Dourada','Moldura Cristal Rosa','Moldura Asas Douradas','Moldura Lobo Lv.1','Moldura Lobo Lv.10','Moldura Lobo Lv.20','Moldura Lobo Lv.30','Moldura Lobo Lv.40'];
  if(animadas.indexOf(eq.frame)>=0){document.querySelectorAll('#oficialFrame').forEach(function(el){el.remove()});return;}
  if(av&&!document.getElementById('oficialFrame')){
   av.style.position='relative';av.style.overflow='visible';
@@ -5347,7 +5347,7 @@ setInterval(function(){
   var av=document.querySelector('#profile .avatar');
   var rei=document.getElementById('reiFrame');
   var oficial=document.getElementById('oficialFrame');
-  var frameFiles={'Moldura do Rei':'/moldura-rei.webm','Moldura King':'/moldura-king.webm','Moldura Cavaleiro Roxo':'/moldura-cavaleiro.webm','Moldura Fênix Dourada':'/moldura-fenix.webm','Moldura Manager':'/moldura-manager.webm','Moldura Coroa Dourada':'/moldura-luxo-01.webm','Moldura Coração Rosa':'/moldura-luxo-02.webm','Moldura Louros Dourados':'/moldura-luxo-03.webm','Moldura Rosa e Azul':'/moldura-luxo-04.webm','Moldura Flores Roxas':'/moldura-luxo-05.webm','Moldura Lua Dourada':'/moldura-luxo-06.webm','Moldura Cristal Rosa':'/moldura-luxo-07.webm','Moldura Asas Douradas':'/moldura-luxo-08.webm'};
+  var frameFiles={'Moldura do Rei':'/moldura-rei.webm','Moldura King':'/moldura-king.webm','Moldura Cavaleiro Roxo':'/moldura-cavaleiro.webm','Moldura Fênix Dourada':'/moldura-fenix.webm','Moldura Manager':'/moldura-manager.webm','Moldura Coroa Dourada':'/moldura-luxo-01.webm','Moldura Coração Rosa':'/moldura-luxo-02.webm','Moldura Louros Dourados':'/moldura-luxo-03.webm','Moldura Rosa e Azul':'/moldura-luxo-04.webm','Moldura Flores Roxas':'/moldura-luxo-05.webm','Moldura Lua Dourada':'/moldura-luxo-06.webm','Moldura Cristal Rosa':'/moldura-luxo-07.webm','Moldura Asas Douradas':'/moldura-luxo-08.webm','Moldura Lobo Lv.1':'/nivel-lobo-1-moldura.webm','Moldura Lobo Lv.10':'/nivel-lobo-10-moldura.webm','Moldura Lobo Lv.20':'/nivel-lobo-20-moldura.webm','Moldura Lobo Lv.30':'/nivel-lobo-30-moldura.webm','Moldura Lobo Lv.40':'/nivel-lobo-40-moldura.webm'};
   if(frameFiles[equip.frame]&&av){
    document.querySelectorAll('#oficialFrame').forEach(function(el){el.remove()});
    if(!rei){
@@ -5362,6 +5362,68 @@ setInterval(function(){
    if(oficial)oficial.style.display='block';
   }
  },1500);
+})();
+</script>
+
+<script>
+(function(){
+ var LEVELS=[1,10,20,30,40];
+ function owned(){try{return JSON.parse(localStorage.getItem('diamondOwned')||'[]')}catch(e){return[]}}
+ function equip(){try{return JSON.parse(localStorage.getItem('myEquip')||'{}')}catch(e){return{}}}
+ function grant(){
+  var level=Number(localStorage.getItem('diamondLevel')||0);
+  var list=owned(), changed=false, news=[];
+  LEVELS.forEach(function(lv){
+   if(level<lv)return;
+   var items=[
+    {cat:'frame',name:'Moldura Lobo Lv.'+lv,icon:'/nivel-lobo-'+lv+'-moldura.webm'},
+    {cat:'brasao',name:'Brasão Lobo Lv.'+lv,icon:'/nivel-lobo-'+lv+'-brasao.webm'},
+    {cat:'entrada',name:'Entrada Lobo Lv.'+lv,icon:'/nivel-lobo-'+lv+'-barra.webp'}
+   ];
+   var missing=items.filter(function(it){return !list.some(function(o){return o.cat===it.cat&&o.name===it.name})});
+   if(missing.length){
+    missing.forEach(function(it){it.until=null;it.date=new Date().toLocaleString('pt-BR');list.unshift(it)});
+    changed=true;
+    if(!localStorage.getItem('kitLoboAviso'+lv)){localStorage.setItem('kitLoboAviso'+lv,'1');news.push(lv)}
+   }
+  });
+  if(changed){localStorage.setItem('diamondOwned',JSON.stringify(list));if(window.diamondSaveSettings)diamondSaveSettings({shopOwned:list});}
+  news.forEach(function(lv,i){setTimeout(function(){alert('🎉 Você alcançou o nível '+lv+' e recebeu o Kit Lobo Lv.'+lv+' na Mochila!')},600+i*800)});
+ }
+ // brasão no perfil, abaixo do nome
+ function showBrasao(){
+  var eq=equip(), nameEl=document.getElementById('profileName');
+  var box=document.getElementById('loboBrasao');
+  var m=eq.brasao&&eq.brasao.match(/Lv\.(\d+)/);
+  if(!m){if(box)box.remove();return}
+  if(!nameEl)return;
+  if(!box){box=document.createElement('div');box.id='loboBrasao';box.style.cssText='text-align:center;margin:2px 0 6px';nameEl.after(box)}
+  var src='/nivel-lobo-'+m[1]+'-brasao.webm';
+  if(box.dataset.src!==src){box.dataset.src=src;box.innerHTML='<video src="'+src+'" autoplay loop muted playsinline style="width:96px;height:96px;object-fit:contain;pointer-events:none"></video>'}
+ }
+ // entrada na sala: barra deslizando com o nome
+ window.showLoboEntrance=function(){
+  var eq=equip(), m=eq.entrada&&eq.entrada.match(/Lv\.(\d+)/);
+  if(!m)return;
+  var old=document.getElementById('loboEntrada'); if(old)old.remove();
+  var name=(document.getElementById('profileName')||{}).textContent||window.myName||'Usuário';
+  var d=document.createElement('div'); d.id='loboEntrada';
+  d.style.cssText='position:fixed;top:84px;left:50%;z-index:9998;pointer-events:none;transform:translateX(-50%);animation:loboSlide .7s cubic-bezier(.2,1.4,.4,1) both';
+  d.innerHTML='<style>@keyframes loboSlide{from{transform:translateX(-160%) scale(.8);opacity:0}to{transform:translateX(-50%) scale(1);opacity:1}}@keyframes loboShine{0%,100%{filter:drop-shadow(0 0 6px gold)}50%{filter:drop-shadow(0 0 22px gold)}}</style>'
+   +'<div style="position:relative;width:min(86vw,380px);animation:loboShine 1.2s ease-in-out infinite">'
+   +'<img src="/nivel-lobo-'+m[1]+'-barra.webp" style="width:100%;display:block">'
+   +'<div style="position:absolute;left:34%;right:4%;top:50%;transform:translateY(-50%);color:#fff;font-weight:900;font-size:19px;text-shadow:0 2px 6px #000;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+name+'</div></div>';
+  document.body.appendChild(d);
+  setTimeout(function(){d.style.transition='opacity .5s';d.style.opacity='0';setTimeout(function(){d.remove()},550)},3400);
+ };
+ var wrapped=false;
+ function wrapRoom(){
+  if(wrapped||typeof window.openRoom!=='function')return;
+  var orig=window.openRoom; wrapped=true;
+  window.openRoom=function(){var r=orig.apply(this,arguments);setTimeout(window.showLoboEntrance,900);return r};
+ }
+ grant(); wrapRoom();
+ setInterval(function(){grant();showBrasao();wrapRoom()},2500);
 })();
 </script>
 </body>
