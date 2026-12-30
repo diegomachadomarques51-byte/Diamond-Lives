@@ -396,6 +396,35 @@ input,select{width:100%;padding:13px;border:none;border-radius:12px;margin:8px 0
 <button onclick="openReports()" style="display:block;width:100%;margin:8px 0;padding:13px;border:none;border-radius:12px;background:linear-gradient(90deg,#92400e,#b45309);color:#fff;font-weight:800">⚠️ Denúncias e Banimentos</button>
 <button onclick="openWithdrawOrders()" style="display:block;width:100%;margin:8px 0;padding:13px;border:none;border-radius:12px;background:linear-gradient(90deg,#0284c7,#0ea5e9);color:#fff;font-weight:800">💎 Pedidos de Saque</button>
 <button onclick="openRechargeOrders()" style="display:block;width:100%;margin:8px 0;padding:13px;border:none;border-radius:12px;background:linear-gradient(90deg,#059669,#10b981);color:#fff;font-weight:800">💰 Pedidos de Recarga Pix</button>
+<div style="margin:14px 0;padding:14px;border:2px solid #f59e0b;border-radius:16px;background:rgba(245,158,11,.08);text-align:left">
+<h3 style="color:#fde68a;margin:0 0 10px;text-align:center">🎉 Lançar evento</h3>
+<input id="evTitulo" placeholder="Título do evento" maxlength="90" style="display:block;width:100%;margin:8px 0;padding:12px;border:none;border-radius:12px;background:#fff;color:#123;font-weight:800;box-sizing:border-box">
+<textarea id="evTexto" placeholder="Texto do evento" maxlength="600" rows="3" style="display:block;width:100%;margin:8px 0;padding:12px;border:none;border-radius:12px;background:#fff;color:#123;font-weight:700;box-sizing:border-box;resize:vertical"></textarea>
+<label style="color:#8fd8ff;font-size:12px;font-weight:800">Data e hora do evento</label>
+<input id="evData" type="datetime-local" style="display:block;width:100%;margin:4px 0 8px;padding:12px;border:none;border-radius:12px;background:#fff;color:#123;font-weight:800;box-sizing:border-box">
+<label style="color:#8fd8ff;font-size:12px;font-weight:800">Banner do evento</label>
+<select id="evBanner" onchange="diamondEventoBannerPreview()" style="display:block;width:100%;margin:4px 0 8px;padding:12px;border:none;border-radius:12px;background:#fff;color:#123;font-weight:800">
+<option value="">🎨 Arte roxa Black Diamond (sem imagem)</option>
+<option value="/banner-home.webp">🐆 Banner principal Black Diamond</option>
+<option value="/banner-prettyid.webp">✨ Banner ID Bonito</option>
+<option value="/logo-black-diamond.webp">💎 Logo Black Diamond</option>
+<option value="upload">📷 Enviar imagem da galeria</option>
+</select>
+<input id="evBannerFile" type="file" accept="image/*" onchange="diamondEventoBannerFile(this)" style="display:none">
+<button type="button" id="evBannerFileBtn" onclick="document.getElementById('evBannerFile').click()" style="display:none;width:100%;margin:8px 0;padding:12px;border:none;border-radius:12px;background:#7c3aed;color:#fff;font-weight:800">📷 Escolher imagem da galeria</button>
+<img id="evBannerPreview" alt="" style="display:none;width:100%;border-radius:12px;margin:8px 0;max-height:150px;object-fit:cover">
+<label style="color:#8fd8ff;font-size:12px;font-weight:800">Destino do botão “Clique para ver”</label>
+<select id="evDestino" style="display:block;width:100%;margin:4px 0 8px;padding:12px;border:none;border-radius:12px;background:#fff;color:#123;font-weight:800">
+<option value="home">🏠 Página inicial</option>
+<option value="room">🎤 Sala oficial Black Diamond</option>
+<option value="hourRank">🔥 Ranking por hora</option>
+<option value="shop">🛒 Loja</option>
+<option value="wallet">👛 Carteira</option>
+</select>
+<label style="display:flex;gap:8px;align-items:center;color:#fff;font-size:13px;font-weight:700;margin:10px 0"><input id="evHomeBanner" type="checkbox" style="width:18px;height:18px"> Também colocar o banner na página inicial</label>
+<button onclick="diamondLancarEvento()" style="display:block;width:100%;margin:8px 0;padding:14px;border:none;border-radius:12px;background:linear-gradient(90deg,#b45309,#f59e0b);color:#fff;font-weight:900">🚀 Lançar evento para todos</button>
+<div id="evLista" style="margin-top:10px;color:#dbeafe;font-size:13px"></div>
+</div>
 <button onclick="avisoParaTodos()" style="display:block;width:100%;margin:8px 0;padding:13px;border:none;border-radius:12px;background:#123;color:#fff;font-weight:800">📢 Aviso para Todos</button>
 <button onclick="document.getElementById('painelOficial').style.display='none'" style="display:block;width:100%;margin:16px 0 0;padding:13px;border:none;border-radius:12px;background:linear-gradient(90deg,#0072ff,#9d00ff);color:#fff;font-weight:900">FECHAR</button>
 </div>
@@ -2762,6 +2791,7 @@ async function loadRealUsers(filter = '') {
 window.abrirPainelOficial = async function() {
   if (!window.diamondIsOwner) return;
   $('painelOficial').style.display = 'flex';
+  if(window.diamondCarregarEventos)diamondCarregarEventos();
   try { await loadRealUsers(); }
   catch (e) { console.error(e); panelToast('❌ Não consegui carregar os usuários. Confira as regras do Firestore.'); }
 };
@@ -2902,6 +2932,124 @@ window.avisoParaTodos = async function() {
     try{await setDoc(doc(collection(db,'broadcasts')),{type:'event',title:'Novo evento na Black Diamond',text:text.trim(),action:'home',authorUid:auth.currentUser.uid,at:Date.now(),createdAt:serverTimestamp()});}catch(e){console.warn('Broadcast não gravado (regras?):',e);}
     panelToast('📢 Aviso enviado para todos!');
   } catch (e) { console.error(e); panelToast('❌ Não consegui enviar o aviso. Confira as regras do Firestore.'); }
+};
+
+/* ===== Lançar evento (Painel Oficial -> canal Black Diamond Oficial) ===== */
+window.diamondEventoBannerData='';
+window.diamondEventoBannerPreview=function(){
+  const sel=$('evBanner'), img=$('evBannerPreview'), btn=$('evBannerFileBtn');
+  if(!sel||!img)return;
+  if(btn)btn.style.display=sel.value==='upload'?'block':'none';
+  const src=sel.value==='upload'?window.diamondEventoBannerData:sel.value;
+  if(src){img.src=src;img.style.display='block';}else{img.removeAttribute('src');img.style.display='none';}
+};
+window.diamondEventoBannerFile=function(input){
+  const file=input&&input.files&&input.files[0]; if(!file)return;
+  const reader=new FileReader();
+  reader.onload=()=>{
+    const im=new Image();
+    im.onload=()=>{
+      let w=im.width,h=im.height; const maxW=1080;
+      if(w>maxW){h=Math.round(h*maxW/w);w=maxW;}
+      const cv=document.createElement('canvas');cv.width=w;cv.height=h;
+      cv.getContext('2d').drawImage(im,0,0,w,h);
+      let data=cv.toDataURL('image/jpeg',0.78);
+      if(data.length>650000)data=cv.toDataURL('image/jpeg',0.55);
+      window.diamondEventoBannerData=data;
+      diamondEventoBannerPreview();
+      panelToast('🖼️ Banner do evento pronto!');
+    };
+    im.onerror=()=>panelToast('⚠️ Não consegui ler essa imagem. Tente JPG ou PNG.');
+    im.src=reader.result;
+  };
+  reader.readAsDataURL(file);
+};
+window.diamondCarregarEventos=async function(){
+  const box=$('evLista'); if(!box)return;
+  box.innerHTML='Carregando eventos lançados...';
+  try{
+    const snap=await getDocs(collection(db,'broadcasts'));
+    const evs=snap.docs.map(d=>Object.assign({id:d.id},d.data()))
+      .filter(x=>x.type==='event').sort((a,b)=>(b.at||0)-(a.at||0)).slice(0,20);
+    if(!evs.length){box.innerHTML='<div style="color:#8fd8ff">Nenhum evento lançado ainda.</div>';return;}
+    box.innerHTML='<b style="color:#fde68a">Eventos lançados</b>'+evs.map(x=>{
+      const d=x.eventAt?new Date(x.eventAt):null;
+      const quando=d&&!isNaN(d)?d.toLocaleDateString('pt-BR')+' '+d.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}):'';
+      const t=String(x.title||'Evento').replace(/</g,'&lt;');
+      return '<div style="display:flex;gap:8px;align-items:center;background:rgba(255,255,255,.07);border-radius:12px;padding:10px;margin:8px 0">'
+        +'<div style="flex:1;min-width:0"><b style="color:#fff">'+t+'</b>'+(quando?'<div style="color:#8fd8ff;font-size:12px">📅 '+quando+'</div>':'')+'</div>'
+        +'<button onclick="diamondApagarEvento(\''+x.id+'\')" style="border:none;border-radius:10px;background:#b91c1c;color:#fff;font-weight:800;padding:9px 12px;cursor:pointer">Apagar</button></div>';
+    }).join('');
+  }catch(e){console.warn('Eventos:',e);box.innerHTML='<div style="color:#fca5a5">Não consegui carregar os eventos. Confira as regras de broadcasts.</div>';}
+};
+window.diamondApagarEvento=async function(id){
+  if(!confirm('Apagar esse evento do canal de todos?'))return;
+  try{
+    const ref=doc(db,'broadcasts',id);
+    const snap=await getDoc(ref); const x=snap.exists()?snap.data():{};
+    await deleteDoc(ref);
+    if(x.homeBanner&&x.banner){
+      try{
+        const bref=doc(db,'banners','current'); const bs=await getDoc(bref);
+        const images=bs.exists()&&Array.isArray(bs.data().images)?bs.data().images:[];
+        const rest=images.filter(src=>src!==x.banner);
+        if(rest.length!==images.length)await setDoc(bref,{images:rest,authorUid:auth.currentUser.uid,updatedAt:serverTimestamp()});
+      }catch(e){console.warn('Banner da home não removido:',e);}
+    }
+    panelToast('🗑️ Evento apagado.');
+    diamondCarregarEventos();
+  }catch(e){console.error(e);panelToast('❌ Não consegui apagar. Confira as regras de broadcasts.');}
+};
+let diamondEventoBusy=false;
+window.diamondLancarEvento=async function(){
+  if(diamondEventoBusy)return;
+  const title=($('evTitulo')?.value||'').trim();
+  const text=($('evTexto')?.value||'').trim();
+  if(!title)return panelToast('⚠️ Digite o título do evento');
+  if(!text)return panelToast('⚠️ Digite o texto do evento');
+  const dataVal=$('evData')?.value||'';
+  const eventAt=dataVal?new Date(dataVal).getTime():0;
+  if(dataVal&&(!eventAt||isNaN(eventAt)))return panelToast('⚠️ Data do evento inválida');
+  const sel=$('evBanner')?.value||'';
+  let banner='';
+  if(sel==='upload'){
+    banner=window.diamondEventoBannerData||'';
+    if(!banner)return panelToast('⚠️ Escolha a imagem do banner na galeria');
+  }else banner=sel;
+  const action=$('evDestino')?.value||'home';
+  const homeBanner=!!($('evHomeBanner')?.checked&&banner);
+  diamondEventoBusy=true;
+  const payload={type:'event',title:title,text:text,preview:title+' — '+text,action:action,
+    banner:banner,eventAt:eventAt||0,homeBanner:homeBanner,
+    authorUid:auth.currentUser.uid,at:Date.now(),createdAt:serverTimestamp()};
+  try{
+    await setDoc(doc(collection(db,'broadcasts')),payload);
+    let homeMsg='';
+    if(homeBanner){
+      try{
+        const bref=doc(db,'banners','current'); const bs=await getDoc(bref);
+        const images=bs.exists()&&Array.isArray(bs.data().images)?bs.data().images:[];
+        if(images.length>=30)homeMsg=' (home já tem 30 banners)';
+        else if(!images.includes(banner)){
+          images.push(banner);
+          await setDoc(bref,{images:images,authorUid:auth.currentUser.uid,updatedAt:serverTimestamp()});
+          homeMsg=' + banner na home';
+        }
+      }catch(e){console.warn('Banner da home:',e);homeMsg=' (banner da home não entrou: regras)';}
+    }
+    panelToast('🎉 Evento lançado para todos!'+homeMsg);
+    if($('evTitulo'))$('evTitulo').value='';
+    if($('evTexto'))$('evTexto').value='';
+    if($('evData'))$('evData').value='';
+    diamondCarregarEventos();
+  }catch(e){
+    console.warn('Broadcast do evento não gravado (regras?):',e);
+    try{
+      await setDoc(doc(db,'announcements','current'),{text:title+' — '+text,authorUid:auth.currentUser.uid,updatedAt:serverTimestamp()});
+      panelToast('⚠️ Evento lançado como aviso simples. Confira as regras de broadcasts para o cartão completo.');
+    }catch(e2){console.error(e2);panelToast('❌ Não consegui lançar. Confira as regras do Firestore.');}
+  }
+  diamondEventoBusy=false;
 };
 
 function roomDocId(title, uid) {
@@ -4129,7 +4277,7 @@ function diamondStartOfficialListener(){
   }catch(e){}
   try{
     diamondNotifUnsubs.push(onSnapshot(collection(db,'broadcasts'),snap=>{
-      diamondBroadcasts=snap.docs.map(d=>{const x=d.data();return{id:'bc_'+d.id,type:x.type||'event',title:x.title||'Novo evento na Black Diamond',text:x.text||'',preview:x.text||x.title||'',at:x.at||(x.createdAt&&x.createdAt.toMillis?x.createdAt.toMillis():0),action:x.action||'home'};});
+      diamondBroadcasts=snap.docs.map(d=>{const x=d.data();return{id:'bc_'+d.id,type:x.type||'event',title:x.title||'Novo evento na Black Diamond',text:x.text||'',preview:x.preview||x.text||x.title||'',banner:x.banner||'',eventAt:x.eventAt||0,at:x.at||(x.createdAt&&x.createdAt.toMillis?x.createdAt.toMillis():0),action:x.action||'home'};});
       diamondMergeOfficial(diamondRemoteNotifs,diamondBroadcasts);
     },e=>console.warn('Listener broadcasts:',e)));
   }catch(e){}
@@ -4173,11 +4321,17 @@ function diamondOfficialCard(x){
       +(x.photo?'<img src="'+diamondEsc(x.photo)+'" referrerpolicy="no-referrer" style="width:74px;height:74px;object-fit:cover;border-radius:6px">':'<div style="width:74px;height:74px;background:linear-gradient(135deg,#7c3aed,#ec4899);border-radius:6px;display:flex;align-items:center;justify-content:center;font-size:36px">👤</div>')
       +'<div><div style="font-size:21px;font-weight:800;color:#111">'+diamondEsc(x.name||'Usuário')+'</div><div style="color:#8a8a93;font-size:17px;margin-top:5px">Seguiu você</div></div></div>';
   }else if(x.type==='event'||x.type==='ranking'){
+    const bannerOk=x.banner&&(/^(\/|data:image\/)/.test(x.banner));
+    const evDate=x.eventAt?new Date(x.eventAt):null;
+    const evQuando=evDate&&!isNaN(evDate)?('📅 '+evDate.toLocaleDateString('pt-BR')+' às '+evDate.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})):'';
     inner='<div style="font-size:20px;line-height:1.35;color:#111">'+diamondEsc(x.title||'Black Diamond')+'</div>'
-      +'<div style="margin:12px 0;border-radius:8px;overflow:hidden;background:linear-gradient(120deg,#2e1065,#7c3aed 45%,#db2777);color:#fff;padding:26px 16px;text-align:center;position:relative">'
-      +'<div style="font-size:13px;letter-spacing:3px;color:#fde68a;font-weight:900">💎 BLACK DIAMOND 💎</div>'
-      +'<div style="font-size:25px;font-weight:1000;text-transform:uppercase;margin-top:6px;text-shadow:0 3px 14px rgba(0,0,0,.6)">'+diamondEsc(x.title||'Evento')+'</div>'
-      +'<div style="font-size:30px;margin-top:4px">🎤⭐🏆</div></div>'
+      +(bannerOk
+        ?'<div style="margin:12px 0;border-radius:8px;overflow:hidden"><img src="'+diamondEsc(x.banner)+'" alt="" style="width:100%;display:block;max-height:220px;object-fit:cover"></div>'
+        :'<div style="margin:12px 0;border-radius:8px;overflow:hidden;background:linear-gradient(120deg,#2e1065,#7c3aed 45%,#db2777);color:#fff;padding:26px 16px;text-align:center;position:relative">'
+          +'<div style="font-size:13px;letter-spacing:3px;color:#fde68a;font-weight:900">💎 BLACK DIAMOND 💎</div>'
+          +'<div style="font-size:25px;font-weight:1000;text-transform:uppercase;margin-top:6px;text-shadow:0 3px 14px rgba(0,0,0,.6)">'+diamondEsc(x.title||'Evento')+'</div>'
+          +'<div style="font-size:30px;margin-top:4px">🎤⭐🏆</div></div>')
+      +(evQuando?'<div style="color:#7c3aed;font-weight:800;font-size:15px;margin-bottom:6px">'+evQuando+'</div>':'')
       +'<div style="color:#8a8a93;font-size:16px;line-height:1.55">'+diamondEsc(x.text||'')+'</div>'
       +'<div onclick="diamondOfficialAction(\''+(x.action||'home')+'\')" style="display:flex;justify-content:space-between;align-items:center;margin-top:14px;padding-top:14px;border-top:1px solid #f0f0f3;cursor:pointer"><span style="color:#7c3aed;font-size:17px">Clique para ver</span><span style="color:#b6b6bf;font-size:24px">›</span></div>';
   }else{
@@ -4192,6 +4346,8 @@ window.diamondOfficialAction=function(action){
   const p=document.getElementById('systemMessagePanel'); if(p)p.remove();
   if(action==='hourRank'&&window.openHourlyRanking)openHourlyRanking();
   else if(action==='wallet'&&window.openWallet)openWallet();
+  else if(action==='shop'&&window.openShop)openShop();
+  else if(action==='room'&&window.openRoom)openRoom('Black Diamond','');
   else if(typeof showPage==='function')showPage('home');
 };
 function diamondRenderOfficialChannel(body){
