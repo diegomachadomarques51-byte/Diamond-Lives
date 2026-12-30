@@ -2462,11 +2462,18 @@ function openCancellation(){
   container.style.position='relative';
   container.style.overflow='hidden';
   var layers=[0,1].map(function(){
+   var wrap=document.createElement('div');
+   wrap.style.cssText='position:absolute;inset:0;overflow:hidden;opacity:0;transition:opacity 1s ease;pointer-events:none;background:#111827';
+   var bg=document.createElement('img');
+   bg.alt='';bg.decoding='async';
+   bg.style.cssText='position:absolute;inset:-24px;width:calc(100% + 48px);height:calc(100% + 48px);object-fit:cover;filter:blur(22px) brightness(.72) saturate(1.15);transform:scale(1.08)';
    var img=document.createElement('img');
    img.alt='';img.decoding='async';
-   img.style.cssText='position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;transition:opacity 1s ease,transform 3.6s linear;transform:scale(1.02);pointer-events:none';
-   container.insertBefore(img,container.firstChild);
-   return img;
+   img.style.cssText='position:absolute;inset:0;width:100%;height:100%;object-fit:contain;object-position:center';
+   wrap.appendChild(bg);wrap.appendChild(img);
+   wrap._bg=bg;wrap._img=img;
+   container.insertBefore(wrap,container.firstChild);
+   return wrap;
   });
   var shade=document.createElement('div');
   shade.style.cssText='position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,.20),transparent 35%,transparent 55%,rgba(0,0,0,.55));pointer-events:none';
@@ -2490,29 +2497,25 @@ function openCancellation(){
    }
   }
   var idx=0,front=0;
-  layers[0].src=list[0];
+  layers[0]._bg.src=list[0];
+  layers[0]._img.src=list[0];
   layers[0].style.opacity='1';
-  layers[0].style.transform='scale(1.10)';
   markDots(0);
   if(list.length<2)return true;
   var timer=setInterval(function(){
    if(!document.contains(container)){clearInterval(timer);return;}
    if(document.visibilityState==='hidden')return;
    idx=(idx+1)%list.length;
-   var back=1-front,img=layers[back],target=idx;
+   var back=1-front,layer=layers[back],img=layer._img,target=idx;
    img.onerror=function(){};
    img.onload=function(){
     if(!document.contains(container))return;
-    img.style.transition='none';
-    img.style.transform='scale(1.02)';
-    void img.offsetWidth;
-    img.style.transition='opacity 1s ease,transform 3.6s linear';
     layers[front].style.opacity='0';
-    img.style.opacity='1';
-    img.style.transform='scale(1.10)';
+    layer.style.opacity='1';
     front=back;
     markDots(target);
    };
+   layer._bg.src=list[target];
    img.src=list[target];
    if(img.complete&&img.naturalWidth>0&&img.onload)img.onload();
   },3000);
