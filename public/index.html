@@ -4366,6 +4366,7 @@ window.diamondFindMyRoom=async function(){
 
 <script>
 window.backpackArt=function(o,cat){
+  if(o.name==='Moldura NEW')return '/moldura-new.webp';
   if(o.icon&&o.icon.charAt(0)==='/')return o.icon;
   var m=o.name.match(/VIP(\d+)/);
   if(m)return '/vip'+m[1]+'.webp';
@@ -5350,14 +5351,16 @@ setInterval(function(){
   var av=document.querySelector('#profile .avatar');
   var rei=document.getElementById('reiFrame');
   var oficial=document.getElementById('oficialFrame');
-  var frameFiles={'Moldura do Rei':'/moldura-rei.webm','Moldura King':'/moldura-king.webm','Moldura Cavaleiro Roxo':'/moldura-cavaleiro.webm','Moldura Fênix Dourada':'/moldura-fenix.webm','Moldura Manager':'/moldura-manager.webm','Moldura Coroa Dourada':'/moldura-luxo-01.webm','Moldura Coração Rosa':'/moldura-luxo-02.webm','Moldura Louros Dourados':'/moldura-luxo-03.webm','Moldura Rosa e Azul':'/moldura-luxo-04.webm','Moldura Flores Roxas':'/moldura-luxo-05.webm','Moldura Lua Dourada':'/moldura-luxo-06.webm','Moldura Cristal Rosa':'/moldura-luxo-07.webm','Moldura Asas Douradas':'/moldura-luxo-08.webm','Moldura Lobo Lv.1':'/nivel-lobo-1-moldura.webm','Moldura Lobo Lv.10':'/nivel-lobo-10-moldura.webm','Moldura Lobo Lv.20':'/nivel-lobo-20-moldura.webm','Moldura Lobo Lv.30':'/nivel-lobo-30-moldura.webm','Moldura Lobo Lv.40':'/nivel-lobo-40-moldura.webm','Moldura NEW':'/moldura-new.webm'};
+  var frameFiles={'Moldura do Rei':'/moldura-rei.webm','Moldura King':'/moldura-king.webm','Moldura Cavaleiro Roxo':'/moldura-cavaleiro.webm','Moldura Fênix Dourada':'/moldura-fenix.webm','Moldura Manager':'/moldura-manager.webm','Moldura Coroa Dourada':'/moldura-luxo-01.webm','Moldura Coração Rosa':'/moldura-luxo-02.webm','Moldura Louros Dourados':'/moldura-luxo-03.webm','Moldura Rosa e Azul':'/moldura-luxo-04.webm','Moldura Flores Roxas':'/moldura-luxo-05.webm','Moldura Lua Dourada':'/moldura-luxo-06.webm','Moldura Cristal Rosa':'/moldura-luxo-07.webm','Moldura Asas Douradas':'/moldura-luxo-08.webm','Moldura Lobo Lv.1':'/nivel-lobo-1-moldura.webm','Moldura Lobo Lv.10':'/nivel-lobo-10-moldura.webm','Moldura Lobo Lv.20':'/nivel-lobo-20-moldura.webm','Moldura Lobo Lv.30':'/nivel-lobo-30-moldura.webm','Moldura Lobo Lv.40':'/nivel-lobo-40-moldura.webm','Moldura NEW':'/moldura-new.webp'};
   if(frameFiles[equip.frame]&&av){
    document.querySelectorAll('#oficialFrame').forEach(function(el){el.remove()});
+   var isImg=frameFiles[equip.frame].slice(-5)==='.webp';
+   if(rei&&((isImg&&rei.tagName!=='IMG')||(!isImg&&rei.tagName!=='VIDEO'))){rei.remove();rei=null;}
    if(!rei){
     av.style.position='relative';av.style.overflow='visible';
-    rei=document.createElement('video');
+    rei=document.createElement(isImg?'img':'video');
     rei.id='reiFrame';rei.src=frameFiles[equip.frame];rei.dataset.frame=equip.frame;rei.autoplay=true;rei.loop=true;rei.muted=true;rei.playsInline=true;
-    rei.style.cssText='position:absolute;inset:-22%;width:144%;height:144%;object-fit:contain;pointer-events:none;z-index:6';
+    rei.style.cssText='position:absolute;inset:-22%;width:144%;height:144%;object-fit:contain;pointer-events:none;z-index:6;background:transparent'+(isImg?';animation:frameGlow 2s ease-in-out infinite':'');
     av.appendChild(rei);
    } else { if(rei.dataset.frame!==equip.frame){rei.src=frameFiles[equip.frame];rei.dataset.frame=equip.frame;} rei.style.display='block'; }
   } else {
@@ -5433,7 +5436,7 @@ setInterval(function(){
 <script>
 (function(){
  var ITEMS=[
-  {cat:'frame',name:'Moldura NEW',icon:'/moldura-new.webm'},
+  {cat:'frame',name:'Moldura NEW',icon:'/moldura-new.webp'},
   {cat:'balloon',name:'Balão NEW',icon:'/balao-new.webp'},
   {cat:'entrada',name:'Entrada NEW',icon:'/entrada-new.webp'}
  ];
