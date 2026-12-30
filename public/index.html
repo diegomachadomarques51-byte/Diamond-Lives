@@ -304,10 +304,6 @@ input,select{width:100%;padding:13px;border:none;border-radius:12px;margin:8px 0
 
 <section id="messages" class="page">
 <h2>Mensagens</h2><br><div id="chatList"></div>
-<div id="chatBox" style="display:none">
-<h3 id="chatName"></h3><br><div id="chatMsgs"></div>
-<div class="bar"><input id="chatInput" placeholder="Digite uma mensagem..."><button class="iconbtn" onclick="sendChat()">➤</button></div>
-</div>
 </section>
 
 <section id="profile" class="page">
@@ -1521,11 +1517,7 @@ async function createRoom(){const name=document.getElementById('newName').value.
   if(window.diamondSaveRoom)await diamondSaveRoom(name,theme,cover);}
 
 document.getElementById('chatList').innerHTML='<div style="text-align:center;color:#aaa;padding:18px">Carregando conversas...</div>';
-function openChat(name){document.getElementById('chatBox').style.display='block';
-  document.getElementById('chatName').textContent=name;
-  document.getElementById('chatMsgs').innerHTML='<div class="msg"><b>'+name+':</b> oi 😊</div>';}
-function sendChat(){const i=document.getElementById('chatInput');if(!i.value.trim())return;
-  document.getElementById('chatMsgs').innerHTML+='<div class="msg"><b>Você:</b> '+i.value+'</div>';i.value='';}
+function openChat(){if(window.diamondLoadChats)diamondLoadChats();}
 
 function seatHTML(i,locked){
   return (i===1?'<span class="crown">👑</span>':'')+
@@ -3540,19 +3532,22 @@ window.openUserSearch = function(prefill){
     const souEu=!!me&&me.uid===achado.uid;
     let jaSegue=false;
     if(me&&!souEu){try{const fs=await getDoc(doc(db,'follows',me.uid+'_'+achado.uid));jaSegue=fs.exists();}catch(e){console.error(e);}}
-    const btnBase='flex:1;padding:8px 4px;border:none;border-radius:10px;color:#fff;font-weight:900;cursor:pointer;font-size:13px';
+    const btnBase='flex:1 1 40%;padding:8px 4px;border:none;border-radius:10px;color:#fff;font-weight:900;cursor:pointer;font-size:13px';
     result.innerHTML='<div style="background:rgba(255,255,255,.07);border:1px solid rgba(245,158,11,.55);border-radius:18px;padding:18px;text-align:center">'
       +(achado.photo?'<img src="'+esc(achado.photo)+'" referrerpolicy="no-referrer" style="width:96px;height:96px;border-radius:50%;object-fit:cover;border:3px solid #ffd700">':'<div style="font-size:72px">👤</div>')
       +'<h3 style="margin:10px 0 2px">'+esc(achado.name||'Usuário')+(achado.role==='owner'?' <span style="color:#3b82f6">✔</span>':'')+'</h3>'
       +'<div style="color:#ffd700;font-weight:900;margin-bottom:14px">ID '+esc(achado.appId||raw)+'</div>'
-      +'<div style="display:flex;gap:8px">'
+      +'<div style="display:flex;gap:8px;flex-wrap:wrap">'
       +'<button id="usVerPerfil" style="'+btnBase+';background:linear-gradient(90deg,#7c3aed,#db2777)">👤 Perfil</button>'
       +(souEu
         ?'<button disabled style="'+btnBase+';background:#26264a;opacity:.75;cursor:default">✓ Você</button>'
         :'<button id="usSeguir" style="'+btnBase+';background:'+(jaSegue?'#26264a':'linear-gradient(90deg,#2563eb,#06b6d4)')+'">'+(jaSegue?'✓ Seguindo':'➕ Seguir')+'</button>')
       +'<button id="usSala" style="'+btnBase+';background:linear-gradient(90deg,#b45309,#f59e0b)">🏠 Sala</button>'
+      +(souEu?'':'<button id="usMensagem" style="'+btnBase+';background:linear-gradient(90deg,#059669,#10b981)">💬 Mensagem</button>')
       +'</div></div>';
     result.querySelector('#usVerPerfil').onclick=()=>{p.remove();openPublicProfile(achado.uid);};
+    const btnMsg=result.querySelector('#usMensagem');
+    if(btnMsg)btnMsg.onclick=()=>{p.remove();diamondStartChat(achado.uid,achado.name||'Usuário',achado.photo||'',achado.appId||'');};
     const btnSeguir=result.querySelector('#usSeguir');
     if(btnSeguir)btnSeguir.onclick=()=>diamondToggleFollow(achado.uid,achado.name||'Usuário',btnSeguir);
     result.querySelector('#usSala').onclick=async()=>{
@@ -4002,6 +3997,14 @@ window.openFamily = async function() {
 /* ===== Mensagens privadas reais ===== */
 let currentChatId = null, currentChatOther = null, chatUnsub = null;
 function chatIdFor(a, b) { return [a, b].sort().join('_'); }
+function diamondEsc(t){return String(t==null?'':t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+function diamondChatTime(ts){
+  if(!ts)return '';
+  const d=new Date(ts), now=new Date();
+  const hh=String(d.getHours()).padStart(2,'0'), mm=String(d.getMinutes()).padStart(2,'0');
+  if(d.toDateString()===now.toDateString())return hh+':'+mm;
+  return String(d.getDate()).padStart(2,'0')+'/'+String(d.getMonth()+1).padStart(2,'0')+' '+hh+':'+mm;
+}
 window.diamondLoadChats = async function() {
   const user = auth.currentUser;
   const list = document.getElementById('chatList');
@@ -4024,12 +4027,18 @@ window.diamondLoadChats = async function() {
       const otherUid = c.participants.find(u => u !== user.uid);
       const other = (c.names || {})[otherUid] || 'Usuário';
       const photo = (c.photos || {})[otherUid] || '';
-      const last = (c.messages || [])[ (c.messages || []).length - 1 ];
-      return `<div class="chatitem" onclick="diamondOpenChat('${c.id}','${otherUid}','${String(other).replace(/'/g,'')}')">
-        ${photo ? `<img src="${photo}" style="width:52px;height:52px;border-radius:50%;object-fit:cover">` : '<div class="pic">👤</div>'}
-        <div style="flex:1"><b>${other}</b><p class="muted">${last ? last.text : 'Toque para conversar'}</p></div>
+      const appId = (c.appIds || {})[otherUid] || '';
+      const msgs = c.messages || [];
+      const last = msgs[msgs.length - 1];
+      const when = diamondChatTime(last && last.at ? last.at : (c.updatedAt && c.updatedAt.seconds ? c.updatedAt.seconds*1000 : 0));
+      return `<div class="chatitem" style="cursor:pointer" onclick="diamondOpenChat('${c.id}','${otherUid}',this.dataset.name,this.dataset.photo,this.dataset.appid)" data-name="${diamondEsc(other)}" data-photo="${diamondEsc(photo)}" data-appid="${diamondEsc(appId)}">
+        ${photo ? `<img src="${diamondEsc(photo)}" referrerpolicy="no-referrer" style="width:52px;height:52px;border-radius:50%;object-fit:cover">` : '<div class="pic">👤</div>'}
+        <div style="flex:1;min-width:0"><b>${diamondEsc(other)}</b><p class="muted" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${last ? diamondEsc(last.text) : 'Toque para conversar'}</p></div>
+        ${when ? `<small style="color:#aaa;white-space:nowrap">${when}</small>` : ''}
       </div>`;
     }).join('');
+    const dm=document.getElementById('dmSearch');
+    if(dm)dm.addEventListener('keydown',e=>{if(e.key==='Enter')diamondSearchUser();});
   } catch(e) { console.error(e); list.innerHTML = '<div style="color:#aaa;padding:18px">❌ Não consegui carregar. Confira as regras.</div>'; }
 };
 window.diamondSearchUser = async function() {
@@ -4043,45 +4052,98 @@ window.diamondSearchUser = async function() {
     const found = snap.docs.map(d => ({ uid: d.id, ...d.data() }))
       .filter(u => u.uid !== user.uid && (String(u.name||'').toLowerCase().includes(q) || String(u.appId||'') === q));
     box.innerHTML = found.length ? found.map(u => `
-      <div class="chatitem" onclick="diamondStartChat('${u.uid}','${String(u.name||'Usuário').replace(/'/g,'')}','${u.photo||''}')">
-        ${u.photo ? `<img src="${u.photo}" style="width:52px;height:52px;border-radius:50%;object-fit:cover">` : '<div class="pic">👤</div>'}
-        <div style="flex:1"><b>${u.name||'Usuário'}</b><p class="muted">ID ${u.appId||'—'}</p></div><button onclick="event.stopPropagation();diamondToggleFollow('${u.uid}','${String(u.name||'Usuário').replace(/'/g,'')}',this)" style="background:linear-gradient(90deg,#7c3aed,#db2777);color:#fff;border:none;border-radius:99px;padding:9px 14px;font-weight:900;cursor:pointer">➕ Seguir</button><span>💬</span>
+      <div class="chatitem" style="cursor:pointer" onclick="diamondStartChat('${u.uid}',this.dataset.name,this.dataset.photo,this.dataset.appid)" data-name="${diamondEsc(u.name||'Usuário')}" data-photo="${diamondEsc(u.photo||'')}" data-appid="${diamondEsc(u.appId||'')}">
+        ${u.photo ? `<img src="${diamondEsc(u.photo)}" referrerpolicy="no-referrer" style="width:52px;height:52px;border-radius:50%;object-fit:cover">` : '<div class="pic">👤</div>'}
+        <div style="flex:1"><b>${diamondEsc(u.name||'Usuário')}</b><p class="muted">ID ${diamondEsc(u.appId||'—')} • Toque para conversar</p></div><button onclick="event.stopPropagation();diamondToggleFollow('${u.uid}',this.closest('.chatitem').dataset.name,this)" style="background:linear-gradient(90deg,#7c3aed,#db2777);color:#fff;border:none;border-radius:99px;padding:9px 14px;font-weight:900;cursor:pointer">➕ Seguir</button><span>💬</span>
       </div>`).join('')
       : '<div style="color:#aaa;padding:12px">Nenhum usuário encontrado. Ele precisa entrar no app uma vez depois da atualização.</div>';
   } catch(e) { console.error(e); box.innerHTML = '<div style="color:#aaa;padding:10px">❌ Erro na busca. Confira as regras.</div>'; }
 };
-window.diamondStartChat = async function(otherUid, otherName, otherPhoto) {
+window.diamondStartChat = async function(otherUid, otherName, otherPhoto, otherAppId) {
   const user = auth.currentUser;
-  const id = chatIdFor(user.uid, otherUid);
-  const meSnap = await getDoc(doc(db, 'users', user.uid));
-  const me = meSnap.exists() ? meSnap.data() : {};
-  await setDoc(doc(db, 'chats', id), {
-    participants: [user.uid, otherUid],
-    names: { [user.uid]: me.customName || me.name || 'Usuário', [otherUid]: otherName },
-    photos: { [user.uid]: me.photo || '', [otherUid]: otherPhoto || '' },
-    messages: [], updatedAt: serverTimestamp()
-  }, { merge: true });
-  diamondOpenChat(id, otherUid, otherName);
+  if (!user || !otherUid || otherUid === user.uid) return;
+  try {
+    if (!otherAppId || !otherPhoto || !otherName) {
+      try {
+        const ps = await getDoc(doc(db, 'publicProfiles', otherUid));
+        if (ps.exists()) { const pr = ps.data(); otherName = otherName || pr.name; otherPhoto = otherPhoto || pr.photo || ''; otherAppId = otherAppId || pr.appId || ''; }
+      } catch(e) { console.error(e); }
+    }
+    const id = chatIdFor(user.uid, otherUid);
+    const meSnap = await getDoc(doc(db, 'users', user.uid));
+    const me = meSnap.exists() ? meSnap.data() : {};
+    const ref = doc(db, 'chats', id);
+    const existing = await getDoc(ref);
+    const base = {
+      participants: [user.uid, otherUid],
+      names: { [user.uid]: me.customName || me.name || 'Usuário', [otherUid]: otherName || 'Usuário' },
+      photos: { [user.uid]: me.photo || '', [otherUid]: otherPhoto || '' },
+      appIds: { [user.uid]: me.appId || '', [otherUid]: otherAppId || '' }
+    };
+    if (existing.exists()) {
+      await setDoc(ref, base, { merge: true });
+    } else {
+      await setDoc(ref, { ...base, messages: [], updatedAt: serverTimestamp() });
+    }
+    diamondOpenChat(id, otherUid, otherName || 'Usuário', otherPhoto || '', otherAppId || '');
+  } catch(e) { console.error(e); toast('❌ Não consegui abrir a conversa. Confira as regras.'); }
 };
-window.diamondOpenChat = function(id, otherUid, otherName) {
+window.diamondCloseChat = function() {
+  if (chatUnsub) { chatUnsub(); chatUnsub = null; }
+  currentChatId = null; currentChatOther = null;
+  const p = document.getElementById('privateChatPanel');
+  if (p) p.remove();
+  if (window.diamondLoadChats) diamondLoadChats();
+};
+window.diamondOpenChat = function(id, otherUid, otherName, otherPhoto, otherAppId) {
   currentChatId = id; currentChatOther = otherUid;
-  document.getElementById('chatBox').style.display = 'block';
-  document.getElementById('chatName').textContent = otherName;
-  const box = document.getElementById('chatMsgs');
+  let old = document.getElementById('privateChatPanel'); if (old) old.remove();
+  if (chatUnsub) { chatUnsub(); chatUnsub = null; }
+  const p = document.createElement('div');
+  p.id = 'privateChatPanel';
+  p.style.cssText = 'position:fixed;inset:0;z-index:10006;background:linear-gradient(170deg,#171733,#0b0b1e);color:#fff;display:flex;flex-direction:column';
+  p.innerHTML =
+    '<div style="display:flex;align-items:center;gap:12px;padding:14px 16px;background:rgba(255,255,255,.06);border-bottom:1px solid rgba(255,215,0,.35)">'
+    + '<button id="pcBack" aria-label="Voltar" style="background:none;border:none;color:#fff;font-size:30px;line-height:1;cursor:pointer;padding:4px 8px">‹</button>'
+    + (otherPhoto ? '<img src="'+diamondEsc(otherPhoto)+'" referrerpolicy="no-referrer" style="width:48px;height:48px;border-radius:50%;object-fit:cover;border:2px solid #ffd700">'
+                  : '<div style="width:48px;height:48px;border-radius:50%;background:linear-gradient(135deg,#7c3aed,#ec4899);display:flex;align-items:center;justify-content:center;font-size:26px">👤</div>')
+    + '<div style="flex:1;min-width:0"><b style="font-size:18px;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+diamondEsc(otherName||'Usuário')+'</b>'
+    + (otherAppId ? '<small style="color:#ffd700;font-weight:800">ID '+diamondEsc(otherAppId)+'</small>' : '<small style="color:#cbb8e8">Conversa privada</small>')
+    + '</div></div>'
+    + '<div id="chatMsgs" style="flex:1;overflow-y:auto;padding:16px;display:flex;flex-direction:column;gap:8px;max-width:640px;width:100%;margin:0 auto;box-sizing:border-box"></div>'
+    + '<div style="display:flex;gap:8px;padding:12px 14px calc(12px + env(safe-area-inset-bottom));background:rgba(255,255,255,.06);border-top:1px solid rgba(255,255,255,.12)">'
+    + '<input id="chatInput" placeholder="Digite uma mensagem..." autocomplete="off" style="flex:1;padding:14px;border:none;border-radius:99px;font-size:16px;outline:none">'
+    + '<button id="pcSend" aria-label="Enviar" style="width:50px;height:50px;border:none;border-radius:50%;background:linear-gradient(90deg,#7c3aed,#db2777);color:#fff;font-size:20px;font-weight:900;cursor:pointer">➤</button>'
+    + '</div>';
+  document.body.appendChild(p);
+  const box = p.querySelector('#chatMsgs');
+  const input = p.querySelector('#chatInput');
+  p.querySelector('#pcBack').onclick = diamondCloseChat;
+  p.querySelector('#pcSend').onclick = sendChat;
+  input.addEventListener('keydown', e => { if (e.key === 'Enter') sendChat(); });
   box.innerHTML = '<div style="color:#aaa;text-align:center;padding:14px">Carregando...</div>';
-  if (chatUnsub) chatUnsub();
   chatUnsub = onSnapshot(doc(db, 'chats', id), snap => {
-    const msgs = snap.exists() ? (snap.data().messages || []) : [];
+    const data = snap.exists() ? snap.data() : {};
+    const msgs = data.messages || [];
     const user = auth.currentUser;
-    box.innerHTML = msgs.length ? msgs.map(m =>
-      `<div class="msg" style="${m.from === user.uid ? 'margin-left:auto;background:linear-gradient(90deg,#7c3aed,#db2777);color:#fff' : ''}">${m.text}</div>`).join('')
+    box.innerHTML = msgs.length ? msgs.map(m => {
+      const mine = user && m.from === user.uid;
+      return '<div style="max-width:78%;padding:11px 15px;border-radius:18px;line-height:1.4;word-break:break-word;'
+        + (mine ? 'align-self:flex-end;background:linear-gradient(90deg,#7c3aed,#db2777);color:#fff;border-bottom-right-radius:6px'
+                : 'align-self:flex-start;background:#26264a;color:#fff;border-bottom-left-radius:6px')
+        + '">' + diamondEsc(m.text)
+        + (m.at ? '<div style="font-size:10px;opacity:.75;text-align:right;margin-top:4px">'+diamondChatTime(m.at)+'</div>' : '')
+        + '</div>';
+    }).join('')
       : '<div style="color:#aaa;text-align:center;padding:14px">Envia a primeira mensagem 💬</div>';
     box.scrollTop = box.scrollHeight;
-  });
+  }, e => { console.error(e); box.innerHTML = '<div style="color:#fca5a5;text-align:center;padding:14px">❌ Não consegui carregar as mensagens.</div>'; });
+  setTimeout(() => input.focus(), 150);
 };
 window.openChat = function() { diamondLoadChats(); };
 window.sendChat = async function() {
   const i = document.getElementById('chatInput');
+  if (!i) return;
   const text = i.value.trim();
   if (!text || !currentChatId) return;
   i.value = '';
@@ -4090,7 +4152,7 @@ window.sendChat = async function() {
       messages: arrayUnion({ from: auth.currentUser.uid, text: text.slice(0, 500), at: Date.now() }),
       updatedAt: serverTimestamp()
     });
-  } catch(e) { console.error(e); toast('❌ Não consegui enviar. Confira as regras.'); }
+  } catch(e) { console.error(e); i.value = text; toast('❌ Não consegui enviar. Confira as regras.'); }
 };
 
 
