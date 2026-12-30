@@ -3610,7 +3610,10 @@ window.openPublicProfile = async function(uid){
     const snap=await getDoc(doc(db,'publicProfiles',uid));
     if(!snap.exists()){body.textContent='Perfil não encontrado.';return;}
     const u=snap.data();
-    const fs=await getDocs(query(collection(db,'follows'),where('target','==',uid)));
+    const [fs,fsFollowing]=await Promise.all([getDocs(query(collection(db,'follows'),where('target','==',uid))),getDocs(query(collection(db,'follows'),where('follower','==',uid)))]);
+    const _followers=[...new Set(fs.docs.map(d=>d.data().follower).filter(x=>x&&x!==uid))];
+    const _following=[...new Set(fsFollowing.docs.map(d=>d.data().target).filter(x=>x&&x!==uid))];
+    const _friends=_following.filter(x=>_followers.includes(x));
     const me=auth.currentUser;
     const _vip=+u.vipLevel||0;
     const _lvl=(xp,base)=>{xp=+xp||0;let n=0;while(n<100&&xp>=base*Math.pow(n+1,1.6))n++;return n;};
@@ -3629,7 +3632,8 @@ window.openPublicProfile = async function(uid){
       +'<div style="color:#ffd700;font-weight:900">ID '+(u.appId||'—')+(u.country?' • '+u.country:'')+'</div>'
       +(_badges?'<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;justify-content:center;margin:14px 0">'+_badges+'</div>':'')
       +'<div style="text-align:left;margin:18px 0 4px"><h3>🏢 Agência</h3>'+(_agencyName?'<div style="background:linear-gradient(90deg,#312e81,#7c3aed);color:#fff;border-radius:18px;padding:18px"><b>'+_agencyName+'</b></div>':'<div style="color:#cbb8e8">Sem agência</div>')+'</div>'
-      +'<div style="display:flex;justify-content:space-around;margin:24px 0;text-align:center"><div><b>'+fs.size+'</b><br><small style="color:#cbb8e8">Seguidores</small></div><div><b>'+Number(u.giftSent||0).toLocaleString('pt-BR')+'</b><br><small style="color:#cbb8e8">Moedas enviadas</small></div><div><b>'+Number(u.giftReceived||0).toLocaleString('pt-BR')+'</b><br><small style="color:#cbb8e8">Diamantes recebidos</small></div></div>'
+      +'<div style="display:flex;justify-content:space-around;margin:24px 0 10px;text-align:center;background:rgba(255,255,255,.06);border-radius:18px;padding:16px 6px"><div onclick="diamondShowFollows(\'friends\',\''+uid+'\',\''+String(u.name||'Usuário').replace(/'/g,'')+'\')" style="cursor:pointer;flex:1"><b>'+_friends.length+'</b><br><small style="color:#cbb8e8">Amigos</small></div><div onclick="diamondShowFollows(\'following\',\''+uid+'\',\''+String(u.name||'Usuário').replace(/'/g,'')+'\')" style="cursor:pointer;flex:1"><b>'+_following.length+'</b><br><small style="color:#cbb8e8">Seguir</small></div><div onclick="diamondShowFollows(\'followers\',\''+uid+'\',\''+String(u.name||'Usuário').replace(/'/g,'')+'\')" style="cursor:pointer;flex:1"><b>'+_followers.length+'</b><br><small style="color:#cbb8e8">Fãs</small></div></div>'
+      +'<div style="display:flex;justify-content:space-around;margin:10px 0 24px;text-align:center"><div><b>'+Number(u.giftSent||0).toLocaleString('pt-BR')+'</b><br><small style="color:#cbb8e8">Moedas enviadas</small></div><div><b>'+Number(u.giftReceived||0).toLocaleString('pt-BR')+'</b><br><small style="color:#cbb8e8">Diamantes recebidos</small></div></div>'
       +(me&&me.uid!==uid?'<div style="display:flex;flex-direction:column;gap:10px"><button onclick="document.getElementById(\'pubProfilePanel\').remove();diamondStartChat(\''+uid+'\',\''+String(u.name||'Usuário').replace(/'/g,'')+'\',\''+(u.photo||'')+'\',\''+(u.appId||'')+'\')" style="width:100%;padding:17px;border:none;border-radius:14px;background:linear-gradient(90deg,#059669,#10b981);color:#fff;font-weight:900;font-size:17px;cursor:pointer;box-shadow:0 8px 24px rgba(16,185,129,.45)">💬 Enviar mensagem</button><button onclick="diamondToggleFollow(\''+uid+'\',\''+String(u.name||'Usuário').replace(/'/g,'')+'\',this)" style="width:100%;padding:14px;border:none;border-radius:12px;background:linear-gradient(90deg,#7c3aed,#db2777);color:#fff;font-weight:900;cursor:pointer">➕ Seguir</button></div>':'');
     const _hero=body.querySelector('#pubAlbumHero');
     if(_hero&&window.diamondAlbumSlideshow)diamondAlbumSlideshow(_hero,_album);
@@ -4751,13 +4755,16 @@ window.diamondLoadFollowCounts = async function() {
       getDocs(query(collection(db, 'follows'), where('follower', '==', user.uid))),
       getDocs(query(collection(db, 'follows'), where('target', '==', user.uid)))
     ]);
-    const following = followingSnap.docs.map(d => d.data().target);
-    const followers = followersSnap.docs.map(d => d.data().follower);
+    const following = [...new Set(followingSnap.docs.map(d => d.data().target).filter(u => u && u !== user.uid))];
+    const followers = [...new Set(followersSnap.docs.map(d => d.data().follower).filter(u => u && u !== user.uid))];
     const friends = following.filter(u => followers.includes(u));
     const set = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v.toLocaleString('pt-BR'); };
     set('countFollowing', following.length);
     set('countFollowers', followers.length);
     set('countFriends', friends.length);
+    set('myDetailCountFollowing', following.length);
+    set('myDetailCountFollowers', followers.length);
+    set('myDetailCountFriends', friends.length);
   } catch(e) { console.error(e); }
 };
 window.diamondToggleFollow = async function(targetUid, targetName, btn) {
@@ -4778,39 +4785,62 @@ window.diamondToggleFollow = async function(targetUid, targetName, btn) {
       if (btn) { btn.textContent = '✅ Seguindo'; btn.style.background = '#26264a'; }
     }
     diamondLoadFollowCounts();
+    const st = window._followPanelState;
+    if (st && document.getElementById('followPanel')) setTimeout(() => window.diamondShowFollows(st.kind, st.uid, st.name), 350);
   } catch(e) { console.error(e); toast('❌ Não consegui. Confira as regras.'); }
 };
-window.diamondShowFollows = async function(kind) {
+window.diamondShowFollows = async function(kind, targetUid, targetName) {
   const user = auth.currentUser; if (!user) return;
+  const uid = targetUid || user.uid;
+  const isMe = uid === user.uid;
+  window._followPanelState = { kind, uid, name: targetName || '' };
   let old = document.getElementById('followPanel'); if (old) old.remove();
   const panel = document.createElement('div');
   panel.id = 'followPanel';
-  panel.style.cssText = 'position:fixed;inset:0;z-index:9999;background:linear-gradient(170deg,#171733,#0b0b1e);color:#fff;overflow:auto;padding:18px';
-  const title = kind === 'following' ? 'Seguindo' : kind === 'followers' ? 'Seguidores' : 'Amigos';
-  panel.innerHTML = `<div style="max-width:480px;margin:auto"><span onclick="document.getElementById('followPanel').remove()" style="font-size:28px;cursor:pointer">‹</span><h2 style="text-align:center">${title}</h2><div id="followBody" style="padding:14px 0">Carregando...</div></div>`;
+  panel.style.cssText = 'position:fixed;inset:0;z-index:10006;background:linear-gradient(170deg,#171733,#0b0b1e);color:#fff;overflow:auto;padding:18px';
+  const label = kind === 'following' ? 'Seguir' : kind === 'followers' ? 'Fãs' : 'Amigos';
+  const title = isMe ? label : label + (targetName ? ' de ' + targetName : '');
+  const tab = (k, txt) => `<button onclick="diamondShowFollows('${k}','${uid}',window._followPanelState.name)" style="flex:1;padding:11px 4px;border:none;border-radius:99px;font-weight:900;cursor:pointer;${kind===k?'background:linear-gradient(90deg,#7c3aed,#db2777);color:#fff':'background:rgba(255,255,255,.1);color:#cbb8e8'}">${txt} <span id="followTabCount_${k}"></span></button>`;
+  panel.innerHTML = `<div style="max-width:480px;margin:auto"><span onclick="document.getElementById('followPanel').remove()" style="font-size:28px;cursor:pointer">‹</span><h2 style="text-align:center;margin:4px 0 14px">${diamondEsc(title)}</h2><div style="display:flex;gap:8px">${tab('friends','Amigos')}${tab('following','Seguir')}${tab('followers','Fãs')}</div><div id="followBody" style="padding:14px 0">Carregando...</div></div>`;
   document.body.appendChild(panel);
   const body = panel.querySelector('#followBody');
   try {
-    const [followingSnap, followersSnap, profilesSnap] = await Promise.all([
-      getDocs(query(collection(db, 'follows'), where('follower', '==', user.uid))),
-      getDocs(query(collection(db, 'follows'), where('target', '==', user.uid))),
+    const [followingSnap, followersSnap, myFollowingSnap, profilesSnap] = await Promise.all([
+      getDocs(query(collection(db, 'follows'), where('follower', '==', uid))),
+      getDocs(query(collection(db, 'follows'), where('target', '==', uid))),
+      isMe ? Promise.resolve(null) : getDocs(query(collection(db, 'follows'), where('follower', '==', user.uid))),
       getDocs(collection(db, 'publicProfiles'))
     ]);
-    const following = followingSnap.docs.map(d => d.data().target);
-    const followers = followersSnap.docs.map(d => d.data().follower);
-    const uids = kind === 'following' ? following : kind === 'followers' ? followers : following.filter(u => followers.includes(u));
+    const following = [...new Set(followingSnap.docs.map(d => d.data().target).filter(u => u && u !== uid))];
+    const followers = [...new Set(followersSnap.docs.map(d => d.data().follower).filter(u => u && u !== uid))];
+    const friends = following.filter(u => followers.includes(u));
+    const myFollowing = isMe ? following : [...new Set(myFollowingSnap.docs.map(d => d.data().target).filter(Boolean))];
+    const counts = { friends: friends.length, following: following.length, followers: followers.length };
+    Object.keys(counts).forEach(k => { const el = panel.querySelector('#followTabCount_' + k); if (el) el.textContent = '(' + counts[k] + ')'; });
+    if (isMe) {
+      const set = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v.toLocaleString('pt-BR'); };
+      set('countFriends', counts.friends); set('countFollowing', counts.following); set('countFollowers', counts.followers);
+      set('myDetailCountFriends', counts.friends); set('myDetailCountFollowing', counts.following); set('myDetailCountFollowers', counts.followers);
+    }
+    const uids = kind === 'following' ? following : kind === 'followers' ? followers : friends;
     const profiles = {};
     profilesSnap.docs.forEach(d => profiles[d.id] = d.data());
-    body.innerHTML = uids.length ? uids.map(uid => {
-      const pr = profiles[uid] || {};
-      const isFollowing = following.includes(uid);
-      return `<div onclick="document.getElementById('followPanel').remove();openPublicProfile('${uid}')" data-name="${diamondEsc(pr.name||'Usuário')}" data-photo="${diamondEsc(pr.photo||'')}" data-appid="${diamondEsc(pr.appId||'')}" style="display:flex;align-items:center;gap:12px;background:#1e2a4a;border-radius:16px;padding:14px;margin:10px 0;cursor:pointer">
-        ${pr.photo ? `<img src="${diamondEsc(pr.photo)}" referrerpolicy="no-referrer" style="width:52px;height:52px;border-radius:50%;object-fit:cover">` : '<span style="font-size:38px">👤</span>'}
-        <div style="flex:1;min-width:0"><b>${diamondEsc(pr.name || 'Usuário')}</b><div style="color:#aaa;font-size:12px">ID ${diamondEsc(pr.appId || '—')}</div></div>
-        <button onclick="event.stopPropagation();const r=this.closest('[data-name]');document.getElementById('followPanel').remove();diamondStartChat('${uid}',r.dataset.name,r.dataset.photo,r.dataset.appid)" style="background:linear-gradient(90deg,#059669,#10b981);color:#fff;border:none;border-radius:99px;padding:10px 14px;font-weight:900;cursor:pointer;white-space:nowrap">💬 Enviar mensagem</button>
-        <button onclick="event.stopPropagation();diamondToggleFollow('${uid}',this.closest('[data-name]').dataset.name,this)" style="background:${isFollowing ? '#26264a' : 'linear-gradient(90deg,#7c3aed,#db2777)'};color:#fff;border:none;border-radius:99px;padding:10px 16px;font-weight:900;cursor:pointer;white-space:nowrap">${isFollowing ? '✅ Seguindo' : '➕ Seguir'}</button>
+    const emptyMsg = kind === 'friends'
+      ? (isMe ? 'Amigos são quem você segue e te segue de volta.' : 'Nenhum amigo ainda. Amigos são quem segue e é seguido de volta.')
+      : kind === 'following'
+        ? (isMe ? 'Você ainda não segue ninguém.' : 'Ainda não segue ninguém.')
+        : (isMe ? 'Ninguém te segue ainda.' : 'Nenhum fã ainda.');
+    body.innerHTML = uids.length ? uids.map(puid => {
+      const pr = profiles[puid] || {};
+      const isFollowing = myFollowing.includes(puid);
+      const souEu = puid === user.uid;
+      return `<div onclick="document.getElementById('followPanel').remove();openPublicProfile('${puid}')" data-name="${diamondEsc(pr.name||'Usuário')}" data-photo="${diamondEsc(pr.photo||'')}" data-appid="${diamondEsc(pr.appId||'')}" style="display:flex;align-items:center;gap:12px;background:#1e2a4a;border-radius:16px;padding:14px;margin:10px 0;cursor:pointer">
+        ${pr.photo ? `<img src="${diamondEsc(pr.photo)}" referrerpolicy="no-referrer" style="width:52px;height:52px;border-radius:50%;object-fit:cover;flex:0 0 auto">` : '<span style="font-size:38px;flex:0 0 auto">👤</span>'}
+        <div style="flex:1;min-width:0"><b>${diamondEsc(pr.name || 'Usuário')}</b>${pr.role==='owner'?' <span style="color:#3b82f6">✔</span>':''}<div style="color:#aaa;font-size:12px">ID ${diamondEsc(pr.appId || '—')}</div></div>
+        ${souEu ? '<span style="color:#cbb8e8;font-weight:900">Você</span>' : `<button title="Enviar mensagem" onclick="event.stopPropagation();const r=this.closest('[data-name]');document.getElementById('followPanel').remove();diamondStartChat('${puid}',r.dataset.name,r.dataset.photo,r.dataset.appid)" style="background:linear-gradient(90deg,#059669,#10b981);color:#fff;border:none;border-radius:99px;padding:10px 14px;font-weight:900;cursor:pointer;white-space:nowrap">💬</button>
+        <button onclick="event.stopPropagation();diamondToggleFollow('${puid}',this.closest('[data-name]').dataset.name,this)" style="background:${isFollowing ? '#26264a' : 'linear-gradient(90deg,#7c3aed,#db2777)'};color:#fff;border:none;border-radius:99px;padding:10px 16px;font-weight:900;cursor:pointer;white-space:nowrap">${isFollowing ? '✅ Seguindo' : '➕ Seguir'}</button>`}
       </div>`;
-    }).join('') : `<div style="text-align:center;color:#aaa;padding:26px;line-height:1.6">${kind === 'friends' ? 'Amigos são quem você segue e te segue de volta.' : 'Ninguém aqui ainda.'}<br>Abra o perfil de um usuário para seguir e enviar mensagem.</div>`;
+    }).join('') : `<div style="text-align:center;color:#aaa;padding:26px;line-height:1.6">${emptyMsg}<br>Abra o perfil de um usuário para seguir e enviar mensagem.</div>`;
   } catch(e) { console.error(e); body.innerHTML = '❌ Erro ao carregar. Confira as regras.'; }
 };
 
@@ -6343,7 +6373,7 @@ window.openMyProfileDetail=function(){
  +'<div style="padding:0 18px 40px;margin-top:-52px;position:relative"><div id="myDetailAvatarWrap" style="width:104px;height:104px;display:flex;align-items:center;justify-content:center;position:relative;overflow:visible"><div id="myDetailAvatar" style="width:104px;height:104px;box-sizing:border-box;flex:0 0 auto;border-radius:50%;border:5px solid #f59e0b;background:linear-gradient(135deg,#7c3aed,#ec4899);display:flex;align-items:center;justify-content:center;font-size:52px;overflow:hidden;position:relative">'+((window.diamondAvatarPhoto?diamondAvatarPhoto(document.querySelector('#profile .avatar')):document.querySelector('#profile .avatar img'))?'<img src="'+esc((window.diamondAvatarPhoto?diamondAvatarPhoto(document.querySelector('#profile .avatar')):document.querySelector('#profile .avatar img')).src)+'" style="width:100%;height:100%;object-fit:cover;object-position:center 22%;border-radius:50%;display:block">':'💎')+'</div></div>'
  +'<h2 style="margin:10px 0 4px">'+esc(name)+(isOwner?' <span style="color:#3b82f6">✔</span>':'')+'</h2><div style="color:#6b7280">💎 ID '+esc(appId||'—')+' • '+esc(country)+'</div>'
  +'<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:14px 0">'+badges+'</div>'
- +'<div style="display:flex;justify-content:space-around;text-align:center;background:#f9fafb;border-radius:18px;padding:16px"><div><b>'+esc((document.getElementById('countFriends')||{}).textContent||'0')+'</b><div style="color:#9ca3af">Amigos</div></div><div><b>'+esc((document.getElementById('countFollowing')||{}).textContent||'0')+'</b><div style="color:#9ca3af">Seguir</div></div><div><b>'+esc((document.getElementById('countFollowers')||{}).textContent||'0')+'</b><div style="color:#9ca3af">Fãs</div></div></div>'
+ +'<div style="display:flex;justify-content:space-around;text-align:center;background:#f9fafb;border-radius:18px;padding:16px"><div onclick="diamondShowFollows(\'friends\')" style="cursor:pointer;flex:1"><b id="myDetailCountFriends">'+esc((document.getElementById('countFriends')||{}).textContent||'0')+'</b><div style="color:#9ca3af">Amigos</div></div><div onclick="diamondShowFollows(\'following\')" style="cursor:pointer;flex:1"><b id="myDetailCountFollowing">'+esc((document.getElementById('countFollowing')||{}).textContent||'0')+'</b><div style="color:#9ca3af">Seguir</div></div><div onclick="diamondShowFollows(\'followers\')" style="cursor:pointer;flex:1"><b id="myDetailCountFollowers">'+esc((document.getElementById('countFollowers')||{}).textContent||'0')+'</b><div style="color:#9ca3af">Fãs</div></div></div>'
  +'<h3>🏢 Agência</h3><div id="myDetailAgency"><div style="color:#9ca3af">'+(me.agencyId?'Carregando...':'Sem agência')+'</div></div>'
  +'<h3>💖 Apoiadores</h3><div style="color:#9ca3af">Seus apoiadores reais aparecem aqui, com foto e moedas enviadas.</div>'
  +'<h3>🎁 Presentes recebidos</h3>'+grid(gifts,'Nenhum presente recebido ainda.')
@@ -6351,6 +6381,7 @@ window.openMyProfileDetail=function(){
  +'<h3>🚪 Entradas</h3>'+grid(owned.filter(function(o){return o.cat==='vehicle'||o.cat==='float'||o.cat==='entrada'}),'Nenhuma entrada ainda.')
  +'</div>';
  document.body.appendChild(d);
+ if(window.diamondLoadFollowCounts)diamondLoadFollowCounts();
  try{
   var _eq={};try{_eq=JSON.parse(localStorage.getItem('myEquip')||'{}')}catch(e){}
   var _file=window.diamondFrameSrc?window.diamondFrameSrc(_eq.frame):(window.diamondFrameFiles&&window.diamondFrameFiles[_eq.frame]);
