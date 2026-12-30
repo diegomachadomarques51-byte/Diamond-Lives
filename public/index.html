@@ -720,7 +720,7 @@ p.innerHTML=`
 </div>
 <div style="background:#fff;border-radius:16px;padding:18px;margin-top:16px">
 <h3 style="margin:0 0 6px">🔄 Câmbio</h3>
-<p style="color:#888;font-size:13px;margin:0 0 12px">Troque diamantes por moedas. 1 💎 = 1 🪙</p>
+<p style="color:#888;font-size:13px;margin:0 0 12px">Troque diamantes por moedas. Taxa: 1 💎 = 1 🪙. A troca fica registrada no Assistant das Mensagens.</p>
 <div style="display:flex;gap:10px"><input id="exAmount" type="number" placeholder="Quantidade" style="flex:1;border:1px solid #ddd;border-radius:10px;padding:12px;font-size:15px"><button onclick="exchangePoints()" style="background:#7b2ff7;color:#fff;border:none;border-radius:10px;padding:12px 18px;font-weight:bold;cursor:pointer">Trocar</button></div>
 </div>
 <div style="background:#fff;border-radius:16px;padding:18px;margin-top:16px">
@@ -3792,8 +3792,9 @@ window.openWithdraw = function(){
       const me=await getDoc(doc(db,'users',user.uid)); const md=me.exists()?me.data():{};
       if((md.diamonds||0)<n){this.disabled=false;this.textContent='Solicitar saque';return toast('Saldo insuficiente na conta');}
       await updateDoc(doc(db,'users',user.uid),{diamonds:increment(-n),updatedAt:serverTimestamp()});
-      await setDoc(doc(collection(db,'withdrawOrders')),{uid:user.uid,name:md.customName||md.name||user.displayName||'Usuário',appId:md.appId||'',diamonds:n,value:'R$ '+(n/600000*58).toFixed(2).replace('.',','),pixKey:pix,status:'pending',createdAt:serverTimestamp()});
+      const wdRef=doc(collection(db,'withdrawOrders')); await setDoc(wdRef,{uid:user.uid,name:md.customName||md.name||user.displayName||'Usuário',appId:md.appId||'',diamonds:n,value:'R$ '+(n/600000*58).toFixed(2).replace('.',','),pixKey:pix,status:'pending',createdAt:serverTimestamp()});
       if(typeof setPoints==='function')setPoints(balance-n);
+      if(window.diamondNotifyMe)diamondNotifyMe({channel:'assistant',type:'withdraw',status:'pending',title:'Pedido de saque enviado',diamonds:n,orderId:wdRef.id,text:'Seu pedido de saque ['+wdRef.id+'] de '+n.toLocaleString('pt-BR')+' diamantes foi enviado e está em análise. Clique e confira.',preview:'Pedido de saque: '+n.toLocaleString('pt-BR')+' diamantes em análise',action:'wallet'});
       p.innerHTML='<div style="max-width:440px;margin:80px auto;text-align:center"><div style="font-size:60px">✅</div><h2>Saque solicitado!</h2><p style="color:#cbb8e8">Você receberá R$ '+(n/600000*58).toFixed(2).replace('.',',')+' na sua chave Pix após a conferência.</p><button onclick="document.getElementById(\'withdrawPanel\').remove()" style="width:100%;padding:15px;border:none;border-radius:12px;background:linear-gradient(90deg,#b45309,#f59e0b);color:#fff;font-weight:900;cursor:pointer">Voltar</button></div>';
     }catch(e){console.error(e);this.disabled=false;this.textContent='Solicitar saque';toast('❌ Não consegui enviar. Confira as regras.');}
   };
@@ -3815,7 +3816,7 @@ window.openWithdrawOrders = async function(){
 window.confirmWithdraw = async function(orderId, uid, diamonds){
   if(!confirm('Confirmar que você já pagou este saque via Pix?'))return;
   try{await updateDoc(doc(db,'withdrawOrders',orderId),{status:'paid',paidAt:serverTimestamp()});
-    if(uid)window.diamondNotify(uid,{type:'reward',title:'Saque pago',text:'Parabéns, seu saque de '+Number(diamonds||0).toLocaleString('pt-BR')+' diamantes foi pago via Pix. Verifique sua conta!',preview:'Saque pago via Pix',action:'wallet'});
+    if(uid)window.diamondNotify(uid,{channel:'assistant',type:'withdraw',status:'paid',title:'Pedido concluído',diamonds:Number(diamonds||0),orderId:orderId,text:'Seu pedido de saque ['+orderId+'] foi concluído. '+Number(diamonds||0).toLocaleString('pt-BR')+' diamantes foram enviados. Clique e confira.',preview:'Pedido concluído: '+Number(diamonds||0).toLocaleString('pt-BR')+' diamantes enviados',action:'wallet'});
     toast('✅ Saque marcado como pago');openWithdrawOrders();}
   catch(e){toast('❌ Erro ao confirmar');}
 };
@@ -3824,6 +3825,7 @@ window.rejectWithdraw = async function(orderId, uid, diamonds){
   try{
     await updateDoc(doc(db,'users',uid),{diamonds:increment(diamonds),updatedAt:serverTimestamp()});
     await updateDoc(doc(db,'withdrawOrders',orderId),{status:'rejected'});
+    if(uid)window.diamondNotify(uid,{channel:'assistant',type:'withdraw',status:'rejected',title:'Pedido recusado',diamonds:Number(diamonds||0),orderId:orderId,text:'Seu pedido de saque ['+orderId+'] foi recusado e '+Number(diamonds||0).toLocaleString('pt-BR')+' diamantes foram devolvidos para a sua conta. Clique e confira.',preview:'Pedido recusado: diamantes devolvidos',action:'wallet'});
     toast('Diamantes devolvidos');openWithdrawOrders();
   }catch(e){toast('❌ Erro ao recusar');}
 };
@@ -4084,7 +4086,7 @@ window.diamondNotify=async function(targetUid,data){
 window.diamondNotifyMe=function(data){
   const u=auth.currentUser; if(!u)return;
   window.diamondNotify(u.uid,data);
-  setTimeout(diamondRefreshOfficialRow,300);
+  setTimeout(function(){diamondRefreshOfficialRow();diamondRefreshAssistantRow();},300);
 };
 function diamondOfficialReadAt(){return Number(localStorage.getItem('diamondOfficialReadAt')||0)}
 function diamondOfficialUnread(){const r=diamondOfficialReadAt();return window.diamondOfficialCache.filter(x=>(x.at||0)>r).length;}
@@ -4098,11 +4100,18 @@ function diamondRefreshOfficialRow(){
 function diamondMergeOfficial(remote,broadcasts){
   const u=auth.currentUser; if(!u)return;
   const map={};
-  diamondLocalNotifs(u.uid).forEach(x=>map[x.id]=x);
-  (remote||[]).forEach(x=>map[x.id]=Object.assign({},map[x.id]||{},x));
+  diamondLocalNotifs(u.uid).filter(x=>x.channel!=='assistant').forEach(x=>map[x.id]=x);
+  (remote||[]).filter(x=>x.channel!=='assistant').forEach(x=>map[x.id]=Object.assign({},map[x.id]||{},x));
   (broadcasts||[]).forEach(x=>{if(!map[x.id])map[x.id]=x;});
   window.diamondOfficialCache=Object.values(map).sort((a,b)=>(b.at||0)-(a.at||0)).slice(0,200);
+  const amap={};
+  diamondLocalNotifs(u.uid).filter(x=>x.channel==='assistant').forEach(x=>amap[x.id]=x);
+  (remote||[]).filter(x=>x.channel==='assistant').forEach(x=>amap[x.id]=Object.assign({},amap[x.id]||{},x));
+  window.diamondAssistantCache=Object.values(amap).sort((a,b)=>(b.at||0)-(a.at||0)).slice(0,200);
   diamondRefreshOfficialRow();
+  diamondRefreshAssistantRow();
+  const abody=document.getElementById('assistantChannelBody');
+  if(abody)diamondRenderAssistantChannel(abody);
   const body=document.getElementById('officialChannelBody');
   if(body)diamondRenderOfficialChannel(body);
 }
@@ -4207,6 +4216,86 @@ window.diamondOpenOfficialChannel=function(){
   p.querySelector('#sysBack').onclick=function(){p.remove();if(window.diamondLoadChats)diamondLoadChats();};
 };
 
+/* ===== Canal Assistant: registro de saques e conversões ===== */
+window.diamondAssistantCache=[];
+window.DIAMOND_TO_COIN_RATE=1; /* taxa do câmbio: 1 diamante = 1 moeda (ajustável aqui) */
+function diamondAssistantReadAt(){return Number(localStorage.getItem('diamondAssistantReadAt')||0)}
+function diamondAssistantUnread(){const r=diamondAssistantReadAt();return window.diamondAssistantCache.filter(x=>(x.at||0)>r).length;}
+function diamondRefreshAssistantRow(){
+  const items=window.diamondAssistantCache, last=items[0];
+  const prev=document.getElementById('assistantPreview'), time=document.getElementById('assistantTime'), badge=document.getElementById('assistantBadge');
+  if(prev)prev.textContent=last?(last.preview||last.text||last.title||'Novo registro'):'Saques e trocas de diamantes aparecem aqui';
+  if(time)time.textContent=last?diamondChatTime(last.at):'';
+  if(badge){const n=diamondAssistantUnread();badge.textContent=n>99?'99+':n;badge.style.display=n?'flex':'none';}
+}
+function diamondAssistantDateLabel(at){
+  const d=new Date(at||Date.now()), now=new Date();
+  const day=x=>new Date(x.getFullYear(),x.getMonth(),x.getDate()).getTime();
+  const diff=Math.round((day(now)-day(d))/86400000);
+  if(diff===0)return 'Hoje';
+  if(diff===1)return 'Ontem';
+  if(diff===2)return 'Anteontem';
+  return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+}
+function diamondAssistantCard(x){
+  let inner='<div style="font-size:20px;font-weight:800;color:#1e1b4b">'+diamondEsc(x.title||'Assistant')+'</div>'
+    +'<div style="color:#8a8a93;font-size:16px;line-height:1.55;margin-top:6px">'+diamondEsc(x.text||'')+'</div>';
+  if(x.type==='withdraw'){
+    inner+='<div onclick="diamondOfficialAction(\''+(x.action||'wallet')+'\')" style="display:flex;justify-content:space-between;align-items:center;margin-top:14px;padding-top:14px;border-top:1px solid #f0f0f3;cursor:pointer"><span style="color:#7c3aed;font-size:17px">Clique para ver</span><span style="color:#b6b6bf;font-size:24px">›</span></div>';
+  }
+  return '<div style="text-align:center;color:#9a9aa3;font-size:15px;margin:22px 0 10px">'+diamondAssistantDateLabel(x.at)+'</div>'
+    +'<div style="display:flex;gap:10px;align-items:flex-start"><img src="/assistant-black-diamond.webp" alt="Assistant" style="width:52px;height:52px;border-radius:50%;object-fit:cover;border:2px solid #facc15;flex:none">'
+    +'<div style="flex:1;min-width:0;background:#fff;border-radius:6px 26px 26px 26px;padding:20px;box-shadow:0 4px 18px rgba(30,10,60,.06)">'+inner+'</div></div>';
+}
+function diamondRenderAssistantChannel(body){
+  const items=window.diamondAssistantCache;
+  body.innerHTML=items.length?items.map(diamondAssistantCard).join('')
+    :diamondAssistantCard({type:'info',title:'Olá! Eu sou o Assistant.',text:'Aqui ficam registrados os seus saques de diamantes e as trocas de diamantes por moedas. Quando você sacar ou trocar, o registro aparece neste canal.',at:Date.now()});
+}
+window.diamondOpenAssistantChannel=function(){
+  diamondStartOfficialListener();
+  let old=document.getElementById('systemMessagePanel'); if(old)old.remove();
+  const p=document.createElement('div'); p.id='systemMessagePanel';
+  p.style.cssText='position:fixed;inset:0;z-index:10006;background:#f6f6f8;color:#111;display:flex;flex-direction:column';
+  p.innerHTML='<div style="display:flex;align-items:center;gap:12px;padding:14px 16px;background:linear-gradient(120deg,#f5d0fe,#e0e7ff)">'
+    +'<button id="sysBack" aria-label="Voltar" style="background:rgba(255,255,255,.92);border:none;width:48px;height:48px;border-radius:50%;font-size:30px;cursor:pointer;color:#9333ea;flex:none">‹</button>'
+    +'<img src="/assistant-black-diamond.webp" alt="Assistant" style="width:56px;height:56px;border-radius:50%;object-fit:cover;border:3px solid #facc15">'
+    +'<div style="flex:1;min-width:0"><b style="font-size:19px;display:flex;align-items:center;gap:5px;white-space:nowrap">Assistant'+diamondVerifiedBadge()+'</b><small style="color:#9333ea;font-weight:800">Saques · Troca de diamantes</small></div></div>'
+    +'<div id="assistantChannelBody" style="flex:1;overflow:auto;padding:6px 16px 30px;max-width:640px;width:100%;margin:0 auto;box-sizing:border-box"></div>';
+  document.body.appendChild(p);
+  diamondRenderAssistantChannel(p.querySelector('#assistantChannelBody'));
+  localStorage.setItem('diamondAssistantReadAt',String(Date.now()));
+  setTimeout(diamondRefreshAssistantRow,50);
+  p.querySelector('#sysBack').onclick=function(){p.remove();if(window.diamondLoadChats)diamondLoadChats();};
+};
+/* Câmbio real diamantes -> moedas (substitui a versão só local) */
+let diamondExchangeBusy=false;
+window.exchangePoints=async function(){
+  if(diamondExchangeBusy)return;
+  const input=document.getElementById('exAmount');
+  const n=parseInt(input?input.value:'');
+  if(!n||n<=0)return toast('⚠️ Digite a quantidade');
+  const user=auth.currentUser; if(!user)return toast('Faça login primeiro');
+  const rate=window.DIAMOND_TO_COIN_RATE||1;
+  const coinsOut=Math.floor(n*rate);
+  if(coinsOut<=0)return toast('⚠️ Quantidade muito pequena para a taxa atual');
+  diamondExchangeBusy=true;
+  try{
+    const me=await getDoc(doc(db,'users',user.uid)); const md=me.exists()?me.data():{};
+    if((md.diamonds||0)<n){diamondExchangeBusy=false;return toast('⚠️ Diamantes insuficientes na conta');}
+    await updateDoc(doc(db,'users',user.uid),{diamonds:increment(-n),coins:increment(coinsOut),updatedAt:serverTimestamp()});
+    const newDiamonds=(md.diamonds||0)-n;
+    if(typeof setPoints==='function')setPoints(newDiamonds);
+    document.querySelectorAll('.diamVal').forEach(e=>e.textContent=newDiamonds.toLocaleString('pt-BR'));
+    try{coins=(md.coins||0)+coinsOut; if(typeof updateCoins==='function')updateCoins();}catch(e){}
+    if(input)input.value='';
+    toast('✅ '+n.toLocaleString('pt-BR')+' diamantes viraram '+coinsOut.toLocaleString('pt-BR')+' moedas');
+    if(window.diamondNotifyMe)diamondNotifyMe({channel:'assistant',type:'exchange',title:'Troca bem-sucedida',diamonds:n,coins:coinsOut,rate:rate,text:'Você trocou com sucesso '+coinsOut.toLocaleString('pt-BR')+' Moedas de Ouro.',preview:'Troca bem-sucedida: '+coinsOut.toLocaleString('pt-BR')+' Moedas de Ouro',action:'wallet'});
+  }catch(e){console.error(e);toast('❌ Não consegui trocar. Confira as regras.');}
+  diamondExchangeBusy=false;
+};
+
+
 function diamondSystemMessagesHtml(){
   const now=Date.now();
   return ''
@@ -4217,15 +4306,17 @@ function diamondSystemMessagesHtml(){
   +   '<div style="display:flex;flex-direction:column;align-items:flex-end;gap:6px"><div class="msgTime" id="officialTime">'+diamondChatTime(now)+'</div>'
   +   '<span id="officialBadge" style="display:none;min-width:24px;height:24px;padding:0 7px;border-radius:99px;background:#e11d48;color:#fff;font-size:13px;font-weight:900;align-items:center;justify-content:center">0</span></div>'
   + '</div>'
-  + '<div class="msgRow" onclick="diamondOpenSystemMessage(\'assistant\')">'
+  + '<div class="msgRow" onclick="diamondOpenAssistantChannel()">'
   +   '<img class="msgAvatar assistant" src="/assistant-black-diamond.webp" alt="Assistant Black Diamond">'
   +   '<div class="msgMain"><div class="msgName">Assistant'+diamondVerifiedBadge()+'</div>'
-  +   '<div class="msgPreview">Olá! Como posso ajudar você hoje?</div></div>'
-  +   '<div class="msgTime">Anteontem</div>'
+  +   '<div class="msgPreview" id="assistantPreview">Saques e trocas de diamantes aparecem aqui</div></div>'
+  +   '<div style="display:flex;flex-direction:column;align-items:flex-end;gap:6px"><div class="msgTime" id="assistantTime"></div>'
+  +   '<span id="assistantBadge" style="display:none;min-width:24px;height:24px;padding:0 7px;border-radius:99px;background:#e11d48;color:#fff;font-size:13px;font-weight:900;align-items:center;justify-content:center">0</span></div>'
   + '</div>';
 }
 window.diamondOpenSystemMessage=function(kind){
   if(kind==='official')return window.diamondOpenOfficialChannel();
+  if(kind==='assistant')return window.diamondOpenAssistantChannel();
   let old=document.getElementById('systemMessagePanel'); if(old)old.remove();
   const official=kind==='official';
   const p=document.createElement('div');
@@ -4245,7 +4336,7 @@ window.diamondOpenSystemMessage=function(kind){
   p.querySelector('#sysBack').onclick=function(){p.remove();};
 };
 window.diamondLoadChats = async function() {
-  diamondStartOfficialListener(); setTimeout(diamondRefreshOfficialRow,400);
+  diamondStartOfficialListener(); setTimeout(function(){diamondRefreshOfficialRow();diamondRefreshAssistantRow();},400);
   const user = auth.currentUser;
   const list = document.getElementById('chatList');
   if (!user || !list) return;
