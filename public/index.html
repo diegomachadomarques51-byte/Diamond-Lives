@@ -6397,7 +6397,7 @@ function unlockedModels(){return Math.max(1,Math.min(12,wealth()||1))}
 function unlockedFormats(){var w=wealth();return FORMATS.filter(function(f){return w>=f.lv})}
 function plaque(id,modelIdx,small){
  var m=MODELS[modelIdx]||MODELS[0];
- return '<span style="display:inline-flex;align-items:center;gap:6px;max-width:100%;box-sizing:border-box;padding:'+(small?'5px 12px':'7px 16px')+';border-radius:99px;background:'+m.bg+';color:'+m.color+';border:1.5px solid '+m.border+';box-shadow:0 0 14px '+m.glow+',inset 0 1px 0 rgba(255,255,255,.75);font-weight:900;font-size:'+(small?'14px':'16px')+';letter-spacing:1px;white-space:nowrap;text-shadow:0 1px 2px rgba(0,0,0,.35)">'+m.icon+' ID '+esc(id)+' ✨</span>';
+ return '<span style="display:inline-flex;align-items:center;gap:6px;max-width:100%;box-sizing:border-box;padding:'+(small?'5px 9px':'7px 16px')+';border-radius:99px;background:'+m.bg+';color:'+m.color+';border:1.5px solid '+m.border+';box-shadow:0 0 14px '+m.glow+',inset 0 1px 0 rgba(255,255,255,.75);font-weight:900;font-size:'+(small?'13px':'16px')+';letter-spacing:1px;white-space:nowrap;text-shadow:0 1px 2px rgba(0,0,0,.35)">'+m.icon+' ID '+esc(id)+' ✨</span>';
 }
 window.diamondPrettyIdPlaque=plaque;
 function applyStyleToBadge(id){
@@ -6431,6 +6431,37 @@ function rulesHtml(){
  +'• A Black Diamond Lives pode revogar um ID obtido por abuso, fraude ou que imite a conta oficial.<br>'
  +'• Trocar o ID não altera saldo, nível, VIP, agência nem itens da Mochila.</div>';
 }
+function modelReq(i){return i===0?0:i+1}
+function modelsHtml(){
+ var w=wealth(),maxModel=unlockedModels();
+ var id=window.diamondMyAppId||(window.diamondMyProfile&&window.diamondMyProfile.appId)||'888888';
+ if(!/^\d{6}$/.test(String(id)))id='888888';
+ var sel=parseInt(localStorage.getItem('diamondPrettyIdStyle')||'-1',10);
+ return MODELS.map(function(m,i){
+  var on=i<maxModel,req=modelReq(i),active=sel===i;
+  return '<button onclick="diamondPrettySelectModel('+i+')" title="'+esc(m.name)+'" style="background:'+(active?'rgba(245,158,11,.28)':'rgba(255,255,255,.55)')+';border:2px solid '+(active?'#d97706':on?'rgba(217,119,6,.45)':'rgba(120,53,15,.18)')+';border-radius:16px;padding:10px 4px 8px;cursor:'+(on?'pointer':'not-allowed')+';color:#451a03;box-shadow:'+(active?'0 0 16px rgba(245,158,11,.75)':'none')+'">'
+   +'<span style="display:block;'+(on?'':'filter:grayscale(.85);opacity:.45')+'">'+plaque(id,i,true)+'</span>'
+   +'<span style="display:block;font-size:11.5px;font-weight:900;margin-top:7px;color:'+(on?'#92400e':'#a8a29e')+'">'+(i+1)+'. '+esc(m.name)+'</span>'
+   +'<span style="display:block;font-size:11px;font-weight:800;margin-top:2px;color:'+(active?'#b45309':on?'#16a34a':'#a8a29e')+'">'+(active?'✅ Em uso':on?'✅ Disponível':req===0?'🔒 Liberado':'🔒 Nv. '+req+' de Riqueza')+'</span>'
+   +'</button>';
+ }).join('');
+}
+window.diamondPrettySelectModel=function(i){
+ var m=MODELS[i];if(!m)return;
+ if(i>=unlockedModels()){
+  if(window.toast)toast('🔒 '+m.name+' desbloqueia no Nível de Riqueza '+modelReq(i));
+  return;
+ }
+ localStorage.setItem('diamondPrettyIdStyle',String(i));
+ if(window.diamondSaveSettings)diamondSaveSettings({prettyIdStyle:i});
+ var id=window.diamondMyAppId||(window.diamondMyProfile&&window.diamondMyProfile.appId);
+ var cur=document.getElementById('prettyCurrentPlaque');
+ if(cur&&id)cur.innerHTML=plaque(id,i);
+ var grid=document.getElementById('prettyModelsGrid');
+ if(grid)grid.innerHTML=modelsHtml();
+ if(id&&window.applyIdBadge)applyIdBadge(id);
+ if(window.toast)toast(window.diamondIsOwner?'✨ Modelo '+m.name+' selecionado (seu ID oficial continua 000001)':'✨ Modelo '+m.name+' aplicado ao seu ID!');
+};
 window.openPrettyId=function(){
  closePage();
  var w=wealth(),rem=remaining(),id=window.diamondMyAppId||(window.diamondMyProfile&&window.diamondMyProfile.appId)||'—';
@@ -6457,10 +6488,13 @@ window.openPrettyId=function(){
  +'<div style="font-weight:900;letter-spacing:2px;color:#92400e">ID ATUAL</div>'
  +(photo?'<img src="'+esc(photo)+'" referrerpolicy="no-referrer" style="width:86px;height:86px;border-radius:50%;object-fit:cover;border:4px solid #f59e0b;box-shadow:0 0 0 3px #fde68a,0 0 24px rgba(245,158,11,.8);margin-top:10px">':'<div style="font-size:64px;margin-top:6px">👑</div>')
  +'<h2 style="margin:8px 0 6px">'+esc(myName())+'</h2>'
- +plaque(id,styleIdx>=0?styleIdx:0)
+ +'<div id="prettyCurrentPlaque">'+plaque(id,styleIdx>=0?styleIdx:0)+'</div>'
  +'<div style="margin-top:12px;line-height:1.7"><b>Nível de Riqueza:</b> '+w+' &nbsp;•&nbsp; <b>Opções restantes:</b> <span style="color:#b45309;font-size:19px">'+rem+'</span><br>'
  +'<span style="font-size:13px;color:#78350f">2 trocas grátis por nível de riqueza · modelos desbloqueados: '+unlockedModels()+' de 12</span></div>'
- +'<div style="margin-top:8px">'+fmtChips+'</div></div>'
+ +'<div style="margin-top:8px">'+fmtChips+'</div>'
+ +'<div style="margin-top:18px;text-align:left"><div style="font-weight:1000;letter-spacing:1px;color:#92400e;text-align:center">✨ MODELOS DE ID BONITO DISPONÍVEIS</div>'
+ +'<p style="margin:6px 0 12px;font-size:12.5px;line-height:1.5;color:#78350f;text-align:center">Toque num modelo desbloqueado para aplicar o estilo à plaquinha do seu ID, sem trocar o número. Modelos novos desbloqueiam ao subir de Nível de Riqueza.</p>'
+ +'<div id="prettyModelsGrid" style="display:grid;grid-template-columns:1fr 1fr;gap:10px">'+modelsHtml()+'</div></div></div>'
  +'<div style="margin-top:16px;background:rgba(0,0,0,.38);border:1px solid rgba(253,230,138,.65);border-radius:22px;padding:18px">'
  +'<h2 style="margin:0 0 12px;color:#fde68a">Encontre seu ID personalizado</h2>'
  +'<div style="display:flex;background:rgba(255,255,255,.13);border-radius:99px;padding:4px">'
