@@ -5313,6 +5313,9 @@ window.openMyRoomOrCreate=async function(el){
 <script>
 setInterval(function(){
  var av=document.querySelector('#profile .avatar');
+ var eq={}; try{eq=JSON.parse(localStorage.getItem('myEquip')||'{}');}catch(e){}
+ var animadas=['Moldura do Rei','Moldura King','Moldura Cavaleiro Roxo','Moldura Fênix Dourada','Moldura Manager','Moldura Coroa Dourada','Moldura Coração Rosa','Moldura Louros Dourados','Moldura Rosa e Azul','Moldura Flores Roxas','Moldura Lua Dourada','Moldura Cristal Rosa','Moldura Asas Douradas'];
+ if(animadas.indexOf(eq.frame)>=0){document.querySelectorAll('#oficialFrame').forEach(function(el){el.remove()});return;}
  if(av&&!document.getElementById('oficialFrame')){
   av.style.position='relative';av.style.overflow='visible';
   var v=document.createElement('video');
@@ -5348,7 +5351,7 @@ setInterval(function(){
   var oficial=document.getElementById('oficialFrame');
   var frameFiles={'Moldura do Rei':'/moldura-rei.webm','Moldura King':'/moldura-king.webm','Moldura Cavaleiro Roxo':'/moldura-cavaleiro.webm','Moldura Fênix Dourada':'/moldura-fenix.webm','Moldura Manager':'/moldura-manager.webm','Moldura Coroa Dourada':'/moldura-luxo-01.webm','Moldura Coração Rosa':'/moldura-luxo-02.webm','Moldura Louros Dourados':'/moldura-luxo-03.webm','Moldura Rosa e Azul':'/moldura-luxo-04.webm','Moldura Flores Roxas':'/moldura-luxo-05.webm','Moldura Lua Dourada':'/moldura-luxo-06.webm','Moldura Cristal Rosa':'/moldura-luxo-07.webm','Moldura Asas Douradas':'/moldura-luxo-08.webm'};
   if(frameFiles[equip.frame]&&av){
-   if(oficial)oficial.style.display='none';
+   document.querySelectorAll('#oficialFrame').forEach(function(el){el.remove()});
    if(!rei){
     av.style.position='relative';av.style.overflow='visible';
     rei=document.createElement('video');
