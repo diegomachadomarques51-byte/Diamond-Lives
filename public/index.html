@@ -5792,7 +5792,7 @@ window.diamondFrameFitData={
 };
 window.diamondFrameFiles={'Moldura do Rei':'/moldura-rei.webm','Moldura King':'/moldura-king.webm','Moldura Cavaleiro Roxo':'/moldura-cavaleiro.webm','Moldura Fênix Dourada':'/moldura-fenix.webm','Moldura Manager':'/moldura-manager.webm','Moldura Coroa Dourada':'/moldura-luxo-01.webm','Moldura Coração Rosa':'/moldura-luxo-02.webm','Moldura Louros Dourados':'/moldura-luxo-03.webm','Moldura Rosa e Azul':'/moldura-luxo-04.webm','Moldura Flores Roxas':'/moldura-luxo-05.webm','Moldura Lua Dourada':'/moldura-luxo-06.webm','Moldura Cristal Rosa':'/moldura-luxo-07.webm','Moldura Asas Douradas':'/moldura-luxo-08.webm','Moldura Lobo Lv.1':'/nivel-lobo-1-moldura.webm','Moldura Lobo Lv.10':'/nivel-lobo-10-moldura.webm','Moldura Lobo Lv.20':'/nivel-lobo-20-moldura.webm','Moldura Lobo Lv.30':'/nivel-lobo-30-moldura.webm','Moldura Lobo Lv.40':'/nivel-lobo-40-moldura.webm','Moldura NEW':'/moldura-new.webp','Moldura VIP1':'/vip1-moldura.webm'};
 /* Ornamento superior pesado: foto menor e descida p/ rosto ficar visível abaixo dele [queda% do avatar, fator da foto] */
-window.diamondFrameDrop={'Moldura Cavaleiro Roxo':[9,.89],'Moldura do Rei':[6,.93],'Moldura King':[6,.93],'Moldura Fênix Dourada':[7,.91],'Moldura Manager':[5,.94],'Moldura Coroa Dourada':[7,.91],'Moldura VIP1':[7,.91],'Moldura NEW':[7,.91],'__oficial':[5,.94],'Moldura Lobo Lv.1':[4,.95],'Moldura Lobo Lv.10':[4,.95],'Moldura Lobo Lv.20':[4,.95],'Moldura Lobo Lv.30':[4,.95],'Moldura Lobo Lv.40':[4,.95],'Moldura Lua Dourada':[4,.95],'Moldura Rosa e Azul':[4,.95]};
+window.diamondFrameDrop={'Moldura Cavaleiro Roxo':[4.5,.89],'Moldura do Rei':[4,.93],'Moldura King':[4,.93],'Moldura Fênix Dourada':[4.5,.91],'Moldura Manager':[3.5,.94],'Moldura Coroa Dourada':[4.5,.91],'Moldura VIP1':[4.5,.91],'Moldura NEW':[4.5,.91],'__oficial':[3.5,.94],'Moldura Lobo Lv.1':[3,.95],'Moldura Lobo Lv.10':[3,.95],'Moldura Lobo Lv.20':[3,.95],'Moldura Lobo Lv.30':[3,.95],'Moldura Lobo Lv.40':[3,.95],'Moldura Lua Dourada':[3,.95],'Moldura Rosa e Azul':[3,.95]};
 window.diamondAvatarPhoto=function(av){
  if(!av)return null;
  var imgs=Array.from(av.querySelectorAll('img:not(#reiFrame):not(#roleFrameImg):not(#oficialFrame)'));
@@ -5802,15 +5802,18 @@ window.diamondAvatarPhoto=function(av){
 window.diamondFitFrame=function(av,frameName,frameEl,target,maxScale){
  if(!av||!frameEl)return;
  var d=window.diamondFrameFitData[frameName]||[50,48];
- var dr=window.diamondFrameDrop[frameName]||[2,.98];
+ var dr=window.diamondFrameDrop[frameName]||[1.5,.98];
  var scale=Math.max(145,Math.min(maxScale||195,(target||84)/d[0]*100));
  var opening=d[0]*scale/100; /* vao da moldura em % do avatar */
- /* Foto SEMPRE maior que o vao (preenche tudo, sem fundo sobrando dos lados);
-    a queda so desloca o centro p/ baixo, nao encolhe a foto abaixo do vao. */
- var photo=Math.max(70,Math.min(96,opening*1.12));
+ /* Foto bem maior que o vao (pode passar de 100% do avatar, fica atras da
+    moldura): preenche o vao inteiro, sem faixa branca no topo nem anel
+    aparecendo. A queda e pequena, so o suficiente p/ o rosto ficar abaixo
+    do ornamento superior. Conferido compondo foto retrato + Cavaleiro:
+    foto ~108% e queda 4.5 = sem branco no topo, rosto inteiro. */
+ var photo=Math.max(72,Math.min(112,opening*1.29));
  var photoTop=50+dr[0];
  var top=50-(d[1]-50)*scale/100;
- var key=frameName+'|'+Math.round(scale)+'|'+Math.round(photo)+'|'+dr[0]+'|fill2';
+ var key=frameName+'|'+Math.round(scale)+'|'+Math.round(photo)+'|'+dr[0]+'|fill3';
  if(frameEl.dataset.fitKey!==key){
   frameEl.dataset.fitKey=key;
   frameEl.style.cssText='position:absolute;left:50%;top:'+top+'%;width:'+scale+'%;height:'+scale+'%;transform:translate(-50%,-50%);object-fit:contain;pointer-events:none;z-index:6;background:transparent'+(frameEl.tagName==='IMG'?';animation:frameGlow 2s ease-in-out infinite':'');
