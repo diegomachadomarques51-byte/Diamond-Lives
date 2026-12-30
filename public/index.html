@@ -4412,6 +4412,10 @@ function diamondOfficialCard(x){
       +(evQuando?'<div style="color:#7c3aed;font-weight:800;font-size:15px;margin-bottom:6px">'+evQuando+'</div>':'')
       +'<div style="color:#8a8a93;font-size:16px;line-height:1.55">'+diamondEsc(x.text||'')+'</div>'
       +'<div onclick="diamondOfficialAction(\''+(x.action||'home')+'\')" style="display:flex;justify-content:space-between;align-items:center;margin-top:14px;padding-top:14px;border-top:1px solid #f0f0f3;cursor:pointer"><span style="color:#7c3aed;font-size:17px">Clique para ver</span><span style="color:#b6b6bf;font-size:24px">›</span></div>';
+  }else if(x.type==='seat_invite'){
+    inner='<div style="font-size:20px;font-weight:800;color:#111">🎤 '+diamondEsc(x.title||'Convite para cadeira')+'</div>'
+      +'<div style="color:#8a8a93;font-size:16px;line-height:1.55;margin-top:8px">'+diamondEsc(x.text||'')+'</div>'
+      +'<div data-room="'+diamondEsc(x.roomTitle||'')+'" data-key="'+diamondEsc(x.roomKey||'')+'" data-seat="'+(Number(x.seat)||0)+'" onclick="diamondOfficialAction(\'seatInvite\',this.dataset.room,this.dataset.key,this.dataset.seat)" style="display:flex;justify-content:space-between;align-items:center;margin-top:14px;padding-top:14px;border-top:1px solid #f0f0f3;cursor:pointer"><span style="color:#7c3aed;font-size:17px">Clique para entrar</span><span style="color:#b6b6bf;font-size:24px">›</span></div>';
   }else{
     inner=(x.title?'<div style="font-size:19px;font-weight:800;color:#111;margin-bottom:6px">'+diamondEsc(x.title)+'</div>':'')
       +'<div style="font-size:17px;line-height:1.55;color:#222">'+diamondEsc(x.text||'')+'</div>';
@@ -4420,9 +4424,14 @@ function diamondOfficialCard(x){
     +'<div style="display:flex;gap:10px;align-items:flex-start"><img src="/logo-black-diamond.webp" alt="Black Diamond" style="width:52px;height:52px;border-radius:50%;object-fit:cover;border:2px solid #f59e0b;flex:none">'
     +'<div style="flex:1;min-width:0;background:#fff;border-radius:6px 26px 26px 26px;padding:20px;box-shadow:0 4px 18px rgba(30,10,60,.06)">'+inner+'</div></div>';
 }
-window.diamondOfficialAction=function(action){
+window.diamondOfficialAction=function(action,roomTitle,roomKey,seat){
   const p=document.getElementById('systemMessagePanel'); if(p)p.remove();
-  if(action==='hourRank'&&window.openHourlyRanking)openHourlyRanking();
+  if(action==='seatInvite'&&window.openRoom){
+    openRoom(roomTitle||'Black Diamond',roomKey||'');
+    const n=Number(seat)||0;
+    if(n)setTimeout(function(){const el=document.querySelector('.chair[data-seat="'+n+'"]');if(el&&window.openSlotMenu)openSlotMenu(el,el.classList.contains('locked'));},900);
+  }
+  else if(action==='hourRank'&&window.openHourlyRanking)openHourlyRanking();
   else if(action==='wallet'&&window.openWallet)openWallet();
   else if(action==='shop'&&window.openShop)openShop();
   else if(action==='room'&&window.openRoom)openRoom('Black Diamond','');
@@ -4913,6 +4922,45 @@ window.diamondShowFollows = async function(kind, targetUid, targetName) {
       </div>`;
     }).join('') : `<div style="text-align:center;color:#aaa;padding:26px;line-height:1.6">${emptyMsg}<br>Abra o perfil de um usuário para seguir e enviar mensagem.</div>`;
   } catch(e) { console.error(e); body.innerHTML = '❌ Erro ao carregar. Confira as regras.'; }
+};
+
+
+/* ===== Convite para cadeira (menu da cadeira) ===== */
+window.diamondSeatInvitePeople = async function() {
+  const user = auth.currentUser; if (!user) return [];
+  const [followingSnap, followersSnap, profilesSnap] = await Promise.all([
+    getDocs(query(collection(db, 'follows'), where('follower', '==', user.uid))),
+    getDocs(query(collection(db, 'follows'), where('target', '==', user.uid))),
+    getDocs(collection(db, 'publicProfiles'))
+  ]);
+  const following = [...new Set(followingSnap.docs.map(d => d.data().target).filter(u => u && u !== user.uid))];
+  const followers = [...new Set(followersSnap.docs.map(d => d.data().follower).filter(u => u && u !== user.uid))];
+  const profiles = {};
+  profilesSnap.docs.forEach(d => profiles[d.id] = d.data());
+  const seen = new Set(); const out = [];
+  const add = (uid, relation) => {
+    if (seen.has(uid)) { const x = out.find(y => y.uid === uid); if (x && relation === 'Amigo') x.relation = 'Amigo'; return; }
+    seen.add(uid);
+    const pr = profiles[uid] || {};
+    out.push({ uid, name: pr.name || 'Usuário', photo: pr.photo || '', appId: pr.appId || '', relation });
+  };
+  following.filter(u => followers.includes(u)).forEach(u => add(u, 'Amigo'));
+  following.forEach(u => add(u, 'Seguindo'));
+  followers.forEach(u => add(u, 'Fã'));
+  return out.slice(0, 60);
+};
+window.diamondSendSeatInvite = async function(targetUid, invite) {
+  const user = auth.currentUser; if (!user || !targetUid) return false;
+  const inv = invite || {};
+  const fromName = localStorage.getItem('diamondCustomName') || localStorage.getItem('diamondName') || user.displayName || 'Usuário';
+  return window.diamondNotify(targetUid, {
+    type: 'seat_invite', title: 'Convite para cadeira',
+    text: fromName + ' convidou você para subir na cadeira ' + (inv.seat || '') + ' da sala ' + (inv.roomTitle || 'Black Diamond') + '. Toque em Clique para entrar e depois na cadeira para subir~',
+    preview: 'Convite: cadeira ' + (inv.seat || '') + ' na sala ' + (inv.roomTitle || 'Black Diamond'),
+    fromUid: user.uid, name: fromName, photo: window.diamondPhotoURL || localStorage.getItem('diamondPhotoURL') || '',
+    appId: window.diamondMyAppId || '', action: 'seatInvite',
+    roomTitle: inv.roomTitle || '', roomKey: inv.roomKey || '', seat: Number(inv.seat) || 0
+  });
 };
 
 window.diamondSaveName = async function(name) {
@@ -7515,5 +7563,416 @@ window.diamondPrettyChoose=async function(id,modelIdx){
 })();
 </script>
 <style>*{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}.gift::after{animation:none!important}.gift .gi img{animation:none!important;filter:none!important}#roomMsgs .msg{backdrop-filter:none!important}</style>
+
+<script>
+/* ===== Menu da cadeira/microfone (referência: folha branca inferior) ===== */
+(function(){
+  var state={locked:null,mySeat:0,muted:false,room:''};
+  var sock=(typeof socket!=='undefined'?socket:sock);
+  function roomTitle(){return (typeof currentRoom!=='undefined'&&currentRoom)||roomTitle()||'';}
+  function myNameVal(){return (typeof myName!=='undefined'&&myName)||myNameVal()||'Usuário';}
+  window.diamondSeatState=state;
+  function esc(t){return String(t==null?'':t).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
+  function role(){return window.diamondRole||(window.diamondMyProfile&&window.diamondMyProfile.role)||'';}
+  function canManage(){
+    if(window.diamondIsOwner)return true;
+    var r=role();
+    if(r==='owner'||r==='super_admin'||r==='admin'||r==='manager')return true;
+    return !!(window.currentRoomOwnerUid&&window.diamondUid&&window.currentRoomOwnerUid===window.diamondUid);
+  }
+  window.diamondCanManageSeats=canManage;
+  function roomKey(){return (typeof currentRoomKey!=='undefined'&&currentRoomKey)||window.currentRoomKey||roomTitle();}
+  function applyLocks(locked){
+    if(!Array.isArray(locked))return;
+    state.locked=locked.map(Number).filter(function(n){return n>=1&&n<=30;});
+    try{lockedSeats=state.locked.slice();}catch(e){}
+    try{localStorage.setItem('locks_'+roomTitle(),JSON.stringify(state.locked));}catch(e){}
+    document.querySelectorAll('.chair').forEach(function(el){
+      var n=Number(el.dataset.seat), isLocked=state.locked.indexOf(n)>=0;
+      el.classList.toggle('locked',isLocked);
+      if(!el.classList.contains('occupied')){
+        var seatEl=el.querySelector('.seat');
+        if(seatEl&&window.seatHTML)seatEl.innerHTML=seatHTML(n,isLocked);
+        var small=el.querySelector('small'); if(small)small.textContent=n;
+      }
+    });
+  }
+  function setMutedBadge(el,muted){
+    if(!el)return;
+    var badge=el.querySelector('.mic-badge');
+    if(badge)badge.innerHTML='<img src="/'+(muted?'mic-off.webp':'mic-on.webp')+'" alt="">';
+    el.dataset.muted=muted?'1':'';
+  }
+  function clearChair(el){
+    if(!el)return;
+    var locked=el.classList.contains('locked');
+    el.classList.remove('occupied'); delete el.dataset.user; delete el.dataset.uid; delete el.dataset.muted;
+    var seatEl=el.querySelector('.seat');
+    if(seatEl&&window.seatHTML)seatEl.innerHTML=seatHTML(Number(el.dataset.seat),locked);
+    var small=el.querySelector('small'); if(small)small.textContent=el.dataset.seat;
+  }
+  function placeSeat(u){
+    if(!u||!u.seat)return;
+    document.querySelectorAll('.chair').forEach(function(el){
+      if(el.dataset.user&&u.id&&el.dataset.user===u.id&&Number(el.dataset.seat)!==Number(u.seat))clearChair(el);
+      if(el.dataset.uid&&u.uid&&el.dataset.uid===u.uid&&Number(el.dataset.seat)!==Number(u.seat))clearChair(el);
+    });
+    var el=document.querySelector('.chair[data-seat="'+Number(u.seat)+'"]');
+    if(!el)return;
+    el.classList.add('occupied');
+    if(u.id)el.dataset.user=u.id;
+    if(u.uid)el.dataset.uid=u.uid;
+    if(window.showSeatPhoto)showSeatPhoto(el,u.name||'Usuário',u.photo||'');
+    setMutedBadge(el,!!u.muted);
+    if(u.uid&&window.diamondUid&&u.uid===window.diamondUid)state.mySeat=Number(u.seat);
+    if(window.refreshRoomHeader)refreshRoomHeader();
+  }
+  function applySeatState(data){
+    if(!data)return;
+    if(data.room&&roomKey()&&data.room!==roomKey())return;
+    state.room=data.room||roomKey();
+    if(Array.isArray(data.locked))applyLocks(data.locked);
+    if(Array.isArray(data.seats)){
+      var seen={};
+      data.seats.forEach(function(u){if(u.seat)seen[Number(u.seat)]=u;});
+      document.querySelectorAll('.chair.occupied').forEach(function(el){
+        if(!seen[Number(el.dataset.seat)])clearChair(el);
+      });
+      data.seats.forEach(placeSeat);
+      var mine=data.seats.find(function(u){return u.uid&&window.diamondUid&&u.uid===window.diamondUid;});
+      state.mySeat=mine?Number(mine.seat)||0:0;
+      if(typeof seated!=='undefined')seated=!!state.mySeat;
+    }
+  }
+  window.diamondApplySeatState=applySeatState;
+
+  /* Enriquece join-room com dono/cargo para o servidor autorizar bloqueios */
+  if(sock&&sock.emit&&!sock.__diamondSeatWrapped){
+    var rawEmit=sock.emit.bind(socket);
+    sock.emit=function(ev,payload){
+      if(ev==='join-room'&&payload&&typeof payload==='object'){
+        payload=Object.assign({},payload,{
+          roomTitle:roomTitle()||payload.room||'',
+          roomOwnerUid:window.currentRoomOwnerUid||'',
+          role:role()
+        });
+      }
+      return rawEmit.apply(null,[ev,payload].concat(Array.prototype.slice.call(arguments,2)));
+    };
+    sock.__diamondSeatWrapped=true;
+    sock.on('seat-state',applySeatState);
+    sock.on('seat-locks',function(d){if(d&&(!d.room||d.room===roomKey()))applyLocks(d.locked);});
+    sock.on('user-moved',function(u){
+      placeSeat(u);
+      if(window.diamondRoomAppend)diamondRoomAppend('<div class="msg">🎤 <b>'+esc(u.name||'Usuário')+'</b> moveu para a cadeira '+Number(u.seat)+'</div>');
+    });
+    sock.on('user-mic',function(d){
+      if(!d)return;
+      var el=d.id?document.querySelector('.chair[data-user="'+d.id+'"]'):null;
+      if(!el&&d.seat)el=document.querySelector('.chair[data-seat="'+Number(d.seat)+'"]');
+      setMutedBadge(el,!!d.muted);
+    });
+    sock.on('seat-denied',function(d){
+      if(window.toast)toast(d&&d.locked?'🔒 Essa cadeira tá bloqueada':'Essa cadeira tá ocupada');
+    });
+  }
+
+  /* buildChairs não pode apagar quem está sentado nem os bloqueios do servidor */
+  if(window.buildChairs&&!window.__diamondBuildChairsWrapped){
+    var rawBuild=window.buildChairs;
+    window.buildChairs=function(n){
+      var occupied=[];
+      document.querySelectorAll('.chair.occupied').forEach(function(el){
+        occupied.push({seat:Number(el.dataset.seat),id:el.dataset.user||'',uid:el.dataset.uid||'',name:(el.querySelector('small')||{}).textContent||'',muted:el.dataset.muted==='1'});
+      });
+      rawBuild(n);
+      if(state.locked)applyLocks(state.locked);
+      occupied.forEach(function(u){
+        var el=document.querySelector('.chair[data-seat="'+u.seat+'"]');
+        if(el&&!el.classList.contains('occupied')){
+          el.classList.add('occupied');
+          if(u.id)el.dataset.user=u.id;
+          if(u.uid)el.dataset.uid=u.uid;
+          if(window.showSeatPhoto)showSeatPhoto(el,u.name,u.uid&&window.diamondUid&&u.uid===window.diamondUid?(window.myPhoto?myPhoto():''):'');
+          setMutedBadge(el,u.muted);
+        }
+      });
+    };
+    window.__diamondBuildChairsWrapped=true;
+  }
+
+  function sheet(items){
+    closeSlotMenu();
+    var wrap=document.createElement('div');
+    wrap.id='slotMenu';
+    wrap.style.cssText='position:fixed;inset:0;z-index:10007;background:rgba(0,0,0,.28);display:flex;flex-direction:column;justify-content:flex-end;padding:0 10px calc(10px + env(safe-area-inset-bottom));box-sizing:border-box';
+    wrap.addEventListener('click',function(e){if(e.target===wrap)closeSlotMenu();});
+    var card=document.createElement('div');
+    card.style.cssText='background:#fff;border-radius:18px;overflow:hidden;box-shadow:0 18px 44px rgba(0,0,0,.35)';
+    items.forEach(function(it,i){
+      var b=document.createElement('button');
+      b.type='button'; b.textContent=it.label;
+      b.style.cssText='display:block;width:100%;padding:19px 14px;border:0;background:#fff;color:'+(it.disabled?'#b6b6bf':(it.danger?'#dc2626':'#222'))+';font-size:18px;font-family:inherit;cursor:'+(it.disabled?'default':'pointer')+(i?';border-top:1px solid #ececf1':'');
+      b.onclick=function(){if(!it.disabled&&it.fn)it.fn();};
+      card.appendChild(b);
+    });
+    var cancel=document.createElement('button');
+    cancel.type='button'; cancel.textContent='cancelar';
+    cancel.style.cssText='display:block;width:100%;margin-top:10px;padding:19px 14px;border:0;border-radius:18px;background:#fff;color:#222;font-size:18px;font-family:inherit;cursor:pointer;box-shadow:0 18px 44px rgba(0,0,0,.25)';
+    cancel.onclick=function(){closeSlotMenu();};
+    wrap.appendChild(card); wrap.appendChild(cancel);
+    document.body.appendChild(wrap);
+    return wrap;
+  }
+
+  function emitAck(ev,payload,timeoutMs){
+    return new Promise(function(resolve){
+      if(!sock||!sock.connected)return resolve(null);
+      var done=false;
+      var timer=setTimeout(function(){if(!done){done=true;resolve(null);}},timeoutMs||2500);
+      try{
+        sock.emit(ev,payload,function(res){if(!done){done=true;clearTimeout(timer);resolve(res||{});}});
+      }catch(e){clearTimeout(timer);resolve(null);}
+    });
+  }
+
+  async function setSeatLock(seat,locked,all){
+    var payload={room:roomKey(),roomTitle:roomTitle()||'',seat:Number(seat)||0,locked:!!locked,all:!!all};
+    var res=await emitAck('seat-lock-update',payload,3000);
+    if(res&&res.ok){
+      applyLocks(res.lockedSeats||[]);
+      if(window.toast)toast(all?'🔓 Todas as posições desbloqueadas':(locked?'🔒 Mic '+seat+' bloqueado':'🔓 Mic '+seat+' desbloqueado'));
+      return true;
+    }
+    if(res&&res.error){
+      if(window.toast)toast('🚫 '+res.error);
+      return false;
+    }
+    /* Servidor antigo/sem resposta: mantém local para o dono não ficar travado */
+    var cur=(state.locked||[]).slice();
+    if(all)cur=locked?Array.from({length:20},function(_,i){return i+1;}):[];
+    else if(locked){if(cur.indexOf(Number(seat))<0)cur.push(Number(seat));}
+    else cur=cur.filter(function(n){return n!==Number(seat);});
+    applyLocks(cur);
+    if(window.toast)toast(all?'🔓 Todas as posições desbloqueadas':(locked?'🔒 Mic '+seat+' bloqueado':'🔓 Mic '+seat+' desbloqueado'));
+    return true;
+  }
+  window.diamondSetSeatLock=setSeatLock;
+
+  function muteMine(muteOnly){
+    if(typeof seated==='undefined'||!seated||typeof localStream==='undefined'||!localStream){
+      if(window.toast)toast('🎤 Senta numa cadeira primeiro para usar o microfone');
+      return;
+    }
+    if(muteOnly&&typeof micOn!=='undefined'&&!micOn){
+      if(window.toast)toast('🔇 Seu microfone já está mutado');
+      return;
+    }
+    micOn=muteOnly?false:!micOn;
+    state.muted=!micOn;
+    localStream.getAudioTracks().forEach(function(t){t.enabled=micOn;});
+    var btn=document.getElementById('micBtn'); if(btn)btn.textContent=micOn?'🎤':'🔇';
+    var el=document.querySelector('.chair[data-seat="'+state.mySeat+'"]');
+    setMutedBadge(el,state.muted);
+    if(sock&&sock.connected)sock.emit('mic-state',{room:roomKey(),muted:state.muted});
+    if(window.toast)toast(micOn?'🎤 Microfone ligado':'🔇 Microfone mutado');
+  }
+  window.diamondMuteMine=function(){muteMine(true);};
+
+  if(window.toggleMic&&!window.__diamondToggleMicWrapped){
+    var rawToggle=window.toggleMic;
+    window.toggleMic=function(){
+      rawToggle();
+      if(typeof micOn!=='undefined'){
+        state.muted=!micOn;
+        var el=document.querySelector('.chair[data-seat="'+state.mySeat+'"]');
+        setMutedBadge(el,state.muted);
+        if(sock&&sock.connected)sock.emit('mic-state',{room:roomKey(),muted:state.muted});
+      }
+    };
+    window.__diamondToggleMicWrapped=true;
+  }
+
+  async function moveToSeat(el){
+    var seat=Number(el.dataset.seat);
+    var locked=el.classList.contains('locked');
+    if(el.classList.contains('occupied')&&seat!==state.mySeat){
+      if(window.toast)toast('Essa cadeira tá ocupada'); return;
+    }
+    if(locked){
+      if(!canManage()){if(window.toast)toast('🔒 Essa cadeira tá bloqueada');return;}
+      var okUnlock=await setSeatLock(seat,false,false);
+      if(!okUnlock)return;
+    }
+    if(typeof seated==='undefined'||!seated||typeof localStream==='undefined'||!localStream){
+      try{
+        localStream=await navigator.mediaDevices.getUserMedia({audio:true,video:false});
+      }catch(e){if(window.toast)toast('❌ Permita o microfone pra subir');return;}
+      if(window.diamondTaskProgress)diamondTaskProgress('room',1);
+    }
+    var previous=state.mySeat;
+    var res=await emitAck('move-seat',{room:roomKey(),roomTitle:roomTitle()||'',seat:seat},3000);
+    if(res&&res.error){
+      if(window.toast)toast(res.locked?'🔒 Essa cadeira tá bloqueada':'Essa cadeira tá ocupada');
+      if(sock&&sock.connected)sock.emit('get-seat-state',{room:roomKey()});
+      return;
+    }
+    if(!res){
+      /* Servidor antigo: usa o join-room que já existia */
+      if(sock&&sock.connected)sock.emit('join-room',{room:roomKey(),name:myNameVal()||'',seat:seat,photo:window.myPhoto?myPhoto():'',official:!!window.diamondIsOwner,vip:+localStorage.getItem('vipLevel')||0,blocked:window.getBlocked?getBlocked().map(function(b){return b.uid;}):[]});
+    }
+    if(previous&&previous!==seat){
+      var old=document.querySelector('.chair[data-seat="'+previous+'"]');
+      if(old)clearChair(old);
+    }
+    seated=true; micOn=!state.muted;
+    if(localStream)localStream.getAudioTracks().forEach(function(t){t.enabled=micOn;});
+    var btn=document.getElementById('micBtn'); if(btn)btn.textContent=micOn?'🎤':'🔇';
+    state.mySeat=seat;
+    el.classList.add('occupied'); el.dataset.uid=window.diamondUid||'';
+    if(sock&&sock.id)el.dataset.user=sock.id;
+    if(window.showSeatPhoto)showSeatPhoto(el,myNameVal()||'Usuário',window.myPhoto?myPhoto():'');
+    setMutedBadge(el,state.muted);
+    if(window.refreshRoomHeader)refreshRoomHeader();
+    if(window.toast)toast(previous&&previous!==seat?'🎤 Você moveu para a cadeira '+seat:'🎤 Você subiu na cadeira '+seat);
+  }
+  window.diamondMoveToSeat=moveToSeat;
+  window.sit=function(el){return moveToSeat(el);};
+
+  function inviteText(seat){
+    return '🎤 Convite Black Diamond: sobe na cadeira '+seat+' da sala '+(roomTitle()||'Black Diamond')+' comigo! '+location.origin;
+  }
+  async function copyInvite(seat){
+    var text=inviteText(seat);
+    try{
+      if(navigator.share){await navigator.share({title:'Black Diamond Lives',text:text,url:location.origin});return;}
+      throw new Error('sem share');
+    }catch(e){
+      try{await navigator.clipboard.writeText(text);if(window.toast)toast('📋 Convite copiado! Cola para quem você quer chamar');}
+      catch(_e){if(window.toast)toast(text);}
+    }
+  }
+  async function openInvite(seat){
+    closeSlotMenu();
+    var wrap=document.createElement('div');
+    wrap.id='slotMenu';
+    wrap.style.cssText='position:fixed;inset:0;z-index:10007;background:rgba(0,0,0,.35);display:flex;flex-direction:column;justify-content:flex-end;padding:0 10px calc(10px + env(safe-area-inset-bottom));box-sizing:border-box';
+    wrap.addEventListener('click',function(e){if(e.target===wrap)closeSlotMenu();});
+    var card=document.createElement('div');
+    card.style.cssText='background:#fff;border-radius:20px;overflow:hidden;box-shadow:0 18px 44px rgba(0,0,0,.35);max-height:72vh;display:flex;flex-direction:column';
+    card.innerHTML='<div style="padding:18px 18px 8px;text-align:center"><b style="font-size:20px;color:#222">Convite</b><div style="color:#8a8a93;margin-top:4px">Chamar para a cadeira '+seat+' da sala '+esc(roomTitle()||'Black Diamond')+'</div></div>'
+      +'<div id="seatInviteList" style="overflow:auto;padding:8px 14px;color:#666;text-align:center">Carregando amigos e seguidores...</div>'
+      +'<button id="seatInviteCopy" type="button" style="margin:8px 14px 14px;padding:16px;border:0;border-radius:14px;background:linear-gradient(90deg,#7c3aed,#db2777);color:#fff;font-size:17px;font-weight:900;cursor:pointer">📋 Copiar convite</button>';
+    var cancel=document.createElement('button');
+    cancel.type='button'; cancel.textContent='cancelar';
+    cancel.style.cssText='display:block;width:100%;margin-top:10px;padding:19px 14px;border:0;border-radius:18px;background:#fff;color:#222;font-size:18px;font-family:inherit;cursor:pointer';
+    cancel.onclick=function(){closeSlotMenu();};
+    wrap.appendChild(card); wrap.appendChild(cancel);
+    document.body.appendChild(wrap);
+    card.querySelector('#seatInviteCopy').onclick=function(){copyInvite(seat);};
+    var list=card.querySelector('#seatInviteList');
+    var people=[];
+    try{if(window.diamondSeatInvitePeople)people=await diamondSeatInvitePeople();}catch(e){}
+    if(!document.body.contains(wrap))return;
+    if(!people.length){
+      list.innerHTML='<div style="padding:18px 6px;line-height:1.55">Nenhum amigo ou seguidor para convidar ainda.<br>Usa o botão abaixo para copiar o convite.</div>';
+      return;
+    }
+    list.innerHTML=''; list.style.textAlign='left';
+    people.forEach(function(person){
+      var row=document.createElement('div');
+      row.style.cssText='display:flex;align-items:center;gap:12px;padding:11px 2px;border-top:1px solid #f0f0f3';
+      row.innerHTML=(person.photo?'<img src="'+esc(person.photo)+'" referrerpolicy="no-referrer" style="width:50px;height:50px;border-radius:50%;object-fit:cover;flex:none">':'<span style="font-size:36px;flex:none">👤</span>')
+        +'<div style="flex:1;min-width:0"><b style="color:#222;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+esc(person.name)+'</b><small style="color:#8a8a93">'+esc(person.relation||'')+(person.appId?' · ID '+esc(person.appId):'')+'</small></div>';
+      var btn=document.createElement('button');
+      btn.type='button'; btn.textContent='Convidar';
+      btn.style.cssText='border:0;border-radius:99px;padding:11px 16px;background:#7c3aed;color:#fff;font-weight:900;cursor:pointer;flex:none';
+      btn.onclick=async function(){
+        btn.disabled=true; btn.textContent='Enviando...';
+        var ok=false;
+        try{if(window.diamondSendSeatInvite)ok=await diamondSendSeatInvite(person.uid,{seat:seat,roomTitle:roomTitle()||'',roomKey:roomKey()});}catch(e){}
+        btn.textContent=ok?'✅ Convidado':'Copiar convite';
+        btn.disabled=false;
+        if(window.toast)toast(ok?'🎤 Convite enviado para '+person.name:'Não consegui enviar o convite — copia e manda para '+person.name);
+        if(!ok)btn.onclick=function(){copyInvite(seat);};
+      };
+      row.appendChild(btn);
+      list.appendChild(row);
+    });
+  }
+  window.diamondOpenSeatInvite=openInvite;
+
+  window.openSlotMenu=function(el,lockedArg){
+    if(!el)return;
+    window.slotEl=el;
+    try{slotEl=el;slotLocked=el.classList.contains('locked');}catch(e){}
+    var seat=Number(el.dataset.seat);
+    var locked=el.classList.contains('locked');
+    var occupied=el.classList.contains('occupied');
+    var occUid=el.dataset.uid||'';
+    var occName=(el.querySelector('small')||{}).textContent||'';
+    var isMine=occupied&&(seat===state.mySeat||(occUid&&window.diamondUid&&occUid===window.diamondUid));
+    var manage=canManage();
+    var items=[];
+    if(occupied&&!isMine){
+      if(occUid){
+        items.push({label:'👤 Ver perfil',fn:function(){closeSlotMenu();if(window.openPublicProfile)openPublicProfile(occUid);}});
+        items.push({label:'💬 Enviar mensagem',fn:function(){closeSlotMenu();if(window.diamondStartChat)diamondStartChat(occUid,occName);}});
+        items.push({label:(window.isBlocked&&isBlocked(occUid)?'✅ Desbloquear ':'🚫 Bloquear ')+occName,danger:true,fn:function(){if(window.toggleBlockUser)toggleBlockUser(occUid,occName);}});
+        items.push({label:'⚠️ Denunciar '+occName,fn:function(){closeSlotMenu();if(window.reportUser)reportUser(occUid,occName);}});
+      }else{
+        items.push({label:occName||('Cadeira '+seat),disabled:true});
+      }
+      sheet(items);
+      return;
+    }
+    if(isMine){
+      items.push({label:state.muted?'Desmutar microfone':'Muta Mi',fn:function(){closeSlotMenu();muteMine(false);}});
+      items.push({label:'Convite',fn:function(){openInvite(seat);}});
+      items.push({label:'Descer da cadeira',fn:async function(){
+        closeSlotMenu();
+        var res=await emitAck('move-seat',{room:roomKey(),roomTitle:roomTitle()||'',seat:0},2500);
+        if(!res&&sock&&sock.connected)sock.emit('join-room',{room:roomKey(),name:myNameVal()||'',seat:0,unseat:true,photo:window.myPhoto?myPhoto():'',official:!!window.diamondIsOwner,vip:+localStorage.getItem('vipLevel')||0,blocked:window.getBlocked?getBlocked().map(function(b){return b.uid;}):[]});
+        clearChair(el); state.mySeat=0; seated=false;
+        if(window.refreshRoomHeader)refreshRoomHeader();
+        if(window.toast)toast('Você desceu da cadeira');
+      }});
+      sheet(items);
+      return;
+    }
+    /* Cadeira livre ou bloqueada: menu igual à referência */
+    items.push({label:'Convite',disabled:locked&&!manage,fn:function(){openInvite(seat);}});
+    items.push({label:'Muta Mi',fn:function(){closeSlotMenu();muteMine(true);}});
+    if(manage){
+      items.push({label:locked?'Desbloquear mic':'Bloquear mic',fn:async function(){closeSlotMenu();await setSeatLock(seat,!locked,false);}});
+      if((state.locked||[]).length)items.push({label:'Desbloquear todas as posições.',fn:async function(){closeSlotMenu();await setSeatLock(0,false,true);}});
+    }
+    items.push({label:'Mover para este assento',disabled:locked&&!manage,fn:function(){closeSlotMenu();moveToSeat(el);}});
+    sheet(items);
+  };
+
+  window.toggleLock=function(){
+    var el=window.slotEl;
+    if(!el)return;
+    if(!canManage()){if(window.toast)toast('🚫 Só o dono ou gerente pode bloquear cadeiras');closeSlotMenu();return;}
+    closeSlotMenu();
+    setSeatLock(Number(el.dataset.seat),!el.classList.contains('locked'),false);
+  };
+
+  /* Ao entrar/trocar de sala, pede o estado real das cadeiras */
+  if(window.openRoom&&!window.__diamondOpenRoomSeatWrapped){
+    var rawOpen=window.openRoom;
+    window.openRoom=function(title,key){
+      state.mySeat=0; state.locked=null; state.room=key||title||'';
+      var out=rawOpen.apply(this,arguments);
+      setTimeout(function(){
+        if(sock&&sock.connected)sock.emit('get-seat-state',{room:roomKey()});
+      },350);
+      return out;
+    };
+    window.__diamondOpenRoomSeatWrapped=true;
+  }
+})();
+</script>
 </body>
 </html>
