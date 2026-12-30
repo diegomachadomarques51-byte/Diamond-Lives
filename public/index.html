@@ -6340,8 +6340,8 @@ window.openMyProfileDetail=function(){
   +(isOwner?'<span style="background:#111827;color:#fbbf24;padding:3px 10px;border-radius:99px;font-weight:900;font-size:13px">💎 OFICIAL</span>':'');
  var d=document.createElement('div');d.style.cssText='position:fixed;inset:0;background:#fff;color:#1e1b4b;z-index:170;overflow-y:auto';
  d.innerHTML='<div id="myDetailCover" style="height:240px;background:url(/tema8.webp) center/cover;position:relative;overflow:hidden"><button onclick="this.closest(\'div[style*=fixed]\').remove()" style="position:absolute;left:16px;top:16px;z-index:4;border:none;background:rgba(0,0,0,.35);color:#fff;width:38px;height:38px;border-radius:50%;font-size:22px;cursor:pointer">‹</button><span style="position:absolute;right:16px;top:20px;z-index:4;color:#fff;font-size:24px;text-shadow:0 2px 8px rgba(0,0,0,.7)">⋮</span></div>'
- +'<div style="padding:0 18px 40px;margin-top:-52px;position:relative"><div id="myDetailAvatar" style="width:104px;height:104px;border-radius:50%;border:5px solid #f59e0b;background:linear-gradient(135deg,#7c3aed,#ec4899);display:flex;align-items:center;justify-content:center;font-size:52px;overflow:hidden;position:relative">'+((window.diamondAvatarPhoto?diamondAvatarPhoto(document.querySelector('#profile .avatar')):document.querySelector('#profile .avatar img'))?'<img src="'+esc((window.diamondAvatarPhoto?diamondAvatarPhoto(document.querySelector('#profile .avatar')):document.querySelector('#profile .avatar img')).src)+'" style="width:100%;height:100%;object-fit:cover;object-position:center 22%;border-radius:50%;display:block">':'💎')+'</div>'
- +'<h2 style="margin:12px 0 4px">'+esc(name)+(isOwner?' <span style="color:#3b82f6">✔</span>':'')+'</h2><div style="color:#6b7280">💎 ID '+esc(appId||'—')+' • '+esc(country)+'</div>'
+ +'<div style="padding:0 18px 40px;margin-top:-52px;position:relative"><div id="myDetailAvatarWrap" style="width:104px;height:104px;display:flex;align-items:center;justify-content:center;position:relative;overflow:visible"><div id="myDetailAvatar" style="width:104px;height:104px;box-sizing:border-box;flex:0 0 auto;border-radius:50%;border:5px solid #f59e0b;background:linear-gradient(135deg,#7c3aed,#ec4899);display:flex;align-items:center;justify-content:center;font-size:52px;overflow:hidden;position:relative">'+((window.diamondAvatarPhoto?diamondAvatarPhoto(document.querySelector('#profile .avatar')):document.querySelector('#profile .avatar img'))?'<img src="'+esc((window.diamondAvatarPhoto?diamondAvatarPhoto(document.querySelector('#profile .avatar')):document.querySelector('#profile .avatar img')).src)+'" style="width:100%;height:100%;object-fit:cover;object-position:center 22%;border-radius:50%;display:block">':'💎')+'</div></div>'
+ +'<h2 style="margin:10px 0 4px">'+esc(name)+(isOwner?' <span style="color:#3b82f6">✔</span>':'')+'</h2><div style="color:#6b7280">💎 ID '+esc(appId||'—')+' • '+esc(country)+'</div>'
  +'<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:14px 0">'+badges+'</div>'
  +'<div style="display:flex;justify-content:space-around;text-align:center;background:#f9fafb;border-radius:18px;padding:16px"><div><b>'+esc((document.getElementById('countFriends')||{}).textContent||'0')+'</b><div style="color:#9ca3af">Amigos</div></div><div><b>'+esc((document.getElementById('countFollowing')||{}).textContent||'0')+'</b><div style="color:#9ca3af">Seguir</div></div><div><b>'+esc((document.getElementById('countFollowers')||{}).textContent||'0')+'</b><div style="color:#9ca3af">Fãs</div></div></div>'
  +'<h3>🏢 Agência</h3><div id="myDetailAgency"><div style="color:#9ca3af">'+(me.agencyId?'Carregando...':'Sem agência')+'</div></div>'
@@ -6356,14 +6356,14 @@ window.openMyProfileDetail=function(){
   var _file=window.diamondFrameSrc?window.diamondFrameSrc(_eq.frame):(window.diamondFrameFiles&&window.diamondFrameFiles[_eq.frame]);
   var _av=d.querySelector('#myDetailAvatar');
   if(_av&&_file){
-   _av.style.border='none';
+   _av.style.border='none';_av.style.width='68px';_av.style.height='68px';var _wrap=d.querySelector('#myDetailAvatarWrap');if(_wrap){_wrap.style.width='128px';_wrap.style.height='128px';}
    var _fr=document.createElement(_file.slice(-5)==='.webp'?'img':'video');
    _fr.src=_file;_fr.autoplay=true;_fr.loop=true;_fr.muted=true;_fr.playsInline=true;
    _av.appendChild(_fr);
    if(window.diamondFitFrame)diamondFitFrame(_av,_eq.frame,_fr,80,180);
    if(window.diamondWatchVideoAlpha)window.diamondWatchVideoAlpha(_fr,function(){var im=document.createElement('img');im.src=(window.diamondFrameFallbacks||{})[_eq.frame]||'';_fr.replaceWith(im);if(window.diamondFitFrame)diamondFitFrame(_av,_eq.frame,im,80,180);});
   }else if(_av&&isOwner){
-   _av.style.border='none';
+   _av.style.border='none';_av.style.width='68px';_av.style.height='68px';var _wrap2=d.querySelector('#myDetailAvatarWrap');if(_wrap2){_wrap2.style.width='128px';_wrap2.style.height='128px';}
    var _noA2=window.diamondNoVideoAlpha&&window.diamondNoVideoAlpha();
    var _ov=document.createElement(_noA2?'img':'video');
    _ov.src=_noA2?'/moldura-oficial-asas-v2.webp':'/moldura-oficial-asas-v2.webm';_ov.autoplay=true;_ov.loop=true;_ov.muted=true;_ov.playsInline=true;
