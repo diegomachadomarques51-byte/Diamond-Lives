@@ -2101,7 +2101,7 @@ function sendLuckyGift(emoji,cost,name){
   if(coins<cost)return toast('❌ Moedas insuficientes: você tem '+coins.toLocaleString('pt-BR')+' e o presente custa '+cost.toLocaleString('pt-BR'));
   if(!socket.connected)return toast('❌ Sem conexão com a sala');
   coins-=cost;updateCoins();if(window.diamondFamilyXP)diamondFamilyXP(cost);if(window.diamondTaskProgress)diamondTaskProgress('lucky',1);showBatida(emoji,cost,name,true);
-  socket.emit('lucky-roll',{room:currentRoomKey||currentRoom,emoji,cost,to:giftTo},(res)=>{
+  socket.emit('lucky-roll',{room:currentRoomKey||currentRoom,emoji,cost,to:giftTo,giftName:name||'',level:+localStorage.getItem('diamondLevel')||0,vip:+localStorage.getItem('vipLevel')||0},(res)=>{
     if(!res||res.error){coins+=cost;updateCoins();return toast('❌ '+(res&&res.error?res.error:'Erro no sorteio, moedas devolvidas'));}
     if(res.payout>0){coins+=res.payout;updateCoins();luckyMedal(res.multiplier,res.payout);}
   });
@@ -2116,14 +2116,75 @@ socket.on('gift-credit',({diamonds:amount,lucky,from})=>{
   diamonds=getPoints()+amount;setPoints(diamonds);updateDiamonds();
   if(window.diamondGiftReceived)diamondGiftReceived(amount);
 });
-socket.on('lucky-result',({name,multiplier,payout})=>{if(window.showWinnerBanner)showWinnerBanner(name,'ganhou '+multiplier+'x · +'+Number(payout).toLocaleString('pt-BR')+' moedas','🍀');
-  if(multiplier<10)return;
-  let b=document.getElementById('winBanner');
-  if(!b){b=document.createElement('div');b.id='winBanner';document.body.appendChild(b);}
-  b.textContent='👑 '+name+' ganhou '+payout.toLocaleString('pt-BR')+' moedas  🪙 x'+multiplier;
-  b.style.display='block';
-  b.animate([{transform:'translateX(-50%) translateY(-24px)',opacity:0},{transform:'translateX(-50%) translateY(0)',opacity:1}],{duration:380,easing:'ease-out'});
-  clearTimeout(b._timer);b._timer=setTimeout(()=>b.style.display='none',4200);
+// Ganhos da sorte: cartão no chat + faixa voando da direita para a esquerda para toda a sala + som de moedas (100x+)
+function diamondEsc(t){return String(t==null?'':t).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
+function diamondFmt(n){n=+n||0;if(n>=1e6)return (n/1e6).toFixed(2).replace(/\.?0+$/,'')+' M';if(n>=1e3)return (n/1e3).toFixed(1).replace(/\.0$/,'')+'K';return n.toLocaleString('pt-BR')}
+var diamondCoinCtx=null;
+function diamondCoinSound(multiplier){
+  if(multiplier<100)return;
+  try{
+    var AC=window.AudioContext||window.webkitAudioContext; if(!AC)return;
+    if(!diamondCoinCtx)diamondCoinCtx=new AC();
+    var ctx=diamondCoinCtx; if(ctx.state==='suspended')ctx.resume();
+    var count=multiplier>=1000?42:multiplier>=500?34:multiplier>=250?26:18;
+    var vol=multiplier>=1000?.22:multiplier>=500?.18:.14;
+    for(var i=0;i<count;i++){
+      (function(i){
+        var t=ctx.currentTime+i*0.045+Math.random()*0.03;
+        var o=ctx.createOscillator(),g=ctx.createGain();
+        o.type='triangle';
+        o.frequency.setValueAtTime(1900+Math.random()*1400,t);
+        o.frequency.exponentialRampToValueAtTime(2600+Math.random()*1200,t+0.07);
+        g.gain.setValueAtTime(0.0001,t);
+        g.gain.exponentialRampToValueAtTime(vol,t+0.012);
+        g.gain.exponentialRampToValueAtTime(0.0001,t+0.16);
+        o.connect(g);g.connect(ctx.destination);o.start(t);o.stop(t+0.18);
+      })(i);
+    }
+    if(navigator.vibrate&&multiplier>=250)navigator.vibrate([60,40,60]);
+  }catch(e){}
+}
+var diamondWinQueue=[],diamondWinBusy=false;
+function diamondFlyingWin(d){
+  diamondWinQueue.push(d); if(diamondWinBusy)return; diamondWinBusy=true;
+  (function next(){
+    var item=diamondWinQueue.shift();
+    if(!item){diamondWinBusy=false;return;}
+    var b=document.createElement('div'); b.className='room-overlay diamond-flying-win';
+    b.style.cssText='position:fixed;top:74px;left:50%;transform:translateX(-50%);z-index:90;width:min(94vw,520px);pointer-events:none';
+    var photo=item.photo?'<img src="'+diamondEsc(item.photo)+'" style="width:52px;height:52px;border-radius:50%;object-fit:cover;border:3px solid #f5c542;flex:none">':'<div style="width:52px;height:52px;border-radius:50%;background:radial-gradient(circle,#7c3aed,#2e1065);border:3px solid #f5c542;display:flex;align-items:center;justify-content:center;font-size:26px;flex:none">👑</div>';
+    b.innerHTML='<div style="display:flex;align-items:center;gap:10px;padding:10px 14px;border-radius:99px;color:#fff;background:linear-gradient(90deg,#7c2d12,#b45309 22%,#db2777 58%,#7c3aed);border:2px solid #fde68a;box-shadow:0 0 0 2px rgba(245,197,66,.55),0 14px 34px rgba(0,0,0,.55),0 0 34px rgba(245,158,11,.75)">'
+      +photo
+      +'<div style="flex:1;min-width:0"><div style="font-weight:1000;font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+diamondEsc(item.name)
+      +(item.vip>0?' <span style="background:linear-gradient(90deg,#f59e0b,#fde047);color:#451a03;border-radius:6px;padding:1px 6px;font-size:11px">VIP'+item.vip+'</span>':'')
+      +(item.level>0?' <span style="background:#0891b2;border-radius:6px;padding:1px 6px;font-size:11px">LV.'+item.level+'</span>':'')
+      +'</div><div style="font-size:13px;color:#fff7cc">Ganhe 🪙 '+diamondFmt(item.payout)+' ao enviar '+(item.giftName?diamondEsc(item.giftName):'presente da sorte')+'</div></div>'
+      +'<div style="text-align:right;flex:none"><div style="font-size:28px;font-weight:1000;color:#fde047;text-shadow:0 2px 0 #92400e">x'+item.multiplier+'</div><div style="font-size:12px;font-weight:900">+'+diamondFmt(item.payout)+' 🪙</div></div></div>';
+    document.body.appendChild(b);
+    b.animate([
+      {transform:'translateX(60%) scale(.92)',opacity:0},
+      {transform:'translateX(-50%) scale(1.03)',opacity:1,offset:.22},
+      {transform:'translateX(-50%) scale(1)',opacity:1,offset:.82},
+      {transform:'translateX(-160%) scale(.96)',opacity:0}
+    ],{duration:item.multiplier>=100?4600:3400,easing:'ease-in-out'}).onfinish=function(){b.remove();next();};
+  })();
+}
+function diamondWinChatCard(d){
+  var box=document.getElementById('roomMsgs'); if(!box)return;
+  var card=document.createElement('div'); card.className='msg diamond-win-card';
+  card.style.cssText='margin:8px 4px;padding:12px 14px;border-radius:16px;color:#fff;background:linear-gradient(100deg,#6d28d9,#db2777 60%,#7c3aed);border:1px solid rgba(253,230,138,.8);box-shadow:0 8px 22px rgba(124,58,237,.45)';
+  card.innerHTML='<div style="display:flex;justify-content:space-between;gap:10px;align-items:center"><b style="font-size:16px">🍀 '+diamondEsc(d.name)+'</b><span style="font-size:26px;font-weight:1000;color:#fde047;text-shadow:0 2px 0 #92400e">x'+d.multiplier+'</span></div>'
+    +'<div style="font-size:14px;margin-top:2px">Total ganho: 🪙 <b>'+Number(d.payout).toLocaleString('pt-BR')+'</b> ao enviar <b>'+Number(d.cost||0).toLocaleString('pt-BR')+'</b> moedas'+(d.giftName?' em '+diamondEsc(d.giftName):'')+'</div>';
+  box.appendChild(card);
+  box.scrollTop=box.scrollHeight;
+  while(box.children.length>80)box.removeChild(box.firstChild);
+}
+socket.on('lucky-result',function(d){
+  if(!d||!(+d.multiplier>0)||!(+d.payout>0))return; // nunca mostrar 0x
+  d.multiplier=+d.multiplier; d.payout=+d.payout; d.cost=+d.cost||0; d.vip=+d.vip||0; d.level=+d.level||0;
+  diamondWinChatCard(d);
+  diamondFlyingWin(d);
+  diamondCoinSound(d.multiplier);
 });
 </script>
 <script>
