@@ -3532,13 +3532,51 @@ window.openUserSearch = function(prefill){
         :'<div style="text-align:center;color:#fde68a;padding:18px;line-height:1.5">❌ Usuário não encontrado com esse ID</div>';
       return;
     }
+    const me=auth.currentUser;
+    const souEu=!!me&&me.uid===achado.uid;
+    let jaSegue=false;
+    if(me&&!souEu){try{const fs=await getDoc(doc(db,'follows',me.uid+'_'+achado.uid));jaSegue=fs.exists();}catch(e){console.error(e);}}
+    const btnBase='flex:1;padding:8px 4px;border:none;border-radius:10px;color:#fff;font-weight:900;cursor:pointer;font-size:13px';
     result.innerHTML='<div style="background:rgba(255,255,255,.07);border:1px solid rgba(245,158,11,.55);border-radius:18px;padding:18px;text-align:center">'
       +(achado.photo?'<img src="'+esc(achado.photo)+'" referrerpolicy="no-referrer" style="width:96px;height:96px;border-radius:50%;object-fit:cover;border:3px solid #ffd700">':'<div style="font-size:72px">👤</div>')
       +'<h3 style="margin:10px 0 2px">'+esc(achado.name||'Usuário')+(achado.role==='owner'?' <span style="color:#3b82f6">✔</span>':'')+'</h3>'
       +'<div style="color:#ffd700;font-weight:900;margin-bottom:14px">ID '+esc(achado.appId||raw)+'</div>'
-      +'<button id="usVerPerfil" style="width:100%;padding:14px;border:none;border-radius:12px;background:linear-gradient(90deg,#7c3aed,#db2777);color:#fff;font-weight:900;cursor:pointer">👤 Ver perfil</button>'
-      +'</div>';
+      +'<div style="display:flex;gap:8px">'
+      +'<button id="usVerPerfil" style="'+btnBase+';background:linear-gradient(90deg,#7c3aed,#db2777)">👤 Perfil</button>'
+      +(souEu
+        ?'<button disabled style="'+btnBase+';background:#26264a;opacity:.75;cursor:default">✓ Você</button>'
+        :'<button id="usSeguir" style="'+btnBase+';background:'+(jaSegue?'#26264a':'linear-gradient(90deg,#2563eb,#06b6d4)')+'">'+(jaSegue?'✓ Seguindo':'➕ Seguir')+'</button>')
+      +'<button id="usSala" style="'+btnBase+';background:linear-gradient(90deg,#b45309,#f59e0b)">🏠 Sala</button>'
+      +'</div></div>';
     result.querySelector('#usVerPerfil').onclick=()=>{p.remove();openPublicProfile(achado.uid);};
+    const btnSeguir=result.querySelector('#usSeguir');
+    if(btnSeguir)btnSeguir.onclick=()=>diamondToggleFollow(achado.uid,achado.name||'Usuário',btnSeguir);
+    result.querySelector('#usSala').onclick=async()=>{
+      const btn=result.querySelector('#usSala');
+      btn.disabled=true;btn.textContent='⏳ Sala';
+      try{
+        let snap;
+        try{snap=await getDocs(query(collection(db,'rooms'),where('ownerUid','==',achado.uid)));}
+        catch(e){snap=await getDocs(collection(db,'rooms'));}
+        const lista=snap.docs.map(d=>({id:d.id,...d.data()})).filter(r=>r.ownerUid===achado.uid&&r.title);
+        lista.sort((a,b)=>((b.updatedAt&&b.updatedAt.seconds)||0)-((a.updatedAt&&a.updatedAt.seconds)||0));
+        const sala=lista[0];
+        if(!sala){toast('🏠 Esse usuário ainda não tem sala');btn.disabled=false;btn.textContent='🏠 Sala';return;}
+        const senhaSala=sala.password||sala.pass||sala.roomPassword||'';
+        if(senhaSala&&!souEu){
+          const digitada=prompt('🔒 Essa sala é privada. Digite a senha da sala:');
+          if(digitada===null){btn.disabled=false;btn.textContent='🏠 Sala';return;}
+          if(digitada!==senhaSala){toast('❌ Senha da sala incorreta');btn.disabled=false;btn.textContent='🏠 Sala';return;}
+        }else if(sala.private&&!souEu){
+          toast('🔒 Essa sala é privada');btn.disabled=false;btn.textContent='🏠 Sala';return;
+        }
+        if(typeof rooms!=='undefined'&&Array.isArray(rooms)&&!rooms.some(r=>r[7]===sala.id)){
+          rooms.push(['🎉',sala.title,sala.ownerName||achado.name||'Usuário',sala.theme||'Conversa',1,'#00acc1',sala.cover||'',sala.id,achado.uid]);
+        }
+        p.remove();
+        openRoom(sala.title,sala.id);
+      }catch(e){console.error(e);toast('❌ Não consegui abrir a sala agora. Tente de novo.');btn.disabled=false;btn.textContent='🏠 Sala';}
+    };
   }
   p.querySelector('#usGo').onclick=buscar;
   input.addEventListener('keydown',e=>{if(e.key==='Enter')buscar();});
