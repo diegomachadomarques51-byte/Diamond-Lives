@@ -262,9 +262,9 @@ input,select{width:100%;padding:13px;border:none;border-radius:12px;margin:8px 0
 <div class="top"><div class="logo">💎 Diamond</div><div class="coins">🟡 <span class="coinVal">1250</span> &nbsp; 💎 <span class="diamVal">186</span></div></div>
 
 <section id="home" class="page active">
-<div class="home-tabs"><span class="sel">Em alta</span><span onclick="showPage('discover')">Descobrir</span><span>País</span><span style="margin-left:auto" onclick="document.getElementById('search').focus()">🔍</span></div>
+<div class="home-tabs"><span class="sel">Em alta</span><span onclick="showPage('discover')">Descobrir</span><span>País</span><span style="margin-left:auto;cursor:pointer" onclick="if(window.openUserSearch)openUserSearch();else document.getElementById('search').focus()">🔍</span></div>
 <div class="banner-carousel"><div class="banner-track" id="bannerTrack"></div><div class="banner-dots" id="bannerDots"></div></div>
-<input id="search" placeholder="🔍 Buscar sala ou usuário" oninput="filterRooms()">
+<input id="search" placeholder="🔍 Buscar sala ou usuário" oninput="filterRooms()" onkeydown="if(event.key==='Enter'&&/^\d+$/.test(this.value.trim())&&window.openUserSearch)openUserSearch(this.value.trim())">
 <div class="home-cards">
 <div class="home-card riqueza" onclick="openRanking('riqueza')"></div>
 <div class="home-card familia" onclick="openRanking('familia')"></div>
@@ -2398,7 +2398,7 @@ import {
   updatePassword, deleteUser
 } from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js';
 import {
-  getFirestore, doc, getDoc, setDoc, updateDoc, deleteDoc, collection, getDocs, query, where, increment, onSnapshot, deleteField, serverTimestamp, arrayUnion, arrayRemove
+  getFirestore, doc, getDoc, setDoc, updateDoc, deleteDoc, collection, getDocs, query, where, limit, increment, onSnapshot, deleteField, serverTimestamp, arrayUnion, arrayRemove
 } from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js';
 
 const firebaseConfig = {
@@ -3320,6 +3320,103 @@ window.openPublicProfile = async function(uid){
       +'<div style="display:flex;justify-content:space-around;margin:24px 0;text-align:center"><div><b>'+fs.size+'</b><br><small style="color:#cbb8e8">Seguidores</small></div><div><b>'+Number(u.giftSent||0).toLocaleString('pt-BR')+'</b><br><small style="color:#cbb8e8">Moedas enviadas</small></div><div><b>'+Number(u.giftReceived||0).toLocaleString('pt-BR')+'</b><br><small style="color:#cbb8e8">Diamantes recebidos</small></div></div>'
       +(me&&me.uid!==uid?'<div style="display:flex;gap:10px"><button onclick="diamondToggleFollow(\''+uid+'\',\''+String(u.name||'Usuário').replace(/'/g,'')+'\',this)" style="flex:1;padding:14px;border:none;border-radius:12px;background:linear-gradient(90deg,#7c3aed,#db2777);color:#fff;font-weight:900;cursor:pointer">➕ Seguir</button><button onclick="document.getElementById(\'pubProfilePanel\').remove();diamondStartChat(\''+uid+'\',\''+String(u.name||'Usuário').replace(/'/g,'')+'\',\''+(u.photo||'')+'\')" style="flex:1;padding:14px;border:none;border-radius:12px;background:linear-gradient(90deg,#b45309,#f59e0b);color:#fff;font-weight:900;cursor:pointer">💬 Mensagem</button></div>':'');
   }catch(e){console.error(e);body.textContent='Não consegui carregar o perfil.';}
+};
+window.openUserSearch = function(prefill){
+  let old=document.getElementById('userSearchPanel'); if(old)old.remove();
+  const homeVal=(document.getElementById('search')||{}).value||'';
+  const startId=String(prefill||(/^\d+$/.test(homeVal.trim())?homeVal.trim():'')).trim();
+  const p=document.createElement('div'); p.id='userSearchPanel';
+  p.style.cssText='position:fixed;inset:0;z-index:10005;background:linear-gradient(170deg,#2a0a3a,#0b0b1e);color:#fff;overflow:auto;padding:18px';
+  p.innerHTML='<div style="max-width:480px;margin:auto">'
+    +'<span id="usClose" style="font-size:28px;cursor:pointer;float:left">‹</span>'
+    +'<h2 style="text-align:center;margin:6px 0 18px">🔍 Procurar</h2>'
+    +'<div style="display:flex;gap:8px;margin-bottom:16px">'
+    +'<button id="usTabUser" style="flex:1;padding:12px;border:none;border-radius:99px;font-weight:900;cursor:pointer;background:linear-gradient(90deg,#7c3aed,#db2777);color:#fff">👤 Usuário pelo ID</button>'
+    +'<button id="usTabRoom" style="flex:1;padding:12px;border:none;border-radius:99px;font-weight:900;cursor:pointer;background:rgba(255,255,255,.1);color:#cbb8e8">🏠 Sala</button>'
+    +'</div>'
+    +'<div id="usUserTab">'
+    +'<div style="display:flex;gap:8px">'
+    +'<input id="usIdInput" inputmode="numeric" placeholder="Digite o ID do usuário" value="'+startId.replace(/"/g,'')+'" style="flex:1;padding:14px;border-radius:12px;border:2px solid #7c3aed;background:#fff;color:#111;font-size:17px;font-weight:700;outline:none">'
+    +'<button id="usGo" style="padding:14px 20px;border:none;border-radius:12px;background:linear-gradient(90deg,#b45309,#f59e0b);color:#fff;font-weight:900;cursor:pointer">Procurar</button>'
+    +'</div>'
+    +'<div style="color:#cbb8e8;font-size:13px;margin:8px 2px">Exemplo: 157195 ou 000001</div>'
+    +'<div id="usResult" style="margin-top:14px"></div>'
+    +'</div>'
+    +'<div id="usRoomTab" style="display:none">'
+    +'<div style="display:flex;gap:8px">'
+    +'<input id="usRoomInput" placeholder="Digite o nome da sala" style="flex:1;padding:14px;border-radius:12px;border:2px solid #7c3aed;background:#fff;color:#111;font-size:17px;font-weight:700;outline:none">'
+    +'<button id="usRoomGo" style="padding:14px 20px;border:none;border-radius:12px;background:linear-gradient(90deg,#b45309,#f59e0b);color:#fff;font-weight:900;cursor:pointer">Procurar</button>'
+    +'</div></div></div>';
+  document.body.appendChild(p);
+  const esc=t=>String(t||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const input=p.querySelector('#usIdInput'), result=p.querySelector('#usResult');
+  p.querySelector('#usClose').onclick=()=>p.remove();
+  const tabUser=p.querySelector('#usTabUser'), tabRoom=p.querySelector('#usTabRoom');
+  function selTab(user){
+    p.querySelector('#usUserTab').style.display=user?'block':'none';
+    p.querySelector('#usRoomTab').style.display=user?'none':'block';
+    tabUser.style.background=user?'linear-gradient(90deg,#7c3aed,#db2777)':'rgba(255,255,255,.1)';
+    tabUser.style.color=user?'#fff':'#cbb8e8';
+    tabRoom.style.background=user?'rgba(255,255,255,.1)':'linear-gradient(90deg,#7c3aed,#db2777)';
+    tabRoom.style.color=user?'#cbb8e8':'#fff';
+    (user?input:p.querySelector('#usRoomInput')).focus();
+  }
+  tabUser.onclick=()=>selTab(true);
+  tabRoom.onclick=()=>selTab(false);
+  function goRoom(){
+    const q=p.querySelector('#usRoomInput').value.trim();
+    p.remove();
+    if(typeof showPage==='function')showPage('home');
+    const s=document.getElementById('search');
+    if(s){s.value=q;if(typeof filterRooms==='function')filterRooms();}
+    const rl=document.getElementById('roomList'); if(rl)rl.scrollIntoView({behavior:'smooth'});
+  }
+  p.querySelector('#usRoomGo').onclick=goRoom;
+  p.querySelector('#usRoomInput').addEventListener('keydown',e=>{if(e.key==='Enter')goRoom();});
+  async function buscar(){
+    const raw=input.value.trim().replace(/\s+/g,'');
+    if(!raw){result.innerHTML='<div style="text-align:center;color:#fde68a;padding:18px">⚠️ Digite o ID do usuário</div>';input.focus();return;}
+    if(!/^\d+$/.test(raw)){result.innerHTML='<div style="text-align:center;color:#fde68a;padding:18px">⚠️ O ID é só números. Confira e tente de novo.</div>';return;}
+    result.innerHTML='<div style="text-align:center;color:#cbb8e8;padding:18px">Procurando...</div>';
+    const semZeros=raw.replace(/^0+(?=\d)/,'');
+    const candidatos=[...new Set([raw,semZeros,semZeros.padStart(6,'0')])];
+    let achado=null, erro=false;
+    for(const c of candidatos){
+      try{
+        const snap=await getDocs(query(collection(db,'publicProfiles'),where('appId','==',c),limit(1)));
+        if(!snap.empty){achado={uid:snap.docs[0].id,...snap.docs[0].data()};break;}
+      }catch(e){erro=true;console.error(e);}
+    }
+    if(!achado){
+      // Fallback: varre perfis publicos (limite razoavel) comparando o ID sem zeros a esquerda
+      try{
+        const snap=await getDocs(query(collection(db,'publicProfiles'),limit(500)));
+        snap.forEach(d=>{
+          if(achado)return;
+          const aid=String(d.data().appId||'').trim();
+          if(aid&&aid.replace(/^0+(?=\d)/,'')===semZeros)achado={uid:d.id,...d.data()};
+        });
+        erro=false;
+      }catch(e){console.error(e);}
+    }
+    if(!achado){
+      result.innerHTML=erro
+        ?'<div style="text-align:center;color:#fca5a5;padding:18px;line-height:1.5">❌ Não consegui buscar agora.<br>Confira sua conexão e tente de novo.</div>'
+        :'<div style="text-align:center;color:#fde68a;padding:18px;line-height:1.5">❌ Usuário não encontrado com esse ID</div>';
+      return;
+    }
+    result.innerHTML='<div style="background:rgba(255,255,255,.07);border:1px solid rgba(245,158,11,.55);border-radius:18px;padding:18px;text-align:center">'
+      +(achado.photo?'<img src="'+esc(achado.photo)+'" referrerpolicy="no-referrer" style="width:96px;height:96px;border-radius:50%;object-fit:cover;border:3px solid #ffd700">':'<div style="font-size:72px">👤</div>')
+      +'<h3 style="margin:10px 0 2px">'+esc(achado.name||'Usuário')+(achado.role==='owner'?' <span style="color:#3b82f6">✔</span>':'')+'</h3>'
+      +'<div style="color:#ffd700;font-weight:900;margin-bottom:14px">ID '+esc(achado.appId||raw)+'</div>'
+      +'<button id="usVerPerfil" style="width:100%;padding:14px;border:none;border-radius:12px;background:linear-gradient(90deg,#7c3aed,#db2777);color:#fff;font-weight:900;cursor:pointer">👤 Ver perfil</button>'
+      +'</div>';
+    result.querySelector('#usVerPerfil').onclick=()=>{p.remove();openPublicProfile(achado.uid);};
+  }
+  p.querySelector('#usGo').onclick=buscar;
+  input.addEventListener('keydown',e=>{if(e.key==='Enter')buscar();});
+  input.focus();
+  if(startId)buscar();
 };
 window.reportUser = async function(uid, name){
   const reason=prompt('Motivo da denúncia contra '+name+':');
