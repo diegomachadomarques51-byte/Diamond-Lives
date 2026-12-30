@@ -6733,5 +6733,88 @@ window.diamondPrettyChoose=async function(id,modelIdx){
 };
 })();
 </script>
+
+<style>
+#profile{background:#fff!important;color:#111827;border-radius:0;padding:0 14px 96px}
+#perfilRefHero{margin:0 -14px;padding:26px 14px 8px;position:relative;overflow:hidden;text-align:center;background:radial-gradient(120% 90% at 85% 0%,rgba(244,114,182,.55),transparent 55%),radial-gradient(110% 90% at 8% 10%,rgba(125,211,252,.65),transparent 55%),linear-gradient(160deg,#dbeafe 0%,#ede9fe 35%,#fbcfe8 70%,#fff 100%)}
+#perfilRefHero:before{content:'';position:absolute;inset:auto -20% -46% -20%;height:70%;background:radial-gradient(50% 100% at 50% 100%,rgba(255,255,255,.95),rgba(255,255,255,0) 70%);pointer-events:none}
+#perfilRefHero:after{content:'';position:absolute;left:-30%;right:-30%;top:38%;height:120px;border-top:2px solid rgba(255,255,255,.75);border-radius:50%;transform:rotate(-7deg);pointer-events:none}
+#profile .avatar{width:148px!important;height:148px!important;font-size:64px;position:relative;z-index:2;box-shadow:0 14px 34px rgba(124,58,237,.28)}
+#profileName{font-family:Georgia,'Times New Roman',serif;font-style:italic;font-weight:900;font-size:31px;color:#c2187a;text-shadow:0 1px 0 #fff,0 3px 10px rgba(219,39,119,.25);margin:14px 0 4px;position:relative;z-index:2}
+#profileName:before{content:'💎 ';font-size:20px;font-style:normal}
+#profileName:after{content:' 💎';font-size:20px;font-style:normal}
+#perfilRefChips{display:flex;justify-content:center;align-items:center;gap:7px;flex-wrap:wrap;margin:10px 0 2px;position:relative;z-index:2}
+.perfilChip{display:inline-flex;align-items:center;gap:4px;padding:4px 11px;border-radius:99px;font-weight:900;font-size:13px;color:#fff;box-shadow:0 3px 9px rgba(0,0,0,.18)}
+#profile .stats{margin:16px 4px 6px}
+#profile .stats b{font-size:32px;color:#111827}
+#profile .stats .muted{font-size:15px;color:#9ca3af}
+#profile .coinPoint{gap:12px;margin:16px 0 6px}
+#profile .coinCard,#profile .pointCard{position:relative;border-radius:16px;padding:14px 14px 16px;min-height:74px;overflow:visible}
+#profile .coinCard{background:linear-gradient(115deg,#fde68a,#fbbf24 55%,#f59e0b);color:#451a03}
+#profile .pointCard{background:linear-gradient(115deg,#bae6fd,#38bdf8 55%,#0284c7);color:#082f49}
+#profile .coinCard b,#profile .pointCard b{font-size:19px}
+.perfilCardVal{display:inline-block;margin-top:8px;padding:3px 20px;border-radius:99px;background:rgba(255,255,255,.55);font-size:19px;font-weight:900;box-shadow:inset 0 1px 3px rgba(0,0,0,.18)}
+.perfilCardImg{position:absolute;right:-6px;top:-20px;width:92px;height:92px;object-fit:contain;filter:drop-shadow(0 8px 12px rgba(0,0,0,.3));pointer-events:none}
+#profile .iconRow{background:#f7f7fa;border-radius:20px;padding:18px 4px 14px;margin:18px 0 14px;box-shadow:none}
+#profile .iconRow>div{flex:1;font-size:14px;color:#374151}
+#profile .iconRow img{width:66px;height:66px;object-fit:contain;display:block;margin:0 auto 6px;filter:drop-shadow(0 6px 8px rgba(0,0,0,.22))}
+#perfilGear{position:absolute;top:14px;right:14px;z-index:5;width:46px;height:46px;border-radius:50%;background:rgba(255,255,255,.92);display:flex;align-items:center;justify-content:center;font-size:23px;color:#7c3aed;cursor:pointer;box-shadow:0 4px 14px rgba(124,58,237,.25)}
+#perfilEdit{position:absolute;top:14px;left:14px;z-index:5;width:46px;height:46px;border-radius:50%;background:rgba(255,255,255,.92);display:flex;align-items:center;justify-content:center;font-size:20px;cursor:pointer;box-shadow:0 4px 14px rgba(124,58,237,.25)}
+</style>
+<script>
+(function(){
+ function age(){var b=localStorage.getItem('diamondBirth');if(!b)return '';var d=new Date(b),n=new Date(),a=n.getFullYear()-d.getFullYear();if(n<new Date(n.getFullYear(),d.getMonth(),d.getDate()))a--;return a>0&&a<130?String(a):'';}
+ function flag(){var c=(document.getElementById('myCountry')||{}).textContent||localStorage.getItem('diamondCountry')||'🇧🇷 Brazil';var m=c.match(/[\u{1F1E6}-\u{1F1FF}]{2}/u);return m?m[0]:'🌍';}
+ window.diamondCopyMyId=function(){var t=(document.getElementById('idBadge')||{}).textContent||'';var id=(t.match(/\d{4,}/)||[''])[0];if(!id)return;if(navigator.clipboard)navigator.clipboard.writeText(id).then(function(){if(window.toast)toast('📋 ID '+id+' copiado!')});else if(window.toast)toast('ID: '+id);};
+ function refresh(){
+  var chips=document.getElementById('perfilRefChips');if(!chips)return;
+  var g=localStorage.getItem('diamondGender')||'masculino';
+  var sym=g==='feminino'?'♀':g==='outro'?'⚧':'♂';
+  var w=window.diamondWealthLevel?window.diamondWealthLevel():(+localStorage.getItem('diamondLevel')||0);
+  var c=window.diamondCharmLevel?window.diamondCharmLevel():0;
+  var vip=+localStorage.getItem('vipLevel')||0;
+  var html='<span class="perfilChip" style="background:linear-gradient(120deg,#16a34a,#facc15);font-size:15px">'+flag()+'</span>'
+   +'<span class="perfilChip" style="background:linear-gradient(120deg,#7c3aed,#a855f7)">'+sym+(age()?' '+age():'')+'</span>'
+   +(window.levelBadge?'<span onclick="openLevels(\'riqueza\')" style="cursor:pointer" title="Nível de Riqueza">'+window.levelBadge(w,30)+'</span>':'')
+   +(window.charmBadge?'<span onclick="openLevels(\'charme\')" style="cursor:pointer" title="Nível de Charme">'+window.charmBadge(c,30)+'</span>':'')
+   +(vip>0?'<span class="perfilChip" style="background:linear-gradient(120deg,#b45309,#f59e0b,#db2777);cursor:pointer" onclick="openVIP()">👑 VIP '+vip+'</span>':'');
+  if(chips.dataset.html!==html){chips.innerHTML=html;chips.dataset.html=html;}
+  var slot=document.getElementById('profileLevelBadge');if(slot)slot.style.display='none';
+ }
+ function setup(){
+  var prof=document.getElementById('profile');if(!prof||document.getElementById('perfilRefHero'))return;
+  var center=prof.querySelector('.center');if(!center)return;
+  var hero=document.createElement('div');hero.id='perfilRefHero';
+  prof.insertBefore(hero,prof.firstChild);
+  hero.innerHTML='<div id="perfilEdit" title="Editar perfil" onclick="editProfile()">✏️</div><div id="perfilGear" title="Configurações" onclick="openSettings()">⚙️</div>';
+  // esconde a linha antiga do lápis
+  Array.from(prof.children).forEach(function(el){if(el!==hero&&el.querySelector&&el.querySelector('[onclick="editProfile()"]')&&!el.classList.contains('center'))el.style.display='none';});
+  hero.appendChild(center);
+  // plaquinha de ID verde fina + copiar; país vai para os chips
+  var badge=document.getElementById('idBadge');
+  if(badge){badge.style.cssText='display:inline-flex;align-items:center;gap:7px;padding:4px 22px;border-radius:99px;background:linear-gradient(90deg,#14532d,#16a34a,#4ade80,#16a34a);color:#fef9c3;font-weight:900;font-size:17px;letter-spacing:2px;border:2px solid #facc15;box-shadow:0 4px 14px rgba(22,163,74,.45)';
+   var cp=document.createElement('span');cp.textContent='⧉';cp.title='Copiar ID';cp.style.cssText='cursor:pointer;font-size:19px;color:#6b7280;margin-left:8px;vertical-align:middle';cp.onclick=window.diamondCopyMyId;badge.after(cp);}
+  var country=document.getElementById('myCountry');if(country)country.style.display='none';
+  var chips=document.createElement('div');chips.id='perfilRefChips';center.appendChild(chips);
+  // contadores: Amigos / Seguir / Fãs
+  var stats=prof.querySelector('.stats');
+  if(stats){var byId=function(id){var e=document.getElementById(id);return e?e.parentElement:null;};
+   var fr=byId('countFriends'),fo=byId('countFollowing'),fa=byId('countFollowers');
+   if(fr&&fo&&fa){stats.append(fr,fo,fa);
+    fr.querySelector('.muted').textContent='Amigos';fo.querySelector('.muted').textContent='Seguir';fa.querySelector('.muted').textContent='Fãs';}}
+  // cartões Coin / Point com arte 3D
+  var coin=prof.querySelector('.coinCard'),point=prof.querySelector('.pointCard');
+  if(coin)coin.innerHTML='<b>Coin</b><br><span class="perfilCardVal coinVal">0</span><img class="perfilCardImg" src="/perfil-coin-moeda.webp" alt="Coin">';
+  if(point)point.innerHTML='<b>Point</b><br><span class="perfilCardVal diamVal">0</span><img class="perfilCardImg" src="/perfil-point-p.webp" alt="Point">';
+  if(window.updateCoins)updateCoins();if(window.updateDiamonds)updateDiamonds();
+  // ícones 3D VIP/Loja/Mochila/Medalha
+  var icons=[['/perfil-vip-coroa.webp','VIP'],['/perfil-loja-carrinho.webp','Loja'],['/perfil-mochila.webp','Mochila'],['/perfil-medalha.webp','Medalha']];
+  var row=prof.querySelector('.iconRow');
+  if(row)Array.from(row.children).forEach(function(d,i){if(icons[i])d.innerHTML='<img src="'+icons[i][0]+'" alt="'+icons[i][1]+'">'+icons[i][1];});
+  refresh();
+ }
+ setup();setInterval(function(){setup();refresh();},2000);
+})();
+</script>
 </body>
 </html>
