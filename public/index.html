@@ -3977,6 +3977,8 @@ onAuthStateChanged(auth, async user => {
   catch (e) { console.warn('Não foi possível salvar o perfil no Firestore:', e); }
   if (profile.role === 'banned') { screen.style.display='flex'; authMsg('🚫 Sua conta foi banida pela administração.'); await signOut(auth); return; }
 
+  window.diamondAccountCreatedAt = (user.metadata && user.metadata.creationTime) ? Date.parse(user.metadata.creationTime) : (profile.createdAt && profile.createdAt.toMillis ? profile.createdAt.toMillis() : 0);
+  window.diamondKitNewRemote = (profile.settings && profile.settings.kitNew) || null;
   window.diamondAccountInfo = {
     name: user.displayName || profile.displayName || '',
     email: user.email || '',
@@ -4007,6 +4009,7 @@ onAuthStateChanged(auth, async user => {
     const data = snap.data();
     applyRemoteBalances(data);
     applyAccountSettings(data.settings);
+    if (data.settings && data.settings.kitNew) window.diamondKitNewRemote = data.settings.kitNew;
     if (typeof applyIdBadge === 'function') applyIdBadge(data.appId);
     const ownerNow = data.role === 'owner';
     window.diamondIsOwner = ownerNow; window.diamondRole=data.role||'';
@@ -4290,7 +4293,7 @@ window.previewFloat=function(img,name){
 window.backpackCat='frame';
 window.openBackpack=function(){
   var old=document.getElementById('backpackScreen'); if(old)old.remove();
-  var cats=[['frame','Moldura de perfil'],['vehicle','Veículo virtual'],['voice','Efeito de falando'],['balloon','Balão de chat'],['float','Efeito flutuante na tela'],['brasao','Brasão de nível'],['entrada','Entrada de nível']];
+  var cats=[['frame','Moldura de perfil'],['vehicle','Veículo virtual'],['voice','Efeito de falando'],['balloon','Balão de chat'],['float','Efeito flutuante na tela'],['brasao','Brasão de nível'],['entrada','Entrada']];
   var owned=[]; try{owned=JSON.parse(localStorage.getItem('diamondOwned')||'[]');}catch(e){}
   var equip={}; try{equip=JSON.parse(localStorage.getItem('myEquip')||'{}');}catch(e){}
   var cat=window.backpackCat||'frame';
@@ -5312,7 +5315,7 @@ window.openMyRoomOrCreate=async function(el){
 setInterval(function(){
  var av=document.querySelector('#profile .avatar');
  var eq={}; try{eq=JSON.parse(localStorage.getItem('myEquip')||'{}');}catch(e){}
- var animadas=['Moldura do Rei','Moldura King','Moldura Cavaleiro Roxo','Moldura Fênix Dourada','Moldura Manager','Moldura Coroa Dourada','Moldura Coração Rosa','Moldura Louros Dourados','Moldura Rosa e Azul','Moldura Flores Roxas','Moldura Lua Dourada','Moldura Cristal Rosa','Moldura Asas Douradas','Moldura Lobo Lv.1','Moldura Lobo Lv.10','Moldura Lobo Lv.20','Moldura Lobo Lv.30','Moldura Lobo Lv.40'];
+ var animadas=['Moldura do Rei','Moldura King','Moldura Cavaleiro Roxo','Moldura Fênix Dourada','Moldura Manager','Moldura Coroa Dourada','Moldura Coração Rosa','Moldura Louros Dourados','Moldura Rosa e Azul','Moldura Flores Roxas','Moldura Lua Dourada','Moldura Cristal Rosa','Moldura Asas Douradas','Moldura Lobo Lv.1','Moldura Lobo Lv.10','Moldura Lobo Lv.20','Moldura Lobo Lv.30','Moldura Lobo Lv.40','Moldura NEW'];
  if(animadas.indexOf(eq.frame)>=0){document.querySelectorAll('#oficialFrame').forEach(function(el){el.remove()});return;}
  if(av&&!document.getElementById('oficialFrame')){
   av.style.position='relative';av.style.overflow='visible';
@@ -5347,7 +5350,7 @@ setInterval(function(){
   var av=document.querySelector('#profile .avatar');
   var rei=document.getElementById('reiFrame');
   var oficial=document.getElementById('oficialFrame');
-  var frameFiles={'Moldura do Rei':'/moldura-rei.webm','Moldura King':'/moldura-king.webm','Moldura Cavaleiro Roxo':'/moldura-cavaleiro.webm','Moldura Fênix Dourada':'/moldura-fenix.webm','Moldura Manager':'/moldura-manager.webm','Moldura Coroa Dourada':'/moldura-luxo-01.webm','Moldura Coração Rosa':'/moldura-luxo-02.webm','Moldura Louros Dourados':'/moldura-luxo-03.webm','Moldura Rosa e Azul':'/moldura-luxo-04.webm','Moldura Flores Roxas':'/moldura-luxo-05.webm','Moldura Lua Dourada':'/moldura-luxo-06.webm','Moldura Cristal Rosa':'/moldura-luxo-07.webm','Moldura Asas Douradas':'/moldura-luxo-08.webm','Moldura Lobo Lv.1':'/nivel-lobo-1-moldura.webm','Moldura Lobo Lv.10':'/nivel-lobo-10-moldura.webm','Moldura Lobo Lv.20':'/nivel-lobo-20-moldura.webm','Moldura Lobo Lv.30':'/nivel-lobo-30-moldura.webm','Moldura Lobo Lv.40':'/nivel-lobo-40-moldura.webm'};
+  var frameFiles={'Moldura do Rei':'/moldura-rei.webm','Moldura King':'/moldura-king.webm','Moldura Cavaleiro Roxo':'/moldura-cavaleiro.webm','Moldura Fênix Dourada':'/moldura-fenix.webm','Moldura Manager':'/moldura-manager.webm','Moldura Coroa Dourada':'/moldura-luxo-01.webm','Moldura Coração Rosa':'/moldura-luxo-02.webm','Moldura Louros Dourados':'/moldura-luxo-03.webm','Moldura Rosa e Azul':'/moldura-luxo-04.webm','Moldura Flores Roxas':'/moldura-luxo-05.webm','Moldura Lua Dourada':'/moldura-luxo-06.webm','Moldura Cristal Rosa':'/moldura-luxo-07.webm','Moldura Asas Douradas':'/moldura-luxo-08.webm','Moldura Lobo Lv.1':'/nivel-lobo-1-moldura.webm','Moldura Lobo Lv.10':'/nivel-lobo-10-moldura.webm','Moldura Lobo Lv.20':'/nivel-lobo-20-moldura.webm','Moldura Lobo Lv.30':'/nivel-lobo-30-moldura.webm','Moldura Lobo Lv.40':'/nivel-lobo-40-moldura.webm','Moldura NEW':'/moldura-new.webm'};
   if(frameFiles[equip.frame]&&av){
    document.querySelectorAll('#oficialFrame').forEach(function(el){el.remove()});
    if(!rei){
@@ -5424,6 +5427,111 @@ setInterval(function(){
  }
  grant(); wrapRoom();
  setInterval(function(){grant();showBrasao();wrapRoom()},2500);
+})();
+</script>
+
+<script>
+(function(){
+ var ITEMS=[
+  {cat:'frame',name:'Moldura NEW',icon:'/moldura-new.webm'},
+  {cat:'balloon',name:'Balão NEW',icon:'/balao-new.webp'},
+  {cat:'entrada',name:'Entrada NEW',icon:'/entrada-new.webp'}
+ ];
+ function owned(){try{return JSON.parse(localStorage.getItem('diamondOwned')||'[]')}catch(e){return[]}}
+ function equip(){try{return JSON.parse(localStorage.getItem('myEquip')||'{}')}catch(e){return{}}}
+ function saveAll(list,eq,kitNew){
+  localStorage.setItem('diamondOwned',JSON.stringify(list));
+  localStorage.setItem('myEquip',JSON.stringify(eq));
+  if(typeof myEquip!=='undefined'){Object.keys(myEquip).forEach(function(k){delete myEquip[k]});Object.assign(myEquip,eq);}
+  if(window.applyEquip)applyEquip();
+  if(window.diamondSaveSettings){var p={shopOwned:list,myEquip:eq};if(kitNew)p.kitNew=kitNew;diamondSaveSettings(p);}
+ }
+ function ensureItems(list,until){
+  ITEMS.forEach(function(it){
+   var found=list.find(function(o){return o.cat===it.cat&&o.name===it.name});
+   if(found){found.until=until;found.icon=it.icon;}
+   else list.unshift({cat:it.cat,name:it.name,icon:it.icon,until:until,date:new Date().toLocaleString('pt-BR')});
+  });
+ }
+ function autoEquip(eq,force){
+  ITEMS.forEach(function(it){if(force||!eq[it.cat])eq[it.cat]=it.name;});
+ }
+ // expiracao: remove itens vencidos e desequipa (a Oficial volta sozinha)
+ function cleanup(){
+  var list=owned(),eq=equip(),changed=false,now=Date.now();
+  var remote=window.diamondKitNewRemote;
+  var expired=(remote&&remote.until&&remote.until<=now)||list.some(function(o){return o.name.slice(-3)==='NEW'&&o.until&&o.until<=now});
+  if(!expired)return;
+  var before=list.length;
+  list=list.filter(function(o){return !(o.name.slice(-3)==='NEW'&&o.until&&o.until<=now)});
+  if(list.length!==before)changed=true;
+  ITEMS.forEach(function(it){if(eq[it.cat]===it.name){delete eq[it.cat];changed=true;}});
+  if(changed)saveAll(list,eq,null);
+ }
+ function check(){
+  var uid=window.diamondUid; if(!uid)return;
+  cleanup();
+  var flagKey='diamondKitNew_'+uid;
+  if(localStorage.getItem(flagKey))return;
+  var remote=window.diamondKitNewRemote;
+  if(remote&&remote.until){ // ja concedido (outro aparelho/sessao): restaura sem novo aviso
+   localStorage.setItem(flagKey,'1');
+   if(remote.until>Date.now()){
+    var list=owned(),eq=equip();
+    ensureItems(list,remote.until); autoEquip(eq,false);
+    saveAll(list,eq,null);
+   }
+   return;
+  }
+  var created=window.diamondAccountCreatedAt||0;
+  if(!created)return; // aguarda o sinal de criacao da conta
+  if(Date.now()-created>24*3600*1000){localStorage.setItem(flagKey,'old');return;} // usuario antigo: nao recebe
+  var until=created+7*86400000; // 7 dias a partir do cadastro
+  var list2=owned(),eq2=equip();
+  ensureItems(list2,until);
+  autoEquip(eq2,true); // ativacao automatica dos 3 itens
+  localStorage.setItem(flagKey,'1');
+  saveAll(list2,eq2,{grantedAt:Date.now(),until:until});
+  setTimeout(function(){alert('🎉 Bem-vindo(a) à Black Diamond! Você ganhou o Kit NEW por 7 dias: moldura, balão e entrada já ativados!')},900);
+ }
+ // balao NEW: arte atras das proprias mensagens na sala
+ function decorateBalloon(){
+  var eq=equip(),on=eq.balloon==='Balão NEW';
+  var st=document.getElementById('kitNewBalloonStyle');
+  if(on&&!st){
+   st=document.createElement('style');st.id='kitNewBalloonStyle';
+   st.textContent='#roomMsgs .msg.kitNewMsg{background:url(/balao-new.webp) center/100% 100% no-repeat!important;border:none!important;color:#fff!important;padding:14px 26px 16px 18px!important;text-shadow:0 1px 3px #000}';
+   document.head.appendChild(st);
+  }
+  var my=(window.myName||localStorage.getItem('diamondName')||'')+':';
+  document.querySelectorAll('#roomMsgs .msg').forEach(function(m){
+   var b=m.querySelector('b');
+   var mine=b&&b.textContent.trim()===my;
+   if(on&&mine)m.classList.add('kitNewMsg'); else m.classList.remove('kitNewMsg');
+  });
+ }
+ // entrada NEW: barra deslizando com o nome ao entrar na sala
+ window.showNewEntrance=function(){
+  if(equip().entrada!=='Entrada NEW')return;
+  var old=document.getElementById('newEntrada'); if(old)old.remove();
+  var name=(document.getElementById('profileName')||{}).textContent||window.myName||'Usuário';
+  var d=document.createElement('div'); d.id='newEntrada';
+  d.style.cssText='position:fixed;top:84px;left:50%;z-index:9998;pointer-events:none;transform:translateX(-50%);animation:newSlide .7s cubic-bezier(.2,1.4,.4,1) both';
+  d.innerHTML='<style>@keyframes newSlide{from{transform:translateX(-160%) scale(.8);opacity:0}to{transform:translateX(-50%) scale(1);opacity:1}}@keyframes newShine{0%,100%{filter:drop-shadow(0 0 6px gold)}50%{filter:drop-shadow(0 0 22px gold)}}</style>'
+   +'<div style="position:relative;width:min(86vw,380px);animation:newShine 1.2s ease-in-out infinite">'
+   +'<img src="/entrada-new.webp" style="width:100%;display:block">'
+   +'<div style="position:absolute;left:30%;right:6%;top:50%;transform:translateY(-50%);color:#fff;font-weight:900;font-size:19px;text-shadow:0 2px 6px #000;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+name+' entrou na sala</div></div>';
+  document.body.appendChild(d);
+  setTimeout(function(){d.style.transition='opacity .5s';d.style.opacity='0';setTimeout(function(){d.remove()},550)},3400);
+ };
+ var wrapped=false;
+ function wrapRoom(){
+  if(wrapped||typeof window.openRoom!=='function')return;
+  var orig=window.openRoom; wrapped=true;
+  window.openRoom=function(){var r=orig.apply(this,arguments);setTimeout(window.showNewEntrance,900);return r};
+ }
+ check(); wrapRoom();
+ setInterval(function(){check();decorateBalloon();wrapRoom()},2000);
 })();
 </script>
 </body>
