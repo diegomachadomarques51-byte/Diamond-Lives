@@ -4387,7 +4387,7 @@ setInterval(function(){
   var av=document.querySelector('#profile .avatar');
   if(!av)return;
   var role=window.diamondRole||'';
-  var map={admin:'/role-admin.webp',super_admin:'/role-super-admin.webp',manager:'/role-bd-admin.webp',reseller:'/role-seller.webp',owner:'/role-official.webp'};
+  var map={admin:'/role-admin.webp',super_admin:'/role-super-admin.webp',manager:'/role-bd-admin.webp',reseller:'/role-seller.webp'};
   var img=map[role];
   var old=document.getElementById('roleFrameImg');
   if(!img){if(old)old.remove();return;}
