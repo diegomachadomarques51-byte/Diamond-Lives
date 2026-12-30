@@ -896,7 +896,7 @@ sc.parentElement.innerHTML=emojiImg('🪙',20)+' <span id="shopCoins">'+sc.textC
 ];
 function frameImg(it,size){
 return `<div style="position:relative;width:${size}px;height:${size}px;margin:0 auto">
-<div style="position:absolute;left:23%;top:23%;width:54%;height:54%;border-radius:50%;background:linear-gradient(135deg,#2b1055,#7597de);display:flex;align-items:center;justify-content:center;overflow:hidden">${emojiImg('👤',size*0.34)}</div>
+<div style="position:absolute;left:21%;top:21%;width:58%;height:58%;border-radius:50%;background:linear-gradient(135deg,#2b1055,#7597de);display:flex;align-items:center;justify-content:center;overflow:hidden">${emojiImg('👤',size*0.34)}</div>
 <img src="${it[6]}" style="position:absolute;inset:0;width:100%;height:100%;object-fit:contain;pointer-events:none">
 </div>`;
 }
@@ -3434,11 +3434,11 @@ window.openPublicProfile = async function(uid){
     const _agencyName=u.agencyId?await diamondAgencyName(u.agencyId):'';
     let _album=Array.isArray(u.albumThumbs)?u.albumThumbs.filter(x=>typeof x==='string'&&(x.indexOf('data:image')===0||x.indexOf('https://')===0)):[];
     if(!_album.length&&me&&me.uid===uid){try{const _local=JSON.parse(localStorage.getItem('diamondAlbum')||'[]');if(Array.isArray(_local))_album=_local;}catch(e){}}
-    const _avatar=u.photo?'<img src="'+u.photo+'" referrerpolicy="no-referrer" style="width:112px;height:112px;border-radius:50%;object-fit:cover;border:4px solid #ffd700;box-shadow:0 8px 28px rgba(0,0,0,.55)">':'<div style="width:112px;height:112px;margin:0 auto;border-radius:50%;background:linear-gradient(135deg,#7c3aed,#ec4899);display:flex;align-items:center;justify-content:center;font-size:56px;border:4px solid #ffd700;box-shadow:0 8px 28px rgba(0,0,0,.55)">👤</div>';
+    const _avatar=u.photo?'<img src="'+u.photo+'" referrerpolicy="no-referrer" style="width:112px;height:112px;border-radius:50%;object-fit:cover;object-position:center 30%;border:4px solid #ffd700;box-shadow:0 8px 28px rgba(0,0,0,.55)">':'<div style="width:112px;height:112px;margin:0 auto;border-radius:50%;background:linear-gradient(135deg,#7c3aed,#ec4899);display:flex;align-items:center;justify-content:center;font-size:56px;border:4px solid #ffd700;box-shadow:0 8px 28px rgba(0,0,0,.55)">👤</div>';
     body.innerHTML=(_album.length
       ?'<div id="pubAlbumHero" style="position:relative;height:300px;border-radius:24px;overflow:hidden;background:linear-gradient(160deg,#3b0764,#111827)"><div style="position:absolute;left:0;right:0;bottom:22px;z-index:4;display:flex;justify-content:center">'+_avatar+'</div></div>'
       :_avatar)
-      +'<h2 style="margin:12px 0 4px">'+(u.name||'Usuário')+(u.role==='owner'?' <span style="color:#3b82f6">✔</span>':'')+'</h2>'
+      +'<h2 style="margin:26px 0 4px">'+(u.name||'Usuário')+(u.role==='owner'?' <span style="color:#3b82f6">✔</span>':'')+'</h2>'
       +'<div style="color:#ffd700;font-weight:900">ID '+(u.appId||'—')+(u.country?' • '+u.country:'')+'</div>'
       +(_badges?'<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;justify-content:center;margin:14px 0">'+_badges+'</div>':'')
       +'<div style="text-align:left;margin:18px 0 4px"><h3>🏢 Agência</h3>'+(_agencyName?'<div style="background:linear-gradient(90deg,#312e81,#7c3aed);color:#fff;border-radius:18px;padding:18px"><b>'+_agencyName+'</b></div>':'<div style="color:#cbb8e8">Sem agência</div>')+'</div>'
@@ -5628,7 +5628,7 @@ window.openMyProfileDetail=function(){
   +(isOwner?'<span style="background:#111827;color:#fbbf24;padding:3px 10px;border-radius:99px;font-weight:900;font-size:13px">💎 OFICIAL</span>':'');
  var d=document.createElement('div');d.style.cssText='position:fixed;inset:0;background:#fff;color:#1e1b4b;z-index:170;overflow-y:auto';
  d.innerHTML='<div id="myDetailCover" style="height:240px;background:url(/tema8.webp) center/cover;position:relative;overflow:hidden"><button onclick="this.closest(\'div[style*=fixed]\').remove()" style="position:absolute;left:16px;top:16px;z-index:4;border:none;background:rgba(0,0,0,.35);color:#fff;width:38px;height:38px;border-radius:50%;font-size:22px;cursor:pointer">‹</button><span style="position:absolute;right:16px;top:20px;z-index:4;color:#fff;font-size:24px;text-shadow:0 2px 8px rgba(0,0,0,.7)">⋮</span></div>'
- +'<div style="padding:0 18px 40px;margin-top:-52px;position:relative"><div style="width:104px;height:104px;border-radius:50%;border:5px solid #f59e0b;background:linear-gradient(135deg,#7c3aed,#ec4899);display:flex;align-items:center;justify-content:center;font-size:52px;overflow:hidden">'+(document.querySelector('#profile .avatar img')?'<img src="'+esc(document.querySelector('#profile .avatar img').src)+'" style="width:100%;height:100%;object-fit:cover">':'💎')+'</div>'
+ +'<div style="padding:0 18px 40px;margin-top:-52px;position:relative"><div id="myDetailAvatar" style="width:104px;height:104px;border-radius:50%;border:5px solid #f59e0b;background:linear-gradient(135deg,#7c3aed,#ec4899);display:flex;align-items:center;justify-content:center;font-size:52px;overflow:hidden;position:relative">'+(document.querySelector('#profile .avatar img')?'<img src="'+esc(document.querySelector('#profile .avatar img').src)+'" style="width:100%;height:100%;object-fit:cover;object-position:center 30%">':'💎')+'</div>'
  +'<h2 style="margin:12px 0 4px">'+esc(name)+(isOwner?' <span style="color:#3b82f6">✔</span>':'')+'</h2><div style="color:#6b7280">💎 ID '+esc(appId||'—')+' • '+esc(country)+'</div>'
  +'<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:14px 0">'+badges+'</div>'
  +'<div style="display:flex;justify-content:space-around;text-align:center;background:#f9fafb;border-radius:18px;padding:16px"><div><b>'+esc((document.getElementById('countFriends')||{}).textContent||'0')+'</b><div style="color:#9ca3af">Amigos</div></div><div><b>'+esc((document.getElementById('countFollowing')||{}).textContent||'0')+'</b><div style="color:#9ca3af">Seguir</div></div><div><b>'+esc((document.getElementById('countFollowers')||{}).textContent||'0')+'</b><div style="color:#9ca3af">Fãs</div></div></div>'
@@ -5639,6 +5639,24 @@ window.openMyProfileDetail=function(){
  +'<h3>🚪 Entradas</h3>'+grid(owned.filter(function(o){return o.cat==='vehicle'||o.cat==='float'||o.cat==='entrada'}),'Nenhuma entrada ainda.')
  +'</div>';
  document.body.appendChild(d);
+ try{
+  var _eq={};try{_eq=JSON.parse(localStorage.getItem('myEquip')||'{}')}catch(e){}
+  var _file=window.diamondFrameFiles&&window.diamondFrameFiles[_eq.frame];
+  var _av=d.querySelector('#myDetailAvatar');
+  if(_av&&_file){
+   _av.style.border='none';
+   var _fr=document.createElement(_file.slice(-5)==='.webp'?'img':'video');
+   _fr.src=_file;_fr.autoplay=true;_fr.loop=true;_fr.muted=true;_fr.playsInline=true;
+   _av.appendChild(_fr);
+   if(window.diamondFitFrame)diamondFitFrame(_av,_eq.frame,_fr,80,180);
+  }else if(_av&&isOwner){
+   _av.style.border='none';
+   var _ov=document.createElement('video');
+   _ov.src='/moldura-oficial-asas.webm';_ov.autoplay=true;_ov.loop=true;_ov.muted=true;_ov.playsInline=true;
+   _av.appendChild(_ov);
+   if(window.diamondFitFrame)diamondFitFrame(_av,'__oficial',_ov,80,180);
+  }
+ }catch(e){}
  try{
   var _album=JSON.parse(localStorage.getItem('diamondAlbum')||'[]');
   var _cover=d.querySelector('#myDetailCover');
@@ -5756,18 +5774,56 @@ window.openMyRoomOrCreate=async function(el){
 };
 </script>
 
+
+<script>
+/* Encaixe foto x moldura: abertura medida em cada arte (largura% e centroY%) */
+window.diamondFrameFitData={
+ 'Moldura do Rei':[53,46],'Moldura King':[59,48],'Moldura Cavaleiro Roxo':[52,53],
+ 'Moldura Fênix Dourada':[41,45],'Moldura Manager':[56,44],'Moldura Coroa Dourada':[48,48],
+ 'Moldura Coração Rosa':[62,52],'Moldura Louros Dourados':[53,47],'Moldura Rosa e Azul':[42,46],
+ 'Moldura Flores Roxas':[49,46],'Moldura Lua Dourada':[38,52],'Moldura Cristal Rosa':[57,47],
+ 'Moldura Asas Douradas':[54,49],'Moldura Lobo Lv.1':[30,46],'Moldura Lobo Lv.10':[30,46],
+ 'Moldura Lobo Lv.20':[30,46],'Moldura Lobo Lv.30':[30,46],'Moldura Lobo Lv.40':[30,46],
+ 'Moldura NEW':[38,52],'Moldura VIP1':[38,52],'__oficial':[46,47]
+};
+window.diamondFrameFiles={'Moldura do Rei':'/moldura-rei.webm','Moldura King':'/moldura-king.webm','Moldura Cavaleiro Roxo':'/moldura-cavaleiro.webm','Moldura Fênix Dourada':'/moldura-fenix.webm','Moldura Manager':'/moldura-manager.webm','Moldura Coroa Dourada':'/moldura-luxo-01.webm','Moldura Coração Rosa':'/moldura-luxo-02.webm','Moldura Louros Dourados':'/moldura-luxo-03.webm','Moldura Rosa e Azul':'/moldura-luxo-04.webm','Moldura Flores Roxas':'/moldura-luxo-05.webm','Moldura Lua Dourada':'/moldura-luxo-06.webm','Moldura Cristal Rosa':'/moldura-luxo-07.webm','Moldura Asas Douradas':'/moldura-luxo-08.webm','Moldura Lobo Lv.1':'/nivel-lobo-1-moldura.webm','Moldura Lobo Lv.10':'/nivel-lobo-10-moldura.webm','Moldura Lobo Lv.20':'/nivel-lobo-20-moldura.webm','Moldura Lobo Lv.30':'/nivel-lobo-30-moldura.webm','Moldura Lobo Lv.40':'/nivel-lobo-40-moldura.webm','Moldura NEW':'/moldura-new.webp','Moldura VIP1':'/vip1-moldura.webm'};
+window.diamondFitFrame=function(av,frameName,frameEl,target,maxScale){
+ if(!av||!frameEl)return;
+ var d=window.diamondFrameFitData[frameName]||[50,48];
+ var scale=Math.max(145,Math.min(maxScale||195,(target||84)/d[0]*100));
+ var photo=Math.min(92,d[0]*scale/100*1.12);
+ var top=50-(d[1]-50)*scale/100;
+ var key=frameName+'|'+Math.round(scale)+'|'+Math.round(photo);
+ if(frameEl.dataset.fitKey!==key){
+  frameEl.dataset.fitKey=key;
+  frameEl.style.cssText='position:absolute;left:50%;top:'+top+'%;width:'+scale+'%;height:'+scale+'%;transform:translate(-50%,-50%);object-fit:contain;pointer-events:none;z-index:6;background:transparent'+(frameEl.tagName==='IMG'?';animation:frameGlow 2s ease-in-out infinite':'');
+ }
+ av.style.position='relative';av.style.overflow='visible';av.style.background='transparent';av.style.boxShadow='none';
+ var img=av.querySelector('img:not(#reiFrame):not(#roleFrameImg):not(#oficialFrame)');
+ if(img&&img.dataset.fitKey!==key){
+  img.dataset.fitKey=key;
+  img.style.cssText='position:absolute;left:50%;top:50%;width:'+photo+'%;height:'+photo+'%;transform:translate(-50%,-50%);object-fit:cover;object-position:center 30%;border-radius:50%;display:block;z-index:1';
+ }
+};
+window.diamondUnfitFrame=function(av){
+ if(!av)return;
+ av.style.background='';av.style.boxShadow='';
+ var img=av.querySelector('img:not(#reiFrame):not(#roleFrameImg):not(#oficialFrame)');
+ if(img&&img.dataset.fitKey){delete img.dataset.fitKey;img.style.cssText='width:100%;height:100%;object-fit:cover;object-position:center 30%;border-radius:50%;display:block';}
+};
+</script>
 <script>
 setInterval(function(){
  var av=document.querySelector('#profile .avatar');
  var eq={}; try{eq=JSON.parse(localStorage.getItem('myEquip')||'{}');}catch(e){}
  var animadas=['Moldura do Rei','Moldura King','Moldura Cavaleiro Roxo','Moldura Fênix Dourada','Moldura Manager','Moldura Coroa Dourada','Moldura Coração Rosa','Moldura Louros Dourados','Moldura Rosa e Azul','Moldura Flores Roxas','Moldura Lua Dourada','Moldura Cristal Rosa','Moldura Asas Douradas','Moldura Lobo Lv.1','Moldura Lobo Lv.10','Moldura Lobo Lv.20','Moldura Lobo Lv.30','Moldura Lobo Lv.40','Moldura NEW','Moldura VIP1'];
  if(animadas.indexOf(eq.frame)>=0){document.querySelectorAll('#oficialFrame').forEach(function(el){el.remove()});return;}
- if(av&&!document.getElementById('oficialFrame')){
+ var _of=document.getElementById('oficialFrame'); if(av&&_of)window.diamondFitFrame(av,'__oficial',_of);
+ if(av&&!_of){
   av.style.position='relative';av.style.overflow='visible';
   var v=document.createElement('video');
   v.id='oficialFrame';v.src='/moldura-oficial-asas.webm';v.autoplay=true;v.loop=true;v.muted=true;v.playsInline=true;
-  v.style.cssText='position:absolute;inset:-22%;width:144%;height:144%;object-fit:contain;pointer-events:none;z-index:5';
-  av.appendChild(v);
+  av.appendChild(v);window.diamondFitFrame(av,'__oficial',v);
  }
 },2500);
 </script>
@@ -5785,7 +5841,7 @@ setInterval(function(){
  window.frameImg=function(it,size){
   if(it&&it[6]&&it[6].slice(-5)==='.webm'){
    return '<div style="position:relative;width:'+size+'px;height:'+size+'px;margin:0 auto">'
-   +'<div style="position:absolute;left:23%;top:23%;width:54%;height:54%;border-radius:50%;background:linear-gradient(135deg,#2b1055,#7597de);display:flex;align-items:center;justify-content:center;overflow:hidden">'+emojiImg('👤',size*0.34)+'</div>'
+   +'<div style="position:absolute;left:21%;top:21%;width:58%;height:58%;border-radius:50%;background:linear-gradient(135deg,#2b1055,#7597de);display:flex;align-items:center;justify-content:center;overflow:hidden">'+emojiImg('👤',size*0.34)+'</div>'
    +'<video src="'+it[6]+'" autoplay loop muted playsinline style="position:absolute;inset:0;width:100%;height:100%;object-fit:contain;pointer-events:none"></video></div>';
   }
   return oldFrameImg(it,size);
@@ -5807,8 +5863,7 @@ setInterval(function(){
     av.style.position='relative';av.style.overflow='visible';
     rei=document.createElement(isImg?'img':'video');
     rei.id='reiFrame';rei.src=useFile;rei.dataset.frame=equip.frame;rei.autoplay=true;rei.loop=true;rei.muted=true;rei.playsInline=true;
-    rei.style.cssText='position:absolute;inset:-22%;width:144%;height:144%;object-fit:contain;pointer-events:none;z-index:6;background:transparent'+(isImg?';animation:frameGlow 2s ease-in-out infinite':'');
-    av.appendChild(rei);
+    av.appendChild(rei);window.diamondFitFrame(av,equip.frame,rei);
     if(!isImg&&frameFallbacks[equip.frame]){
      var checkAlpha=function(){
       try{
@@ -5822,10 +5877,11 @@ setInterval(function(){
      rei.addEventListener('loadeddata',function(){setTimeout(checkAlpha,350);});
      rei.addEventListener('error',function(){try{localStorage.setItem('diamondNoVideoAlpha','1');}catch(e){} rei.remove();});
     }
-   } else { if(rei.dataset.frame!==equip.frame){rei.src=useFile;rei.dataset.frame=equip.frame;} rei.style.display='block'; }
+   } else { if(rei.dataset.frame!==equip.frame){rei.src=useFile;rei.dataset.frame=equip.frame;delete rei.dataset.fitKey;} rei.style.display='block'; window.diamondFitFrame(av,equip.frame,rei); }
   } else {
    if(rei)rei.style.display='none';
-   if(oficial)oficial.style.display='block';
+   if(oficial){oficial.style.display='block';window.diamondFitFrame(av,'__oficial',oficial);}
+   else window.diamondUnfitFrame(av);
   }
  },1500);
 })();
