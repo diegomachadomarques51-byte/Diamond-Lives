@@ -567,7 +567,7 @@ p.innerHTML=`
 <div style="display:flex;align-items:center;gap:16px"><button onclick="document.getElementById('editPanel').remove()" style="background:none;border:none;font-size:28px;cursor:pointer">‹</button><h2 style="margin:0 auto">Editar Perfil</h2><span style="width:28px"></span></div>
 <div style="text-align:center;margin:24px 0;position:relative">
 <div id="epPhoto" style="width:110px;height:110px;border-radius:50%;margin:auto;background:#ddd;display:flex;align-items:center;justify-content:center;font-size:52px;overflow:hidden">${photo?'<img src="'+photo+'" style="width:100%;height:100%;object-fit:cover">':'😎'}</div>
-<label style="position:absolute;left:calc(50% + 28px);bottom:0;background:#f5a623;border:2px solid #fff;border-radius:50%;width:44px;height:44px;font-size:19px;cursor:pointer;display:flex;align-items:center;justify-content:center;z-index:6">📷<input id="epFile" type="file" accept="image/*" style="position:absolute;inset:0;width:100%;height:100%;margin:0;padding:0;opacity:0;cursor:pointer;z-index:6;font-size:0"></label>
+<div style="position:absolute;left:calc(50% + 28px);bottom:0;background:#f5a623;border:2px solid #fff;border-radius:50%;width:44px;height:44px;font-size:19px;cursor:pointer;display:flex;align-items:center;justify-content:center;z-index:6">📷<input id="epFile" type="file" accept="image/*" style="position:absolute;inset:0;width:100%;height:100%;margin:0;padding:0;opacity:0;cursor:pointer;z-index:6;font-size:0"></div>
 </div>
 <div style="background:#fff;border-radius:14px;padding:6px 16px">
 <h3>Informações Básicas</h3>
@@ -1348,6 +1348,7 @@ d.innerHTML=`<div style="display:flex;align-items:center;gap:16px;margin-bottom:
 document.body.appendChild(d);
 }
 document.addEventListener('click',e=>{
+if(e.target&&e.target.type==='file')return;
 let el=e.target;
 for(let i=0;i<5&&el;i++){
 if(el.textContent&&el.textContent.trim().endsWith('Medalhas')&&!document.getElementById('medalScreen')){
@@ -1416,6 +1417,7 @@ alert('👑 VIP'+vipSel+' ativo por 30 dias!');
 openVIP();
 }
 document.addEventListener('click',e=>{
+if(e.target&&e.target.type==='file')return;
 let el=e.target;
 for(let i=0;i<5&&el;i++){
 if(el.textContent&&el.textContent.trim().endsWith('VIP')&&!document.getElementById('vipScreen')){
@@ -1496,6 +1498,7 @@ document.body.appendChild(d);
 setTimeout(()=>d.remove(),3500);
 }
 document.addEventListener('click',e=>{
+if(e.target&&e.target.type==='file')return;
 let el=e.target;
 for(let i=0;i<6&&el;i++){
 let oc=el.getAttribute&&el.getAttribute('onclick');
@@ -5752,14 +5755,14 @@ setInterval(function(){var av=document.querySelector('#profile .avatar');if(av)a
   var box=document.getElementById('albumGrid');if(!box)return;
   var album=getAlbum();
   box.innerHTML=album.map(function(src,i){return '<div style="position:relative;height:110px"><img src="'+src+'" style="width:100%;height:110px;object-fit:cover;border-radius:14px;display:block"><button onclick="deleteAlbumPhoto('+i+')" aria-label="Excluir foto" style="position:absolute;top:6px;right:6px;width:28px;height:28px;border:none;border-radius:50%;background:rgba(0,0,0,.65);color:#fff;font-size:15px;line-height:1;cursor:pointer;z-index:7">✕</button></div>'}).join('')
-   +(album.length<MAX_PHOTOS?'<label style="position:relative;height:110px;border:2px dashed #c4b5fd;border-radius:14px;display:flex;align-items:center;justify-content:center;font-size:36px;color:#7c3aed;cursor:pointer;overflow:hidden">+<input type="file" accept="image/*" multiple onchange="addAlbumPhoto(this)" style="position:absolute;inset:0;width:100%;height:100%;margin:0;padding:0;opacity:0;cursor:pointer;z-index:6;font-size:0"></label>':'');
+   +(album.length<MAX_PHOTOS?'<div style="position:relative;height:110px;border:2px dashed #c4b5fd;border-radius:14px;display:flex;align-items:center;justify-content:center;font-size:36px;color:#7c3aed;cursor:pointer;overflow:hidden">+<input type="file" accept="image/*" onchange="addAlbumPhoto(this)" style="position:absolute;inset:0;width:100%;height:100%;margin:0;padding:0;opacity:0;cursor:pointer;z-index:6;font-size:0"></div>':'');
  };
  setInterval(function(){
   var panel=document.getElementById('editPanel');
   if(panel&&!document.getElementById('albumGrid')){
    var sec=document.createElement('div');
    sec.style.cssText='background:#fff;border-radius:18px;padding:18px;margin:16px 0';
-   sec.innerHTML='<h3>📸 Álbum de fotos</h3><div style="color:#9ca3af;margin-bottom:12px">Adicione mais fotos além da foto de perfil. Toque no ✕ para excluir.</div><div id="albumGrid" style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px"></div>';
+   sec.innerHTML='<h3>📸 Álbum de fotos</h3><div style="color:#9ca3af;margin-bottom:12px">Adicione mais fotos além da foto de perfil. Toque no ✕ para excluir.</div><div id="albumGrid" style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px"></div><div style="position:relative;margin-top:14px;padding:15px;border-radius:14px;background:linear-gradient(90deg,#7c3aed,#db2777);color:#fff;text-align:center;font-size:17px;font-weight:bold;cursor:pointer;overflow:hidden">📷 Adicionar foto<input type="file" accept="image/*" onchange="addAlbumPhoto(this)" style="position:absolute;inset:0;width:100%;height:100%;margin:0;padding:0;opacity:0;cursor:pointer;z-index:6;font-size:0"></div><div style="color:#9ca3af;font-size:12px;margin-top:8px;text-align:center">Se a galeria não abrir no aplicativo, adicione pelo link diamond-lives.onrender.com no navegador.</div>';
    panel.appendChild(sec);renderAlbum();migrateBigPhotos();
   }
  },800);
@@ -5787,13 +5790,17 @@ window.diamondFrameFitData={
  'Moldura NEW':[38,52],'Moldura VIP1':[38,52],'__oficial':[46,47]
 };
 window.diamondFrameFiles={'Moldura do Rei':'/moldura-rei.webm','Moldura King':'/moldura-king.webm','Moldura Cavaleiro Roxo':'/moldura-cavaleiro.webm','Moldura Fênix Dourada':'/moldura-fenix.webm','Moldura Manager':'/moldura-manager.webm','Moldura Coroa Dourada':'/moldura-luxo-01.webm','Moldura Coração Rosa':'/moldura-luxo-02.webm','Moldura Louros Dourados':'/moldura-luxo-03.webm','Moldura Rosa e Azul':'/moldura-luxo-04.webm','Moldura Flores Roxas':'/moldura-luxo-05.webm','Moldura Lua Dourada':'/moldura-luxo-06.webm','Moldura Cristal Rosa':'/moldura-luxo-07.webm','Moldura Asas Douradas':'/moldura-luxo-08.webm','Moldura Lobo Lv.1':'/nivel-lobo-1-moldura.webm','Moldura Lobo Lv.10':'/nivel-lobo-10-moldura.webm','Moldura Lobo Lv.20':'/nivel-lobo-20-moldura.webm','Moldura Lobo Lv.30':'/nivel-lobo-30-moldura.webm','Moldura Lobo Lv.40':'/nivel-lobo-40-moldura.webm','Moldura NEW':'/moldura-new.webp','Moldura VIP1':'/vip1-moldura.webm'};
+/* Ornamento superior pesado: foto menor e descida p/ rosto ficar visível abaixo dele [queda% do avatar, fator da foto] */
+window.diamondFrameDrop={'Moldura Cavaleiro Roxo':[9,.89],'Moldura do Rei':[6,.93],'Moldura King':[6,.93],'Moldura Fênix Dourada':[7,.91],'Moldura Manager':[5,.94],'Moldura Coroa Dourada':[7,.91],'Moldura VIP1':[7,.91],'Moldura NEW':[7,.91],'__oficial':[5,.94],'Moldura Lobo Lv.1':[4,.95],'Moldura Lobo Lv.10':[4,.95],'Moldura Lobo Lv.20':[4,.95],'Moldura Lobo Lv.30':[4,.95],'Moldura Lobo Lv.40':[4,.95],'Moldura Lua Dourada':[4,.95],'Moldura Rosa e Azul':[4,.95]};
 window.diamondFitFrame=function(av,frameName,frameEl,target,maxScale){
  if(!av||!frameEl)return;
  var d=window.diamondFrameFitData[frameName]||[50,48];
+ var dr=window.diamondFrameDrop[frameName]||[2,.98];
  var scale=Math.max(145,Math.min(maxScale||195,(target||84)/d[0]*100));
- var photo=Math.min(92,d[0]*scale/100*1.12);
+ var photo=Math.min(92,d[0]*scale/100*1.12)*dr[1];
+ var photoTop=50+dr[0];
  var top=50-(d[1]-50)*scale/100;
- var key=frameName+'|'+Math.round(scale)+'|'+Math.round(photo);
+ var key=frameName+'|'+Math.round(scale)+'|'+Math.round(photo)+'|'+dr[0];
  if(frameEl.dataset.fitKey!==key){
   frameEl.dataset.fitKey=key;
   frameEl.style.cssText='position:absolute;left:50%;top:'+top+'%;width:'+scale+'%;height:'+scale+'%;transform:translate(-50%,-50%);object-fit:contain;pointer-events:none;z-index:6;background:transparent'+(frameEl.tagName==='IMG'?';animation:frameGlow 2s ease-in-out infinite':'');
@@ -5802,7 +5809,7 @@ window.diamondFitFrame=function(av,frameName,frameEl,target,maxScale){
  var img=av.querySelector('img:not(#reiFrame):not(#roleFrameImg):not(#oficialFrame)');
  if(img&&img.dataset.fitKey!==key){
   img.dataset.fitKey=key;
-  img.style.cssText='position:absolute;left:50%;top:50%;width:'+photo+'%;height:'+photo+'%;transform:translate(-50%,-50%);object-fit:cover;object-position:center 30%;border-radius:50%;display:block;z-index:1';
+  img.style.cssText='position:absolute;left:50%;top:'+photoTop+'%;width:'+photo+'%;height:'+photo+'%;transform:translate(-50%,-50%);object-fit:cover;object-position:center 18%;border-radius:50%;display:block;z-index:1';
  }
 };
 window.diamondUnfitFrame=function(av){
