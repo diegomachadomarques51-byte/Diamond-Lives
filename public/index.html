@@ -5234,7 +5234,7 @@ document.addEventListener('click',function(e){
   function chips(list,empty){return list.length?list.map(function(o){return '<span style="display:inline-block;background:#f3e8ff;color:#6d28d9;padding:8px 12px;border-radius:99px;margin:4px;font-weight:700">'+(o.name||o[1])+'</span>'}).join(''):'<span style="color:#9ca3af">'+empty+'</span>'}
   var d=document.createElement('div');d.style.cssText='position:fixed;inset:0;background:#f6f6f8;color:#1e1b4b;z-index:160;overflow-y:auto;padding:18px';
   d.innerHTML='<button onclick="this.parentElement.remove()" style="border:none;background:#fff;width:38px;height:38px;border-radius:50%;font-size:22px">‹</button>'
-   +'<div style="text-align:center;margin-top:10px"><div style="width:110px;height:110px;margin:auto;border-radius:50%;background:linear-gradient(135deg,#7c3aed,#ec4899);display:flex;align-items:center;justify-content:center;font-size:54px;color:#fff">💎</div><h2>'+name+'</h2><div>👑 VIP'+vip+' • ⭐ Nível '+(localStorage.getItem('diamondLevel')||0)+' • 🇧🇷 Brasil</div></div>'
+   +'<div style="text-align:center;margin-top:10px"><div style="width:110px;height:110px;margin:auto;border-radius:50%;background:linear-gradient(135deg,#7c3aed,#ec4899);display:flex;align-items:center;justify-content:center;font-size:54px;color:#fff">💎</div><h2>'+name+'</h2><div>👑 VIP'+vip+' • '+(window.levelBadge?levelBadge(localStorage.getItem('diamondLevel')||0,26):'⭐ Nível '+(localStorage.getItem('diamondLevel')||0))+' • 🇧🇷 Brasil</div></div>'
    +'<div style="background:#fff;border-radius:18px;padding:18px;margin:16px 0"><b>🏢 Agência</b><div style="color:#6b7280;margin-top:6px">Black Diamond Oficial</div></div>'
    +'<div style="background:#fff;border-radius:18px;padding:18px;margin:16px 0"><b>💖 Apoiadores</b><div style="color:#9ca3af;margin-top:6px">Seus apoiadores reais aparecem aqui.</div></div>'
    +'<div style="background:#fff;border-radius:18px;padding:18px;margin:16px 0"><b>🎁 Presentes recebidos</b><div style="margin-top:8px">'+chips(gifts,'Nenhum presente recebido ainda.')+'</div></div>'
@@ -5258,7 +5258,7 @@ window.openMyProfileDetail=function(){
  d.innerHTML='<div style="height:210px;background:url(/tema8.webp) center/cover;position:relative"><button onclick="this.closest(\'div[style*=fixed]\').remove()" style="position:absolute;left:16px;top:16px;border:none;background:rgba(0,0,0,.35);color:#fff;width:38px;height:38px;border-radius:50%;font-size:22px">‹</button><span style="position:absolute;right:16px;top:20px;color:#fff;font-size:24px">⋮</span></div>'
  +'<div style="padding:0 18px 40px;margin-top:-52px;position:relative"><div style="width:104px;height:104px;border-radius:50%;border:5px solid #f59e0b;background:linear-gradient(135deg,#7c3aed,#ec4899);display:flex;align-items:center;justify-content:center;font-size:52px;overflow:hidden">'+(document.querySelector('#profile .avatar img')?'<img src="'+document.querySelector('#profile .avatar img').src+'" style="width:100%;height:100%;object-fit:cover">':'💎')+'</div>'
  +'<h2 style="margin:12px 0 4px">'+name+' <span style="color:#3b82f6">✔</span></h2><div style="color:#6b7280">💎 ID 000001 • 🇧🇷 Brasil</div>'
- +'<div style="display:flex;gap:8px;flex-wrap:wrap;margin:14px 0"><span style="background:linear-gradient(90deg,#f59e0b,#fde68a);padding:6px 12px;border-radius:99px;font-weight:900">👑 VIP'+vip+'</span><span style="background:#ede9fe;color:#6d28d9;padding:6px 12px;border-radius:99px;font-weight:900">⭐ Nível '+(localStorage.getItem('diamondLevel')||0)+'</span><span style="background:#111827;color:#fbbf24;padding:6px 12px;border-radius:99px;font-weight:900">💎 OFICIAL</span></div>'
+ +'<div style="display:flex;gap:8px;flex-wrap:wrap;margin:14px 0"><span style="background:linear-gradient(90deg,#f59e0b,#fde68a);padding:6px 12px;border-radius:99px;font-weight:900">👑 VIP'+vip+'</span>'+(window.levelBadge?levelBadge(localStorage.getItem('diamondLevel')||0,32):'⭐ Nível '+(localStorage.getItem('diamondLevel')||0))+'<span style="background:#111827;color:#fbbf24;padding:6px 12px;border-radius:99px;font-weight:900">💎 OFICIAL</span></div>'
  +'<div style="display:flex;justify-content:space-around;text-align:center;background:#f9fafb;border-radius:18px;padding:16px"><div><b>'+(document.getElementById('countFriends')||{}).textContent+'</b><div style="color:#9ca3af">Amigos</div></div><div><b>'+(document.getElementById('countFollowing')||{}).textContent+'</b><div style="color:#9ca3af">Seguir</div></div><div><b>'+(document.getElementById('countFollowers')||{}).textContent+'</b><div style="color:#9ca3af">Fãs</div></div></div>'
  +'<h3>🏢 Agência</h3><div style="background:linear-gradient(90deg,#312e81,#7c3aed);color:#fff;border-radius:18px;padding:18px"><b>Black Diamond Oficial</b><div style="opacity:.85">Agência oficial do app</div></div>'
  +'<h3>💖 Apoiadores</h3><div style="color:#9ca3af">Seus apoiadores reais aparecem aqui, com foto e moedas enviadas.</div>'
@@ -5532,6 +5532,39 @@ setInterval(function(){
  }
  check(); wrapRoom();
  setInterval(function(){check();decorateBalloon();wrapRoom()},2000);
+})();
+</script>
+
+<script>
+(function(){
+ window.levelBadge=function(level,height){
+  var lv=Math.max(0,Math.min(100,parseInt(level)||0));
+  var band=lv>=100?100:Math.max(1,Math.floor(lv/10)*10);
+  var h=height||30, w=Math.round(h*512/200);
+  return '<span class="levelBadge" title="Nível '+lv+'" style="position:relative;display:inline-block;width:'+w+'px;height:'+h+'px;vertical-align:middle;flex:none">'
+   +'<img src="/nivel-plaquinha-'+band+'.webp" alt="Nível '+lv+'" style="width:100%;height:100%;display:block;object-fit:contain;pointer-events:none">'
+   +'<span style="position:absolute;left:52%;right:3%;top:50%;transform:translateY(-50%);text-align:center;color:#fff;font-weight:900;font-size:'+Math.round(h*0.52)+'px;line-height:1;text-shadow:0 1px 2px rgba(0,0,0,.85),0 0 6px rgba(0,0,0,.55);font-family:Arial,sans-serif">'+lv+'</span></span>';
+ };
+ var lastLv=null;
+ function refresh(){
+  var lv=localStorage.getItem('diamondLevel')||0;
+  var name=document.getElementById('profileName');
+  if(name){
+   var slot=document.getElementById('profileLevelBadge');
+   if(!slot){slot=document.createElement('div');slot.id='profileLevelBadge';slot.style.cssText='margin-top:6px;text-align:center';name.insertAdjacentElement('afterend',slot);lastLv=null;}
+   if(lastLv!==String(lv)){slot.innerHTML=window.levelBadge(lv,36);lastLv=String(lv);}
+  }
+  var my=(window.myName||localStorage.getItem('diamondName')||'')+':';
+  document.querySelectorAll('#roomMsgs .msg').forEach(function(m){
+   if(m.dataset.lvBadge)return;
+   var b=m.querySelector('b');
+   if(b&&b.textContent.trim()===my){
+    m.dataset.lvBadge='1';
+    b.insertAdjacentHTML('beforebegin',window.levelBadge(lv,20)+' ');
+   }
+  });
+ }
+ refresh(); setInterval(refresh,2000);
 })();
 </script>
 </body>
