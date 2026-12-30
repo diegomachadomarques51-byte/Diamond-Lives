@@ -2386,6 +2386,125 @@ function openCancellation(){
 }
 </script>
 <!-- Diamond: Firebase Auth + Firestore -->
+<script>
+// ===== Album no topo do perfil: slideshow com crossfade + miniaturas publicas =====
+(function(){
+ function validPhotos(list){
+  return (Array.isArray(list)?list:[]).filter(function(x){
+   return typeof x==='string'&&(x.indexOf('data:image')===0||x.indexOf('https://')===0);
+  }).slice(0,12);
+ }
+ window.diamondAlbumSlideshow=function(container,photos){
+  var list=validPhotos(photos);
+  if(!container||!list.length)return false;
+  container.style.position='relative';
+  container.style.overflow='hidden';
+  var layers=[0,1].map(function(){
+   var img=document.createElement('img');
+   img.alt='';img.decoding='async';
+   img.style.cssText='position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;transition:opacity 1s ease,transform 3.6s linear;transform:scale(1.02);pointer-events:none';
+   container.insertBefore(img,container.firstChild);
+   return img;
+  });
+  var shade=document.createElement('div');
+  shade.style.cssText='position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,.20),transparent 35%,transparent 55%,rgba(0,0,0,.55));pointer-events:none';
+  container.appendChild(shade);
+  var dots=null;
+  if(list.length>1){
+   dots=document.createElement('div');
+   dots.style.cssText='position:absolute;left:0;right:0;bottom:10px;display:flex;gap:6px;justify-content:center;z-index:3;pointer-events:none';
+   list.forEach(function(){
+    var dot=document.createElement('span');
+    dot.style.cssText='width:7px;height:7px;border-radius:99px;background:rgba(255,255,255,.45);transition:all .4s';
+    dots.appendChild(dot);
+   });
+   container.appendChild(dots);
+  }
+  function markDots(i){
+   if(!dots)return;
+   for(var k=0;k<dots.children.length;k++){
+    dots.children[k].style.background=(k===i?'#fbbf24':'rgba(255,255,255,.45)');
+    dots.children[k].style.width=(k===i?'18px':'7px');
+   }
+  }
+  var idx=0,front=0;
+  layers[0].src=list[0];
+  layers[0].style.opacity='1';
+  layers[0].style.transform='scale(1.10)';
+  markDots(0);
+  if(list.length<2)return true;
+  var timer=setInterval(function(){
+   if(!document.contains(container)){clearInterval(timer);return;}
+   if(document.visibilityState==='hidden')return;
+   idx=(idx+1)%list.length;
+   var back=1-front,img=layers[back],target=idx;
+   img.onerror=function(){};
+   img.onload=function(){
+    if(!document.contains(container))return;
+    img.style.transition='none';
+    img.style.transform='scale(1.02)';
+    void img.offsetWidth;
+    img.style.transition='opacity 1s ease,transform 3.6s linear';
+    layers[front].style.opacity='0';
+    img.style.opacity='1';
+    img.style.transform='scale(1.10)';
+    front=back;
+    markDots(target);
+   };
+   img.src=list[target];
+   if(img.complete&&img.naturalWidth>0&&img.onload)img.onload();
+  },3000);
+  return true;
+ };
+ window.diamondAlbumSignature=function(album){
+  var list=Array.isArray(album)?album:[],h=0;
+  list.forEach(function(src){
+   var t=String(src||'');
+   h=((h*31)+t.length)>>>0;
+   for(var i=0;i<t.length;i+=997)h=((h*33)+t.charCodeAt(i))>>>0;
+  });
+  return list.length+':'+h;
+ };
+ async function thumbOf(src){
+  var bmp=null;
+  try{
+   var blob=await (await fetch(src)).blob();
+   try{bmp=await createImageBitmap(blob,{imageOrientation:'from-image'});}
+   catch(_){try{bmp=await createImageBitmap(blob);}catch(_){}}
+   if(!bmp){
+    bmp=await new Promise(function(res,rej){
+     var img=new Image();
+     img.onload=function(){res(img)};img.onerror=rej;img.src=src;
+    });
+   }
+  }catch(e){return null;}
+  var scale=Math.min(1,480/Math.max(bmp.width,bmp.height));
+  var w=Math.max(1,Math.round(bmp.width*scale)),h=Math.max(1,Math.round(bmp.height*scale));
+  var canvas=document.createElement('canvas');canvas.width=w;canvas.height=h;
+  canvas.getContext('2d').drawImage(bmp,0,0,w,h);
+  return canvas.toDataURL('image/jpeg',0.62);
+ }
+ window.diamondMakeAlbumThumbs=async function(album){
+  var list=validPhotos(album);
+  if(!list.length)return [];
+  var sig=window.diamondAlbumSignature(list);
+  try{
+   var cache=JSON.parse(localStorage.getItem('diamondAlbumThumbsCache')||'null');
+   if(cache&&cache.sig===sig&&Array.isArray(cache.thumbs))return cache.thumbs;
+  }catch(e){}
+  var thumbs=[],total=0;
+  for(var i=0;i<list.length;i++){
+   var t=await thumbOf(list[i]);
+   if(!t)continue;
+   if(total+t.length>420000)break;
+   thumbs.push(t);total+=t.length;
+  }
+  try{localStorage.setItem('diamondAlbumThumbsCache',JSON.stringify({sig:sig,thumbs:thumbs}));}catch(e){}
+  return thumbs;
+ };
+})();
+</script>
+
 <script type="module">
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js';
 import {
@@ -3313,13 +3432,20 @@ window.openPublicProfile = async function(uid){
       +(typeof u.giftReceived==='number'&&window.charmBadge?window.charmBadge(_lvl(u.giftReceived,800),32):'')
       +(u.role==='owner'?'<span style="background:#111827;color:#fbbf24;padding:3px 10px;border-radius:99px;font-weight:900;font-size:13px">💎 OFICIAL</span>':'');
     const _agencyName=u.agencyId?await diamondAgencyName(u.agencyId):'';
-    body.innerHTML=(u.photo?'<img src="'+u.photo+'" style="width:120px;height:120px;border-radius:50%;object-fit:cover;border:3px solid #ffd700">':'<div style="font-size:90px">👤</div>')
+    let _album=Array.isArray(u.albumThumbs)?u.albumThumbs.filter(x=>typeof x==='string'&&(x.indexOf('data:image')===0||x.indexOf('https://')===0)):[];
+    if(!_album.length&&me&&me.uid===uid){try{const _local=JSON.parse(localStorage.getItem('diamondAlbum')||'[]');if(Array.isArray(_local))_album=_local;}catch(e){}}
+    const _avatar=u.photo?'<img src="'+u.photo+'" referrerpolicy="no-referrer" style="width:112px;height:112px;border-radius:50%;object-fit:cover;border:4px solid #ffd700;box-shadow:0 8px 28px rgba(0,0,0,.55)">':'<div style="width:112px;height:112px;margin:0 auto;border-radius:50%;background:linear-gradient(135deg,#7c3aed,#ec4899);display:flex;align-items:center;justify-content:center;font-size:56px;border:4px solid #ffd700;box-shadow:0 8px 28px rgba(0,0,0,.55)">👤</div>';
+    body.innerHTML=(_album.length
+      ?'<div id="pubAlbumHero" style="position:relative;height:300px;border-radius:24px;overflow:hidden;background:linear-gradient(160deg,#3b0764,#111827)"><div style="position:absolute;left:0;right:0;bottom:22px;z-index:4;display:flex;justify-content:center">'+_avatar+'</div></div>'
+      :_avatar)
       +'<h2 style="margin:12px 0 4px">'+(u.name||'Usuário')+(u.role==='owner'?' <span style="color:#3b82f6">✔</span>':'')+'</h2>'
       +'<div style="color:#ffd700;font-weight:900">ID '+(u.appId||'—')+(u.country?' • '+u.country:'')+'</div>'
       +(_badges?'<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;justify-content:center;margin:14px 0">'+_badges+'</div>':'')
       +'<div style="text-align:left;margin:18px 0 4px"><h3>🏢 Agência</h3>'+(_agencyName?'<div style="background:linear-gradient(90deg,#312e81,#7c3aed);color:#fff;border-radius:18px;padding:18px"><b>'+_agencyName+'</b></div>':'<div style="color:#cbb8e8">Sem agência</div>')+'</div>'
       +'<div style="display:flex;justify-content:space-around;margin:24px 0;text-align:center"><div><b>'+fs.size+'</b><br><small style="color:#cbb8e8">Seguidores</small></div><div><b>'+Number(u.giftSent||0).toLocaleString('pt-BR')+'</b><br><small style="color:#cbb8e8">Moedas enviadas</small></div><div><b>'+Number(u.giftReceived||0).toLocaleString('pt-BR')+'</b><br><small style="color:#cbb8e8">Diamantes recebidos</small></div></div>'
       +(me&&me.uid!==uid?'<div style="display:flex;gap:10px"><button onclick="diamondToggleFollow(\''+uid+'\',\''+String(u.name||'Usuário').replace(/'/g,'')+'\',this)" style="flex:1;padding:14px;border:none;border-radius:12px;background:linear-gradient(90deg,#7c3aed,#db2777);color:#fff;font-weight:900;cursor:pointer">➕ Seguir</button><button onclick="document.getElementById(\'pubProfilePanel\').remove();diamondStartChat(\''+uid+'\',\''+String(u.name||'Usuário').replace(/'/g,'')+'\',\''+(u.photo||'')+'\')" style="flex:1;padding:14px;border:none;border-radius:12px;background:linear-gradient(90deg,#b45309,#f59e0b);color:#fff;font-weight:900;cursor:pointer">💬 Mensagem</button></div>':'');
+    const _hero=body.querySelector('#pubAlbumHero');
+    if(_hero&&window.diamondAlbumSlideshow)diamondAlbumSlideshow(_hero,_album);
   }catch(e){console.error(e);body.textContent='Não consegui carregar o perfil.';}
 };
 window.openUserSearch = function(prefill){
@@ -4022,13 +4148,34 @@ window.diamondSavePhoto = async function(dataUrl) {
   return okUser;
 };
 
+let lastAlbumThumbSig = '';
+window.diamondPublishAlbumThumbs = async function(album) {
+  const user = auth.currentUser;
+  if (!user || !window.diamondMakeAlbumThumbs) return false;
+  const list = Array.isArray(album) ? album : [];
+  const sig = window.diamondAlbumSignature ? diamondAlbumSignature(list) : String(list.length);
+  if (sig === lastAlbumThumbSig) return false;
+  lastAlbumThumbSig = sig;
+  try {
+    const thumbs = await diamondMakeAlbumThumbs(list);
+    await setDoc(doc(db, 'publicProfiles', user.uid), {
+      albumThumbs: thumbs, updatedAt: serverTimestamp()
+    }, { merge: true });
+    return true;
+  } catch (e) {
+    // Regras atuais de publicProfiles ainda nao permitem albumThumbs:
+    // falha silenciosa ate Diego colar o trecho novo das regras.
+    return false;
+  }
+};
+
 window.diamondSaveSettings = async function(partial) {
   const user = auth.currentUser;
-  if (!user) return;
+  if (!user) return false;
   const data = { updatedAt: serverTimestamp() };
   for (const [key, value] of Object.entries(partial)) data['settings.' + key] = value;
-  try { await updateDoc(doc(db, 'users', user.uid), data); }
-  catch (e) { console.warn('Não foi possível salvar preferências:', e); }
+  try { await updateDoc(doc(db, 'users', user.uid), data); return true; }
+  catch (e) { console.warn('Não foi possível salvar preferências:', e); return false; }
 };
 function applyAccountSettings(settings) {
   if (!settings || typeof settings !== 'object') return;
@@ -4038,6 +4185,16 @@ function applyAccountSettings(settings) {
     localStorage.setItem('cfg_' + key, value ? '1' : '0');
   }
   if (Array.isArray(settings.blocked)) localStorage.setItem('bloqueadosV2', JSON.stringify(settings.blocked));
+  if (Array.isArray(settings.album)) {
+    try {
+      const local = JSON.parse(localStorage.getItem('diamondAlbum') || '[]');
+      const merged = settings.album.slice();
+      (Array.isArray(local) ? local : []).forEach(src => { if (merged.indexOf(src) < 0) merged.push(src); });
+      localStorage.setItem('diamondAlbum', JSON.stringify(merged.slice(0, 30)));
+      if (window.renderAlbum) window.renderAlbum();
+      if (window.diamondPublishAlbumThumbs) diamondPublishAlbumThumbs(merged.slice(0, 30));
+    } catch (e) { console.warn('Não foi possível carregar o álbum da conta:', e); }
+  }
   for (const [key, value] of Object.entries(settings.notifications || {})) {
     localStorage.setItem('cfg_' + key, value ? '1' : '0');
   }
@@ -4155,6 +4312,10 @@ onAuthStateChanged(auth, async user => {
   };
   if (profile.customName) localStorage.setItem('diamondCustomName', profile.customName);
   applyAccountSettings(profile.settings);
+  try {
+    const _albumLocal = JSON.parse(localStorage.getItem('diamondAlbum') || '[]');
+    if (window.diamondPublishAlbumThumbs) diamondPublishAlbumThumbs(Array.isArray(_albumLocal) ? _albumLocal : []);
+  } catch (e) {}
   if (typeof applyIdBadge === 'function') applyIdBadge(profile.appId);
   window.diamondLoadRooms && diamondLoadRooms();
   window.diamondLoadFollowCounts && diamondLoadFollowCounts();
@@ -5428,7 +5589,7 @@ window.openMyProfileDetail=function(){
   +(window.levelBadge?window.levelBadge(window.diamondWealthLevel?window.diamondWealthLevel():(localStorage.getItem('diamondLevel')||0),32)+(window.charmBadge?window.charmBadge(window.diamondCharmLevel?window.diamondCharmLevel():0,32):''):'⭐ Nível '+(localStorage.getItem('diamondLevel')||0))
   +(isOwner?'<span style="background:#111827;color:#fbbf24;padding:3px 10px;border-radius:99px;font-weight:900;font-size:13px">💎 OFICIAL</span>':'');
  var d=document.createElement('div');d.style.cssText='position:fixed;inset:0;background:#fff;color:#1e1b4b;z-index:170;overflow-y:auto';
- d.innerHTML='<div style="height:210px;background:url(/tema8.webp) center/cover;position:relative"><button onclick="this.closest(\'div[style*=fixed]\').remove()" style="position:absolute;left:16px;top:16px;border:none;background:rgba(0,0,0,.35);color:#fff;width:38px;height:38px;border-radius:50%;font-size:22px">‹</button><span style="position:absolute;right:16px;top:20px;color:#fff;font-size:24px">⋮</span></div>'
+ d.innerHTML='<div id="myDetailCover" style="height:240px;background:url(/tema8.webp) center/cover;position:relative;overflow:hidden"><button onclick="this.closest(\'div[style*=fixed]\').remove()" style="position:absolute;left:16px;top:16px;z-index:4;border:none;background:rgba(0,0,0,.35);color:#fff;width:38px;height:38px;border-radius:50%;font-size:22px;cursor:pointer">‹</button><span style="position:absolute;right:16px;top:20px;z-index:4;color:#fff;font-size:24px;text-shadow:0 2px 8px rgba(0,0,0,.7)">⋮</span></div>'
  +'<div style="padding:0 18px 40px;margin-top:-52px;position:relative"><div style="width:104px;height:104px;border-radius:50%;border:5px solid #f59e0b;background:linear-gradient(135deg,#7c3aed,#ec4899);display:flex;align-items:center;justify-content:center;font-size:52px;overflow:hidden">'+(document.querySelector('#profile .avatar img')?'<img src="'+esc(document.querySelector('#profile .avatar img').src)+'" style="width:100%;height:100%;object-fit:cover">':'💎')+'</div>'
  +'<h2 style="margin:12px 0 4px">'+esc(name)+(isOwner?' <span style="color:#3b82f6">✔</span>':'')+'</h2><div style="color:#6b7280">💎 ID '+esc(appId||'—')+' • '+esc(country)+'</div>'
  +'<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:14px 0">'+badges+'</div>'
@@ -5440,6 +5601,11 @@ window.openMyProfileDetail=function(){
  +'<h3>🚪 Entradas</h3>'+grid(owned.filter(function(o){return o.cat==='vehicle'||o.cat==='float'||o.cat==='entrada'}),'Nenhuma entrada ainda.')
  +'</div>';
  document.body.appendChild(d);
+ try{
+  var _album=JSON.parse(localStorage.getItem('diamondAlbum')||'[]');
+  var _cover=d.querySelector('#myDetailCover');
+  if(_cover&&window.diamondAlbumSlideshow)diamondAlbumSlideshow(_cover,Array.isArray(_album)?_album:[]);
+ }catch(e){}
  if(me.agencyId&&window.diamondAgencyName){
    window.diamondAgencyName(me.agencyId).then(function(n){
      var box=d.querySelector('#myDetailAgency'); if(!box)return;
@@ -5455,31 +5621,92 @@ setInterval(function(){var av=document.querySelector('#profile .avatar');if(av)a
 
 <script>
 (function(){
- window.addAlbumPhoto=function(input){
-  var files=Array.from(input.files);input.value='';
-  files.forEach(function(f){
-   var r=new FileReader();r.onload=function(){
-    var album=[];try{album=JSON.parse(localStorage.getItem('diamondAlbum')||'[]')}catch(e){}
-    album.push(r.result);try{localStorage.setItem('diamondAlbum',JSON.stringify(album));}catch(e){toast('⚠️ Memória do aparelho cheia: foto não guardada no álbum');return;}
-    renderAlbum();toast('📸 Foto adicionada ao álbum');
-   };r.readAsDataURL(f);
-  });
+ var MAX_PHOTOS=30;
+ function getAlbum(){try{var a=JSON.parse(localStorage.getItem('diamondAlbum')||'[]');return Array.isArray(a)?a.filter(function(x){return typeof x==='string'&&x.indexOf('data:image')===0}):[]}catch(e){return[]}}
+ function saveLocal(album){try{localStorage.setItem('diamondAlbum',JSON.stringify(album));return true}catch(e){return false}}
+ async function syncAlbum(album){
+  var pub=window.diamondPublishAlbumThumbs?diamondPublishAlbumThumbs(album):Promise.resolve(false);
+  if(!window.diamondSaveSettings){await pub;return false;}
+  if(JSON.stringify(album).length>700000){await pub;return false;}
+  try{var ok=await diamondSaveSettings({album:album});await pub;return ok;}
+  catch(e){await pub;return false;}
+ }
+ async function compressPhoto(f){
+  var bmp=null;
+  try{bmp=await createImageBitmap(f,{imageOrientation:'from-image'});}catch(_){try{bmp=await createImageBitmap(f);}catch(_){}}
+  if(!bmp){
+   bmp=await new Promise(function(res,rej){var r=new FileReader();
+    r.onload=function(){var img=new Image();img.onload=function(){res(img)};img.onerror=function(){rej(new Error('formato'))};img.src=r.result;};
+    r.onerror=function(){rej(new Error('leitura'))};r.readAsDataURL(f);});
+  }
+  var scale=Math.min(1,800/Math.max(bmp.width,bmp.height));
+  var w=Math.max(1,Math.round(bmp.width*scale)),h=Math.max(1,Math.round(bmp.height*scale));
+  var canvas=document.createElement('canvas');canvas.width=w;canvas.height=h;
+  canvas.getContext('2d').drawImage(bmp,0,0,w,h);
+  return canvas.toDataURL('image/jpeg',0.8);
+ }
+ var migrating=false;
+ async function migrateBigPhotos(){
+  if(migrating)return;var album=getAlbum();
+  if(!album.some(function(src){return src.length>250000}))return;
+  migrating=true;
+  try{
+   var out=[];
+   for(var i=0;i<album.length;i++){
+    if(album[i].length>250000){
+     try{var blob=await (await fetch(album[i])).blob();out.push(await compressPhoto(blob));}
+     catch(e){out.push(album[i]);}
+    }else out.push(album[i]);
+   }
+   if(saveLocal(out)){renderAlbum();syncAlbum(out);}
+  }catch(e){console.warn('Migração do álbum:',e);}
+  migrating=false;
+ }
+ window.addAlbumPhoto=async function(input){
+  var files=Array.from(input.files||[]);input.value='';
+  if(!files.length)return;
+  var album=getAlbum();
+  if(album.length>=MAX_PHOTOS){toast('⚠️ Álbum cheio: máximo de '+MAX_PHOTOS+' fotos. Exclua uma para adicionar outra.');return;}
+  toast('📸 Adicionando foto ao álbum...');
+  var added=0,failed=0;
+  for(var i=0;i<files.length&&album.length<MAX_PHOTOS;i++){
+   try{
+    var dataUrl=await compressPhoto(files[i]);
+    album.push(dataUrl);
+    if(!saveLocal(album)){album.pop();failed++;toast('⚠️ Memória do aparelho cheia: foto não guardada. Exclua fotos do álbum e tente de novo.');break;}
+    added++;renderAlbum();
+   }catch(e){failed++;console.warn('Foto do álbum:',e);}
+  }
+  renderAlbum();
+  if(added){
+   var synced=await syncAlbum(album);
+   toast(synced?'✅ '+added+' foto(s) adicionada(s) ao álbum e salvas na sua conta':'✅ '+added+' foto(s) adicionada(s) ao álbum neste aparelho');
+  }
+  if(failed&&!added)toast('❌ Não consegui usar essa foto. Tente outra foto da galeria (JPG ou PNG).');
+  else if(failed)toast('⚠️ '+failed+' foto(s) não puderam ser adicionadas (formato não suportado).');
+ };
+ window.deleteAlbumPhoto=async function(idx){
+  var album=getAlbum();
+  if(idx<0||idx>=album.length)return;
+  album.splice(idx,1);
+  if(!saveLocal(album)){toast('⚠️ Não consegui excluir a foto. Tente de novo.');return;}
+  renderAlbum();syncAlbum(album);toast('🗑️ Foto excluída do álbum');
  };
  window.renderAlbum=function(){
   var box=document.getElementById('albumGrid');if(!box)return;
-  var album=[];try{album=JSON.parse(localStorage.getItem('diamondAlbum')||'[]')}catch(e){}
-  box.innerHTML=album.map(function(src){return '<img src="'+src+'" style="width:100%;height:110px;object-fit:cover;border-radius:14px">'}).join('')
-   +'<label style="position:relative;height:110px;border:2px dashed #c4b5fd;border-radius:14px;display:flex;align-items:center;justify-content:center;font-size:36px;color:#7c3aed;cursor:pointer;overflow:hidden">+<input type="file" accept="image/*" multiple onchange="addAlbumPhoto(this)" style="position:absolute;inset:0;width:100%;height:100%;margin:0;padding:0;opacity:0;cursor:pointer;z-index:6;font-size:0"></label>';
+  var album=getAlbum();
+  box.innerHTML=album.map(function(src,i){return '<div style="position:relative;height:110px"><img src="'+src+'" style="width:100%;height:110px;object-fit:cover;border-radius:14px;display:block"><button onclick="deleteAlbumPhoto('+i+')" aria-label="Excluir foto" style="position:absolute;top:6px;right:6px;width:28px;height:28px;border:none;border-radius:50%;background:rgba(0,0,0,.65);color:#fff;font-size:15px;line-height:1;cursor:pointer;z-index:7">✕</button></div>'}).join('')
+   +(album.length<MAX_PHOTOS?'<label style="position:relative;height:110px;border:2px dashed #c4b5fd;border-radius:14px;display:flex;align-items:center;justify-content:center;font-size:36px;color:#7c3aed;cursor:pointer;overflow:hidden">+<input type="file" accept="image/*" multiple onchange="addAlbumPhoto(this)" style="position:absolute;inset:0;width:100%;height:100%;margin:0;padding:0;opacity:0;cursor:pointer;z-index:6;font-size:0"></label>':'');
  };
  setInterval(function(){
   var panel=document.getElementById('editPanel');
   if(panel&&!document.getElementById('albumGrid')){
    var sec=document.createElement('div');
    sec.style.cssText='background:#fff;border-radius:18px;padding:18px;margin:16px 0';
-   sec.innerHTML='<h3>📸 Álbum de fotos</h3><div style="color:#9ca3af;margin-bottom:12px">Adicione mais fotos além da foto de perfil.</div><div id="albumGrid" style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px"></div>';
-   panel.appendChild(sec);renderAlbum();
+   sec.innerHTML='<h3>📸 Álbum de fotos</h3><div style="color:#9ca3af;margin-bottom:12px">Adicione mais fotos além da foto de perfil. Toque no ✕ para excluir.</div><div id="albumGrid" style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px"></div>';
+   panel.appendChild(sec);renderAlbum();migrateBigPhotos();
   }
- },2500);
+ },800);
 })();
 </script>
 
