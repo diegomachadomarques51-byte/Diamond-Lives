@@ -494,7 +494,7 @@ function selChip(b){document.querySelectorAll('.country-chips button').forEach(x
 /* Banners de anúncio da página inicial */
 const DEFAULT_BANNERS=[
  {img:'banner-home.webp'},
- {title:'✨ ID Exclusivo',sub:'Garanta seu ID bonito: 777777, 888888 e mais!',bg:'linear-gradient(120deg,#450a0a,#991b1b 55%,#b45309)'},
+ {img:'banner-prettyid.webp',action:'openPrettyId()'},
  {title:'🍀 Presentes da Sorte',sub:'Retorno de até 1000x em moedas!',bg:'linear-gradient(120deg,#052e16,#166534 55%,#ca8a04)'},
  {title:'👑 Seja revendedor de moedas Oficial',sub:'Venda moedas e ganhe comissão',bg:'linear-gradient(120deg,#0c1a4b,#1d4ed8 55%,#0ea5e9)'}
 ];
@@ -502,8 +502,9 @@ let bannerTimer=null;
 function renderBanners(images){
   const track=document.getElementById('bannerTrack'),dots=document.getElementById('bannerDots');
   if(!track)return;
-  const slides=(images&&images.length)?['banner-home.webp'].concat(images).map(src=>`<div class="banner-slide" style="background-image:url(${src})"></div>`)
-    :DEFAULT_BANNERS.map(b=>b.img?`<div class="banner-slide" style="background-image:url(${b.img})"></div>`:`<div class="banner-slide" style="background:${b.bg}"><h2>${b.title}</h2><p>${b.sub}</p></div>`);
+  const prettySlide=`<div class="banner-slide" onclick="window.openPrettyId&&openPrettyId()" title="ID Bonito" style="background-image:url(banner-prettyid.webp);cursor:pointer"></div>`;
+  const slides=(images&&images.length)?[`<div class="banner-slide" style="background-image:url(banner-home.webp)"></div>`,prettySlide].concat(images.map(src=>`<div class="banner-slide" style="background-image:url(${src})"></div>`))
+    :DEFAULT_BANNERS.map(b=>b.img?`<div class="banner-slide"${b.action?` onclick="window.openPrettyId&&openPrettyId()" title="ID Bonito"`:''} style="background-image:url(${b.img})${b.action?';cursor:pointer':''}"></div>`:`<div class="banner-slide" style="background:${b.bg}"><h2>${b.title}</h2><p>${b.sub}</p></div>`);
   track.innerHTML=slides.join('');
   dots.innerHTML=slides.map((_,i)=>`<i class="${i===0?'on':''}"></i>`).join('');
   let idx=0;clearInterval(bannerTimer);
@@ -4218,6 +4219,57 @@ window.diamondSaveSettings = async function(partial) {
   try { await updateDoc(doc(db, 'users', user.uid), data); return true; }
   catch (e) { console.warn('Não foi possível salvar preferências:', e); return false; }
 };
+// ===== ID Bonito (Pretty ID): disponibilidade e troca real do appId =====
+window.diamondPrettyIdUsedIds = async function(ids) {
+  const user = auth.currentUser;
+  const list = (Array.isArray(ids) ? ids : []).map(String).filter(id => /^\d{6}$/.test(id));
+  if (!user || !list.length) return list.slice();
+  const used = [];
+  for (let i = 0; i < list.length; i += 30) {
+    const chunk = list.slice(i, i + 30);
+    const snap = await getDocs(query(collection(db, 'publicProfiles'), where('appId', 'in', chunk)));
+    snap.forEach(d => { if (d.id !== user.uid) used.push(String(d.data().appId || '')); });
+  }
+  return used;
+};
+
+window.diamondPrettyIdChange = async function(newId, styleIdx, usedCount) {
+  const user = auth.currentUser;
+  newId = String(newId || '');
+  if (!user) throw new Error('sem-login');
+  if (!/^\d{6}$/.test(newId) || parseInt(newId, 10) < 100) throw new Error('reservado');
+  const ref = doc(db, 'users', user.uid);
+  const snap = await getDoc(ref);
+  const me = snap.exists() ? snap.data() : {};
+  if (me.role === 'owner' || String(me.appId || '') === '000001') throw new Error('reservado');
+  const used = await window.diamondPrettyIdUsedIds([newId]);
+  if (used.length) throw new Error('em-uso');
+  const oldId = String(me.appId || '');
+  await updateDoc(ref, {
+    appId: newId,
+    'settings.prettyIdStyle': Number(styleIdx) || 0,
+    'settings.prettyIdUsed': Number(usedCount) || 0,
+    updatedAt: serverTimestamp()
+  });
+  try {
+    await setDoc(doc(db, 'publicProfiles', user.uid), {
+      appId: newId, prettyIdStyle: Number(styleIdx) || 0, updatedAt: serverTimestamp()
+    }, { merge: true });
+  } catch (e1) {
+    try {
+      // Regras atuais podem nao permitir prettyIdStyle: garante ao menos o appId publico.
+      await setDoc(doc(db, 'publicProfiles', user.uid), {
+        appId: newId, updatedAt: serverTimestamp()
+      }, { merge: true });
+    } catch (e2) {
+      // Sem ID publico a busca nao encontra a pessoa: desfaz a troca.
+      try { await updateDoc(ref, { appId: oldId, updatedAt: serverTimestamp() }); } catch (_e) {}
+      throw e2;
+    }
+  }
+  return true;
+};
+
 function applyAccountSettings(settings) {
   if (!settings || typeof settings !== 'object') return;
   if (settings.theme && typeof aplicarTema === 'function') aplicarTema(settings.theme, false);
@@ -4226,6 +4278,8 @@ function applyAccountSettings(settings) {
     localStorage.setItem('cfg_' + key, value ? '1' : '0');
   }
   if (Array.isArray(settings.blocked)) localStorage.setItem('bloqueadosV2', JSON.stringify(settings.blocked));
+  if (typeof settings.prettyIdStyle === 'number') localStorage.setItem('diamondPrettyIdStyle', String(settings.prettyIdStyle));
+  if (typeof settings.prettyIdUsed === 'number') localStorage.setItem('diamondPrettyIdUsed', String(settings.prettyIdUsed));
   if (Array.isArray(settings.album)) {
     try {
       const local = JSON.parse(localStorage.getItem('diamondAlbum') || '[]');
@@ -6309,6 +6363,230 @@ setInterval(function(){
  }
  migrate(); wrapRoom();
  setInterval(function(){wrapRoom();decorateBalloon();showMedal();},2000);
+})();
+</script>
+<script>
+(function(){
+'use strict';
+var MODELS=[
+ {name:'Dourado Luxo Coroa',icon:'👑',bg:'linear-gradient(90deg,#7c2d12,#d97706,#fde68a,#d97706)',color:'#422006',border:'#ffe082',glow:'rgba(245,158,11,.9)'},
+ {name:'Roxo Cristal',icon:'🔮',bg:'linear-gradient(90deg,#3b0764,#7c3aed,#e9d5ff,#7c3aed)',color:'#fff',border:'#d8b4fe',glow:'rgba(168,85,247,.9)'},
+ {name:'Diamante Preto',icon:'◆',bg:'linear-gradient(90deg,#000,#27272a,#71717a,#18181b)',color:'#fde68a',border:'#d4af37',glow:'rgba(212,175,55,.85)'},
+ {name:'Fogo Infernal',icon:'🔥',bg:'linear-gradient(90deg,#450a0a,#dc2626,#f97316,#facc15)',color:'#fff',border:'#fdba74',glow:'rgba(249,115,22,.95)'},
+ {name:'Gelo Azul',icon:'❄️',bg:'linear-gradient(90deg,#082f49,#0284c7,#bae6fd,#38bdf8)',color:'#082f49',border:'#e0f2fe',glow:'rgba(56,189,248,.9)'},
+ {name:'Rosa Luxo',icon:'💗',bg:'linear-gradient(90deg,#831843,#ec4899,#fbcfe8,#f472b6)',color:'#fff',border:'#f9a8d4',glow:'rgba(236,72,153,.9)'},
+ {name:'Arco-Íris',icon:'🌈',bg:'linear-gradient(90deg,#dc2626,#f97316,#facc15,#22c55e,#0ea5e9,#8b5cf6)',color:'#fff',border:'#fff',glow:'rgba(255,255,255,.75)'},
+ {name:'VIP Imperial',icon:'♛',bg:'linear-gradient(90deg,#2e1065,#6d28d9,#f59e0b,#6d28d9)',color:'#fff7cc',border:'#fde68a',glow:'rgba(245,158,11,.95)'},
+ {name:'Asas Douradas',icon:'🪽',bg:'linear-gradient(90deg,#713f12,#eab308,#fef9c3,#eab308)',color:'#422006',border:'#fef08a',glow:'rgba(234,179,8,.95)'},
+ {name:'Neon Roxo',icon:'✦',bg:'linear-gradient(90deg,#1e1b4b,#9333ea,#e879f9,#22d3ee)',color:'#fff',border:'#f0abfc',glow:'rgba(232,121,249,1)'},
+ {name:'Esmeralda Real',icon:'💚',bg:'linear-gradient(90deg,#022c22,#059669,#a7f3d0,#10b981)',color:'#022c22',border:'#6ee7b7',glow:'rgba(16,185,129,.9)'},
+ {name:'Prata Diamante',icon:'💎',bg:'linear-gradient(90deg,#475569,#cbd5e1,#fff,#94a3b8)',color:'#1e293b',border:'#f8fafc',glow:'rgba(226,232,240,.95)'}
+];
+var FORMATS=[
+ {p:'ABCCCC',lv:1,ex:'120000'},{p:'ABBBCC',lv:3,ex:'122200'},
+ {p:'AABCCC',lv:5,ex:'110222'},{p:'AAABBB',lv:8,ex:'111222'},
+ {p:'ABCABC',lv:10,ex:'123123'},{p:'ABABAB',lv:15,ex:'121212'},
+ {p:'AAAAAA',lv:20,ex:'888888'}
+];
+var tab='numero',layout='ALL',busy=false;
+function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
+function wealth(){try{return window.diamondWealthLevel?Number(window.diamondWealthLevel())||0:0}catch(e){return 0}}
+function usedCount(){return Math.max(0,parseInt(localStorage.getItem('diamondPrettyIdUsed')||'0',10)||0)}
+function remaining(){return Math.max(0,wealth()*2-usedCount())}
+function unlockedModels(){return Math.max(1,Math.min(12,wealth()||1))}
+function unlockedFormats(){var w=wealth();return FORMATS.filter(function(f){return w>=f.lv})}
+function plaque(id,modelIdx,small){
+ var m=MODELS[modelIdx]||MODELS[0];
+ return '<span style="display:inline-flex;align-items:center;gap:6px;max-width:100%;box-sizing:border-box;padding:'+(small?'5px 12px':'7px 16px')+';border-radius:99px;background:'+m.bg+';color:'+m.color+';border:1.5px solid '+m.border+';box-shadow:0 0 14px '+m.glow+',inset 0 1px 0 rgba(255,255,255,.75);font-weight:900;font-size:'+(small?'14px':'16px')+';letter-spacing:1px;white-space:nowrap;text-shadow:0 1px 2px rgba(0,0,0,.35)">'+m.icon+' ID '+esc(id)+' ✨</span>';
+}
+window.diamondPrettyIdPlaque=plaque;
+function applyStyleToBadge(id){
+ var el=document.getElementById('idBadge');if(!el||!id)return;
+ var idx=parseInt(localStorage.getItem('diamondPrettyIdStyle')||'-1',10);
+ if(!(idx>=0&&idx<12)||String(id)==='000001')return;
+ var m=MODELS[idx];
+ el.textContent=m.icon+' ID '+id+' ✨';
+ el.style.background=m.bg;el.style.color=m.color;el.style.borderColor=m.border;
+ el.style.boxShadow='0 0 18px '+m.glow+',inset 0 1px 0 rgba(255,255,255,.75)';
+ el.style.borderRadius='99px';el.title='ID Bonito · '+m.name;
+}
+var origBadge=window.applyIdBadge;
+if(typeof origBadge==='function'&&!origBadge._prettyWrapped){
+ var wrapped=function(appId){var r=origBadge.apply(this,arguments);applyStyleToBadge(appId);return r};
+ wrapped._prettyWrapped=true;window.applyIdBadge=wrapped;
+}
+setTimeout(function(){applyStyleToBadge(window.diamondMyAppId)},800);
+function myName(){var e=document.getElementById('profileName');return (e&&e.textContent.trim())||localStorage.getItem('diamondCustomName')||localStorage.getItem('diamondName')||'Você'}
+function myPhotoSrc(){try{if(window.myPhoto)return myPhoto()||''}catch(e){}var img=document.querySelector('#profile .avatar img');return img?img.src:''}
+function closePage(){var p=document.getElementById('prettyIdPage');if(p)p.remove()}
+window.closePrettyId=closePage;
+function rulesHtml(){
+ return '<div id="prettyRules" style="display:none;margin-top:14px;background:rgba(0,0,0,.38);border:1px solid rgba(253,230,138,.65);border-radius:16px;padding:16px;line-height:1.65;font-size:14px;text-align:left">'
+ +'<b style="color:#fde68a;font-size:16px">📜 Regras do ID Bonito</b><br>'
+ +'• Ao subir de <b>Nível de Riqueza</b>, você ganha <b>2 trocas grátis por nível</b> e desbloqueia novos formatos e modelos mais luxuosos.<br>'
+ +'• Formatos por nível: '+FORMATS.map(function(f){return f.p+' (Nv. '+f.lv+')'}).join(' · ')+'.<br>'
+ +'• IDs oficiais reservados (000001 a 000099) não podem ser escolhidos.<br>'
+ +'• Um ID só pode pertencer a uma conta. Se já estiver em uso, ele não aparece como disponível.<br>'
+ +'• Sem trocas grátis restantes, a personalização é feita pelo atendimento: WhatsApp <b>011 95859-1518</b>.<br>'
+ +'• A Black Diamond Lives pode revogar um ID obtido por abuso, fraude ou que imite a conta oficial.<br>'
+ +'• Trocar o ID não altera saldo, nível, VIP, agência nem itens da Mochila.</div>';
+}
+window.openPrettyId=function(){
+ closePage();
+ var w=wealth(),rem=remaining(),id=window.diamondMyAppId||(window.diamondMyProfile&&window.diamondMyProfile.appId)||'—';
+ var photo=myPhotoSrc(),fmts=unlockedFormats(),styleIdx=parseInt(localStorage.getItem('diamondPrettyIdStyle')||'-1',10);
+ var page=document.createElement('div');page.id='prettyIdPage';
+ page.style.cssText='position:fixed;inset:0;z-index:10003;overflow-y:auto;background:radial-gradient(circle at 50% -5%,#f59e0b 0,#991b1b 34%,#450a0a 62%,#1c0505 100%);color:#fff;font-family:inherit';
+ var fmtChips=FORMATS.map(function(f){
+   var on=w>=f.lv;
+   return '<span style="display:inline-block;margin:3px;padding:6px 11px;border-radius:99px;font-weight:900;font-size:13px;'+(on?'background:linear-gradient(90deg,#92400e,#f59e0b,#fde68a);color:#422006;border:1px solid #ffe082':'background:rgba(255,255,255,.12);color:#fecaca;border:1px solid rgba(255,255,255,.25)')+'">'+(on?'✨ ':'🔒 ')+f.p+' · Nv.'+f.lv+'</span>';
+ }).join('');
+ var layoutChips=['ALL'].concat(fmts.map(function(f){return f.p})).map(function(p){
+   return '<button onclick="diamondPrettyLayout(\''+p+'\',this)" data-layout="'+p+'" style="margin:3px;padding:9px 14px;border-radius:99px;border:1.5px solid '+(layout===p?'#fde68a':'rgba(255,255,255,.35)')+';background:'+(layout===p?'linear-gradient(90deg,#d97706,#facc15)':'rgba(0,0,0,.3)')+';color:'+(layout===p?'#422006':'#fff')+';font-weight:900;cursor:pointer">'+(p==='ALL'?'Formato ALL':p)+'</button>';
+ }).join('');
+ page.innerHTML=''
+ +'<div style="max-width:560px;margin:0 auto;padding:16px 16px 42px;text-align:center">'
+ +'<div style="display:flex;align-items:center;justify-content:space-between"><button onclick="closePrettyId()" style="background:rgba(0,0,0,.35);color:#fff;border:1px solid rgba(253,230,138,.7);border-radius:50%;width:42px;height:42px;font-size:20px;cursor:pointer">←</button>'
+ +'<button onclick="var r=document.getElementById(\'prettyRules\');r.style.display=r.style.display===\'none\'?\'block\':\'none\'" style="background:linear-gradient(90deg,#92400e,#f59e0b);color:#fff;border:1px solid #fde68a;border-radius:99px;padding:9px 18px;font-weight:900;cursor:pointer">📜 Regras</button></div>'
+ +'<div style="font-size:42px;line-height:1;margin-top:2px;filter:drop-shadow(0 0 14px rgba(250,204,21,.9))">🪽👑🪽</div>'
+ +'<h1 style="margin:4px 0 2px;font-size:31px;color:#fde68a;text-shadow:0 2px 0 #92400e,0 0 24px rgba(250,204,21,.85)">ID Bonito</h1>'
+ +'<div style="font-weight:900;letter-spacing:2px;color:#fecaca">OPÇÃO DE TROCA DE PRETTY ID</div>'
+ +'<p style="line-height:1.55;color:#fff7ed">Ao atingir níveis de riqueza, resgate estilos de Pretty ID cada vez mais luxuosos. ✨</p>'
+ +rulesHtml()
+ +'<div style="margin-top:16px;background:linear-gradient(160deg,rgba(255,251,235,.97),rgba(254,243,199,.94));color:#451a03;border:2px solid #facc15;border-radius:22px;padding:18px;box-shadow:0 14px 34px rgba(0,0,0,.45),0 0 26px rgba(250,204,21,.45)">'
+ +'<div style="font-weight:900;letter-spacing:2px;color:#92400e">ID ATUAL</div>'
+ +(photo?'<img src="'+esc(photo)+'" referrerpolicy="no-referrer" style="width:86px;height:86px;border-radius:50%;object-fit:cover;border:4px solid #f59e0b;box-shadow:0 0 0 3px #fde68a,0 0 24px rgba(245,158,11,.8);margin-top:10px">':'<div style="font-size:64px;margin-top:6px">👑</div>')
+ +'<h2 style="margin:8px 0 6px">'+esc(myName())+'</h2>'
+ +plaque(id,styleIdx>=0?styleIdx:0)
+ +'<div style="margin-top:12px;line-height:1.7"><b>Nível de Riqueza:</b> '+w+' &nbsp;•&nbsp; <b>Opções restantes:</b> <span style="color:#b45309;font-size:19px">'+rem+'</span><br>'
+ +'<span style="font-size:13px;color:#78350f">2 trocas grátis por nível de riqueza · modelos desbloqueados: '+unlockedModels()+' de 12</span></div>'
+ +'<div style="margin-top:8px">'+fmtChips+'</div></div>'
+ +'<div style="margin-top:16px;background:rgba(0,0,0,.38);border:1px solid rgba(253,230,138,.65);border-radius:22px;padding:18px">'
+ +'<h2 style="margin:0 0 12px;color:#fde68a">Encontre seu ID personalizado</h2>'
+ +'<div style="display:flex;background:rgba(255,255,255,.13);border-radius:99px;padding:4px">'
+ +'<button id="prettyTabLayout" onclick="diamondPrettyTab(\'layout\')" style="flex:1;padding:11px;border:none;border-radius:99px;font-weight:900;cursor:pointer;background:'+(tab==='layout'?'linear-gradient(90deg,#d97706,#facc15)':'transparent')+';color:'+(tab==='layout'?'#422006':'#fff')+'">Por layout</button>'
+ +'<button id="prettyTabNumero" onclick="diamondPrettyTab(\'numero\')" style="flex:1;padding:11px;border:none;border-radius:99px;font-weight:900;cursor:pointer;background:'+(tab==='numero'?'linear-gradient(90deg,#d97706,#facc15)':'transparent')+';color:'+(tab==='numero'?'#422006':'#fff')+'">Por número</button></div>'
+ +'<div id="prettyLayoutBox" style="display:'+(tab==='layout'?'block':'none')+';margin-top:14px">'+(fmts.length?layoutChips:'<p style="line-height:1.55">🔒 Suba para o <b>Nível de Riqueza 1</b> para desbloquear o primeiro formato.</p>')+'</div>'
+ +'<div id="prettyNumeroBox" style="display:'+(tab==='numero'?'block':'none')+';margin-top:14px"><input id="prettyDigits" inputmode="numeric" maxlength="3" placeholder="Digite 1 a 3 dígitos — ex.: 888" style="width:100%;box-sizing:border-box;padding:15px;border-radius:14px;border:2px solid #facc15;background:#fffbeb;color:#451a03;font-size:18px;font-weight:900;text-align:center;outline:none"></div>'
+ +'<button onclick="diamondPrettySearch()" style="width:100%;margin-top:16px;padding:16px;border:none;border-radius:16px;background:linear-gradient(90deg,#92400e,#f59e0b,#fde68a,#f59e0b);color:#422006;font-size:18px;font-weight:1000;cursor:pointer;box-shadow:0 0 24px rgba(245,158,11,.75)">Próximo ✨</button>'
+ +'<div id="prettyResults" style="margin-top:16px"></div>'
+ +'</div>'
+ +'<p style="font-size:13px;color:#fecaca;line-height:1.55">Sem opções restantes? Personalize pelo atendimento no WhatsApp <b>011 95859-1518</b>.</p>'
+ +'</div>';
+ document.body.appendChild(page);
+};
+window.diamondPrettyTab=function(t){
+ tab=t;
+ var lb=document.getElementById('prettyLayoutBox'),nb=document.getElementById('prettyNumeroBox');
+ if(lb)lb.style.display=t==='layout'?'block':'none';
+ if(nb)nb.style.display=t==='numero'?'block':'none';
+ [['prettyTabLayout','layout'],['prettyTabNumero','numero']].forEach(function(x){
+  var b=document.getElementById(x[0]);if(!b)return;var on=tab===x[1];
+  b.style.background=on?'linear-gradient(90deg,#d97706,#facc15)':'transparent';b.style.color=on?'#422006':'#fff';
+ });
+};
+window.diamondPrettyLayout=function(p,btn){
+ layout=p;
+ document.querySelectorAll('[data-layout]').forEach(function(b){
+  var on=b.getAttribute('data-layout')===p;
+  b.style.background=on?'linear-gradient(90deg,#d97706,#facc15)':'rgba(0,0,0,.3)';
+  b.style.color=on?'#422006':'#fff';b.style.borderColor=on?'#fde68a':'rgba(255,255,255,.35)';
+ });
+};
+function reserved(id){var n=parseInt(id,10);return !/^\d{6}$/.test(id)||n<100||id==='000000'}
+function genPattern(p){
+ var letters={},used={},out='';
+ for(var i=0;i<p.length;i++){
+  var ch=p[i];
+  if(!(ch in letters)){
+   var d,tries=0;
+   do{d=Math.floor(Math.random()*10);tries++}while((used[d]||(i===0&&d===0))&&tries<60);
+   letters[ch]=d;used[d]=1;
+  }
+  out+=letters[ch];
+ }
+ return out;
+}
+function genContaining(digits){
+ var pos=Math.floor(Math.random()*(7-digits.length)),out='';
+ for(var i=0;i<6;i++){
+  if(i>=pos&&i<pos+digits.length)out+=digits[i-pos];
+  else out+=String(i===0?1+Math.floor(Math.random()*9):Math.floor(Math.random()*10));
+ }
+ return out;
+}
+window.diamondPrettySearch=async function(){
+ if(busy)return;
+ var box=document.getElementById('prettyResults');if(!box)return;
+ var w=wealth();
+ if(window.diamondIsOwner){box.innerHTML='<p style="line-height:1.6">👑 Seu ID oficial <b>000001</b> é reservado e não pode ser trocado.</p>';return}
+ if(remaining()<=0){
+  box.innerHTML='<p style="line-height:1.65">🔒 Você não tem trocas grátis restantes.<br>Suba de Nível de Riqueza para ganhar mais 2 por nível, ou personalize pelo atendimento no WhatsApp <b>011 95859-1518</b>.</p>';return;
+ }
+ var digits='';
+ if(tab==='numero'){
+  digits=(document.getElementById('prettyDigits').value||'').replace(/\D/g,'').slice(0,3);
+  if(!digits){if(window.toast)toast('Digite de 1 a 3 dígitos');return}
+ }else if(!unlockedFormats().length){
+  box.innerHTML='<p>🔒 Suba para o Nível de Riqueza 1 para desbloquear formatos.</p>';return;
+ }
+ busy=true;box.innerHTML='<p>✨ Procurando IDs bonitos disponíveis...</p>';
+ try{
+  var cand=[],seen={};
+  var current=window.diamondMyAppId||'';
+  for(var tries=0;tries<500&&cand.length<36;tries++){
+   var id;
+   if(tab==='numero')id=genContaining(digits);
+   else{
+    var fmts=unlockedFormats();
+    var p=layout==='ALL'?fmts[Math.floor(Math.random()*fmts.length)].p:layout;
+    id=genPattern(p);
+   }
+   if(reserved(id)||id===current||seen[id])continue;
+   seen[id]=1;cand.push(id);
+  }
+  var usedIds=[];
+  if(window.diamondPrettyIdUsedIds)usedIds=await diamondPrettyIdUsedIds(cand);
+  var free=cand.filter(function(id){return usedIds.indexOf(id)<0}).slice(0,24);
+  if(!free.length){box.innerHTML='<p style="line-height:1.6">Nenhum ID livre encontrado agora. Toque em <b>Próximo</b> para gerar outras opções.</p>';return}
+  var maxModel=unlockedModels();
+  box.innerHTML='<h3 style="color:#fde68a;margin:4px 0 12px">Escolha seu ID bonito</h3>'
+   +'<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">'
+   +free.map(function(id,i){
+      var mi=i%maxModel;
+      return '<button onclick="diamondPrettyChoose(\''+id+'\','+mi+')" style="background:rgba(255,255,255,.09);border:1px solid rgba(253,230,138,.45);border-radius:16px;padding:12px 6px;cursor:pointer;color:#fff">'
+       +plaque(id,mi,true)
+       +'<div style="font-size:11px;margin-top:7px;color:#fde68a;font-weight:800">'+MODELS[mi].name+'</div></button>';
+    }).join('')
+   +'</div><p style="font-size:12.5px;color:#fecaca;line-height:1.55">Toque numa plaquinha para confirmar a troca. Opções restantes: '+remaining()+'</p>';
+ }catch(e){
+  console.warn(e);
+  box.innerHTML='<p style="line-height:1.6">❌ Não consegui conferir a disponibilidade agora. Confira a conexão e tente de novo.</p>';
+ }finally{busy=false}
+};
+window.diamondPrettyChoose=async function(id,modelIdx){
+ if(busy)return;
+ if(window.diamondIsOwner){if(window.toast)toast('👑 O ID oficial 000001 não pode ser trocado');return}
+ if(remaining()<=0){if(window.toast)toast('🔒 Sem trocas grátis restantes');return}
+ if(!confirm('Trocar seu ID para '+id+' no modelo '+MODELS[modelIdx].name+'?\n\nIsso usa 1 opção de troca.'))return;
+ busy=true;
+ try{
+  if(!window.diamondPrettyIdChange)throw new Error('sem-firestore');
+  var newUsed=usedCount()+1;
+  await diamondPrettyIdChange(id,modelIdx,newUsed);
+  localStorage.setItem('diamondPrettyIdUsed',String(newUsed));
+  localStorage.setItem('diamondPrettyIdStyle',String(modelIdx));
+  window.diamondMyAppId=id;
+  if(window.diamondMyProfile)window.diamondMyProfile.appId=id;
+  if(window.applyIdBadge)applyIdBadge(id);
+  if(window.toast)toast('🎉 Seu ID bonito agora é '+id+'!');
+  openPrettyId();
+ }catch(e){
+  console.warn(e);
+  var msg=(e&&e.message)||'';
+  if(window.toast)toast(msg==='em-uso'?'⚠️ Esse ID acabou de ser escolhido por outra pessoa. Gere outras opções.':msg==='reservado'?'🔒 Esse ID é reservado.':'❌ Não consegui trocar o ID. Confira as regras do Firestore.');
+ }finally{busy=false}
+};
 })();
 </script>
 </body>
