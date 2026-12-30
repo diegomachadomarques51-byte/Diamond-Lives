@@ -1895,15 +1895,22 @@ function notifyNewMessage(name,text){
   }
   if(localStorage.getItem('cfg_notifVibrar')!=='0'&&navigator.vibrate)navigator.vibrate(120);
 }
+function diamondRoomAppend(html){
+  const box=document.getElementById('roomMsgs'); if(!box)return;
+  const nearBottom=box.scrollHeight-box.scrollTop-box.clientHeight<160;
+  const d=document.createElement('div'); d.innerHTML=html;
+  while(d.firstChild)box.appendChild(d.firstChild);
+  while(box.children.length>50)box.removeChild(box.firstChild);
+  if(nearBottom)requestAnimationFrame(()=>{box.scrollTop=box.scrollHeight;});
+}
 socket.on('room-message',({name,text})=>{
-  document.getElementById('roomMsgs').innerHTML+='<div class="msg"><b>'+name+':</b> '+text+'</div>';
+  diamondRoomAppend('<div class="msg"><b>'+name+':</b> '+text+'</div>');
   if(name!==myName)notifyNewMessage(name,text);
 });
 socket.on('receive-gift', ({ name, emoji, to, uid }) => {
   if(uid&&isBlocked(uid))return;
   flyGift(name, to, emoji);
-  document.getElementById('roomMsgs').innerHTML +=
-    `<div class="msg">🎁 <b>${name}</b> enviou ${emoji} para <b>${to}</b></div>`;
+  diamondRoomAppend(`<div class="msg">🎁 <b>${name}</b> enviou ${emoji} para <b>${to}</b></div>`);
 });
 function toggleMic(){
   if(!seated||!localStream)return toast('Senta numa cadeira primeiro');
@@ -2008,30 +2015,28 @@ if(c.querySelector('small')?.textContent===name)found=c;
 });
 return found;
 }
+let diamondFlyActive=0;
 function flyGift(from,to,emoji){
-let targets=to==='Todos'?[...document.querySelectorAll('.chair.occupied')]:[chairOf(to)].filter(Boolean);
+let targets=to==='Todos'?[...document.querySelectorAll('.chair.occupied')].slice(0,6):[chairOf(to)].filter(Boolean);
 if(!targets.length)targets=[document.querySelector('.chair')].filter(Boolean);
-if(!targets.length)return;
 targets.forEach((t,ti)=>{
-  for(let i=0;i<3;i++){
-    setTimeout(()=>{
-      let r=t.getBoundingClientRect();
-      let sx=innerWidth/2, sy=innerHeight-70;
-      let tx=r.left+r.width/2, ty=r.top+r.height/2;
-      let dx=tx-sx, dy=ty-sy;
-      let el=document.createElement('div');
-      el.innerHTML=emojiImg(emoji);
-      let img=el.querySelector('img'); if(img)img.style.cssText='width:110px;height:110px;object-fit:contain;filter:drop-shadow(0 14px 16px rgba(0,0,0,.65)) drop-shadow(0 0 14px rgba(245,158,11,.75))';
-      el.style.cssText='position:fixed;left:'+sx+'px;top:'+sy+'px;z-index:9999;pointer-events:none';
-      document.body.appendChild(el);
-      el.animate([
-        {transform:'translate(-50%,-50%) scale(.75)',opacity:1},
-        {transform:'translate(calc(-50% + '+(dx*.5)+'px),calc(-50% + '+(dy*.5)+'px)) scale(1.15)',opacity:1,offset:.55},
-        {transform:'translate(calc(-50% + '+dx+'px),calc(-50% + '+dy+'px)) scale(.65)',opacity:1}
-      ],{duration:900,easing:'linear'}).onfinish=()=>el.remove();
-    },ti*60+i*90);
-  }
-  setTimeout(()=>t.animate([{transform:'scale(1)'},{transform:'scale(1.22)'},{transform:'scale(1)'}],{duration:320}),1350+ti*90);
+  if(diamondFlyActive>=6)return;
+  diamondFlyActive++;
+  setTimeout(()=>{
+    let r=t.getBoundingClientRect();
+    let sx=innerWidth/2, sy=innerHeight-70;
+    let dx=(r.left+r.width/2)-sx, dy=(r.top+r.height/2)-sy;
+    let el=document.createElement('div');
+    el.innerHTML=emojiImg(emoji);
+    let img=el.querySelector('img'); if(img)img.style.cssText='width:88px;height:88px;object-fit:contain';
+    el.style.cssText='position:fixed;left:'+sx+'px;top:'+sy+'px;z-index:9999;pointer-events:none;will-change:transform,opacity';
+    document.body.appendChild(el);
+    el.animate([
+      {transform:'translate(-50%,-50%) scale(.8)',opacity:1},
+      {transform:'translate(calc(-50% + '+(dx*.5)+'px),calc(-50% + '+(dy*.5)+'px)) scale(1.1)',opacity:1,offset:.55},
+      {transform:'translate(calc(-50% + '+dx+'px),calc(-50% + '+dy+'px)) scale(.65)',opacity:1}
+    ],{duration:750,easing:'linear'}).onfinish=()=>{el.remove();diamondFlyActive=Math.max(0,diamondFlyActive-1);};
+  },ti*50);
 });
 }
 function sendGift(emoji,cost,name){
@@ -2052,11 +2057,14 @@ function cycleGiftQty(){
 }
 function sendSelectedGift(){
   if(!selectedGift)return toast('🎁 Escolhe um presente primeiro');
-  for(let i=0;i<giftQty;i++){
-    if(selectedGift.lucky)sendLuckyGift(selectedGift.emoji,selectedGift.cost,selectedGift.name);
-    else sendGift(selectedGift.emoji,selectedGift.cost,selectedGift.name);
-  }
+  const g={...selectedGift},qty=giftQty;let sent=0;
   document.getElementById('giftPanel').style.display='none';
+  const step=()=>{
+    const batch=Math.min(2,qty-sent);
+    for(let i=0;i<batch;i++){g.lucky?sendLuckyGift(g.emoji,g.cost,g.name):sendGift(g.emoji,g.cost,g.name);sent++;}
+    if(sent<qty)setTimeout(step,110);
+  };
+  step();
 }
 function showBatida(emoji,cost,name,lucky){
   if(!batidaGift||batidaGift.emoji!==emoji||batidaGift.cost!==cost)batidaCount=0;
@@ -2067,7 +2075,7 @@ function showBatida(emoji,cost,name,lucky){
   btn.onclick=()=>{batidaGift.lucky?sendLuckyGift(batidaGift.emoji,batidaGift.cost,batidaGift.name):sendGift(batidaGift.emoji,batidaGift.cost,batidaGift.name);};
   let banner=document.getElementById('comboBanner');
   if(!banner){banner=document.createElement('div');banner.id='comboBanner';document.body.appendChild(banner);}
-  banner.innerHTML='<span>👑 '+myName+'</span>'+emojiImg(emoji)+'<span class="combo-x">x'+batidaCount+'</span>';
+  if(banner.dataset.gift!==emoji){banner.dataset.gift=emoji;banner.innerHTML='<span>👑 '+myName+'</span>'+emojiImg(emoji)+'<span class="combo-x">x'+batidaCount+'</span>';}else{const cx=banner.querySelector('.combo-x');if(cx)cx.textContent='x'+batidaCount;}
   banner.style.display='flex';
   banner.animate([{transform:'translateX(-50%) scale(.92)'},{transform:'translateX(-50%) scale(1.04)'},{transform:'translateX(-50%) scale(1)'}],{duration:260});
   clearTimeout(batidaTimer);
@@ -2093,7 +2101,7 @@ function luckyMedal(multiplier,payout){
     </div>`;
     document.body.appendChild(wrap);
     wrap.firstElementChild.animate([{transform:'scale(.4)',opacity:0},{transform:'scale(1.12)',opacity:1,offset:.55},{transform:'scale(1)'}],{duration:520,easing:'ease-out'});
-    setTimeout(()=>{wrap.remove();next();},1200);
+    setTimeout(()=>{wrap.remove();next();},900);
   };
   next();
 }
@@ -2126,7 +2134,7 @@ function diamondCoinSound(multiplier){
     var AC=window.AudioContext||window.webkitAudioContext; if(!AC)return;
     if(!diamondCoinCtx)diamondCoinCtx=new AC();
     var ctx=diamondCoinCtx; if(ctx.state==='suspended')ctx.resume();
-    var count=multiplier>=1000?42:multiplier>=500?34:multiplier>=250?26:18;
+    var nowS=Date.now();if(window._diamondCoinAt&&nowS-window._diamondCoinAt<700)return;window._diamondCoinAt=nowS;var count=multiplier>=1000?22:multiplier>=500?17:multiplier>=250?13:9;
     var vol=multiplier>=1000?.22:multiplier>=500?.18:.14;
     for(var i=0;i<count;i++){
       (function(i){
@@ -2146,14 +2154,16 @@ function diamondCoinSound(multiplier){
 }
 var diamondWinQueue=[],diamondWinBusy=false;
 function diamondFlyingWin(d){
-  diamondWinQueue.push(d); if(diamondWinBusy)return; diamondWinBusy=true;
+  if(d.multiplier>=100)diamondWinQueue.unshift(d);else diamondWinQueue.push(d);
+  while(diamondWinQueue.length>2)diamondWinQueue.splice(diamondWinQueue.findIndex(function(x){return x.multiplier<100;})>=0?diamondWinQueue.findIndex(function(x){return x.multiplier<100;}):diamondWinQueue.length-1,1);
+  if(diamondWinBusy)return; diamondWinBusy=true;
   (function next(){
     var item=diamondWinQueue.shift();
     if(!item){diamondWinBusy=false;return;}
     var b=document.createElement('div'); b.className='room-overlay diamond-flying-win';
-    b.style.cssText='position:fixed;top:74px;left:50%;transform:translateX(-50%);z-index:90;width:min(94vw,520px);pointer-events:none';
+    b.style.cssText='position:fixed;top:74px;left:50%;transform:translateX(calc(-50% + 105vw));z-index:90;width:min(94vw,520px);pointer-events:none;will-change:transform,opacity';
     var photo=item.photo?'<img src="'+diamondEsc(item.photo)+'" style="width:52px;height:52px;border-radius:50%;object-fit:cover;border:3px solid #f5c542;flex:none">':'<div style="width:52px;height:52px;border-radius:50%;background:radial-gradient(circle,#7c3aed,#2e1065);border:3px solid #f5c542;display:flex;align-items:center;justify-content:center;font-size:26px;flex:none">👑</div>';
-    b.innerHTML='<div style="display:flex;align-items:center;gap:10px;padding:10px 14px;border-radius:99px;color:#fff;background:linear-gradient(90deg,#7c2d12,#b45309 22%,#db2777 58%,#7c3aed);border:2px solid #fde68a;box-shadow:0 0 0 2px rgba(245,197,66,.55),0 14px 34px rgba(0,0,0,.55),0 0 34px rgba(245,158,11,.75)">'
+    b.innerHTML='<div style="display:flex;align-items:center;gap:10px;padding:10px 14px;border-radius:99px;color:#fff;background:linear-gradient(90deg,#7c2d12,#b45309 22%,#db2777 58%,#7c3aed);border:2px solid #fde68a;box-shadow:0 8px 20px rgba(0,0,0,.45)">'
       +photo
       +'<div style="flex:1;min-width:0"><div style="font-weight:1000;font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+diamondEsc(item.name)
       +(item.vip>0?' <span style="background:linear-gradient(90deg,#f59e0b,#fde047);color:#451a03;border-radius:6px;padding:1px 6px;font-size:11px">VIP'+item.vip+'</span>':'')
@@ -2162,22 +2172,22 @@ function diamondFlyingWin(d){
       +'<div style="text-align:right;flex:none"><div style="font-size:28px;font-weight:1000;color:#fde047;text-shadow:0 2px 0 #92400e">x'+item.multiplier+'</div><div style="font-size:12px;font-weight:900">+'+diamondFmt(item.payout)+' 🪙</div></div></div>';
     document.body.appendChild(b);
     b.animate([
-      {transform:'translateX(60%) scale(.92)',opacity:0},
-      {transform:'translateX(-50%) scale(1.03)',opacity:1,offset:.22},
-      {transform:'translateX(-50%) scale(1)',opacity:1,offset:.82},
-      {transform:'translateX(-160%) scale(.96)',opacity:0}
-    ],{duration:item.multiplier>=100?4600:3400,easing:'ease-in-out'}).onfinish=function(){b.remove();next();};
+      {transform:'translateX(calc(-50% + 105vw))',opacity:1},
+      {transform:'translateX(-50%)',opacity:1,offset:.18},
+      {transform:'translateX(-50%)',opacity:1,offset:.78},
+      {transform:'translateX(calc(-50% - 105vw))',opacity:1}
+    ],{duration:item.multiplier>=100?3200:2400,easing:'ease-in-out'}).onfinish=function(){b.remove();next();};
   })();
 }
 function diamondWinChatCard(d){
   var box=document.getElementById('roomMsgs'); if(!box)return;
   var card=document.createElement('div'); card.className='msg diamond-win-card';
-  card.style.cssText='margin:8px 4px;padding:12px 14px;border-radius:16px;color:#fff;background:linear-gradient(100deg,#6d28d9,#db2777 60%,#7c3aed);border:1px solid rgba(253,230,138,.8);box-shadow:0 8px 22px rgba(124,58,237,.45)';
+  card.style.cssText='margin:8px 4px;padding:12px 14px;border-radius:16px;color:#fff;background:linear-gradient(100deg,#6d28d9,#db2777 60%,#7c3aed);border:1px solid rgba(253,230,138,.8);box-shadow:none';
   card.innerHTML='<div style="display:flex;justify-content:space-between;gap:10px;align-items:center"><b style="font-size:16px">🍀 '+diamondEsc(d.name)+'</b><span style="font-size:26px;font-weight:1000;color:#fde047;text-shadow:0 2px 0 #92400e">x'+d.multiplier+'</span></div>'
     +'<div style="font-size:14px;margin-top:2px">Total ganho: 🪙 <b>'+Number(d.payout).toLocaleString('pt-BR')+'</b> ao enviar <b>'+Number(d.cost||0).toLocaleString('pt-BR')+'</b> moedas'+(d.giftName?' em '+diamondEsc(d.giftName):'')+'</div>';
   box.appendChild(card);
-  box.scrollTop=box.scrollHeight;
-  while(box.children.length>80)box.removeChild(box.firstChild);
+  while(box.children.length>50)box.removeChild(box.firstChild);
+  requestAnimationFrame(function(){box.scrollTop=box.scrollHeight;});
 }
 socket.on('lucky-result',function(d){
   if(!d||!(+d.multiplier>0)||!(+d.payout>0))return; // nunca mostrar 0x
@@ -7504,5 +7514,6 @@ window.diamondPrettyChoose=async function(id,modelIdx){
  setup();setInterval(function(){setup();refresh();},2000);
 })();
 </script>
+<style>*{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}.gift::after{animation:none!important}.gift .gi img{animation:none!important;filter:none!important}#roomMsgs .msg{backdrop-filter:none!important}</style>
 </body>
 </html>
