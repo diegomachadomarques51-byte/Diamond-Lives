@@ -80,7 +80,7 @@ input,select{width:100%;padding:13px;border:none;border-radius:12px;margin:8px 0
 .gifts{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;text-align:center}
 .gift{background:var(--card2);border-radius:12px;padding:10px;cursor:pointer;font-size:28px}
 .gift small{display:block;font-size:11px;color:#ffd54f}#giftPanel{overflow:hidden}.gifts{max-height:320px;overflow-y:auto;overflow-x:hidden;scrollbar-width:none;padding-right:2px}.gifts::-webkit-scrollbar{display:none}.gift{font-size:13px;line-height:1.25}.gi{display:block;font-size:32px;margin-bottom:4px}
-#toast{position:fixed;top:18px;left:50%;transform:translateX(-50%);background:#333;color:#fff;padding:11px 18px;border-radius:20px;display:none;z-index:99}
+#toast{position:fixed;top:18px;left:50%;transform:translateX(-50%);background:#333;color:#fff;padding:11px 18px;border-radius:20px;display:none;z-index:10010}
 .fly{position:fixed;left:50%;bottom:110px;font-size:56px;z-index:50;animation:up 1.6s forwards}
 @keyframes up{to{transform:translateY(-260px) scale(1.5);opacity:0}}
 #roomList{display:grid;grid-template-columns:1fr 1fr;gap:12px}
@@ -440,7 +440,7 @@ input,select{width:100%;padding:13px;border:none;border-radius:12px;margin:8px 0
 </div>
 <div id="roomInfo" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:99" onclick="toggleRoomInfo()"><div style="background:#1b1b2e;margin:70px 14px;border-radius:18px;padding:18px" onclick="event.stopPropagation()"><div style="display:flex;gap:12px;align-items:center"><div id="roomCoverThumb" style="width:64px;height:64px;border-radius:14px;background:linear-gradient(135deg,#7b2ff7,#f107a3);display:flex;align-items:center;justify-content:center;font-size:30px;overflow:hidden">💎</div><div><h3 id="roomInfoName">Sala</h3><small id="roomInfoId">ID: —</small></div></div><div style="display:flex;justify-content:space-around;text-align:center;margin:18px 0"><div><b>0</b><br><small>Contribuição</small></div><div><b>0</b><br><small>Seguir usuários</small></div><div><b>0</b><br><small>Calor de hoje</small></div></div><button class="btn main" onclick="openRoomCoverEditor()">🖼️ Editor — foto de capa da sala</button>
 <button class="btn" onclick="removeRoomCover()" style="margin-left:8px">Remover capa</button>
-<input type="file" id="roomCoverInput" accept="image/*" style="display:none" onchange="handleRoomCoverFile(this)"></div></div>
+<input type="file" id="roomCoverInput" accept="image/*" style="position:fixed;left:0;bottom:0;width:2px;height:2px;margin:0;padding:0;opacity:0.01;z-index:1" onchange="handleRoomCoverFile(this)"></div></div>
 <div class="chairs" id="chairs"></div>
 <div class="chat-tabs"><span class="sel" onclick="filterRoomChat(this,'tudo')">tudo</span><span onclick="filterRoomChat(this,'chat')">conversar com</span><span onclick="filterRoomChat(this,'presente')">Presente</span></div>
 <div id="roomMsgs"><div class="msg">📢 Bem-vindo à sala. Clique numa cadeira livre pra subir e falar.</div></div>
@@ -560,14 +560,14 @@ function showPanel(id){['wallet','shop'].forEach(x=>document.getElementById(x).s
 function editProfile(){
 let old=document.getElementById('editPanel');if(old)old.remove();
 let p=document.createElement('div');p.id='editPanel';
-p.style.cssText='position:fixed;inset:0;background:#f4f4f6;color:#111;z-index:999;overflow:auto;padding:16px;font-family:sans-serif';
+p.style.cssText='position:fixed;inset:0;background:#f4f4f6;color:#111;z-index:10002;overflow:auto;padding:16px;font-family:sans-serif';
 let photo=localStorage.getItem('diamondPhoto')||localStorage.getItem('diamondPhotoURL');
 p.innerHTML=`
 <style>#editPanel>*{max-width:480px;margin-left:auto!important;margin-right:auto!important}#editPanel input,#editPanel select{background:transparent!important;color:#111!important}#editPanel select,#editPanel input[type=date]{width:auto!important;text-align:right}#editPanel textarea{background:#f4f4f6!important;color:#111!important}</style>
 <div style="display:flex;align-items:center;gap:16px"><button onclick="document.getElementById('editPanel').remove()" style="background:none;border:none;font-size:28px;cursor:pointer">‹</button><h2 style="margin:0 auto">Editar Perfil</h2><span style="width:28px"></span></div>
 <div style="text-align:center;margin:24px 0;position:relative">
 <div id="epPhoto" style="width:110px;height:110px;border-radius:50%;margin:auto;background:#ddd;display:flex;align-items:center;justify-content:center;font-size:52px;overflow:hidden">${photo?'<img src="'+photo+'" style="width:100%;height:100%;object-fit:cover">':'😎'}</div>
-<label style="position:absolute;left:calc(50% + 28px);bottom:0;background:#f5a623;border:2px solid #fff;border-radius:50%;width:36px;height:36px;font-size:17px;cursor:pointer;display:flex;align-items:center;justify-content:center">📷<input id="epFile" type="file" accept="image/*" hidden></label>
+<label style="position:absolute;left:calc(50% + 28px);bottom:0;background:#f5a623;border:2px solid #fff;border-radius:50%;width:44px;height:44px;font-size:19px;cursor:pointer;display:flex;align-items:center;justify-content:center;z-index:6">📷<input id="epFile" type="file" accept="image/*" style="position:absolute;inset:0;width:100%;height:100%;margin:0;padding:0;opacity:0;cursor:pointer;z-index:6;font-size:0"></label>
 </div>
 <div style="background:#fff;border-radius:14px;padding:6px 16px">
 <h3>Informações Básicas</h3>
@@ -2700,8 +2700,9 @@ window.diamondLoadBanners = function() {
 window.adicionarBanner = function() {
   const input = document.createElement('input');
   input.type = 'file'; input.accept = 'image/*';
+  input.style.cssText='position:fixed;left:0;bottom:0;width:2px;height:2px;opacity:0.01;z-index:1';document.body.appendChild(input);
   input.onchange = () => {
-    const file = input.files[0]; if (!file) return;
+    const file = input.files[0]; input.remove(); if (!file) return;
     const reader = new FileReader();
     reader.onload = () => {
       const img = new Image();
@@ -5301,15 +5302,15 @@ window.toggleRoomChat=function(){
  window.openMusicPlayer=function(){
    var bar=document.getElementById('musicBar');
    if(!bar){bar=document.createElement('div');bar.id='musicBar';bar.style.cssText='position:fixed;top:110px;left:12px;right:12px;z-index:125;background:rgba(255,255,255,.96);color:#111;border-radius:16px;padding:14px;box-shadow:0 10px 30px rgba(0,0,0,.35)';
-   bar.innerHTML='<button onclick="document.getElementById(\'musicBar\').style.display=\'none\'" style="float:right;border:none;background:#f3f4f6;width:32px;height:32px;border-radius:50%;font-size:16px;cursor:pointer">✕</button><b id="musicName">Nenhuma música tocando ainda</b><div style="display:flex;align-items:center;gap:12px;margin-top:10px"><span>🔊</span><input type="range" min="0" max="100" value="70" style="flex:1" oninput="document.getElementById(\'roomAudio\').volume=this.value/100"><button onclick="document.getElementById(\'roomAudio\').play()" style="border:none;background:none;font-size:22px">▶️</button><button onclick="document.getElementById(\'roomAudio\').pause()" style="border:none;background:none;font-size:22px">⏸️</button><button onclick="document.getElementById(\'musicFile\').click()" style="border:none;background:none;font-size:22px">📂</button></div><audio id="roomAudio"></audio><input id="musicFile" type="file" accept="audio/*" style="display:none">';
+   bar.innerHTML='<button onclick="document.getElementById(\'musicBar\').style.display=\'none\'" style="float:right;border:none;background:#f3f4f6;width:32px;height:32px;border-radius:50%;font-size:16px;cursor:pointer">✕</button><b id="musicName">Nenhuma música tocando ainda</b><div style="display:flex;align-items:center;gap:12px;margin-top:10px"><span>🔊</span><input type="range" min="0" max="100" value="70" style="flex:1" oninput="document.getElementById(\'roomAudio\').volume=this.value/100"><button onclick="document.getElementById(\'roomAudio\').play()" style="border:none;background:none;font-size:22px">▶️</button><button onclick="document.getElementById(\'roomAudio\').pause()" style="border:none;background:none;font-size:22px">⏸️</button><button onclick="document.getElementById(\'musicFile\').click()" style="border:none;background:none;font-size:22px">📂</button></div><audio id="roomAudio"></audio><input id="musicFile" type="file" accept="audio/*" style="position:fixed;left:0;bottom:0;width:2px;height:2px;margin:0;padding:0;opacity:0.01;z-index:1">';
    document.body.appendChild(bar);
    bar.querySelector('#musicFile').onchange=function(e){var f=e.target.files[0];if(!f)return;var a=document.getElementById('roomAudio');a.src=URL.createObjectURL(f);document.getElementById('musicName').textContent='🎵 '+f.name;a.play()};
    }
    bar.style.display='block';
  };
  window.openPhotoChat=function(){
-   var input=document.createElement('input');input.type='file';input.accept='image/*';
-   input.onchange=function(){var f=input.files[0];if(!f)return;var r=new FileReader();r.onload=function(){var m=document.getElementById('roomMsgs');m.innerHTML+='<div class="msg"><b>Eu:</b><br><img src="'+r.result+'" style="max-width:220px;border-radius:14px"></div>';m.scrollTop=m.scrollHeight};r.readAsDataURL(f)};
+   var input=document.createElement('input');input.type='file';input.accept='image/*';input.style.cssText='position:fixed;left:0;bottom:0;width:2px;height:2px;opacity:0.01;z-index:1';document.body.appendChild(input);
+   input.onchange=function(){var f=input.files[0];input.remove();if(!f)return;var r=new FileReader();r.onload=function(){var m=document.getElementById('roomMsgs');m.innerHTML+='<div class="msg"><b>Eu:</b><br><img src="'+r.result+'" style="max-width:220px;border-radius:14px"></div>';m.scrollTop=m.scrollHeight};r.readAsDataURL(f)};
    input.click();
  };
 })();
@@ -5455,10 +5456,11 @@ setInterval(function(){var av=document.querySelector('#profile .avatar');if(av)a
 <script>
 (function(){
  window.addAlbumPhoto=function(input){
-  Array.from(input.files).forEach(function(f){
+  var files=Array.from(input.files);input.value='';
+  files.forEach(function(f){
    var r=new FileReader();r.onload=function(){
     var album=[];try{album=JSON.parse(localStorage.getItem('diamondAlbum')||'[]')}catch(e){}
-    album.push(r.result);localStorage.setItem('diamondAlbum',JSON.stringify(album));
+    album.push(r.result);try{localStorage.setItem('diamondAlbum',JSON.stringify(album));}catch(e){toast('⚠️ Memória do aparelho cheia: foto não guardada no álbum');return;}
     renderAlbum();toast('📸 Foto adicionada ao álbum');
    };r.readAsDataURL(f);
   });
@@ -5467,7 +5469,7 @@ setInterval(function(){var av=document.querySelector('#profile .avatar');if(av)a
   var box=document.getElementById('albumGrid');if(!box)return;
   var album=[];try{album=JSON.parse(localStorage.getItem('diamondAlbum')||'[]')}catch(e){}
   box.innerHTML=album.map(function(src){return '<img src="'+src+'" style="width:100%;height:110px;object-fit:cover;border-radius:14px">'}).join('')
-   +'<label style="height:110px;border:2px dashed #c4b5fd;border-radius:14px;display:flex;align-items:center;justify-content:center;font-size:36px;color:#7c3aed;cursor:pointer">+<input type="file" accept="image/*" multiple hidden onchange="addAlbumPhoto(this)"></label>';
+   +'<label style="position:relative;height:110px;border:2px dashed #c4b5fd;border-radius:14px;display:flex;align-items:center;justify-content:center;font-size:36px;color:#7c3aed;cursor:pointer;overflow:hidden">+<input type="file" accept="image/*" multiple onchange="addAlbumPhoto(this)" style="position:absolute;inset:0;width:100%;height:100%;margin:0;padding:0;opacity:0;cursor:pointer;z-index:6;font-size:0"></label>';
  };
  setInterval(function(){
   var panel=document.getElementById('editPanel');
