@@ -25,14 +25,20 @@ const PORT = process.env.PORT || 3000;app.get('/.well-known/assetlinks.json', (r
   );
   if (!res.ok) throw new Error('Não foi possível buscar os certificados do Google.');
   const certs = await res.json();
-  const maxAge = /max-age=(\d+)/.exec(res.headers.get('cache-control') || '');
+  const cacheControl = res.headers.get('cache-control') || '';
+  let maxAgeSeconds = 3600;
+  const maxAgePos = cacheControl.indexOf('max-age=');
+  if (maxAgePos >= 0) {
+    const parsed = parseInt(cacheControl.slice(maxAgePos + 8), 10);
+    if (Number.isFinite(parsed) && parsed >= 0) maxAgeSeconds = parsed;
+  }
   certCache = {
     certs,
-    expiresAt: Date.now() + (maxAge ? Number(maxAge[1]) * 1000 : 3600 * 1000),
+    expiresAt: Date.now() + maxAgeSeconds * 1000,
   };
   return certs;
 }function base64UrlToBuffer(value) {
-  return Buffer.from(value.replace(/-/g, '+').replace(/_/g, '/'), 'base64');
+  return Buffer.from(value.split('-').join('+').split('_').join('/'), 'base64');
 }async function verifyFirebaseToken(token) {
   if (!token || typeof token !== 'string') throw new Error('Token ausente.');
   const parts = token.split('.');
@@ -89,16 +95,36 @@ const roomTrophy = {};function creditGift(room, senderId, senderName, to, cost, 
   return credit;
 }function cleanText(value, max = 80) {
   return String(value ?? '').trim().slice(0, max);
-function cleanPhoto(value, fallback = '') {
+}function cleanPhoto(value, fallback = '') {
   const photo = String(value ?? '').trim();
-  const isHttps = photo.startsWith('https://') && !photo.includes(' ') && photo.length <= 2048;
-  const isSmallDataImage =
-    (photo.startsWith('data:image/png;base64,') ||
-     photo.startsWith('data:image/jpeg;base64,') ||
-     photo.startsWith('data:image/webp;base64,')) &&
-    photo.length <= 120000;
+  let isHttps =
+    photo.startsWith('https://') && photo.length > 8 && photo.length <= 2048;
+  if (isHttps) {
+    for (let i = 0; i < photo.length; i++) {
+      if (photo[i] <= ' ') { isHttps = false; break; }
+    }
+  }
+  let isSmallDataImage = false;
+  const prefixes = [
+    'data:image/png;base64,',
+    'data:image/jpeg;base64,',
+    'data:image/webp;base64,',
+  ];
+  for (const prefix of prefixes) {
+    if (!photo.startsWith(prefix)) continue;
+    if (photo.length <= prefix.length || photo.length > 120000) continue;
+    isSmallDataImage = true;
+    for (let i = prefix.length; i < photo.length; i++) {
+      const c = photo[i];
+      const ok =
+        (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') ||
+        (c >= '0' && c <= '9') || c === '+' || c === '/' || c === '=';
+      if (!ok) { isSmallDataImage = false; break; }
+    }
+    if (isSmallDataImage) break;
+  }
   return isHttps || isSmallDataImage ? photo : fallback;
-}}io.on('connection', (socket) => {
+}io.on('connection', (socket) => {
   const authName =
     socket.user.name ||
     (socket.user.email ? socket.user.email.split('@')[0] : '') ||
@@ -117,7 +143,7 @@ function cleanPhoto(value, fallback = '') {
     if (!room) return;
     const name = cleanText(payload.name, 40) || authName;
     const seat = Number(payload.seat) || null;
-    const photo = cleanPhoto(payload.photo, socket.user.picture || '')
+    const photo = cleanPhoto(payload.photo, socket.user.picture || '');
     socket.join(room);
 const blocked = Array.isArray(payload.blocked) ? payload.blocked.filter(x => typeof x === 'string').slice(0, 200) : [];
 users[socket.id] = { room, name, seat, uid: socket.user.uid, photo, blocked, official: payload.official === true, vip: Math.min(12, Math.max(0, Number(payload.vip) || 0)) };
@@ -185,7 +211,14 @@ socket.to(room).emit('user-joined', { id: socket.id, name, seat, uid: socket.use
     const payout = cost * multiplier;
     io.to(room).emit('receive-gift', { name: me.name, emoji, to, uid: socket.user.uid });
     creditGift(room, socket.id, me.name, to, cost, true);
-    io.to(room).emit('lucky-result', { name: me.name, multiplier, payout, uid: socket.user.uid });
+    if (multiplier > 0 && payout > 0) {
+      io.to(room).emit('lucky-result', {
+        name: me.name, multiplier, payout, cost, uid: socket.user.uid,
+        photo: me.photo || '', vip: Math.min(12, Math.max(0, Number(payload.vip) || me.vip || 0)),
+        level: Math.min(100, Math.max(0, Number(payload.level) || 0)),
+        giftName: cleanText(payload.giftName, 40),
+      });
+    }
     reply({ multiplier, payout });
   });  socket.on('leave-room', () => {
     const u = users[socket.id];
@@ -204,5 +237,5 @@ socket.to(room).emit('user-joined', { id: socket.id, name, seat, uid: socket.use
     }
   });
 });server.listen(PORT, () => {
-console.log('Diamond-app rodando em http://localhost:' + PORT);
+  console.log('Diamond-app rodando em http://localhost:' + PORT);
 });
