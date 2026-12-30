@@ -89,14 +89,16 @@ const roomTrophy = {};function creditGift(room, senderId, senderName, to, cost, 
   return credit;
 }function cleanText(value, max = 80) {
   return String(value ?? '').trim().slice(0, max);
-}function cleanPhoto(value, fallback = '') {
+function cleanPhoto(value, fallback = '') {
   const photo = String(value ?? '').trim();
-  const isHttps = /^https://[^\s]+$/.test(photo) && photo.length <= 2048;
+  const isHttps = photo.startsWith('https://') && !photo.includes(' ') && photo.length <= 2048;
   const isSmallDataImage =
-    /^data:image/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(photo) &&
+    (photo.startsWith('data:image/png;base64,') ||
+     photo.startsWith('data:image/jpeg;base64,') ||
+     photo.startsWith('data:image/webp;base64,')) &&
     photo.length <= 120000;
   return isHttps || isSmallDataImage ? photo : fallback;
-}io.on('connection', (socket) => {
+}}io.on('connection', (socket) => {
   const authName =
     socket.user.name ||
     (socket.user.email ? socket.user.email.split('@')[0] : '') ||
