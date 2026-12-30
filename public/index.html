@@ -5813,7 +5813,14 @@ window.diamondFitFrame=function(av,frameName,frameEl,target,maxScale){
  var photo=Math.max(72,Math.min(112,opening*1.29));
  var photoTop=50+dr[0];
  var top=50-(d[1]-50)*scale/100;
- var key=frameName+'|'+Math.round(scale)+'|'+Math.round(photo)+'|'+dr[0]+'|fill3';
+ /* Zoom no conteudo da foto: foto salva e quadrada, cabeca no meio e fundo
+    claro, entao so preencher o vao deixa rosto pequeno/baixo e faixa branca
+    no topo. A img vai 135% dentro de um recorte circular (wrapper overflow
+    hidden) com o centro em 41% do circulo: rosto maior e mais alto, testa
+    abaixo do ornamento, sem o zoom vazar p/ fora da moldura. Conferido
+    compondo foto quadrada cabeca no meio/fundo branco + Cavaleiro. */
+ var zoom=1.35;
+ var key=frameName+'|'+Math.round(scale)+'|'+Math.round(photo)+'|'+dr[0]+'|fill4zoom'+zoom;
  if(frameEl.dataset.fitKey!==key){
   frameEl.dataset.fitKey=key;
   frameEl.style.cssText='position:absolute;left:50%;top:'+top+'%;width:'+scale+'%;height:'+scale+'%;transform:translate(-50%,-50%);object-fit:contain;pointer-events:none;z-index:6;background:transparent'+(frameEl.tagName==='IMG'?';animation:frameGlow 2s ease-in-out infinite':'');
@@ -5824,15 +5831,25 @@ window.diamondFitFrame=function(av,frameName,frameEl,target,maxScale){
  Array.from(av.querySelectorAll('img:not(#reiFrame):not(#roleFrameImg):not(#oficialFrame)')).forEach(function(i){
   if(i!==img)i.style.display='none';
  });
- if(img&&img.dataset.fitKey!==key){
-  img.dataset.fitKey=key;
-  img.style.cssText='position:absolute!important;left:50%!important;top:'+photoTop+'%!important;width:'+photo+'%!important;height:'+photo+'%!important;min-width:0!important;min-height:0!important;max-width:none!important;max-height:none!important;aspect-ratio:1/1;transform:translate(-50%,-50%);object-fit:cover!important;object-position:center 22%;border-radius:50%!important;display:block!important;z-index:1;background:transparent';
+ if(img){
+  var wrap=av.querySelector('.diamondPhotoWrap');
+  if(!wrap){wrap=document.createElement('div');wrap.className='diamondPhotoWrap';av.appendChild(wrap);}
+  if(img.parentNode!==wrap)wrap.appendChild(img);
+  if(wrap.dataset.fitKey!==key||img.dataset.fitKey!==key){
+   wrap.dataset.fitKey=key;
+   wrap.style.cssText='position:absolute!important;left:50%!important;top:'+photoTop+'%!important;width:'+photo+'%!important;height:'+photo+'%!important;transform:translate(-50%,-50%);border-radius:50%!important;overflow:hidden!important;display:block!important;z-index:1;background:transparent;pointer-events:none';
+   img.dataset.fitKey=key;
+   img.style.cssText='position:absolute!important;left:50%!important;top:41%!important;width:'+(zoom*100)+'%!important;height:'+(zoom*100)+'%!important;min-width:0!important;min-height:0!important;max-width:none!important;max-height:none!important;aspect-ratio:1/1;transform:translate(-50%,-50%);object-fit:cover!important;object-position:center 15%;display:block!important;background:transparent';
+  }
  }
 };
 window.diamondUnfitFrame=function(av){
  if(!av)return;
  av.style.background='';av.style.boxShadow='';av.style.border='';
  var img=window.diamondAvatarPhoto(av);
+ var wrap=av.querySelector('.diamondPhotoWrap');
+ if(img&&wrap&&img.parentNode===wrap)av.insertBefore(img,wrap);
+ if(wrap)wrap.remove();
  if(img&&img.dataset.fitKey){delete img.dataset.fitKey;img.style.cssText='width:100%;height:100%;object-fit:cover;object-position:center 30%;border-radius:50%;display:block';}
 };
 </script>
@@ -5855,7 +5872,7 @@ setInterval(function(){
 <script>
 setInterval(function(){
  var av=document.querySelector('#profile .avatar');
- if(av)Array.from(av.children).forEach(function(c){if(c.tagName!=='IMG'&&c.id!=='oficialFrame'&&c.id!=='reiFrame')c.style.display='none'});
+ if(av)Array.from(av.children).forEach(function(c){if(c.tagName!=='IMG'&&c.id!=='oficialFrame'&&c.id!=='reiFrame'&&!c.classList.contains('diamondPhotoWrap'))c.style.display='none'});
 },2500);
 </script>
 <style>.shopCard img{width:92px!important;height:92px!important;object-fit:contain!important;display:block;margin:0 auto}</style><style>@keyframes frameGlow{0%,100%{filter:drop-shadow(0 0 4px gold)}50%{filter:drop-shadow(0 0 16px gold)}}.shopCard img{animation:frameGlow 2s ease-in-out infinite}</style><script>
