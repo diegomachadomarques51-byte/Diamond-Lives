@@ -846,6 +846,7 @@ document.getElementById('shopBalloon').style.display=shopCat=='balloon'?'block':
 let sc=document.getElementById('shopCoins');
 sc.parentElement.innerHTML=emojiImg('🪙',20)+' <span id="shopCoins">'+sc.textContent+'</span>';
 }SHOP.frame=[
+['Moldura do Rei','👑',99999,30,'#b26bff',0,'/moldura-rei.webm'],
 ['Moldura Ouro Coroa','🖼️',99999,30,'#b26bff',0,'/moldura-ouro.webp'],
 ['Moldura Roxa Cristal','🖼️',99999,30,'#b26bff',0,'/moldura-roxa.webp'],
 ['Moldura Dragão Fogo','🖼️',99999,30,'#b26bff',0,'/moldura-dragao.webp'],
@@ -4293,7 +4294,7 @@ window.openBackpack=function(){
     var img=window.backpackArt?backpackArt(o,cat):null;
     return '<div onclick="toggleEquip(\''+cat+'\',\''+o.name.replace(/'/g,"\\'")+'\')" style="background:linear-gradient(180deg,#6d28d9,#4c1d95);border:2px solid '+(on?'#fbbf24':'#a855f7')+';border-radius:14px;padding:8px 4px;text-align:center;cursor:pointer;position:relative">'
       +'<div style="display:flex;justify-content:space-between;font-size:11px;color:#e9d5ff"><span>◷ '+days+'Dia</span><span style="background:#f59e0b;color:#451a03;border-radius:6px;padding:1px 6px;font-weight:800">Atividade</span></div>'
-      +'<div style="height:96px;display:flex;align-items:center;justify-content:center;position:relative">'+(img?'<img src="'+img+'" style="width:96px;height:96px;object-fit:contain;border-radius:10px">':'<span style="font-size:54px">'+(o.icon||'🎒')+'</span>')
+      +'<div style="height:96px;display:flex;align-items:center;justify-content:center;position:relative">'+(img?(img.slice(-5)==='.webm'?'<video src="'+img+'" autoplay loop muted playsinline style="width:96px;height:96px;object-fit:contain;border-radius:10px"></video>':'<img src="'+img+'" style="width:96px;height:96px;object-fit:contain;border-radius:10px">'):'<span style="font-size:54px">'+(o.icon||'🎒')+'</span>')
       +((cat==='vehicle'||cat==='float')&&img?'<span onclick="event.stopPropagation();'+(cat==='vehicle'?'previewVehicle':'previewFloat')+'(\''+img+'\',\''+o.name.replace(/'/g,"\\'")+'\')" style="position:absolute;right:6px;bottom:2px;background:#0008;border:1px solid #fbbf24;color:#fbbf24;border-radius:50%;width:30px;height:30px;display:flex;align-items:center;justify-content:center">▶</span>':'')+'</div>'
       +'<div style="font-weight:800;font-size:13px;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+o.name+'</div>'
       +'<div style="color:#fde68a;font-size:13px;margin-top:3px">'+(on?'✅ Desativar':'▶️ Ativar')+'</div></div>';
@@ -5313,8 +5314,41 @@ setInterval(function(){
 <script>
 setInterval(function(){
  var av=document.querySelector('#profile .avatar');
- if(av)Array.from(av.children).forEach(function(c){if(c.tagName!=='IMG'&&c.id!=='oficialFrame')c.style.display='none'});
+ if(av)Array.from(av.children).forEach(function(c){if(c.tagName!=='IMG'&&c.id!=='oficialFrame'&&c.id!=='reiFrame')c.style.display='none'});
 },2500);
 </script>
-<style>.shopCard img{width:92px!important;height:92px!important;object-fit:contain!important;display:block;margin:0 auto}</style><style>@keyframes frameGlow{0%,100%{filter:drop-shadow(0 0 4px gold)}50%{filter:drop-shadow(0 0 16px gold)}}.shopCard img{animation:frameGlow 2s ease-in-out infinite}</style></body>
+<style>.shopCard img{width:92px!important;height:92px!important;object-fit:contain!important;display:block;margin:0 auto}</style><style>@keyframes frameGlow{0%,100%{filter:drop-shadow(0 0 4px gold)}50%{filter:drop-shadow(0 0 16px gold)}}.shopCard img{animation:frameGlow 2s ease-in-out infinite}</style><script>
+(function(){
+ if(typeof SHOP!=='undefined'&&SHOP.frame&&!SHOP.frame.some(function(i){return i[0]==='Moldura do Rei'}))SHOP.frame.unshift(['Moldura do Rei','👑',99999,30,'#b26bff',0,'/moldura-rei.webm']);
+ var oldFrameImg=window.frameImg;
+ window.frameImg=function(it,size){
+  if(it&&it[6]&&it[6].slice(-5)==='.webm'){
+   return '<div style="position:relative;width:'+size+'px;height:'+size+'px;margin:0 auto">'
+   +'<div style="position:absolute;left:23%;top:23%;width:54%;height:54%;border-radius:50%;background:linear-gradient(135deg,#2b1055,#7597de);display:flex;align-items:center;justify-content:center;overflow:hidden">'+emojiImg('👤',size*0.34)+'</div>'
+   +'<video src="'+it[6]+'" autoplay loop muted playsinline style="position:absolute;inset:0;width:100%;height:100%;object-fit:contain;pointer-events:none"></video></div>';
+  }
+  return oldFrameImg(it,size);
+ };
+ setInterval(function(){
+  var equip={}; try{equip=JSON.parse(localStorage.getItem('myEquip')||'{}');}catch(e){}
+  var av=document.querySelector('#profile .avatar');
+  var rei=document.getElementById('reiFrame');
+  var oficial=document.getElementById('oficialFrame');
+  if(equip.frame==='Moldura do Rei'&&av){
+   if(oficial)oficial.style.display='none';
+   if(!rei){
+    av.style.position='relative';av.style.overflow='visible';
+    rei=document.createElement('video');
+    rei.id='reiFrame';rei.src='/moldura-rei.webm';rei.autoplay=true;rei.loop=true;rei.muted=true;rei.playsInline=true;
+    rei.style.cssText='position:absolute;inset:-22%;width:144%;height:144%;object-fit:contain;pointer-events:none;z-index:6';
+    av.appendChild(rei);
+   } else rei.style.display='block';
+  } else {
+   if(rei)rei.style.display='none';
+   if(oficial)oficial.style.display='block';
+  }
+ },1500);
+})();
+</script>
+</body>
 </html>
