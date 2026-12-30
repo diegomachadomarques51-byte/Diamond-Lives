@@ -314,20 +314,20 @@ input,select{width:100%;padding:13px;border:none;border-radius:12px;margin:8px 0
 #messages .msgIconBtn svg{width:29px;height:29px}
 #messages .msgTitle{font-size:31px;font-weight:900;letter-spacing:.2px;background:linear-gradient(90deg,#7e22ce,#d946ef);-webkit-background-clip:text;background-clip:text;color:transparent;text-align:center;flex:1}
 #messages .msgListWrap{background:#fff;border-radius:30px 30px 0 0;margin-top:-28px;position:relative;z-index:2;padding:18px 20px 96px;min-height:52vh}
-#messages .msgRow{display:flex;align-items:center;gap:16px;padding:15px 2px;cursor:pointer;background:#fff;border-bottom:1px solid #f3f4f6}
+#messages .msgRow{display:flex;align-items:center;gap:12px;padding:15px 2px;cursor:pointer;background:#fff;border-bottom:1px solid #f3f4f6}
 #messages .msgRow:active{background:#faf5ff}
 #messages .msgAvatar{width:72px;height:72px;border-radius:50%;object-fit:cover;flex:0 0 72px;background:linear-gradient(135deg,#7c3aed,#db2777);display:flex;align-items:center;justify-content:center;color:#fff;font-size:34px;overflow:hidden}
-#messages .msgAvatar.official{background:radial-gradient(circle at 35% 25%,#fde68a,#b45309 45%,#111827 78%);border:3px solid #f59e0b;font-size:32px}
+#messages .msgAvatar.official{background:#111827;border:3px solid #f59e0b;object-fit:cover}
 #messages .msgAvatar.assistant{background:radial-gradient(circle at 35% 25%,#fef08a,#f59e0b 55%,#7c2d12);border:3px solid #facc15;font-size:34px}
 #messages .msgMain{flex:1;min-width:0}
 #messages .msgName{display:flex;align-items:center;gap:7px;font-size:20px;font-weight:900;color:#111;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#messages .msgName.officialName{color:#c0266d}
-#messages .msgVerified{width:23px;height:23px;flex:0 0 23px;display:inline-flex}
+#messages .msgName.officialName{color:#c0266d;font-size:18px;letter-spacing:-.3px;gap:5px}
+#messages .msgVerified{width:21px;height:21px;flex:0 0 21px;display:inline-flex}
 #messages .msgPreview{margin-top:7px;color:#9ca3af;font-size:18px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#messages .msgTime{color:#9ca3af;font-size:17px;white-space:nowrap;align-self:flex-start;padding-top:8px}
+#messages .msgTime{color:#9ca3af;font-size:15px;white-space:nowrap;align-self:flex-start;padding-top:8px}
 #messages .msgEmpty{text-align:center;color:#9ca3af;padding:34px 18px;line-height:1.6;font-size:16px}
 #messages .msgLoading{text-align:center;color:#9ca3af;padding:24px}
-@media(max-width:380px){#messages .msgTitle{font-size:27px}#messages .msgAvatar{width:62px;height:62px;flex-basis:62px}#messages .msgName{font-size:19px}#messages .msgPreview{font-size:16px}#messages .msgTime{font-size:14px}}
+@media(max-width:380px){#messages .msgTitle{font-size:27px}#messages .msgAvatar{width:62px;height:62px;flex-basis:62px}#messages .msgName{font-size:19px}#messages .msgName.officialName{font-size:16.5px}#messages .msgPreview{font-size:16px}#messages .msgTime{font-size:13px}}
 </style>
 <div class="msgHero">
   <div class="msgTop">
@@ -4058,7 +4058,7 @@ function diamondSystemMessagesHtml(){
   const now=Date.now();
   return ''
   + '<div class="msgRow" onclick="diamondOpenSystemMessage(\'official\')">'
-  +   '<div class="msgAvatar official">💎</div>'
+  +   '<img class="msgAvatar official" src="/logo-black-diamond.webp" alt="Black Diamond">'
   +   '<div class="msgMain"><div class="msgName officialName">Black Diamond Oficial'+diamondVerifiedBadge()+'</div>'
   +   '<div class="msgPreview">Bem-vindo à Black Diamond, divirta-se...</div></div>'
   +   '<div class="msgTime">'+diamondChatTime(now)+'</div>'
@@ -4078,8 +4078,8 @@ window.diamondOpenSystemMessage=function(kind){
   p.style.cssText='position:fixed;inset:0;z-index:10006;background:linear-gradient(180deg,#f5d0fe,#fff 42%);color:#111;display:flex;flex-direction:column';
   p.innerHTML='<div style="display:flex;align-items:center;gap:12px;padding:16px 18px">'
     +'<button id="sysBack" aria-label="Voltar" style="background:rgba(255,255,255,.92);border:none;width:48px;height:48px;border-radius:50%;font-size:30px;cursor:pointer;color:#9333ea">‹</button>'
-    +'<div class="msgAvatar '+(official?'official':'assistant')+'" style="width:56px;height:56px;flex-basis:56px;font-size:27px">'+(official?'💎':'⭐')+'</div>'
-    +'<div style="flex:1;min-width:0"><b style="font-size:20px;display:flex;align-items:center;gap:6px">'+(official?'Black Diamond Oficial':'Assistant')+diamondVerifiedBadge()+'</b><small style="color:#9333ea;font-weight:800">Mensagem do sistema</small></div></div>'
+    +(official?'<img class="msgAvatar official" src="/logo-black-diamond.webp" alt="Black Diamond" style="width:56px;height:56px;flex-basis:56px;border-radius:50%;object-fit:cover;border:3px solid #f59e0b">':'<div class="msgAvatar assistant" style="width:56px;height:56px;flex-basis:56px;font-size:27px">⭐</div>')
+    +'<div style="flex:1;min-width:0"><b style="font-size:19px;display:flex;align-items:center;gap:5px;white-space:nowrap">'+(official?'Black Diamond Oficial':'Assistant')+diamondVerifiedBadge()+'</b><small style="color:#9333ea;font-weight:800">Mensagem do sistema</small></div></div>'
     +'<div style="flex:1;overflow:auto;padding:18px;max-width:640px;width:100%;margin:0 auto;box-sizing:border-box">'
     +'<div style="background:#fff;border-radius:20px;padding:18px;box-shadow:0 10px 30px rgba(147,51,234,.14);line-height:1.65;font-size:16px">'
     +(official
