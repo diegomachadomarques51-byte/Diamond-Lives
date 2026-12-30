@@ -847,6 +847,7 @@ let sc=document.getElementById('shopCoins');
 sc.parentElement.innerHTML=emojiImg('🪙',20)+' <span id="shopCoins">'+sc.textContent+'</span>';
 }SHOP.frame=[
 ['Moldura do Rei','👑',99999,30,'#b26bff',0,'/moldura-rei.webm'],
+['Moldura King','👑',99999,30,'#b26bff',0,'/moldura-king.webm'],
 ['Moldura Ouro Coroa','🖼️',99999,30,'#b26bff',0,'/moldura-ouro.webp'],
 ['Moldura Roxa Cristal','🖼️',99999,30,'#b26bff',0,'/moldura-roxa.webp'],
 ['Moldura Dragão Fogo','🖼️',99999,30,'#b26bff',0,'/moldura-dragao.webp'],
@@ -5334,15 +5335,16 @@ setInterval(function(){
   var av=document.querySelector('#profile .avatar');
   var rei=document.getElementById('reiFrame');
   var oficial=document.getElementById('oficialFrame');
-  if(equip.frame==='Moldura do Rei'&&av){
+  var frameFiles={'Moldura do Rei':'/moldura-rei.webm','Moldura King':'/moldura-king.webm'};
+  if(frameFiles[equip.frame]&&av){
    if(oficial)oficial.style.display='none';
    if(!rei){
     av.style.position='relative';av.style.overflow='visible';
     rei=document.createElement('video');
-    rei.id='reiFrame';rei.src='/moldura-rei.webm';rei.autoplay=true;rei.loop=true;rei.muted=true;rei.playsInline=true;
+    rei.id='reiFrame';rei.src=frameFiles[equip.frame];rei.dataset.frame=equip.frame;rei.autoplay=true;rei.loop=true;rei.muted=true;rei.playsInline=true;
     rei.style.cssText='position:absolute;inset:-22%;width:144%;height:144%;object-fit:contain;pointer-events:none;z-index:6';
     av.appendChild(rei);
-   } else rei.style.display='block';
+   } else { if(rei.dataset.frame!==equip.frame){rei.src=frameFiles[equip.frame];rei.dataset.frame=equip.frame;} rei.style.display='block'; }
   } else {
    if(rei)rei.style.display='none';
    if(oficial)oficial.style.display='block';
