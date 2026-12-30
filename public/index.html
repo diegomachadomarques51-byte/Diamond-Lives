@@ -1720,7 +1720,8 @@ function openSlotMenu(el,locked){
   let html='';
   if(isOther){
     html+='<button style="'+b+';background:#7f1d1d" onclick="toggleBlockUser(\''+occUid+'\',\''+occName.replace(/'/g,'')+'\')">'+(isBlocked(occUid)?'✅ Desbloquear ':'🚫 Bloquear ')+occName+'</button>';
-    html+='<button style="'+b+';background:#4c1d95" onclick="openPublicProfile(\''+occUid+'\')">👤 Ver perfil</button>';
+    html+='<button style="'+b+';background:#4c1d95" onclick="closeSlotMenu();openPublicProfile(\''+occUid+'\')">👤 Ver perfil</button>';
+    html+='<button style="'+b+';background:linear-gradient(90deg,#059669,#10b981);font-weight:900" onclick="closeSlotMenu();diamondStartChat(\''+occUid+'\',\''+occName.replace(/'/g,'')+'\')">💬 Enviar mensagem</button>';
     html+='<button style="'+b+';background:#92400e" onclick="reportUser(\''+occUid+'\',\''+occName.replace(/'/g,'')+'\')">⚠️ Denunciar '+occName+'</button>';
   }else{
     html+='<button style="'+b+'" onclick="closeSlotMenu();sit(slotEl,slotLocked)">🎤 Ocupar Slot</button>';
@@ -3439,7 +3440,7 @@ window.openPublicProfile = async function(uid){
       +(_badges?'<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;justify-content:center;margin:14px 0">'+_badges+'</div>':'')
       +'<div style="text-align:left;margin:18px 0 4px"><h3>🏢 Agência</h3>'+(_agencyName?'<div style="background:linear-gradient(90deg,#312e81,#7c3aed);color:#fff;border-radius:18px;padding:18px"><b>'+_agencyName+'</b></div>':'<div style="color:#cbb8e8">Sem agência</div>')+'</div>'
       +'<div style="display:flex;justify-content:space-around;margin:24px 0;text-align:center"><div><b>'+fs.size+'</b><br><small style="color:#cbb8e8">Seguidores</small></div><div><b>'+Number(u.giftSent||0).toLocaleString('pt-BR')+'</b><br><small style="color:#cbb8e8">Moedas enviadas</small></div><div><b>'+Number(u.giftReceived||0).toLocaleString('pt-BR')+'</b><br><small style="color:#cbb8e8">Diamantes recebidos</small></div></div>'
-      +(me&&me.uid!==uid?'<div style="display:flex;gap:10px"><button onclick="diamondToggleFollow(\''+uid+'\',\''+String(u.name||'Usuário').replace(/'/g,'')+'\',this)" style="flex:1;padding:14px;border:none;border-radius:12px;background:linear-gradient(90deg,#7c3aed,#db2777);color:#fff;font-weight:900;cursor:pointer">➕ Seguir</button><button onclick="document.getElementById(\'pubProfilePanel\').remove();diamondStartChat(\''+uid+'\',\''+String(u.name||'Usuário').replace(/'/g,'')+'\',\''+(u.photo||'')+'\')" style="flex:1;padding:14px;border:none;border-radius:12px;background:linear-gradient(90deg,#b45309,#f59e0b);color:#fff;font-weight:900;cursor:pointer">💬 Mensagem</button></div>':'');
+      +(me&&me.uid!==uid?'<div style="display:flex;flex-direction:column;gap:10px"><button onclick="document.getElementById(\'pubProfilePanel\').remove();diamondStartChat(\''+uid+'\',\''+String(u.name||'Usuário').replace(/'/g,'')+'\',\''+(u.photo||'')+'\',\''+(u.appId||'')+'\')" style="width:100%;padding:17px;border:none;border-radius:14px;background:linear-gradient(90deg,#059669,#10b981);color:#fff;font-weight:900;font-size:17px;cursor:pointer;box-shadow:0 8px 24px rgba(16,185,129,.45)">💬 Enviar mensagem</button><button onclick="diamondToggleFollow(\''+uid+'\',\''+String(u.name||'Usuário').replace(/'/g,'')+'\',this)" style="width:100%;padding:14px;border:none;border-radius:12px;background:linear-gradient(90deg,#7c3aed,#db2777);color:#fff;font-weight:900;cursor:pointer">➕ Seguir</button></div>':'');
     const _hero=body.querySelector('#pubAlbumHero');
     if(_hero&&window.diamondAlbumSlideshow)diamondAlbumSlideshow(_hero,_album);
   }catch(e){console.error(e);body.textContent='Não consegui carregar o perfil.';}
@@ -3543,7 +3544,7 @@ window.openUserSearch = function(prefill){
         ?'<button disabled style="'+btnBase+';background:#26264a;opacity:.75;cursor:default">✓ Você</button>'
         :'<button id="usSeguir" style="'+btnBase+';background:'+(jaSegue?'#26264a':'linear-gradient(90deg,#2563eb,#06b6d4)')+'">'+(jaSegue?'✓ Seguindo':'➕ Seguir')+'</button>')
       +'<button id="usSala" style="'+btnBase+';background:linear-gradient(90deg,#b45309,#f59e0b)">🏠 Sala</button>'
-      +(souEu?'':'<button id="usMensagem" style="'+btnBase+';background:linear-gradient(90deg,#059669,#10b981)">💬 Mensagem</button>')
+      +(souEu?'':'<button id="usMensagem" style="'+btnBase+';flex:1 1 100%;padding:13px 4px;font-size:15px;background:linear-gradient(90deg,#059669,#10b981)">💬 Enviar mensagem</button>')
       +'</div></div>';
     result.querySelector('#usVerPerfil').onclick=()=>{p.remove();openPublicProfile(achado.uid);};
     const btnMsg=result.querySelector('#usMensagem');
@@ -4015,12 +4016,9 @@ window.diamondLoadChats = async function() {
     const mine = snap.docs.map(d => ({ id: d.id, ...d.data() }))
       .filter(c => (c.participants || []).includes(user.uid))
       .sort((a,b) => (b.updatedAt?.seconds || 0) - (a.updatedAt?.seconds || 0));
-    const searchHtml = `<div style="display:flex;gap:8px;margin-bottom:14px">
-      <input id="dmSearch" placeholder="Buscar usuário por nome ou ID" style="flex:1;padding:14px;border:none;border-radius:14px;font-size:15px">
-      <button onclick="diamondSearchUser()" style="background:linear-gradient(90deg,#7c3aed,#db2777);color:#fff;border:none;border-radius:14px;padding:0 18px;font-weight:900;cursor:pointer">🔎</button>
-    </div><div id="dmResults"></div>`;
+    const searchHtml = '';
     if (!mine.length) {
-      list.innerHTML = searchHtml + '<div style="text-align:center;color:#aaa;padding:24px;line-height:1.6">💬 Nenhuma conversa ainda.<br>Busca um usuário pelo nome ou ID para começar.</div>';
+      list.innerHTML = searchHtml + '<div style="text-align:center;color:#aaa;padding:24px;line-height:1.6">💬 Nenhuma conversa ainda.<br>Para conversar, abra o perfil do usuário e toque em 💬 Enviar mensagem.</div>';
       return;
     }
     list.innerHTML = searchHtml + mine.map(c => {
@@ -4037,8 +4035,6 @@ window.diamondLoadChats = async function() {
         ${when ? `<small style="color:#aaa;white-space:nowrap">${when}</small>` : ''}
       </div>`;
     }).join('');
-    const dm=document.getElementById('dmSearch');
-    if(dm)dm.addEventListener('keydown',e=>{if(e.key==='Enter')diamondSearchUser();});
   } catch(e) { console.error(e); list.innerHTML = '<div style="color:#aaa;padding:18px">❌ Não consegui carregar. Confira as regras.</div>'; }
 };
 window.diamondSearchUser = async function() {
@@ -4216,12 +4212,13 @@ window.diamondShowFollows = async function(kind) {
     body.innerHTML = uids.length ? uids.map(uid => {
       const pr = profiles[uid] || {};
       const isFollowing = following.includes(uid);
-      return `<div style="display:flex;align-items:center;gap:12px;background:#1e2a4a;border-radius:16px;padding:14px;margin:10px 0">
-        ${pr.photo ? `<img src="${pr.photo}" style="width:52px;height:52px;border-radius:50%;object-fit:cover">` : '<span style="font-size:38px">👤</span>'}
-        <div style="flex:1"><b>${pr.name || 'Usuário'}</b><div style="color:#aaa;font-size:12px">ID ${pr.appId || '—'}</div></div>
-        <button onclick="diamondToggleFollow('${uid}','${String(pr.name||'Usuário').replace(/'/g,'')}',this)" style="background:${isFollowing ? '#26264a' : 'linear-gradient(90deg,#7c3aed,#db2777)'};color:#fff;border:none;border-radius:99px;padding:10px 16px;font-weight:900;cursor:pointer">${isFollowing ? '✅ Seguindo' : '➕ Seguir'}</button>
+      return `<div onclick="document.getElementById('followPanel').remove();openPublicProfile('${uid}')" data-name="${diamondEsc(pr.name||'Usuário')}" data-photo="${diamondEsc(pr.photo||'')}" data-appid="${diamondEsc(pr.appId||'')}" style="display:flex;align-items:center;gap:12px;background:#1e2a4a;border-radius:16px;padding:14px;margin:10px 0;cursor:pointer">
+        ${pr.photo ? `<img src="${diamondEsc(pr.photo)}" referrerpolicy="no-referrer" style="width:52px;height:52px;border-radius:50%;object-fit:cover">` : '<span style="font-size:38px">👤</span>'}
+        <div style="flex:1;min-width:0"><b>${diamondEsc(pr.name || 'Usuário')}</b><div style="color:#aaa;font-size:12px">ID ${diamondEsc(pr.appId || '—')}</div></div>
+        <button onclick="event.stopPropagation();const r=this.closest('[data-name]');document.getElementById('followPanel').remove();diamondStartChat('${uid}',r.dataset.name,r.dataset.photo,r.dataset.appid)" style="background:linear-gradient(90deg,#059669,#10b981);color:#fff;border:none;border-radius:99px;padding:10px 14px;font-weight:900;cursor:pointer;white-space:nowrap">💬 Enviar mensagem</button>
+        <button onclick="event.stopPropagation();diamondToggleFollow('${uid}',this.closest('[data-name]').dataset.name,this)" style="background:${isFollowing ? '#26264a' : 'linear-gradient(90deg,#7c3aed,#db2777)'};color:#fff;border:none;border-radius:99px;padding:10px 16px;font-weight:900;cursor:pointer;white-space:nowrap">${isFollowing ? '✅ Seguindo' : '➕ Seguir'}</button>
       </div>`;
-    }).join('') : `<div style="text-align:center;color:#aaa;padding:26px;line-height:1.6">${kind === 'friends' ? 'Amigos são quem você segue e te segue de volta.' : 'Ninguém aqui ainda.'}<br>Busca usuários em Mensagens para seguir.</div>`;
+    }).join('') : `<div style="text-align:center;color:#aaa;padding:26px;line-height:1.6">${kind === 'friends' ? 'Amigos são quem você segue e te segue de volta.' : 'Ninguém aqui ainda.'}<br>Abra o perfil de um usuário para seguir e enviar mensagem.</div>`;
   } catch(e) { console.error(e); body.innerHTML = '❌ Erro ao carregar. Confira as regras.'; }
 };
 
