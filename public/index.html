@@ -372,7 +372,7 @@ input,select{width:100%;padding:13px;border:none;border-radius:12px;margin:8px 0
 <button onclick="document.getElementById('painelOficial').style.display='none'" style="display:block;width:100%;margin:16px 0 0;padding:13px;border:none;border-radius:12px;background:linear-gradient(90deg,#0072ff,#9d00ff);color:#fff;font-weight:900">FECHAR</button>
 </div>
 </div>
-<div style="margin-top:8px"><span id="idBadge" style="display:inline-flex;align-items:center;gap:7px;padding:7px 18px;border-radius:12px;background:linear-gradient(90deg,#92400e,#f59e0b,#fde68a,#f59e0b);color:#422006;font-weight:900;font-size:16px;letter-spacing:1px;border:2px solid #ffe082;box-shadow:0 0 18px rgba(245,158,11,.75)">💎 ID 000001</span> <span class="muted">🇧🇷 Brasil</span></div></div>
+<div style="margin-top:8px"><span id="idBadge" style="display:inline-flex;align-items:center;gap:7px;padding:7px 18px;border-radius:12px;background:linear-gradient(90deg,#92400e,#f59e0b,#fde68a,#f59e0b);color:#422006;font-weight:900;font-size:16px;letter-spacing:1px;border:2px solid #ffe082;box-shadow:0 0 18px rgba(245,158,11,.75)">💎 ID —</span> <span class="muted" id="myCountry">🇧🇷 Brazil</span></div></div>
 <div class="stats">
 <div onclick="diamondShowFollows('following')" style="cursor:pointer"><b id="countFollowing">0</b><span class="muted">Seguindo</span></div>
 <div onclick="diamondShowFollows('followers')" style="cursor:pointer"><b id="countFollowers">0</b><span class="muted">Seguidores</span></div>
@@ -425,7 +425,7 @@ input,select{width:100%;padding:13px;border:none;border-radius:12px;margin:8px 0
 <div class="room-top">
   <div class="owner-pill" onclick="openRoomOwnerProfile()">
     <div class="op-photo" id="roomOwnerPhoto">💎</div>
-    <div style="min-width:0"><h3 id="roomTitle">Sala</h3><span class="op-id">ID <span id="roomOwnerId">000001</span></span></div>
+    <div style="min-width:0"><h3 id="roomTitle">Sala</h3><span class="op-id">ID <span id="roomOwnerId">—</span></span></div>
   </div>
   <div class="room-actions">
     <button class="iconbtn" onclick="toggleRoomMenu()" title="Menu da sala">🛋️</button>
@@ -438,7 +438,7 @@ input,select{width:100%;padding:13px;border:none;border-radius:12px;margin:8px 0
   <span class="stat-pill lv" onclick="openRoomLevel()" style="cursor:pointer">⭐ LV<span id="roomLevel">0</span></span>
   <span class="stat-pill online-count">👑 <span id="roomOnline">1</span></span>
 </div>
-<div id="roomInfo" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:99" onclick="toggleRoomInfo()"><div style="background:#1b1b2e;margin:70px 14px;border-radius:18px;padding:18px" onclick="event.stopPropagation()"><div style="display:flex;gap:12px;align-items:center"><div id="roomCoverThumb" style="width:64px;height:64px;border-radius:14px;background:linear-gradient(135deg,#7b2ff7,#f107a3);display:flex;align-items:center;justify-content:center;font-size:30px;overflow:hidden">💎</div><div><h3 id="roomInfoName">Sala</h3><small>ID: 100001 🇧🇷 Brasil</small></div></div><div style="display:flex;justify-content:space-around;text-align:center;margin:18px 0"><div><b>0</b><br><small>Contribuição</small></div><div><b>0</b><br><small>Seguir usuários</small></div><div><b>0</b><br><small>Calor de hoje</small></div></div><button class="btn main" onclick="openRoomCoverEditor()">🖼️ Editor — foto de capa da sala</button>
+<div id="roomInfo" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:99" onclick="toggleRoomInfo()"><div style="background:#1b1b2e;margin:70px 14px;border-radius:18px;padding:18px" onclick="event.stopPropagation()"><div style="display:flex;gap:12px;align-items:center"><div id="roomCoverThumb" style="width:64px;height:64px;border-radius:14px;background:linear-gradient(135deg,#7b2ff7,#f107a3);display:flex;align-items:center;justify-content:center;font-size:30px;overflow:hidden">💎</div><div><h3 id="roomInfoName">Sala</h3><small id="roomInfoId">ID: —</small></div></div><div style="display:flex;justify-content:space-around;text-align:center;margin:18px 0"><div><b>0</b><br><small>Contribuição</small></div><div><b>0</b><br><small>Seguir usuários</small></div><div><b>0</b><br><small>Calor de hoje</small></div></div><button class="btn main" onclick="openRoomCoverEditor()">🖼️ Editor — foto de capa da sala</button>
 <button class="btn" onclick="removeRoomCover()" style="margin-left:8px">Remover capa</button>
 <input type="file" id="roomCoverInput" accept="image/*" style="display:none" onchange="handleRoomCoverFile(this)"></div></div>
 <div class="chairs" id="chairs"></div>
@@ -1503,7 +1503,7 @@ async function createRoom(){const name=document.getElementById('newName').value.
   const cover=localStorage.getItem('roomCover_'+name)||'';
   const existing=rooms.findIndex(r=>r[1]===name&&r[2]===myName);
   if(existing>=0)rooms.splice(existing,1);
-  rooms.unshift(["🎉",name,myName,theme,1,"#00acc1",cover]);
+  rooms.unshift(["🎉",name,myName,theme,1,"#00acc1",cover,"",window.diamondUid||""]);
   localStorage.setItem('diamondRooms',JSON.stringify(rooms.map(r=>[...r.slice(0,6),''])));
   renderRooms(rooms);openRoom(name);toast('✅ Sala criada e salva');
   if(window.diamondSaveRoom)await diamondSaveRoom(name,theme,cover);}
@@ -1590,7 +1590,9 @@ function applyRoleVisual(role){
   }
 }
 function applyIdBadge(appId){
-  const el=document.getElementById('idBadge');if(!el||!appId)return;
+  window.diamondMyAppId=appId?String(appId):'';
+  const el=document.getElementById('idBadge');if(!el)return;
+  if(!appId){el.textContent='💎 ID —';return;}
   const id=String(appId);
   let icon='💎',bg='linear-gradient(90deg,#334155,#64748b)',color='#fff',border='#94a3b8',glow='rgba(100,116,139,.6)';
   if(id==='000001'){icon='👑';bg='linear-gradient(90deg,#92400e,#f59e0b,#fde68a,#f59e0b)';color='#422006';border='#ffe082';glow='rgba(245,158,11,.85)';}
@@ -1603,13 +1605,23 @@ function applyIdBadge(appId){
   el.textContent=icon+' ID '+id;
   el.style.background=bg;el.style.color=color;el.style.borderColor=border;
   el.style.boxShadow='0 0 18px '+glow;
-  const roomId=document.getElementById('roomOwnerId');
-  if(roomId)roomId.textContent=id;
 }
+let currentRoomOwnerUid='';
 function refreshRoomHeader(){
   const ph=document.getElementById('roomOwnerPhoto');
-  const photo=myPhoto();
-  ph.innerHTML=photo?'<img src="'+photo+'" referrerpolicy="no-referrer">':'💎';
+  const idEl=document.getElementById('roomOwnerId');
+  const infoId=document.getElementById('roomInfoId');
+  const ownerUid=window.currentRoomOwnerUid||currentRoomOwnerUid||'';
+  const isMine=!!ownerUid&&ownerUid===window.diamondUid;
+  if(isMine){
+    const photo=myPhoto();
+    ph.innerHTML=photo?'<img src="'+photo+'" referrerpolicy="no-referrer">':'💎';
+    if(idEl)idEl.textContent=window.diamondMyAppId||'—';
+    if(infoId)infoId.textContent='ID: '+(window.diamondMyAppId||'—');
+  }else{
+    if(ph.dataset.ownerUid!==ownerUid){ph.dataset.ownerUid=ownerUid;ph.innerHTML='👑';if(idEl)idEl.textContent='—';if(infoId)infoId.textContent='ID: —';}
+    if(window.diamondLoadRoomOwnerHeader)diamondLoadRoomOwnerHeader(ownerUid);
+  }
   document.getElementById('roomLevel').textContent=0;
   let _on=document.querySelectorAll('.chair.occupied').length+1;document.getElementById('roomOnline').textContent=_on;let _h=document.getElementById('roomHeat');if(_h)_h.textContent=_on*10;
 }
@@ -1660,7 +1672,11 @@ async function removeRoomCover(){
   if(window.diamondSaveRoomCover)await diamondSaveRoomCover(currentRoom,'');
   toast('🐯 Capa removida, voltou o tigre');
 }
-function openRoom(title,key){currentRoom=title;currentRoomKey=key||title;if(window.diamondIsOwner)setTimeout(()=>showOfficialEntrance(myName,myPhoto()),450);else if(+localStorage.getItem('vipLevel')>0)setTimeout(()=>showVipEntrance(myName,myPhoto(),+localStorage.getItem('vipLevel')),450);if(socket.connected)socket.emit('join-room',{room:currentRoomKey,name:myName,seat:0,photo:myPhoto(),official:!!window.diamondIsOwner,vip:+localStorage.getItem('vipLevel')||0,blocked:getBlocked().map(b=>b.uid)});
+function openRoom(title,key){currentRoom=title;currentRoomKey=key||title;
+  const _r=rooms.find(r=>(key&&r[7]===key)||r[1]===title);
+  currentRoomOwnerUid=(_r&&_r[8])||((_r&&_r[2]===myName&&window.diamondUid)?window.diamondUid:'');
+  window.currentRoomOwnerUid=currentRoomOwnerUid;
+  const _ph=document.getElementById('roomOwnerPhoto');if(_ph){delete _ph.dataset.ownerUid;delete _ph.dataset.loadedUid;}if(window.diamondIsOwner)setTimeout(()=>showOfficialEntrance(myName,myPhoto()),450);else if(+localStorage.getItem('vipLevel')>0)setTimeout(()=>showVipEntrance(myName,myPhoto(),+localStorage.getItem('vipLevel')),450);if(socket.connected)socket.emit('join-room',{room:currentRoomKey,name:myName,seat:0,photo:myPhoto(),official:!!window.diamondIsOwner,vip:+localStorage.getItem('vipLevel')||0,blocked:getBlocked().map(b=>b.uid)});
   document.getElementById('roomTitle').textContent=title;
   document.getElementById('roomPage').style.display='block';
   document.getElementById('roomMsgs').innerHTML='<div class="msg">📢 Bem-vindo à sala. Clique numa cadeira livre pra subir e falar.</div>';
@@ -2505,7 +2521,12 @@ async function saveProfile(user) {
     try {
       await setDoc(doc(db, 'publicProfiles', user.uid), {
         name: existing.customName || data.name || 'Usuário',
-        appId: data.appId || existing.appId || '', photo: data.photo || '', updatedAt: serverTimestamp()
+        appId: data.appId || existing.appId || '', photo: data.photo || '',
+        role: existing.role || 'user',
+        vipLevel: (typeof existing.vipLevel === 'number' ? existing.vipLevel : localNumber('vipLevel', 0)),
+        agencyId: existing.agencyId || '',
+        country: localStorage.getItem('diamondCountry') || '🇧🇷 Brazil',
+        updatedAt: serverTimestamp()
       }, { merge: true });
     } catch(e) {}
   return { ...existing, ...data };
@@ -2723,7 +2744,7 @@ window.diamondSaveRoomCover = async function(title, dataUrl) {
   try {
     await setDoc(doc(db, 'rooms', roomDocId(title, user.uid)), {
       title, cover: dataUrl, ownerUid: user.uid,
-      ownerName: user.displayName || localStorage.getItem('diamondName') || 'Usuário',
+      ownerName: user.displayName || localStorage.getItem('diamondName') || 'Usuário', ownerAppId: window.diamondMyAppId || '', ownerPhoto: (window.myPhoto ? myPhoto() : ''),
       updatedAt: serverTimestamp()
     }, { merge: true });
     return true;
@@ -2735,7 +2756,7 @@ window.diamondSaveRoom = async function(title, theme, cover) {
   try {
     await setDoc(doc(db, 'rooms', roomDocId(title, user.uid)), {
       title, theme: theme || 'Conversa', cover: cover || '',
-      ownerUid: user.uid, ownerName: user.displayName || localStorage.getItem('diamondName') || 'Usuário',
+      ownerUid: user.uid, ownerName: user.displayName || localStorage.getItem('diamondName') || 'Usuário', ownerAppId: window.diamondMyAppId || '', ownerPhoto: (window.myPhoto ? myPhoto() : ''),
       updatedAt: serverTimestamp()
     }, { merge: true });
     return true;
@@ -2747,7 +2768,7 @@ window.diamondLoadRooms = async function() {
     const snap = await getDocs(collection(db, 'rooms'));
     const list = snap.docs.map(d => {
       const r = d.data();
-      return ['🎉', r.title || 'Sala', r.ownerName || 'Usuário', r.theme || 'Conversa', 1, '#00acc1', r.cover || '', d.id];
+      return ['🎉', r.title || 'Sala', r.ownerName || 'Usuário', r.theme || 'Conversa', 1, '#00acc1', r.cover || '', d.id, r.ownerUid || ''];
     }).filter(r => r[1]);
     if (window.applyRealRooms) applyRealRooms(list);
   } catch (e) { console.warn('Não foi possível carregar as salas:', e); }
@@ -3166,6 +3187,7 @@ window.diamondGiftReceived = async function(amount){
 
 window.showVipEntrance = function(name, photo, vip){
   if(!vip||vip<1)return;
+  if(vip===1&&name===(window.myName||'')){var eqv={};try{eqv=JSON.parse(localStorage.getItem('myEquip')||'{}')}catch(e){} if(eqv.entrada==='Entrada VIP1')return;}
   let old=document.getElementById('vipEntrance'); if(old)old.remove();
   const colors=['#b45309','#7c3aed','#0284c7','#db2777','#059669','#d4af37'];
   const c=colors[Math.min(vip-1,colors.length-1)];
@@ -3236,6 +3258,24 @@ window.diamondFindUidByAppId = async function(appId){
     return snap.empty?null:snap.docs[0].id;
   }catch(e){return null;}
 };
+
+window.diamondAgencyName = async function(agencyId){
+  if(!agencyId) return '';
+  try{ const snap=await getDoc(doc(db,'agencies',agencyId)); return snap.exists()?(snap.data().name||''):''; }catch(e){ return ''; }
+};
+window.diamondLoadRoomOwnerHeader = async function(ownerUid){
+  const ph=document.getElementById('roomOwnerPhoto');
+  if(!ph||ph.dataset.loadedUid===ownerUid) return;
+  ph.dataset.loadedUid=ownerUid;
+  try{
+    const snap=await getDoc(doc(db,'publicProfiles',ownerUid));
+    if(window.currentRoomOwnerUid!==ownerUid) return;
+    const u=snap.exists()?snap.data():{};
+    ph.innerHTML=u.photo?'<img src="'+u.photo+'" referrerpolicy="no-referrer">':'👑';
+    const idEl=document.getElementById('roomOwnerId'); if(idEl)idEl.textContent=u.appId||'—';
+    const infoId=document.getElementById('roomInfoId'); if(infoId)infoId.textContent='ID: '+(u.appId||'—');
+  }catch(e){}
+};
 window.openPublicProfile = async function(uid){
   let old=document.getElementById('pubProfilePanel'); if(old)old.remove();
   const p=document.createElement('div'); p.id='pubProfilePanel';
@@ -3249,9 +3289,18 @@ window.openPublicProfile = async function(uid){
     const u=snap.data();
     const fs=await getDocs(query(collection(db,'follows'),where('target','==',uid)));
     const me=auth.currentUser;
+    const _vip=+u.vipLevel||0;
+    const _lvl=(xp,base)=>{xp=+xp||0;let n=0;while(n<100&&xp>=base*Math.pow(n+1,1.6))n++;return n;};
+    const _badges=(_vip>0?'<span style="background:linear-gradient(90deg,#f59e0b,#fde68a);color:#422006;padding:3px 10px;border-radius:99px;font-weight:900;font-size:13px">👑 VIP'+_vip+'</span>':'')
+      +(typeof u.giftSent==='number'&&window.levelBadge?window.levelBadge(_lvl(u.giftSent,1000),32):'')
+      +(typeof u.giftReceived==='number'&&window.charmBadge?window.charmBadge(_lvl(u.giftReceived,800),32):'')
+      +(u.role==='owner'?'<span style="background:#111827;color:#fbbf24;padding:3px 10px;border-radius:99px;font-weight:900;font-size:13px">💎 OFICIAL</span>':'');
+    const _agencyName=u.agencyId?await diamondAgencyName(u.agencyId):'';
     body.innerHTML=(u.photo?'<img src="'+u.photo+'" style="width:120px;height:120px;border-radius:50%;object-fit:cover;border:3px solid #ffd700">':'<div style="font-size:90px">👤</div>')
-      +'<h2 style="margin:12px 0 4px">'+(u.name||'Usuário')+'</h2>'
-      +'<div style="color:#ffd700;font-weight:900">ID '+(u.appId||'—')+'</div>'
+      +'<h2 style="margin:12px 0 4px">'+(u.name||'Usuário')+(u.role==='owner'?' <span style="color:#3b82f6">✔</span>':'')+'</h2>'
+      +'<div style="color:#ffd700;font-weight:900">ID '+(u.appId||'—')+(u.country?' • '+u.country:'')+'</div>'
+      +(_badges?'<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;justify-content:center;margin:14px 0">'+_badges+'</div>':'')
+      +'<div style="text-align:left;margin:18px 0 4px"><h3>🏢 Agência</h3>'+(_agencyName?'<div style="background:linear-gradient(90deg,#312e81,#7c3aed);color:#fff;border-radius:18px;padding:18px"><b>'+_agencyName+'</b></div>':'<div style="color:#cbb8e8">Sem agência</div>')+'</div>'
       +'<div style="display:flex;justify-content:space-around;margin:24px 0;text-align:center"><div><b>'+fs.size+'</b><br><small style="color:#cbb8e8">Seguidores</small></div><div><b>'+Number(u.giftSent||0).toLocaleString('pt-BR')+'</b><br><small style="color:#cbb8e8">Moedas enviadas</small></div><div><b>'+Number(u.giftReceived||0).toLocaleString('pt-BR')+'</b><br><small style="color:#cbb8e8">Diamantes recebidos</small></div></div>'
       +(me&&me.uid!==uid?'<div style="display:flex;gap:10px"><button onclick="diamondToggleFollow(\''+uid+'\',\''+String(u.name||'Usuário').replace(/'/g,'')+'\',this)" style="flex:1;padding:14px;border:none;border-radius:12px;background:linear-gradient(90deg,#7c3aed,#db2777);color:#fff;font-weight:900;cursor:pointer">➕ Seguir</button><button onclick="document.getElementById(\'pubProfilePanel\').remove();diamondStartChat(\''+uid+'\',\''+String(u.name||'Usuário').replace(/'/g,'')+'\',\''+(u.photo||'')+'\')" style="flex:1;padding:14px;border:none;border-radius:12px;background:linear-gradient(90deg,#b45309,#f59e0b);color:#fff;font-weight:900;cursor:pointer">💬 Mensagem</button></div>':'');
   }catch(e){console.error(e);body.textContent='Não consegui carregar o perfil.';}
@@ -3994,6 +4043,8 @@ onAuthStateChanged(auth, async user => {
   diamondLoadBanners();
   const isOwner = profile.role === 'owner';
   window.diamondUid=user.uid; window.diamondIsOwner = isOwner; window.diamondRole=profile.role||'';
+  window.diamondMyProfile={uid:user.uid,appId:profile.appId||'',role:profile.role||'',agencyId:profile.agencyId||'',vipLevel:(typeof profile.vipLevel==='number'?profile.vipLevel:null),country:localStorage.getItem('diamondCountry')||'🇧🇷 Brazil'};
+  const _mc=document.getElementById('myCountry'); if(_mc)_mc.textContent=window.diamondMyProfile.country;
   const ownerTag = $('ownerTag');
   const ownerPanelBtn = $('ownerPanelBtn');
   if (ownerTag) ownerTag.style.display = isOwner ? 'block' : 'none';
@@ -4013,6 +4064,7 @@ onAuthStateChanged(auth, async user => {
     if (typeof applyIdBadge === 'function') applyIdBadge(data.appId);
     const ownerNow = data.role === 'owner';
     window.diamondIsOwner = ownerNow; window.diamondRole=data.role||'';
+    window.diamondMyProfile={uid:user.uid,appId:data.appId||'',role:data.role||'',agencyId:data.agencyId||'',vipLevel:(typeof data.vipLevel==='number'?data.vipLevel:null),country:localStorage.getItem('diamondCountry')||'🇧🇷 Brazil'};
     if (ownerTag) ownerTag.style.display = ownerNow ? 'block' : 'none';
     if (typeof applyRoleVisual === 'function') applyRoleVisual(data.role);
     if (ownerPanelBtn) ownerPanelBtn.style.display = ownerNow ? 'block' : 'none';
@@ -4106,9 +4158,10 @@ window.openVIP=function(){
   const d=document.createElement('div'); d.id='vipScreen';
   d.style.cssText='position:fixed;inset:0;z-index:9999;overflow-y:auto;background:#fff;color:#111;font-family:sans-serif';
   const tabs=VIPS.map(x=>'<button onclick="vipSel='+x[0]+';openVIP()" style="flex:none;background:none;border:none;color:'+(x[0]==vipSel?'#fff':'#fde68a')+';font-weight:900;padding:10px 14px;cursor:pointer">'+(x[0]==atual?'● ':'')+'VIP '+x[0]+'</button>').join('');
-  const tiles=[['NAME','Nome especial'],['<span style="position:relative;display:inline-block;width:74px;height:74px"><img src="/vip'+vipSel+'.webp" style="width:74px;height:74px;border-radius:50%;object-fit:cover;animation:vipFloat 3s ease-in-out infinite"><span style="position:absolute;inset:14px;border-radius:50%;background:linear-gradient(135deg,#7597de,#b26bff);display:flex;align-items:center;justify-content:center;font-size:24px;border:2px solid #fde68a">👤</span></span>','Moldura VIP'],['✨','Efeito de entrada'],['⭐','Bolha do microfone'],['Hi~','Balão de chat'],['🏅','Medalha VIP'],['🖼️','Moldura da sala'],['🪪','Cartão pessoal'],['🏠','Página pessoal']]
+  const vip1Img=slug=>'<img src="/vip1-item-'+slug+'.webp" style="width:100%;height:88px;object-fit:cover;border-radius:12px;display:block">';
+  const tiles=vipSel===1?[[vip1Img('nome-especial'),'Nome especial'],[vip1Img('moldura'),'Moldura VIP'],[vip1Img('efeito-entrada'),'Efeito de entrada'],[vip1Img('bolha-microfone'),'Bolha do microfone'],[vip1Img('balao'),'Balão de chat'],[vip1Img('medalha'),'Medalha VIP'],[vip1Img('moldura-sala'),'Moldura da sala'],[vip1Img('cartao-pessoal'),'Cartão pessoal'],[vip1Img('pagina-pessoal'),'Página pessoal']]:[['NAME','Nome especial'],['<span style="position:relative;display:inline-block;width:74px;height:74px"><img src="/vip'+vipSel+'.webp" style="width:74px;height:74px;border-radius:50%;object-fit:cover;animation:vipFloat 3s ease-in-out infinite"><span style="position:absolute;inset:14px;border-radius:50%;background:linear-gradient(135deg,#7597de,#b26bff);display:flex;align-items:center;justify-content:center;font-size:24px;border:2px solid #fde68a">👤</span></span>','Moldura VIP'],['✨','Efeito de entrada'],['⭐','Bolha do microfone'],['Hi~','Balão de chat'],['🏅','Medalha VIP'],['🖼️','Moldura da sala'],['🪪','Cartão pessoal'],['🏠','Página pessoal']]
     .map(t=>'<div style="background:rgba(255,255,255,.08);border:1px solid '+th[1]+'66;border-radius:14px;padding:18px 6px;text-align:center"><div style="font-size:34px;font-weight:900;color:#fde68a">'+t[0]+'</div><div style="font-size:12px;margin-top:8px">'+t[1]+'</div></div>').join('');
-  const privs=[['🏅','Medalha VIP'],['💬','Chat privado'],['➕','Slot de medalha'],['🚫','Anti-expulsão'],['🛡️','Anti-silêncio'],['👁️','Ver visitantes'],['👣','Não ser seguido'],['🕵️','Visita anônima'],['GIF','Foto GIF']]
+  const privs=vipSel===1?[[vip1Img('medalha'),'Medalha VIP'],[vip1Img('chat-privado'),'Chat privado'],[vip1Img('slot-medalha'),'Slot de medalha'],[vip1Img('anti-expulsao'),'Anti-expulsão'],[vip1Img('anti-silencio'),'Anti-silêncio'],[vip1Img('ver-visitantes'),'Ver visitantes'],[vip1Img('nao-ser-seguido'),'Não ser seguido'],[vip1Img('visita-anonima'),'Visita anônima'],[vip1Img('foto-gif'),'Foto GIF']]:[['🏅','Medalha VIP'],['💬','Chat privado'],['➕','Slot de medalha'],['🚫','Anti-expulsão'],['🛡️','Anti-silêncio'],['👁️','Ver visitantes'],['👣','Não ser seguido'],['🕵️','Visita anônima'],['GIF','Foto GIF']]
     .map((t,i)=>'<div style="background:rgba(255,255,255,.07);border-radius:14px;padding:16px 4px;text-align:center;opacity:'+(vipSel>=Math.min(8,i+1)?'1':'.45')+'"><div style="font-size:30px">'+t[0]+'</div><div style="font-size:12px;margin-top:6px">'+t[1]+'</div>'+(vipSel>=Math.min(8,i+1)?'':'<div>🔒</div>')+'</div>').join('');
   d.innerHTML='<div style="max-width:480px;margin:0 auto;padding-bottom:110px">'
     +'<div style="display:flex;align-items:center;padding:12px 16px"><button onclick="document.getElementById(\'vipScreen\').remove()" style="background:none;border:none;font-size:28px;cursor:pointer">‹</button><b style="margin:0 auto;font-size:20px">VIP Center</b><span style="width:28px"></span></div>'
@@ -4130,7 +4183,7 @@ window.openVIP=function(){
 setInterval(function(){
   var vip=+localStorage.getItem('vipLevel')||0;
   var av=document.querySelector('#profile .avatar');
-  if(!av||vip<1||window.diamondIsOwner)return;
+  if(!av||vip<2||window.diamondIsOwner)return; // VIP1: moldura realista via Mochila, sem anel por baixo
   if(av.dataset.vipFrame==String(vip))return;
   av.dataset.vipFrame=String(vip);
   av.style.position='relative';
@@ -4144,7 +4197,13 @@ setInterval(function(){
 
 <script>
 window.grantVipItems=function(vip){
-  var items=[
+  var items=vip===1?[
+    {cat:'frame',name:'Moldura VIP1',icon:'/vip1-moldura.webp',color:'#d4af37',days:30},
+    {cat:'entrada',name:'Entrada VIP1',icon:'/vip1-item-entrada.webp',color:'#d4af37',days:30},
+    {cat:'balloon',name:'Balão VIP1',icon:'/vip1-item-balao.webp',color:'#d4af37',days:30},
+    {cat:'medal',name:'Medalha VIP1',icon:'/vip1-item-medalha.webp',color:'#d4af37',days:30},
+    {cat:'vehicle',name:'Veículo VIP1',icon:'/vip1-item-veiculo.webp',color:'#d4af37',days:30}
+  ]:[
     {cat:'frame',name:'Moldura VIP'+vip,icon:'🪽',color:'#d4af37',days:30},
     {cat:'entrance',name:'Entrada VIP'+vip,icon:'✨',color:'#d4af37',days:30},
     {cat:'balloon',name:'Balão VIP'+vip,icon:'💬',color:'#d4af37',days:30},
@@ -4158,6 +4217,11 @@ window.grantVipItems=function(vip){
     owned.unshift(it);
   });
   localStorage.setItem('diamondOwned',JSON.stringify(owned));
+  if(vip===1){var eq1={};try{eq1=JSON.parse(localStorage.getItem('myEquip')||'{}')}catch(e){}
+    if(!eq1.frame)eq1.frame='Moldura VIP1';
+    if(!eq1.entrada)eq1.entrada='Entrada VIP1';
+    localStorage.setItem('myEquip',JSON.stringify(eq1));
+    if(typeof myEquip!=='undefined'){Object.keys(myEquip).forEach(function(k){delete myEquip[k]});Object.assign(myEquip,eq1);}}
   localStorage.setItem('vipFrameEquipped',String(vip));
   if(window.diamondSaveSettings)diamondSaveSettings({shopOwned:owned,vipFrame:vip});
   var av=document.querySelector('#profile .avatar');
@@ -4293,7 +4357,7 @@ window.previewFloat=function(img,name){
 window.backpackCat='frame';
 window.openBackpack=function(){
   var old=document.getElementById('backpackScreen'); if(old)old.remove();
-  var cats=[['frame','Moldura de perfil'],['vehicle','Veículo virtual'],['voice','Efeito de falando'],['balloon','Balão de chat'],['float','Efeito flutuante na tela'],['brasao','Brasão de nível'],['entrada','Entrada']];
+  var cats=[['frame','Moldura de perfil'],['vehicle','Veículo virtual'],['voice','Efeito de falando'],['balloon','Balão de chat'],['float','Efeito flutuante na tela'],['brasao','Brasão de nível'],['entrada','Entrada'],['medal','Medalha']];
   var owned=[]; try{owned=JSON.parse(localStorage.getItem('diamondOwned')||'[]');}catch(e){}
   var equip={}; try{equip=JSON.parse(localStorage.getItem('myEquip')||'{}');}catch(e){}
   var cat=window.backpackCat||'frame';
@@ -4366,6 +4430,8 @@ window.diamondFindMyRoom=async function(){
 
 <script>
 window.backpackArt=function(o,cat){
+  var vip1Art={'Moldura VIP1':'/vip1-moldura.webp','Entrada VIP1':'/vip1-item-entrada.webp','Balão VIP1':'/vip1-item-balao.webp','Medalha VIP1':'/vip1-item-medalha.webp','Veículo VIP1':'/vip1-item-veiculo.webp'};
+  if(vip1Art[o.name])return vip1Art[o.name];
   if(o.name==='Moldura NEW')return '/moldura-new.webp';
   if(o.icon&&o.icon.charAt(0)==='/')return o.icon;
   var m=o.name.match(/VIP(\d+)/);
@@ -4579,14 +4645,9 @@ setInterval(function(){
 
 <script>
 window.openRoomOwnerProfile=async function(){
-  var idEl=document.getElementById('roomOwnerId');
-  var appId=idEl?idEl.textContent.trim():'';
-  if(window.diamondFindUidByAppId){
-    var uid=await diamondFindUidByAppId(appId);
-    if(uid&&window.openPublicProfile)return openPublicProfile(uid);
-  }
-  if(window.diamondUid&&window.openPublicProfile)return openPublicProfile(window.diamondUid);
-  toast('Perfil do dono da sala');
+  var ownerUid=window.currentRoomOwnerUid||'';
+  if(ownerUid&&window.openPublicProfile)return openPublicProfile(ownerUid);
+  toast('Não consegui identificar o dono desta sala');
 };
 </script>
 
@@ -5223,51 +5284,42 @@ document.addEventListener('click',function(e){
 
 <style>#myVipItems{display:none!important}</style>
 
-<script>
-(function(){
- window.openMyProfileDetail=function(){
-  var name=(document.getElementById('profileName')||{}).textContent||'Você';
-  var vip=localStorage.getItem('vipLevel')||0;
-  var owned=[];try{owned=JSON.parse(localStorage.getItem('diamondOwned')||'[]')}catch(e){}
-  var frames=owned.filter(function(o){return o.cat==='frame'});
-  var entrances=owned.filter(function(o){return o.cat==='vehicle'||o.cat==='float'});
-  var gifts=[];try{gifts=JSON.parse(localStorage.getItem('diamondBackpackGifts')||'[]')}catch(e){}
-  function chips(list,empty){return list.length?list.map(function(o){return '<span style="display:inline-block;background:#f3e8ff;color:#6d28d9;padding:8px 12px;border-radius:99px;margin:4px;font-weight:700">'+(o.name||o[1])+'</span>'}).join(''):'<span style="color:#9ca3af">'+empty+'</span>'}
-  var d=document.createElement('div');d.style.cssText='position:fixed;inset:0;background:#f6f6f8;color:#1e1b4b;z-index:160;overflow-y:auto;padding:18px';
-  d.innerHTML='<button onclick="this.parentElement.remove()" style="border:none;background:#fff;width:38px;height:38px;border-radius:50%;font-size:22px">‹</button>'
-   +'<div style="text-align:center;margin-top:10px"><div style="width:110px;height:110px;margin:auto;border-radius:50%;background:linear-gradient(135deg,#7c3aed,#ec4899);display:flex;align-items:center;justify-content:center;font-size:54px;color:#fff">💎</div><h2>'+name+'</h2><div>👑 VIP'+vip+' • '+(window.levelBadge?levelBadge(window.diamondWealthLevel?diamondWealthLevel():(localStorage.getItem('diamondLevel')||0),26)+(window.charmBadge?' '+charmBadge(window.diamondCharmLevel?diamondCharmLevel():0,26):''):'⭐ Nível '+(localStorage.getItem('diamondLevel')||0))+' • 🇧🇷 Brasil</div></div>'
-   +'<div style="background:#fff;border-radius:18px;padding:18px;margin:16px 0"><b>🏢 Agência</b><div style="color:#6b7280;margin-top:6px">Black Diamond Oficial</div></div>'
-   +'<div style="background:#fff;border-radius:18px;padding:18px;margin:16px 0"><b>💖 Apoiadores</b><div style="color:#9ca3af;margin-top:6px">Seus apoiadores reais aparecem aqui.</div></div>'
-   +'<div style="background:#fff;border-radius:18px;padding:18px;margin:16px 0"><b>🎁 Presentes recebidos</b><div style="margin-top:8px">'+chips(gifts,'Nenhum presente recebido ainda.')+'</div></div>'
-   +'<div style="background:#fff;border-radius:18px;padding:18px;margin:16px 0"><b>🖼️ Molduras que tenho</b><div style="margin-top:8px">'+chips(frames,'Nenhuma moldura ainda. Ative na Mochila.')+'</div></div>'
-   +'<div style="background:#fff;border-radius:18px;padding:18px;margin:16px 0"><b>🚪 Entradas</b><div style="margin-top:8px">'+chips(entrances,'Nenhuma entrada ainda.')+'</div></div>';
-  document.body.appendChild(d);
- };
- var av=document.querySelector('#profile .avatar');
- if(av){av.style.cursor='pointer';av.onclick=openMyProfileDetail}
-})();
-</script>
+
 
 <script>
 window.openMyProfileDetail=function(){
- var name=(document.getElementById('profileName')||{}).textContent||'Conta Oficial';
- var vip=localStorage.getItem('vipLevel')||9;
+ var me=window.diamondMyProfile||{};
+ var name=(document.getElementById('profileName')||{}).textContent||'Você';
+ var appId=me.appId||window.diamondMyAppId||'';
+ var isOwner=(me.role==='owner')||!!window.diamondIsOwner;
+ var vip=(typeof me.vipLevel==='number')?me.vipLevel:(+localStorage.getItem('vipLevel')||0);
+ var country=me.country||localStorage.getItem('diamondCountry')||'🇧🇷 Brazil';
+ function esc(t){return String(t==null?'':t).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
  var owned=[];try{owned=JSON.parse(localStorage.getItem('diamondOwned')||'[]')}catch(e){}
  var gifts=[];try{gifts=JSON.parse(localStorage.getItem('diamondBackpackGifts')||'[]')}catch(e){}
- function grid(list,empty){return list.length?'<div style="display:grid;grid-template-columns:repeat(4,1fr);gap:12px;text-align:center">'+list.map(function(o){return '<div><div style="width:64px;height:64px;margin:auto;border-radius:18px;background:linear-gradient(135deg,#ede9fe,#fce7f3);display:flex;align-items:center;justify-content:center;font-size:32px">'+(o.icon||'🎁')+'</div><div style="font-size:12px;margin-top:6px">'+(o.name||o[1])+'</div></div>'}).join('')+'</div>':'<div style="color:#9ca3af">'+empty+'</div>'}
+ function grid(list,empty){return list.length?'<div style="display:grid;grid-template-columns:repeat(4,1fr);gap:12px;text-align:center">'+list.map(function(o){return '<div><div style="width:64px;height:64px;margin:auto;border-radius:18px;background:linear-gradient(135deg,#ede9fe,#fce7f3);display:flex;align-items:center;justify-content:center;font-size:32px;overflow:hidden">'+(o.icon&&String(o.icon).indexOf('/')===0?'<img src="'+esc(o.icon)+'" style="width:100%;height:100%;object-fit:cover">':esc(o.icon||'🎁'))+'</div><div style="font-size:12px;margin-top:6px">'+esc(o.name||o[1]||'')+'</div></div>'}).join('')+'</div>':'<div style="color:#9ca3af">'+empty+'</div>'}
+ var badges=(vip>0?'<span style="background:linear-gradient(90deg,#f59e0b,#fde68a);padding:3px 10px;border-radius:99px;font-weight:900;font-size:13px">👑 VIP'+vip+'</span>':'')
+  +(window.levelBadge?window.levelBadge(window.diamondWealthLevel?window.diamondWealthLevel():(localStorage.getItem('diamondLevel')||0),32)+(window.charmBadge?window.charmBadge(window.diamondCharmLevel?window.diamondCharmLevel():0,32):''):'⭐ Nível '+(localStorage.getItem('diamondLevel')||0))
+  +(isOwner?'<span style="background:#111827;color:#fbbf24;padding:3px 10px;border-radius:99px;font-weight:900;font-size:13px">💎 OFICIAL</span>':'');
  var d=document.createElement('div');d.style.cssText='position:fixed;inset:0;background:#fff;color:#1e1b4b;z-index:170;overflow-y:auto';
  d.innerHTML='<div style="height:210px;background:url(/tema8.webp) center/cover;position:relative"><button onclick="this.closest(\'div[style*=fixed]\').remove()" style="position:absolute;left:16px;top:16px;border:none;background:rgba(0,0,0,.35);color:#fff;width:38px;height:38px;border-radius:50%;font-size:22px">‹</button><span style="position:absolute;right:16px;top:20px;color:#fff;font-size:24px">⋮</span></div>'
- +'<div style="padding:0 18px 40px;margin-top:-52px;position:relative"><div style="width:104px;height:104px;border-radius:50%;border:5px solid #f59e0b;background:linear-gradient(135deg,#7c3aed,#ec4899);display:flex;align-items:center;justify-content:center;font-size:52px;overflow:hidden">'+(document.querySelector('#profile .avatar img')?'<img src="'+document.querySelector('#profile .avatar img').src+'" style="width:100%;height:100%;object-fit:cover">':'💎')+'</div>'
- +'<h2 style="margin:12px 0 4px">'+name+' <span style="color:#3b82f6">✔</span></h2><div style="color:#6b7280">💎 ID 000001 • 🇧🇷 Brasil</div>'
- +'<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:14px 0"><span style="background:linear-gradient(90deg,#f59e0b,#fde68a);padding:3px 10px;border-radius:99px;font-weight:900;font-size:13px">👑 VIP'+vip+'</span>'+(window.levelBadge?levelBadge(window.diamondWealthLevel?diamondWealthLevel():(localStorage.getItem('diamondLevel')||0),32)+(window.charmBadge?charmBadge(window.diamondCharmLevel?diamondCharmLevel():0,32):''):'⭐ Nível '+(localStorage.getItem('diamondLevel')||0))+'<span style="background:#111827;color:#fbbf24;padding:3px 10px;border-radius:99px;font-weight:900;font-size:13px">💎 OFICIAL</span></div>'
- +'<div style="display:flex;justify-content:space-around;text-align:center;background:#f9fafb;border-radius:18px;padding:16px"><div><b>'+(document.getElementById('countFriends')||{}).textContent+'</b><div style="color:#9ca3af">Amigos</div></div><div><b>'+(document.getElementById('countFollowing')||{}).textContent+'</b><div style="color:#9ca3af">Seguir</div></div><div><b>'+(document.getElementById('countFollowers')||{}).textContent+'</b><div style="color:#9ca3af">Fãs</div></div></div>'
- +'<h3>🏢 Agência</h3><div style="background:linear-gradient(90deg,#312e81,#7c3aed);color:#fff;border-radius:18px;padding:18px"><b>Black Diamond Oficial</b><div style="opacity:.85">Agência oficial do app</div></div>'
+ +'<div style="padding:0 18px 40px;margin-top:-52px;position:relative"><div style="width:104px;height:104px;border-radius:50%;border:5px solid #f59e0b;background:linear-gradient(135deg,#7c3aed,#ec4899);display:flex;align-items:center;justify-content:center;font-size:52px;overflow:hidden">'+(document.querySelector('#profile .avatar img')?'<img src="'+esc(document.querySelector('#profile .avatar img').src)+'" style="width:100%;height:100%;object-fit:cover">':'💎')+'</div>'
+ +'<h2 style="margin:12px 0 4px">'+esc(name)+(isOwner?' <span style="color:#3b82f6">✔</span>':'')+'</h2><div style="color:#6b7280">💎 ID '+esc(appId||'—')+' • '+esc(country)+'</div>'
+ +'<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:14px 0">'+badges+'</div>'
+ +'<div style="display:flex;justify-content:space-around;text-align:center;background:#f9fafb;border-radius:18px;padding:16px"><div><b>'+esc((document.getElementById('countFriends')||{}).textContent||'0')+'</b><div style="color:#9ca3af">Amigos</div></div><div><b>'+esc((document.getElementById('countFollowing')||{}).textContent||'0')+'</b><div style="color:#9ca3af">Seguir</div></div><div><b>'+esc((document.getElementById('countFollowers')||{}).textContent||'0')+'</b><div style="color:#9ca3af">Fãs</div></div></div>'
+ +'<h3>🏢 Agência</h3><div id="myDetailAgency"><div style="color:#9ca3af">'+(me.agencyId?'Carregando...':'Sem agência')+'</div></div>'
  +'<h3>💖 Apoiadores</h3><div style="color:#9ca3af">Seus apoiadores reais aparecem aqui, com foto e moedas enviadas.</div>'
  +'<h3>🎁 Presentes recebidos</h3>'+grid(gifts,'Nenhum presente recebido ainda.')
  +'<h3>🖼️ Molduras que tenho</h3>'+grid(owned.filter(function(o){return o.cat==='frame'}),'Nenhuma moldura ainda.')
- +'<h3>🚪 Entradas</h3>'+grid(owned.filter(function(o){return o.cat==='vehicle'||o.cat==='float'}),'Nenhuma entrada ainda.')
+ +'<h3>🚪 Entradas</h3>'+grid(owned.filter(function(o){return o.cat==='vehicle'||o.cat==='float'||o.cat==='entrada'}),'Nenhuma entrada ainda.')
  +'</div>';
  document.body.appendChild(d);
+ if(me.agencyId&&window.diamondAgencyName){
+   window.diamondAgencyName(me.agencyId).then(function(n){
+     var box=d.querySelector('#myDetailAgency'); if(!box)return;
+     box.innerHTML=n?'<div style="background:linear-gradient(90deg,#312e81,#7c3aed);color:#fff;border-radius:18px;padding:18px"><b>'+esc(n)+'</b></div>':'<div style="color:#9ca3af">Sem agência</div>';
+   });
+ }
 };
 </script>
 
@@ -5316,7 +5368,7 @@ window.openMyRoomOrCreate=async function(el){
 setInterval(function(){
  var av=document.querySelector('#profile .avatar');
  var eq={}; try{eq=JSON.parse(localStorage.getItem('myEquip')||'{}');}catch(e){}
- var animadas=['Moldura do Rei','Moldura King','Moldura Cavaleiro Roxo','Moldura Fênix Dourada','Moldura Manager','Moldura Coroa Dourada','Moldura Coração Rosa','Moldura Louros Dourados','Moldura Rosa e Azul','Moldura Flores Roxas','Moldura Lua Dourada','Moldura Cristal Rosa','Moldura Asas Douradas','Moldura Lobo Lv.1','Moldura Lobo Lv.10','Moldura Lobo Lv.20','Moldura Lobo Lv.30','Moldura Lobo Lv.40','Moldura NEW'];
+ var animadas=['Moldura do Rei','Moldura King','Moldura Cavaleiro Roxo','Moldura Fênix Dourada','Moldura Manager','Moldura Coroa Dourada','Moldura Coração Rosa','Moldura Louros Dourados','Moldura Rosa e Azul','Moldura Flores Roxas','Moldura Lua Dourada','Moldura Cristal Rosa','Moldura Asas Douradas','Moldura Lobo Lv.1','Moldura Lobo Lv.10','Moldura Lobo Lv.20','Moldura Lobo Lv.30','Moldura Lobo Lv.40','Moldura NEW','Moldura VIP1'];
  if(animadas.indexOf(eq.frame)>=0){document.querySelectorAll('#oficialFrame').forEach(function(el){el.remove()});return;}
  if(av&&!document.getElementById('oficialFrame')){
   av.style.position='relative';av.style.overflow='visible';
@@ -5351,18 +5403,34 @@ setInterval(function(){
   var av=document.querySelector('#profile .avatar');
   var rei=document.getElementById('reiFrame');
   var oficial=document.getElementById('oficialFrame');
-  var frameFiles={'Moldura do Rei':'/moldura-rei.webm','Moldura King':'/moldura-king.webm','Moldura Cavaleiro Roxo':'/moldura-cavaleiro.webm','Moldura Fênix Dourada':'/moldura-fenix.webm','Moldura Manager':'/moldura-manager.webm','Moldura Coroa Dourada':'/moldura-luxo-01.webm','Moldura Coração Rosa':'/moldura-luxo-02.webm','Moldura Louros Dourados':'/moldura-luxo-03.webm','Moldura Rosa e Azul':'/moldura-luxo-04.webm','Moldura Flores Roxas':'/moldura-luxo-05.webm','Moldura Lua Dourada':'/moldura-luxo-06.webm','Moldura Cristal Rosa':'/moldura-luxo-07.webm','Moldura Asas Douradas':'/moldura-luxo-08.webm','Moldura Lobo Lv.1':'/nivel-lobo-1-moldura.webm','Moldura Lobo Lv.10':'/nivel-lobo-10-moldura.webm','Moldura Lobo Lv.20':'/nivel-lobo-20-moldura.webm','Moldura Lobo Lv.30':'/nivel-lobo-30-moldura.webm','Moldura Lobo Lv.40':'/nivel-lobo-40-moldura.webm','Moldura NEW':'/moldura-new.webp'};
+  var frameFiles={'Moldura do Rei':'/moldura-rei.webm','Moldura King':'/moldura-king.webm','Moldura Cavaleiro Roxo':'/moldura-cavaleiro.webm','Moldura Fênix Dourada':'/moldura-fenix.webm','Moldura Manager':'/moldura-manager.webm','Moldura Coroa Dourada':'/moldura-luxo-01.webm','Moldura Coração Rosa':'/moldura-luxo-02.webm','Moldura Louros Dourados':'/moldura-luxo-03.webm','Moldura Rosa e Azul':'/moldura-luxo-04.webm','Moldura Flores Roxas':'/moldura-luxo-05.webm','Moldura Lua Dourada':'/moldura-luxo-06.webm','Moldura Cristal Rosa':'/moldura-luxo-07.webm','Moldura Asas Douradas':'/moldura-luxo-08.webm','Moldura Lobo Lv.1':'/nivel-lobo-1-moldura.webm','Moldura Lobo Lv.10':'/nivel-lobo-10-moldura.webm','Moldura Lobo Lv.20':'/nivel-lobo-20-moldura.webm','Moldura Lobo Lv.30':'/nivel-lobo-30-moldura.webm','Moldura Lobo Lv.40':'/nivel-lobo-40-moldura.webm','Moldura NEW':'/moldura-new.webp','Moldura VIP1':'/vip1-moldura.webm'};
   if(frameFiles[equip.frame]&&av){
    document.querySelectorAll('#oficialFrame').forEach(function(el){el.remove()});
-   var isImg=frameFiles[equip.frame].slice(-5)==='.webp';
+   var frameFallbacks={'Moldura VIP1':'/vip1-moldura.webp'};
+   var noAlpha=false; try{noAlpha=localStorage.getItem('diamondNoVideoAlpha')==='1';}catch(e){}
+   var useFile=(noAlpha&&frameFallbacks[equip.frame])?frameFallbacks[equip.frame]:frameFiles[equip.frame];
+   var isImg=useFile.slice(-5)==='.webp';
    if(rei&&((isImg&&rei.tagName!=='IMG')||(!isImg&&rei.tagName!=='VIDEO'))){rei.remove();rei=null;}
    if(!rei){
     av.style.position='relative';av.style.overflow='visible';
     rei=document.createElement(isImg?'img':'video');
-    rei.id='reiFrame';rei.src=frameFiles[equip.frame];rei.dataset.frame=equip.frame;rei.autoplay=true;rei.loop=true;rei.muted=true;rei.playsInline=true;
+    rei.id='reiFrame';rei.src=useFile;rei.dataset.frame=equip.frame;rei.autoplay=true;rei.loop=true;rei.muted=true;rei.playsInline=true;
     rei.style.cssText='position:absolute;inset:-22%;width:144%;height:144%;object-fit:contain;pointer-events:none;z-index:6;background:transparent'+(isImg?';animation:frameGlow 2s ease-in-out infinite':'');
     av.appendChild(rei);
-   } else { if(rei.dataset.frame!==equip.frame){rei.src=frameFiles[equip.frame];rei.dataset.frame=equip.frame;} rei.style.display='block'; }
+    if(!isImg&&frameFallbacks[equip.frame]){
+     var checkAlpha=function(){
+      try{
+       var cv=document.createElement('canvas');cv.width=64;cv.height=64;
+       var ctx=cv.getContext('2d');ctx.drawImage(rei,0,0,64,64);
+       var pts=[[2,2],[61,2],[2,61],[61,61],[32,32]],bad=0;
+       pts.forEach(function(pt){var d=ctx.getImageData(pt[0],pt[1],1,1).data;if(d[3]>200&&d[0]<25&&d[1]<25&&d[2]<25)bad++;});
+       if(bad>=4){try{localStorage.setItem('diamondNoVideoAlpha','1');}catch(e){} rei.remove();}
+      }catch(e){}
+     };
+     rei.addEventListener('loadeddata',function(){setTimeout(checkAlpha,350);});
+     rei.addEventListener('error',function(){try{localStorage.setItem('diamondNoVideoAlpha','1');}catch(e){} rei.remove();});
+    }
+   } else { if(rei.dataset.frame!==equip.frame){rei.src=useFile;rei.dataset.frame=equip.frame;} rei.style.display='block'; }
   } else {
    if(rei)rei.style.display='none';
    if(oficial)oficial.style.display='block';
@@ -5414,7 +5482,7 @@ setInterval(function(){
   var old=document.getElementById('loboEntrada'); if(old)old.remove();
   var name=(document.getElementById('profileName')||{}).textContent||window.myName||'Usuário';
   var d=document.createElement('div'); d.id='loboEntrada';
-  d.style.cssText='position:fixed;top:84px;left:50%;z-index:9998;pointer-events:none;transform:translateX(-50%);animation:loboSlide .7s cubic-bezier(.2,1.4,.4,1) both';
+  d.style.cssText='position:fixed;top:36px;left:50%;z-index:9998;pointer-events:none;transform:translateX(-50%);animation:loboSlide .7s cubic-bezier(.2,1.4,.4,1) both';
   d.innerHTML='<style>@keyframes loboSlide{from{transform:translateX(-160%) scale(.8);opacity:0}to{transform:translateX(-50%) scale(1);opacity:1}}@keyframes loboShine{0%,100%{filter:drop-shadow(0 0 6px gold)}50%{filter:drop-shadow(0 0 22px gold)}}</style>'
    +'<div style="position:relative;width:min(86vw,380px);animation:loboShine 1.2s ease-in-out infinite">'
    +'<img src="/nivel-lobo-'+m[1]+'-barra.webp" style="width:100%;display:block">'
@@ -5519,7 +5587,7 @@ setInterval(function(){
   var old=document.getElementById('newEntrada'); if(old)old.remove();
   var name=(document.getElementById('profileName')||{}).textContent||window.myName||'Usuário';
   var d=document.createElement('div'); d.id='newEntrada';
-  d.style.cssText='position:fixed;top:84px;left:50%;z-index:9998;pointer-events:none;transform:translateX(-50%);animation:newSlide .7s cubic-bezier(.2,1.4,.4,1) both';
+  d.style.cssText='position:fixed;top:36px;left:50%;z-index:9998;pointer-events:none;transform:translateX(-50%);animation:newSlide .7s cubic-bezier(.2,1.4,.4,1) both';
   d.innerHTML='<style>@keyframes newSlide{from{transform:translateX(-160%) scale(.8);opacity:0}to{transform:translateX(-50%) scale(1);opacity:1}}@keyframes newShine{0%,100%{filter:drop-shadow(0 0 6px gold)}50%{filter:drop-shadow(0 0 22px gold)}}</style>'
    +'<div style="position:relative;width:min(86vw,380px);animation:newShine 1.2s ease-in-out infinite">'
    +'<img src="/entrada-new.webp" style="width:100%;display:block">'
@@ -5683,6 +5751,75 @@ setInterval(function(){
  };
  syncDiamondLevel(); wrapHooks(); refreshBadges();
  setInterval(function(){wrapHooks();refreshBadges();},1500);
+})();
+</script>
+
+<script>
+(function(){
+ // Base replicavel: para VIP2-12 basta adicionar a arte/cor aqui e os itens no grantVipItems
+ window.VIP_ENTRANCE_ART={1:{bar:'/vip1-entrada.webp',animal:'/vip1-urso.webp',glow:'gold',label:'VIP 1'}};
+ function equip(){try{return JSON.parse(localStorage.getItem('myEquip')||'{}')}catch(e){return{}}}
+ // migra itens VIP1 antigos (cat entrance/icone emoji) para a arte realista
+ function migrate(){
+  var list=[];try{list=JSON.parse(localStorage.getItem('diamondOwned')||'[]')}catch(e){}
+  var art={'Moldura VIP1':['frame','/vip1-moldura.webp'],'Entrada VIP1':['entrada','/vip1-item-entrada.webp'],'Balão VIP1':['balloon','/vip1-item-balao.webp'],'Medalha VIP1':['medal','/vip1-item-medalha.webp'],'Veículo VIP1':['vehicle','/vip1-item-veiculo.webp']};
+  var changed=false;
+  list.forEach(function(o){var a=art[o.name];if(a&&(o.cat!==a[0]||o.icon!==a[1])){o.cat=a[0];o.icon=a[1];changed=true;}});
+  if(changed)localStorage.setItem('diamondOwned',JSON.stringify(list));
+ }
+ // ENTRADA ANIMADA VIP1: barrinha realista deslizando, brilho pulsante, estrelinhas, nome + entrou na sala
+ window.showVip1Entrance=function(){
+  if(equip().entrada!=='Entrada VIP1')return;
+  var cfg=window.VIP_ENTRANCE_ART[1];
+  var old=document.getElementById('vip1Entrada'); if(old)old.remove();
+  var name=(document.getElementById('profileName')||{}).textContent||window.myName||'Usuário';
+  var d=document.createElement('div'); d.id='vip1Entrada';
+  d.style.cssText='position:fixed;top:36px;left:50%;z-index:9998;pointer-events:none;transform:translateX(-50%);animation:vip1Slide .8s cubic-bezier(.2,1.4,.4,1) both';
+  var stars='';
+  for(var i=0;i<14;i++){stars+='<span style="position:absolute;left:'+(4+i*7)+'%;top:'+(i%3*30-8)+'%;font-size:'+(13+(i%3)*6)+'px;animation:vip1Star '+(0.9+(i%4)*0.25)+'s ease-in-out '+(i*0.12)+'s infinite">✨</span>';}
+  d.innerHTML='<style>@keyframes vip1Slide{from{transform:translateX(-170%) scale(.75);opacity:0}60%{transform:translateX(-46%) scale(1.04);opacity:1}to{transform:translateX(-50%) scale(1);opacity:1}}@keyframes vip1Shine{0%,100%{filter:drop-shadow(0 0 8px gold)}50%{filter:drop-shadow(0 0 30px gold)}}@keyframes vip1Star{0%,100%{opacity:.15;transform:translateY(4px) scale(.7)}50%{opacity:1;transform:translateY(-8px) scale(1.2)}}@keyframes vip1Crown{0%,100%{transform:translateY(0) rotate(-4deg)}50%{transform:translateY(-7px) rotate(4deg)}}</style>'
+   +'<div style="position:relative;width:min(88vw,400px);text-align:center;animation:vip1Shine 1.2s ease-in-out infinite">'+stars
+   +'<style>@keyframes vip1Bear{0%{transform:translateX(-70vw) scale(.55) rotate(-3deg);opacity:0}45%{transform:translateX(0) scale(1.08) rotate(1deg);opacity:1}55%{transform:scale(1.03) rotate(-1.2deg)}65%{transform:scale(1.07) rotate(1.2deg)}75%{transform:scale(1.02) rotate(0)}100%{transform:scale(1.05) rotate(0);opacity:1}}@keyframes vip1BearGlow{0%,100%{filter:drop-shadow(0 0 10px rgba(168,85,247,.8)) drop-shadow(0 0 24px rgba(251,191,36,.55))}50%{filter:drop-shadow(0 0 22px rgba(168,85,247,1)) drop-shadow(0 0 44px rgba(251,191,36,.9))}}</style>'
+   +(cfg.animal?'<img src="'+cfg.animal+'" style="height:min(46vh,340px);display:block;margin:0 auto -18px;animation:vip1Bear 1.15s cubic-bezier(.2,1.3,.4,1) both,vip1BearGlow 1.2s ease-in-out 1.15s infinite">':'<div style="font-size:34px;line-height:1;animation:vip1Crown 1.4s ease-in-out infinite">👑</div>')
+   +'<img src="'+cfg.bar+'" style="width:100%;display:block">'
+   +'<div style="margin-top:-6px;display:inline-block;background:linear-gradient(90deg,#2b1055,#7c3aed,#2b1055);border:2px solid #fde68a;color:#fff;border-radius:99px;padding:7px 22px;font-weight:900;font-size:18px;text-shadow:0 2px 6px #000;white-space:nowrap;max-width:92%;overflow:hidden;text-overflow:ellipsis">👑 '+cfg.label+' · '+name+' entrou na sala ✨</div></div>';
+  document.body.appendChild(d);
+  setTimeout(function(){d.style.transition='opacity .5s,transform .5s';d.style.opacity='0';setTimeout(function(){d.remove()},550)},3500);
+ };
+ var wrapped=false;
+ function wrapRoom(){
+  if(wrapped||typeof window.openRoom!=='function')return;
+  var orig=window.openRoom; wrapped=true;
+  window.openRoom=function(){var r=orig.apply(this,arguments);setTimeout(window.showVip1Entrance,950);return r};
+ }
+ // Balao VIP1: arte atras das proprias mensagens na sala
+ function decorateBalloon(){
+  var on=equip().balloon==='Balão VIP1';
+  var st=document.getElementById('vip1BalloonStyle');
+  if(on&&!st){
+   st=document.createElement('style');st.id='vip1BalloonStyle';
+   st.textContent='#roomMsgs .msg.vip1Msg{background:url(/vip1-balao.webp) center/100% 100% no-repeat!important;border:none!important;color:#fff!important;padding:16px 30px 20px 20px!important;text-shadow:0 1px 3px #000}';
+   document.head.appendChild(st);
+  }
+  var my=(window.myName||localStorage.getItem('diamondName')||'')+':';
+  document.querySelectorAll('#roomMsgs .msg').forEach(function(m){
+   var b=m.querySelector('b');
+   var mine=b&&b.textContent.trim()===my;
+   if(on&&mine)m.classList.add('vip1Msg'); else m.classList.remove('vip1Msg');
+  });
+ }
+ // Medalha VIP1 equipada: aparece no perfil abaixo do nome
+ function showMedal(){
+  var on=equip().medal==='Medalha VIP1';
+  var box=document.getElementById('vip1Medal');
+  if(!on){if(box)box.remove();return}
+  var nameEl=document.getElementById('profileName'); if(!nameEl)return;
+  if(!box){box=document.createElement('div');box.id='vip1Medal';box.style.cssText='text-align:center;margin:2px 0 6px';
+   box.innerHTML='<img src="/vip1-item-medalha.webp" title="Medalha VIP1" style="width:64px;height:64px;object-fit:cover;border-radius:14px;animation:frameGlow 2s ease-in-out infinite">';
+   nameEl.after(box);}
+ }
+ migrate(); wrapRoom();
+ setInterval(function(){wrapRoom();decorateBalloon();showMedal();},2000);
 })();
 </script>
 </body>
