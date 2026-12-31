@@ -2138,7 +2138,7 @@ socket.on('trophy-update',({room,trophy})=>{
 socket.on('gift-credit',({diamonds:amount,lucky,from})=>{
   if(!amount)return;
   diamonds=getPoints()+amount;setPoints(diamonds);updateDiamonds();
-  if(window.diamondGiftReceived)diamondGiftReceived(amount,lucky===true);
+  if(window.diamondGiftReceived)diamondGiftReceived(amount,lucky===true);if(window.diamondHostAdd)diamondHostAdd('points',amount);
 });
 // Ganhos da sorte: cartão no chat + faixa voando da direita para a esquerda para toda a sala + som de moedas (100x+)
 function diamondEsc(t){return String(t==null?'':t).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
@@ -3676,21 +3676,38 @@ window.openRoomLevel=async function(){
     +'<div id="hostLevelBody"></div>'
     +'<div style="color:#fca5a5;font-size:13px;margin-top:14px">*Disponível apenas para hosts com tipo de agência [Voz]</div></div>';
   document.body.appendChild(p);
-  let points=0;
+  const weekKey=monday.toISOString().slice(0,10);
+  let hostState={week:weekKey,minutes:0,points:0,redeemed:[]};
+  try{const local=JSON.parse(localStorage.getItem('diamondHostWeek')||'null');if(local&&local.week===weekKey)hostState=Object.assign(hostState,local);}catch(e){}
+  hostState.minutes=Math.max(hostState.minutes||0,Number(localStorage.getItem('hostMinutesWeek_'+weekKey)||0));
   try{
-    const room=String(window.currentRoomKey||window.currentRoom||'');
-    const snap=await getDocs(query(collection(db,'roomGifts'),where('room','==',room)));
-    snap.forEach(d=>{const g=d.data();const t=g.createdAt&&g.createdAt.toMillis?g.createdAt.toMillis():0;if(t>=monday.getTime())points+=Number(g.coins||0);});
+    const user=auth.currentUser;
+    if(user){const snap=await getDoc(doc(db,'users',user.uid));const remote=snap.exists()&&snap.data().settings&&snap.data().settings.hostWeek;
+      if(remote&&remote.week===weekKey){hostState.minutes=Math.max(hostState.minutes||0,remote.minutes||0);hostState.points=Math.max(hostState.points||0,remote.points||0);hostState.redeemed=Array.from(new Set([].concat(hostState.redeemed||[],remote.redeemed||[])));}}
   }catch(e){}
-  const minutes=Number(localStorage.getItem('hostMinutesWeek')||0);
+  // Recupera presentes ja registrados (chave nova e titulo antigo da sala)
+  try{
+    const rooms=Array.from(new Set([String(window.currentRoomKey||''),String(window.currentRoom||'')].filter(Boolean)));
+    let recovered=0;
+    for(const room of rooms){
+      const snap=await getDocs(query(collection(db,'roomGifts'),where('room','==',room)));
+      snap.forEach(d=>{const g=d.data();const t=g.createdAt&&g.createdAt.toMillis?g.createdAt.toMillis():0;
+        if(t>=monday.getTime()&&(!g.receiverName||g.receiverName==='Todos'||g.receiverName===(window.myName||'')))recovered+=Number(g.coins||0);});
+    }
+    if(recovered>hostState.points)hostState.points=recovered;
+  }catch(e){}
+  let points=Math.floor(hostState.points||0), minutes=Math.floor(hostState.minutes||0);
+  window.diamondHostState=hostState;
+  if(window.diamondSaveHostWeek)diamondSaveHostWeek(hostState);
   let selected=0;
   for(const L of HOST_LEVELS)if(minutes>=L.minutes&&points>=L.points)selected=L.lv;
   window.renderHostLevel=function(lv){
     selected=lv;
-    document.getElementById('hostLevelCards').innerHTML=HOST_LEVELS.map(L=>
-      '<div style="min-width:92px;text-align:center"><button onclick="renderHostLevel('+L.lv+')" style="width:92px;padding:10px 4px;border-radius:14px;border:2px solid '+(L.lv===selected?'#f59e0b':'#7f1d1d')+';background:linear-gradient(180deg,#451a03,#7f1d1d);color:#fff;cursor:pointer">'
+    document.getElementById('hostLevelCards').innerHTML=HOST_LEVELS.map(L=>{
+      const done=minutes>=L.minutes&&points>=L.points, got=(hostState.redeemed||[]).includes(L.lv);
+      return '<div style="min-width:92px;text-align:center"><button onclick="renderHostLevel('+L.lv+')" style="width:92px;padding:10px 4px;border-radius:14px;border:2px solid '+(L.lv===selected?'#f59e0b':'#7f1d1d')+';background:linear-gradient(180deg,#451a03,#7f1d1d);color:#fff;cursor:pointer">'
       +'<div style="font-weight:1000;color:#fde68a">LV.'+L.lv+'</div><div style="font-size:38px">🪙</div><b>'+L.reward.toLocaleString('pt-BR')+'</b></button>'
-      +'<button onclick="redeemHostLevel('+L.lv+')" style="width:92px;margin-top:7px;padding:8px;border:none;border-radius:99px;background:#991b1b;color:#fff;font-weight:900;cursor:pointer">Resgatar</button></div>').join('');
+      +'<button onclick="redeemHostLevel('+L.lv+')" style="width:92px;margin-top:7px;padding:8px;border:none;border-radius:99px;background:'+(got?'#374151':done?'#dc2626':'#7f1d1d')+';color:#fff;font-weight:900;cursor:pointer;opacity:'+(done||got?'1':'.65')+'">'+(got?'Resgatado':'Resgatar')+'</button></div>';}).join('');
     const L=HOST_LEVELS[lv-1];
     const bar=(v,max)=>'<div style="height:12px;border-radius:99px;background:#450a0a;overflow:hidden;margin-top:8px"><div style="height:100%;width:'+Math.min(100,Math.round(v/max*100))+'%;background:linear-gradient(90deg,#f59e0b,#fde68a)"></div></div>';
     document.getElementById('hostLevelBody').innerHTML=
@@ -3698,24 +3715,40 @@ window.openRoomLevel=async function(){
       +'<div style="padding:16px;border:1.5px solid #f59e0b;border-radius:16px;background:rgba(69,10,10,.72)"><div style="display:flex;gap:14px;align-items:center"><span style="font-size:44px">⏳</span><div style="flex:1"><b>Duração da transmissão ao vivo ('+minutes+'/'+L.minutes+') Minuto</b>'+bar(minutes,L.minutes)+'</div></div></div>'
       +'<div style="padding:16px;border:1.5px solid #f59e0b;border-radius:16px;background:rgba(69,10,10,.72);margin-top:12px"><div style="display:flex;gap:14px;align-items:center"><span style="font-size:44px">🎁</span><div style="flex:1"><b>Total de presentes recebidos: ('+points.toLocaleString('pt-BR')+'/'+L.points.toLocaleString('pt-BR')+') pontos</b>'+bar(points,L.points)+'</div></div></div>';
   };
-  window.redeemHostLevel=function(lv){
+  window.redeemHostLevel=async function(lv){
     const L=HOST_LEVELS[lv-1];
-    const key='hostRedeemed_'+monday.toISOString().slice(0,10)+'_'+lv;
-    if(localStorage.getItem(key))return toast('✅ LV.'+lv+' já resgatado esta semana');
+    if((hostState.redeemed||[]).includes(lv))return toast('✅ LV.'+lv+' já resgatado esta semana');
     if(minutes<L.minutes||points<L.points)return toast('⏳ Complete as tarefas do LV.'+lv+' para resgatar');
-    localStorage.setItem(key,'1');
+    hostState.redeemed=[].concat(hostState.redeemed||[],[lv]);
+    if(window.diamondSaveHostWeek)await diamondSaveHostWeek(hostState);
+    const user=auth.currentUser;
+    if(user){try{await setDoc(doc(db,'users',user.uid),{coins:increment(L.reward),updatedAt:serverTimestamp()},{merge:true});}catch(e){}}
     if(window.buyCoins)buyCoins(L.reward);
     if(window.diamondNotifyMe)diamondNotifyMe({type:'reward',title:'Recompensa de Nível de Host',text:'Parabéns! Você resgatou '+L.reward.toLocaleString('pt-BR')+' moedas do Nível de Host LV.'+lv+'. A recompensa já caiu na sua carteira~',preview:'Host LV.'+lv+': +'+L.reward.toLocaleString('pt-BR')+' moedas',action:'wallet'});
     toast('🎉 Resgatou '+L.reward.toLocaleString('pt-BR')+' moedas do LV.'+lv);
+    renderHostLevel(lv);
   };
   renderHostLevel(Math.max(1,selected));
   const el=document.getElementById('roomLevel'); if(el)el.textContent=selected; localStorage.setItem('hostLevel',String(selected)); window.hostLevelDone=selected>0;
 };
+window.diamondHostWeekKey=function(){const now=new Date();const monday=new Date(now);monday.setDate(now.getDate()-((now.getDay()+6)%7));monday.setHours(0,0,0,0);return monday.toISOString().slice(0,10);};
+window.diamondSaveHostWeek=function(state){
+  try{localStorage.setItem('diamondHostWeek',JSON.stringify(state));localStorage.setItem('hostMinutesWeek_'+state.week,String(state.minutes||0));}catch(e){}
+  if(window.diamondSaveSettings)return diamondSaveSettings({hostWeek:state});
+};
+window.diamondHostAdd=function(field,amount){
+  const week=diamondHostWeekKey();
+  let state=window.diamondHostState;
+  if(!state||state.week!==week){try{state=JSON.parse(localStorage.getItem('diamondHostWeek')||'null');}catch(e){} if(!state||state.week!==week)state={week:week,minutes:0,points:0,redeemed:[]};}
+  state[field]=Math.max(0,Math.floor((state[field]||0)+(Number(amount)||0)));
+  window.diamondHostState=state;
+  const now=Date.now();
+  if(field==='points'||!window._hostSaveAt||now-window._hostSaveAt>120000){window._hostSaveAt=now;diamondSaveHostWeek(state);}
+  else{try{localStorage.setItem('diamondHostWeek',JSON.stringify(state));}catch(e){}}
+};
 setInterval(function(){
   const room=document.getElementById('roomPage');
-  if(room&&room.style.display!=='none'&&window.currentRoom){
-    localStorage.setItem('hostMinutesWeek',String(Number(localStorage.getItem('hostMinutesWeek')||0)+1));
-  }
+  if(room&&room.style.display!=='none'&&window.currentRoom&&window.diamondHostAdd)diamondHostAdd('minutes',1);
 },60000);
 
 window.diamondGiftReceived = async function(amount){
