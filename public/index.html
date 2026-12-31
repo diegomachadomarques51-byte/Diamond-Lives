@@ -9945,7 +9945,8 @@ var DEFAULT_GIFT_EFFECTS={
  'globo de neve':{name:'Globo de neve',category:'classico',effectType:'webm',effectUrl:'/globo-neve.webm',imageUrl:'/globo-neve.webp',soundUrl:'/globo-neve.mp3'},
  'fabrica de presentes':{name:'Fábrica de Presentes',category:'classico',effectType:'webm',effectUrl:'/fabrica-presentes.webm',imageUrl:'/fabrica-presentes.webp',soundUrl:'/fabrica-presentes.mp3'},
  'pacote da sorte':{name:'Pacote da Sorte',category:'classico',effectType:'webm',effectUrl:'/pacote-sorte.webm',imageUrl:'/pacote-sorte.webp',soundUrl:'/pacote-sorte.mp3'},
- 'festa com dj':{name:'Festa com DJ',category:'classico',effectType:'webm',effectUrl:'/festa-dj.webm',imageUrl:'/festa-dj.webp',soundUrl:'/festa-dj.mp3'}
+ 'festa com dj':{name:'Festa com DJ',category:'classico',effectType:'webm',effectUrl:'/festa-dj.webm',imageUrl:'/festa-dj.webp',soundUrl:'/festa-dj.mp3'},
+ 'o ano-novo':{name:'O Ano-Novo',category:'classico',effectType:'webm',effectUrl:'/ano-novo.webm',imageUrl:'/ano-novo.webp',soundUrl:'/ano-novo.mp3'}
 };
 function effectForExisting(name){
  var key=normGiftName(name);
@@ -9988,7 +9989,7 @@ window.diamondGiftEffectQueue=function(sender,g){if(queue.length<12)queue.push({
 function next(){
  if(busy||!queue.length)return; busy=true;
  var item=queue.shift(),g=item.g||{};
- var full=(g.name==='Magic Lion'||g.name==='Papai Noel Bola de Neve'||g.name==='Globo de neve'||g.name==='Fábrica de Presentes'||g.name==='Pacote da Sorte'||g.name==='Festa com DJ'||String(g.effectUrl||'').indexOf('leao-fogo')>=0||String(g.effectUrl||'').indexOf('papai-noel')>=0||String(g.effectUrl||'').indexOf('globo-neve')>=0||String(g.effectUrl||'').indexOf('fabrica-presentes')>=0||String(g.effectUrl||'').indexOf('pacote-sorte')>=0||String(g.effectUrl||'').indexOf('festa-dj')>=0);
+ var full=(g.name==='Magic Lion'||g.name==='Papai Noel Bola de Neve'||g.name==='Globo de neve'||g.name==='Fábrica de Presentes'||g.name==='Pacote da Sorte'||g.name==='Festa com DJ'||g.name==='O Ano-Novo'||String(g.effectUrl||'').indexOf('leao-fogo')>=0||String(g.effectUrl||'').indexOf('papai-noel')>=0||String(g.effectUrl||'').indexOf('globo-neve')>=0||String(g.effectUrl||'').indexOf('fabrica-presentes')>=0||String(g.effectUrl||'').indexOf('pacote-sorte')>=0||String(g.effectUrl||'').indexOf('festa-dj')>=0||String(g.effectUrl||'').indexOf('ano-novo')>=0);
  var wrap=document.createElement('div');
  wrap.style.cssText='position:fixed;inset:0;z-index:10004;pointer-events:none;display:flex;flex-direction:column;align-items:center;justify-content:center';
  wrap.innerHTML='<div style="position:relative;'+(full?'width:100vw;height:100dvh':'width:min(86vw,380px);height:'+(g.effectType==='webm'?'min(68vh,560px)':'min(78vw,340px)'))+'"></div>'
