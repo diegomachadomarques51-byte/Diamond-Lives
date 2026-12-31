@@ -3579,19 +3579,23 @@ window.diamondTaskProgress = function(id, amount){
   st.progress[id] = (st.progress[id] || 0) + (amount || 1);
   localStorage.setItem('familyTasks', JSON.stringify(st));
 };
-window.diamondFamilyXP = async function(coinsSpent){
-  window.diamondTaskProgress('gift', 1); if(window.logRoomGift)logRoomGift(coinsSpent);
+window.diamondFamilyXP = async function(coinsSpent,lucky){
+  // Regra do Diego: presente da sorte conta 20% do custo em trofeu,
+  // rankings, host e diamantes (20 moedas = 4 pontos); geral conta 100%.
+  // roomGifts grava os PONTOS (coins), nao o custo cheio da sorte.
+  const points=Math.floor((Number(coinsSpent)||0)*(lucky===true?0.2:1));
+  window.diamondTaskProgress('gift', 1); if(window.logRoomGift)logRoomGift(points);
   const user = auth.currentUser; if (!user) return;
-  try { await setDoc(doc(db, 'publicProfiles', user.uid), { giftSent: increment(coinsSpent), updatedAt: serverTimestamp() }, { merge: true }); } catch(e) { if(window.diamondSaveError)diamondSaveError('moedas enviadas no perfil'); }
+  try { await setDoc(doc(db, 'publicProfiles', user.uid), { giftSent: increment(points), updatedAt: serverTimestamp() }, { merge: true }); } catch(e) { if(window.diamondSaveError)diamondSaveError('moedas enviadas no perfil'); }
   try {
     const meSnap = await getDoc(doc(db, 'users', user.uid));
     const meData = meSnap.exists() ? meSnap.data() : {};
     if (meData.agencyId) {
-      try { await updateDoc(doc(db, 'agencies', meData.agencyId), { points: increment(coinsSpent), updatedAt: serverTimestamp() }); } catch(e) {}
+      try { await updateDoc(doc(db, 'agencies', meData.agencyId), { points: increment(points), updatedAt: serverTimestamp() }); } catch(e) {}
     }
-    try { const cs=await getDocs(query(collection(db,'couples'),where('members','array-contains',user.uid))); for(const d of cs.docs){ if(d.data().status==='active') await updateDoc(doc(db,'couples',d.id),{points:increment(coinsSpent)}); } } catch(e) {}
+    try { const cs=await getDocs(query(collection(db,'couples'),where('members','array-contains',user.uid))); for(const d of cs.docs){ if(d.data().status==='active') await updateDoc(doc(db,'couples',d.id),{points:increment(points)}); } } catch(e) {}
     if (!meData.familyId) return;
-    await updateDoc(doc(db, 'families', meData.familyId), { xp: increment(coinsSpent), updatedAt: serverTimestamp() });
+    await updateDoc(doc(db, 'families', meData.familyId), { xp: increment(points), updatedAt: serverTimestamp() });
   } catch(e) { console.error(e); }
 };
 
@@ -7041,7 +7045,7 @@ document.addEventListener('click',function(e){
  if(original&&!original.bombWrapped){
    var wrapped=function(emoji,cost,name){
      var r=original.apply(this,arguments);
-     var lucky=window.luckyGifts&&window.luckyGifts.some(function(g){return g[1]===name});
+     var lucky=(window.descontoGifts||window.luckyGifts||[]).some(function(g){return g[1]===name});
      var add=lucky?cost*0.1:cost;
      var before=bombLevel();
      localStorage.setItem('diamondBombPowder',bombPowder()+add);
@@ -7050,6 +7054,18 @@ document.addEventListener('click',function(e){
      return r;
    };
    wrapped.bombWrapped=true;window.sendGift=wrapped;
+ }
+ var originalLucky=window.sendLuckyGift;
+ if(originalLucky&&!originalLucky.bombWrapped){
+   var wrappedLucky=function(emoji,cost,name){
+     var r=originalLucky.apply(this,arguments);
+     var before=bombLevel();
+     localStorage.setItem('diamondBombPowder',bombPowder()+(Number(cost)||0)*0.1);
+     var after=bombLevel();
+     if(after>before)explode(after);
+     return r;
+   };
+   wrappedLucky.bombWrapped=true;window.sendLuckyGift=wrappedLucky;
  }
  window.openBombRules=function(){
    var d=document.createElement('div');d.style.cssText='position:fixed;inset:0;background:linear-gradient(180deg,#f59e0b,#9a3412);color:#fff7ed;z-index:150;overflow-y:auto;padding:18px';
