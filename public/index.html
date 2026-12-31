@@ -2128,8 +2128,41 @@ socket.on('gift-credit',({diamonds:amount,lucky,from})=>{
 function diamondEsc(t){return String(t==null?'':t).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
 function diamondFmt(n){n=+n||0;if(n>=1e6)return (n/1e6).toFixed(2).replace(/\.?0+$/,'')+' M';if(n>=1e3)return (n/1e3).toFixed(1).replace(/\.0$/,'')+'K';return n.toLocaleString('pt-BR')}
 var diamondCoinCtx=null;
+var diamondJackpotAudio=null;
+// Som de moedas estourando: Sound Effect by Naeem Ahmed from Pixabay
+function diamondJackpotPreload(){
+  try{
+    if(!diamondJackpotAudio){diamondJackpotAudio=new Audio('/moedas-estourando.mp3');diamondJackpotAudio.preload='auto';diamondJackpotAudio.load();}
+  }catch(e){}
+}
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',function(){setTimeout(diamondJackpotPreload,1200);});
+else setTimeout(diamondJackpotPreload,1200);
+document.addEventListener('pointerdown',function(){diamondJackpotPreload();},{once:true,passive:true});
 function diamondCoinSound(multiplier){
-  if(multiplier<100)return;
+  if(multiplier<100||multiplier>1000)return;
+  var nowMs=Date.now();if(window._diamondJackpotAt&&nowMs-window._diamondJackpotAt<1600)return;window._diamondJackpotAt=nowMs;
+  try{
+    diamondJackpotPreload();
+    if(diamondJackpotAudio){
+      // Arquivo curto (0,99s): cascata 2x em 100x/250x e 3x em 500x/1000x, leve e sem empilhar
+      var repeats=multiplier>=500?3:2;
+      var baseVol=multiplier>=1000?1:multiplier>=500?.92:multiplier>=250?.82:.7;
+      for(var r=0;r<repeats;r++){
+        (function(r){
+          setTimeout(function(){
+            try{
+              var a=diamondJackpotAudio.cloneNode();
+              a.volume=Math.max(.45,baseVol-r*.14);
+              var pr=a.play();
+              if(pr&&pr.catch)pr.catch(function(){});
+            }catch(e){}
+          },r*520);
+        })(r);
+      }
+      if(navigator.vibrate&&multiplier>=250)navigator.vibrate([60,40,60]);
+      return;
+    }
+  }catch(e){}
   try{
     var AC=window.AudioContext||window.webkitAudioContext; if(!AC)return;
     if(!diamondCoinCtx)diamondCoinCtx=new AC();
