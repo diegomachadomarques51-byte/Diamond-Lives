@@ -2653,7 +2653,7 @@ import {
   updatePassword, deleteUser
 } from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js';
 import {
-  getFirestore, doc, getDoc, setDoc, updateDoc, deleteDoc, collection, getDocs, query, where, limit, increment, onSnapshot, deleteField, serverTimestamp, arrayUnion, arrayRemove
+  getFirestore, doc, getDoc, setDoc, updateDoc, deleteDoc, collection, getDocs, query, where, limit, increment, onSnapshot, deleteField, serverTimestamp, arrayUnion, arrayRemove, runTransaction
 } from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js';
 
 const firebaseConfig = {
@@ -5019,6 +5019,246 @@ window.diamondSaveSettings = async function(partial) {
   try { await updateDoc(doc(db, 'users', user.uid), data); return true; }
   catch (e) { console.warn('Não foi possível salvar preferências:', e); return false; }
 };
+
+// ===== Check-in diário Black Diamond (novo ciclo às 18:00 America/Sao_Paulo) =====
+const CHECKIN_REWARDS=[
+  {day:1,type:'coins',amount:300,badge:'x300',label:'300 moedas'},
+  {day:2,type:'item',days:5,badge:'x5dia',cat:'frame',name:'Moldura Cristal Rosa',icon:'/moldura-luxo-07.webp',color:'#ec4899',label:'Moldura Cristal Rosa por 5 dias'},
+  {day:3,type:'coins',amount:500,badge:'x500',label:'500 moedas'},
+  {day:4,type:'item',days:3,badge:'x3dia',cat:'voice',name:'Moon Ring Golden Dream',icon:'/voice8.webp',color:'#38bdf8',label:'Anel de voz Moon Ring Golden Dream por 3 dias'},
+  {day:5,type:'coins',amount:700,badge:'x700',label:'700 moedas'},
+  {day:6,type:'item',days:3,badge:'x3dia',cat:'vehicle',name:'Luxury Gold Shadow',icon:'/vehicle3.webp',color:'#f59e0b',label:'Veículo Luxury Gold Shadow por 3 dias'},
+  {day:7,type:'coins',amount:900,badge:'x900',label:'900 moedas'}
+];
+let checkinStateCache=null,checkinUidCache='',checkinFetching=false,checkinClaiming=false,checkinCycleSeen='';
+function checkinSpParts(date){
+  const parts=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Sao_Paulo',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'}).formatToParts(date||new Date());
+  const o={};parts.forEach(x=>{o[x.type]=Number(x.value);});return o;
+}
+function checkinCycleKey(date){
+  const p=checkinSpParts(date);
+  return new Date(Date.UTC(p.year,p.month-1,p.day,p.hour-18,p.minute,p.second)).toISOString().slice(0,10);
+}
+function checkinShiftCycle(key,days){
+  const p=String(key||'').split('-').map(Number);
+  if(p.length!==3||p.some(isNaN))return '';
+  return new Date(Date.UTC(p[0],p[1]-1,p[2]+days)).toISOString().slice(0,10);
+}
+function checkinGreeting(){
+  const h=checkinSpParts().hour;
+  return h>=5&&h<12?'Bom dia':h>=12&&h<18?'Boa tarde':'Boa noite';
+}
+function checkinEsc(v){return String(v==null?'':v).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');}
+function checkinUserName(){
+  const user=auth.currentUser;
+  const fromProfile=(document.getElementById('profileName')||{}).textContent||'';
+  const candidates=[localStorage.getItem('diamondCustomName'),user&&user.displayName,localStorage.getItem('diamondName'),fromProfile,window.myName];
+  for(const c of candidates){
+    const name=String(c||'').trim();
+    if(name&&name!=='Você'&&name!=='Usuário')return name.slice(0,40);
+  }
+  return 'Black Diamond';
+}
+function normalizeCheckinState(raw){
+  raw=raw&&typeof raw==='object'?raw:{};
+  return {
+    lastCycle:/^\d{4}-\d{2}-\d{2}$/.test(String(raw.lastCycle||''))?String(raw.lastCycle):'',
+    streak:Math.min(7,Math.max(0,Number(raw.streak)||0)),
+    total:Math.max(0,Number(raw.total)||0),
+    updatedAt:Number(raw.updatedAt)||0
+  };
+}
+function checkinLocalState(uid){
+  try{return normalizeCheckinState(JSON.parse(localStorage.getItem('diamondCheckin_'+uid)||'{}'));}catch(e){return normalizeCheckinState({});}
+}
+function saveCheckinLocal(uid,state){
+  checkinUidCache=uid;checkinStateCache=normalizeCheckinState(state);
+  try{localStorage.setItem('diamondCheckin_'+uid,JSON.stringify(checkinStateCache));}catch(e){}
+  return checkinStateCache;
+}
+function checkinStatus(state,cycle){
+  state=normalizeCheckinState(state);cycle=cycle||checkinCycleKey();
+  if(state.lastCycle===cycle)return{claimed:true,day:state.streak||1,nextDay:state.streak||1,state:state,cycle:cycle};
+  const nextDay=state.lastCycle===checkinShiftCycle(cycle,-1)?(state.streak%7)+1:1;
+  return{claimed:false,day:nextDay,nextDay:nextDay,state:state,cycle:cycle};
+}
+function mergeCheckinOwned(serverOwned,localOwned){
+  const map={};
+  [].concat(Array.isArray(serverOwned)?serverOwned:[],Array.isArray(localOwned)?localOwned:[]).forEach(function(o){
+    if(!o||!o.cat||!o.name)return;
+    const key=o.cat+'|'+o.name,old=map[key];
+    if(!old||Number(o.until||0)>Number(old.until||0))map[key]=o;
+  });
+  return Object.values(map).slice(-200);
+}
+window.diamondMergeOwnedSettings=function(serverOwned){
+  if(!Array.isArray(serverOwned))return;
+  let local=[];try{local=JSON.parse(localStorage.getItem('diamondOwned')||'[]');}catch(e){}
+  const merged=mergeCheckinOwned(serverOwned,local);
+  try{localStorage.setItem('diamondOwned',JSON.stringify(merged));}catch(e){}
+};
+async function fetchCheckinState(){
+  const user=auth.currentUser;if(!user)return normalizeCheckinState({});
+  if(checkinFetching&&checkinUidCache===user.uid&&checkinStateCache)return checkinStateCache;
+  checkinFetching=true;
+  try{
+    const snap=await getDoc(doc(db,'users',user.uid));
+    const data=snap.exists()?snap.data():{};
+    const settings=data.settings||{};
+    if(Array.isArray(settings.shopOwned))window.diamondMergeOwnedSettings(settings.shopOwned);
+    const remote=normalizeCheckinState(settings.checkin);
+    const local=checkinLocalState(user.uid);
+    let chosen=remote;
+    if(local.lastCycle>remote.lastCycle||(local.lastCycle===remote.lastCycle&&local.streak>remote.streak))chosen=local;
+    return saveCheckinLocal(user.uid,chosen);
+  }catch(e){
+    console.warn('Check-in: usando estado local',e);
+    return saveCheckinLocal(user.uid,checkinLocalState(user.uid));
+  }finally{checkinFetching=false;}
+}
+function checkinRewardArt(r){
+  if(r.type==='item')return '<img src="'+r.icon+'" alt="" style="width:58px;height:58px;object-fit:contain;display:block;margin:auto;filter:drop-shadow(0 5px 8px rgba(80,40,160,.28))">';
+  return '<span style="width:52px;height:52px;border-radius:50%;margin:auto;display:flex;align-items:center;justify-content:center;background:radial-gradient(circle at 35% 28%,#fff7ad,#ffd21f 48%,#f59e0b 78%,#b45309);border:3px solid #fbbf24;box-shadow:inset 0 0 0 3px rgba(255,255,255,.45),0 6px 12px rgba(217,119,6,.28);color:#92400e;font-size:27px;font-weight:1000">♛</span>';
+}
+function renderCheckin(state){
+  const cycle=checkinCycleKey(),st=checkinStatus(state,cycle);
+  checkinCycleSeen=cycle;
+  let old=document.getElementById('diamondCheckinPopup');if(old)old.remove();
+  const wrap=document.createElement('div');wrap.id='diamondCheckinPopup';
+  wrap.setAttribute('role','dialog');wrap.setAttribute('aria-modal','true');wrap.setAttribute('aria-label','Check-in diário Black Diamond');
+  wrap.style.cssText='position:fixed;inset:0;z-index:10008;background:rgba(8,4,24,.48);display:flex;align-items:center;justify-content:center;padding:18px 12px;box-sizing:border-box;font-family:inherit';
+  const tiles=CHECKIN_REWARDS.map(function(r){
+    const done=st.claimed?r.day<=st.day:r.day<st.day;
+    const current=!st.claimed&&r.day===st.day;
+    const wide=r.day===7;
+    return '<div title="'+checkinEsc(r.label)+'" style="grid-column:'+(wide?'span 2':'span 1')+';position:relative;background:'+(current?'linear-gradient(180deg,#fff,#f5efff)':'linear-gradient(180deg,#f1eaff,#e5dcff)')+';border:'+(current?'3px solid #f59e0b':'2px solid rgba(167,139,250,.35)')+';border-radius:16px;padding:10px 4px 8px;min-height:82px;box-sizing:border-box;box-shadow:'+(current?'0 0 0 3px rgba(245,158,11,.22),0 10px 22px rgba(124,58,237,.22)':'none')+';opacity:'+(done?.72:1)+'">'
+      +'<div style="height:58px;display:flex;align-items:center;justify-content:center">'+checkinRewardArt(r)+'</div>'
+      +'<span style="position:absolute;right:5px;bottom:25px;background:linear-gradient(90deg,#818cf8,#6366f1);color:#fff;border-radius:7px;padding:2px 7px;font-size:12px;font-weight:900;line-height:1.25">'+r.badge+'</span>'
+      +(done?'<span style="position:absolute;top:5px;right:5px;width:24px;height:24px;border-radius:50%;background:#22c55e;color:#fff;display:flex;align-items:center;justify-content:center;font-weight:1000;box-shadow:0 3px 8px rgba(0,0,0,.2)">✓</span>':'')
+      +'<div style="text-align:center;font-weight:800;color:#222;margin-top:5px;font-size:15px">'+r.day+' dia</div></div>';
+  }).join('');
+  wrap.innerHTML='<style>@keyframes diamondCheckinIn{from{opacity:0;transform:translateY(18px) scale(.97)}to{opacity:1;transform:none}}</style>'
+    +'<div style="width:min(100%,440px);animation:diamondCheckinIn .28s ease-out">'
+    +'<div style="position:relative;background:linear-gradient(180deg,#ffffff,#f7f2ff);border-radius:26px;padding:42px 18px 18px;box-shadow:0 24px 60px rgba(0,0,0,.42);color:#20202a">'
+    +'<div aria-hidden="true" style="position:absolute;left:22px;top:-24px;width:62px;height:58px;filter:drop-shadow(0 8px 12px rgba(80,40,160,.3))"><svg viewBox="0 0 64 60" width="62" height="58"><rect x="5" y="10" width="54" height="45" rx="9" fill="#fff"/><rect x="5" y="10" width="54" height="15" rx="8" fill="#fb7185"/><rect x="16" y="3" width="7" height="16" rx="3.5" fill="#e11d48"/><rect x="41" y="3" width="7" height="16" rx="3.5" fill="#e11d48"/><path d="M20 43l7 7 15-17" fill="none" stroke="#a78bfa" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/></svg></div>'
+    +'<button id="diamondCheckinClose" aria-label="Fechar check-in" style="position:absolute;right:12px;top:12px;width:38px;height:38px;border-radius:50%;border:2px solid rgba(255,255,255,.9);background:rgba(30,20,60,.22);color:#fff;font-size:24px;line-height:1;cursor:pointer;box-shadow:0 4px 12px rgba(0,0,0,.18)">×</button>'
+    +'<h2 style="margin:0 34px 18px;text-align:center;font-size:clamp(22px,6vw,30px);line-height:1.18;color:#20202a">'+checkinGreeting()+', '+checkinEsc(checkinUserName())+'</h2>'
+    +'<div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px">'+tiles+'</div>'
+    +'<button id="diamondCheckinMore" style="width:100%;margin-top:14px;border:0;border-radius:12px;background:#ede9fe;color:#6b7280;padding:13px 16px;font-size:16px;text-align:left;cursor:pointer;display:flex;justify-content:space-between;align-items:center"><span>Obtenha mais recompensas</span><span style="font-size:24px;line-height:1">›</span></button>'
+    +'<div style="margin-top:11px;text-align:center;color:#7c7590;font-size:12.5px;line-height:1.45">Novo dia às <b>18:00</b> (horário de Brasília). Um check-in por ciclo;<br>se faltar um ciclo, a sequência recomeça no dia 1.</div>'
+    +'</div>'
+    +'<button id="diamondCheckinClaim" '+(st.claimed?'disabled':'')+' style="display:block;width:100%;margin-top:14px;border:0;border-radius:14px;padding:17px 18px;background:'+(st.claimed?'linear-gradient(90deg,#a5b4fc,#818cf8)':'linear-gradient(90deg,#7c6cff,#6d5df6)')+';color:#fff;font-size:21px;font-weight:900;cursor:'+(st.claimed?'default':'pointer')+';box-shadow:0 14px 30px rgba(99,102,241,.38)">'+(st.claimed?'Check-in feito ✓':'Check-in')+'</button>'
+    +(st.claimed?'<div style="text-align:center;color:#fff;text-shadow:0 2px 8px #000;margin-top:9px;font-weight:800">Próximo login disponível às 18:00</div>':'')
+    +'</div>';
+  document.body.appendChild(wrap);
+  const close=function(){
+    try{sessionStorage.setItem('diamondCheckinDismissed_'+(auth.currentUser?auth.currentUser.uid:'')+'_'+cycle,'1');}catch(e){}
+    wrap.remove();
+  };
+  wrap.querySelector('#diamondCheckinClose').onclick=close;
+  wrap.addEventListener('click',function(e){if(e.target===wrap)close();});
+  wrap.querySelector('#diamondCheckinMore').onclick=function(){close();if(window.openMissions)openMissions();};
+  const claimBtn=wrap.querySelector('#diamondCheckinClaim');
+  if(claimBtn&&!st.claimed)claimBtn.onclick=function(){claimDiamondCheckin(claimBtn);};
+  return st;
+}
+async function claimDiamondCheckin(btn){
+  const user=auth.currentUser;
+  if(!user||checkinClaiming)return;
+  checkinClaiming=true;
+  if(btn){btn.disabled=true;btn.textContent='Coletando...';btn.style.opacity='.75';}
+  try{
+    try{await syncBalances(user);}catch(e){}
+    let localOwned=[];try{localOwned=JSON.parse(localStorage.getItem('diamondOwned')||'[]');}catch(e){}
+    const result=await runTransaction(db,async function(tx){
+      const ref=doc(db,'users',user.uid);
+      const snap=await tx.get(ref);
+      if(!snap.exists())throw new Error('conta-nao-encontrada');
+      const data=snap.data(),settings=data.settings||{};
+      const cycle=checkinCycleKey();
+      const st=checkinStatus(settings.checkin,cycle);
+      if(st.claimed)throw new Error('checkin-ja-feito');
+      const reward=CHECKIN_REWARDS[st.day-1];
+      const newState={lastCycle:cycle,streak:st.day,total:(normalizeCheckinState(settings.checkin).total||0)+1,updatedAt:Date.now()};
+      const update={'settings.checkin':newState,updatedAt:serverTimestamp()};
+      let owned=mergeCheckinOwned(settings.shopOwned,localOwned);
+      let coinsTotal=Number(data.coins)||0;
+      if(reward.type==='coins'){
+        coinsTotal+=reward.amount;
+        update.coins=coinsTotal;
+      }else{
+        const now=Date.now();
+        const existing=owned.find(function(o){return o.cat===reward.cat&&o.name===reward.name;});
+        const base=existing&&Number(existing.until)>now?Number(existing.until):now;
+        const item={cat:reward.cat,name:reward.name,icon:reward.icon,color:reward.color,days:reward.days,until:base+reward.days*86400000,date:new Date(now).toLocaleString('pt-BR'),source:'checkin'};
+        owned=owned.filter(function(o){return !(o.cat===reward.cat&&o.name===reward.name);});
+        owned.push(item);
+        update['settings.shopOwned']=owned;
+      }
+      tx.update(ref,update);
+      return{state:newState,reward:reward,coins:coinsTotal,owned:owned};
+    });
+    saveCheckinLocal(user.uid,result.state);
+    try{localStorage.setItem('diamondOwned',JSON.stringify(result.owned));}catch(e){}
+    if(result.reward.type==='coins'){
+      try{coins=result.coins;}catch(e){}
+      try{localStorage.setItem('coins',result.coins);}catch(e){}
+      if(typeof updateCoins==='function')updateCoins();
+      document.querySelectorAll('#shopCoins').forEach(function(el){el.textContent=result.coins.toLocaleString('pt-BR');});
+    }
+    if(window.diamondNotifyMe)diamondNotifyMe({type:'reward',title:'Check-in dia '+result.reward.day,text:'Parabéns! Você fez o check-in do dia '+result.reward.day+' e ganhou '+result.reward.label+'. A recompensa já foi entregue~',preview:'Check-in dia '+result.reward.day+': '+result.reward.label,action:result.reward.type==='coins'?'wallet':'backpack'});
+    if(typeof toast==='function')toast('🎉 Check-in dia '+result.reward.day+': '+result.reward.label+'!');
+    renderCheckin(result.state);
+  }catch(e){
+    console.warn('Check-in:',e);
+    if(e&&e.message==='checkin-ja-feito'){
+      const state=await fetchCheckinState();renderCheckin(state);
+      if(typeof toast==='function')toast('✅ Check-in deste ciclo já foi feito. Novo login às 18:00.');
+    }else{
+      if(btn){btn.disabled=false;btn.textContent='Check-in';btn.style.opacity='1';}
+      if(typeof toast==='function')toast('❌ Não consegui coletar o check-in. Confira a conexão e tente de novo.');
+    }
+  }finally{checkinClaiming=false;}
+}
+function checkinHomeVisible(){
+  const home=document.getElementById('home');
+  const authScreen=document.getElementById('authScreen');
+  const room=document.getElementById('roomPage');
+  return !!(home&&home.classList.contains('active')&&(!authScreen||authScreen.style.display==='none')&&(!room||room.style.display!=='block')&&!document.getElementById('diamondSplash'));
+}
+async function maybeDiamondCheckin(force){
+  const user=auth.currentUser;
+  if(!user||(!force&&!checkinHomeVisible()))return;
+  if(document.getElementById('diamondCheckinPopup')&&!force)return;
+  const cycle=checkinCycleKey();
+  if(!force){
+    try{if(sessionStorage.getItem('diamondCheckinDismissed_'+user.uid+'_'+cycle)==='1')return;}catch(e){}
+  }
+  const state=await fetchCheckinState();
+  if(!force&&!checkinHomeVisible())return;
+  const st=checkinStatus(state,cycle);
+  if(force||!st.claimed)renderCheckin(state);
+  else checkinCycleSeen=cycle;
+}
+window.diamondOpenCheckin=function(){return maybeDiamondCheckin(true);};
+window.diamondMaybeCheckin=maybeDiamondCheckin;
+if(window.showPage&&!window.__diamondCheckinShowPageWrapped){
+  const rawShowPage=window.showPage;
+  window.showPage=function(id,btn){
+    const out=rawShowPage.apply(this,arguments);
+    if(id==='home')setTimeout(function(){maybeDiamondCheckin(false);},350);
+    return out;
+  };
+  window.__diamondCheckinShowPageWrapped=true;
+}
+setTimeout(function(){maybeDiamondCheckin(false);},1400);
+setTimeout(function(){maybeDiamondCheckin(false);},5400);
+setInterval(function(){
+  if(!auth.currentUser||!checkinHomeVisible())return;
+  const cycle=checkinCycleKey();
+  if(cycle!==checkinCycleSeen||!document.getElementById('diamondCheckinPopup'))maybeDiamondCheckin(false);
+},20000);
+
 // ===== ID Bonito (Pretty ID): disponibilidade e troca real do appId =====
 window.diamondPrettyIdUsedIds = async function(ids) {
   const user = auth.currentUser;
@@ -5079,6 +5319,10 @@ function applyAccountSettings(settings) {
   }
   if (Array.isArray(settings.blocked)) localStorage.setItem('bloqueadosV2', JSON.stringify(settings.blocked));
   if (['all','friends','following'].includes(settings.dmPrivacy)) localStorage.setItem('diamondDmPrivacy', settings.dmPrivacy);
+  if (Array.isArray(settings.shopOwned) && window.diamondMergeOwnedSettings) diamondMergeOwnedSettings(settings.shopOwned);
+  if (settings.checkin && auth.currentUser) {
+    try { localStorage.setItem('diamondCheckin_' + auth.currentUser.uid, JSON.stringify(settings.checkin)); } catch(e) {}
+  }
   if (settings.clearedChats && typeof settings.clearedChats === 'object') localStorage.setItem('diamondClearedChats', JSON.stringify(settings.clearedChats));
   if (typeof settings.prettyIdStyle === 'number') localStorage.setItem('diamondPrettyIdStyle', String(settings.prettyIdStyle));
   if (typeof settings.prettyIdUsed === 'number') localStorage.setItem('diamondPrettyIdUsed', String(settings.prettyIdUsed));
