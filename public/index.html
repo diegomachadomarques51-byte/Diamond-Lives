@@ -523,6 +523,16 @@ input,select{width:100%;padding:13px;border:none;border-radius:12px;margin:8px 0
 <div id="toast"></div>
 <div id="audios"></div>
 
+<script>
+// Escape global: todo nome/texto de usuario exibido via innerHTML passa aqui.
+window.esc=function(t){return String(t==null?'':t).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})};
+window.diamondEsc=window.esc;
+// Argumento seguro para onclick="fn(...)": string JS entre aspas simples,
+// sem < > & " crus, entao nome malicioso nao quebra o atributo nem o JS.
+window.diamondJsArg=function(v){return "'"+String(v==null?'':v).replace(/\\/g,'\\\\').replace(/'/g,"\\'").replace(/</g,'\\x3c').replace(/>/g,'\\x3e').replace(/&/g,'\\x26').replace(/"/g,'\\x22').replace(/\n/g,'\\n').replace(/\r/g,'\\r')+"'"};
+// URL segura para background-image:url(...) e src: so https, data:image ou caminho relativo simples.
+window.diamondSafeUrl=function(v){var u=String(v==null?'':v).trim();if(!u||u.length>400000)return '';if(/["'()<>\s]/.test(u))return '';if(u.indexOf('https://')===0||u.indexOf('data:image/')===0||/^[A-Za-z0-9._\/-]+$/.test(u))return u;return ''};
+</script>
 <script src="/socket.io/socket.io.js"></script>
 <script>
 const socket = io({ autoConnect: false });
@@ -544,10 +554,10 @@ function renderRooms(list){
   }
   document.getElementById('roomList').innerHTML = list.map(r => {
     const cover = r[6] || localStorage.getItem('roomCover_' + r[1]) || 'banner-home.webp';
-    return `<div class="room-grid-card" onclick="openRoom('${String(r[1]).replace(/'/g, '')}','${String(r[7] || r[1]).replace(/'/g, '')}')">
-    <div class="cover" style="background:#171733"><img src="${cover}"></div>
-    <span class="tagchip">${r[3]}</span><span class="online" data-room-count="${String(r[7] || r[1]).replace(/"/g,'')}">● ${r[4]}</span>
-    <div class="info"><h3>${r[1]}</h3><p>👑 ${r[2]}</p></div></div>`;
+    return `<div class="room-grid-card" onclick="openRoom(${diamondJsArg(r[1])},${diamondJsArg(r[7] || r[1])})">
+    <div class="cover" style="background:#171733"><img src="${esc(diamondSafeUrl(cover)||'banner-home.webp')}"></div>
+    <span class="tagchip">${esc(r[3])}</span><span class="online" data-room-count="${esc(r[7] || r[1])}">● ${esc(r[4])}</span>
+    <div class="info"><h3>${esc(r[1])}</h3><p>👑 ${esc(r[2])}</p></div></div>`;
   }).join('');
 }
 function selChip(b){document.querySelectorAll('.country-chips button').forEach(x=>x.classList.remove('sel'));b.classList.add('sel');}
@@ -563,8 +573,8 @@ function renderBanners(images){
   const track=document.getElementById('bannerTrack'),dots=document.getElementById('bannerDots');
   if(!track)return;
   const prettySlide=`<div class="banner-slide" onclick="window.openPrettyId&&openPrettyId()" title="ID Bonito" style="background-image:url(banner-prettyid.webp);cursor:pointer"></div>`;
-  const slides=(images&&images.length)?[`<div class="banner-slide" style="background-image:url(banner-home.webp)"></div>`,prettySlide].concat(images.map(src=>`<div class="banner-slide" style="background-image:url(${src})"></div>`))
-    :DEFAULT_BANNERS.map(b=>b.img?`<div class="banner-slide"${b.action?` onclick="window.openPrettyId&&openPrettyId()" title="ID Bonito"`:''} style="background-image:url(${b.img})${b.action?';cursor:pointer':''}"></div>`:`<div class="banner-slide" style="background:${b.bg}"><h2>${b.title}</h2><p>${b.sub}</p></div>`);
+  const slides=(images&&images.length)?[`<div class="banner-slide" style="background-image:url(banner-home.webp)"></div>`,prettySlide].concat(images.map(src=>`<div class="banner-slide" style="background-image:url(${diamondSafeUrl(src)})"></div>`))
+    :DEFAULT_BANNERS.map(b=>b.img?`<div class="banner-slide"${b.action?` onclick="window.openPrettyId&&openPrettyId()" title="ID Bonito"`:''} style="background-image:url(${b.img})${b.action?';cursor:pointer':''}"></div>`:`<div class="banner-slide" style="background:${b.bg}"><h2>${esc(b.title)}</h2><p>${esc(b.sub)}</p></div>`);
   track.innerHTML=slides.join('');
   dots.innerHTML=slides.map((_,i)=>`<i class="${i===0?'on':''}"></i>`).join('');
   let idx=0;clearInterval(bannerTimer);
@@ -612,10 +622,10 @@ let level=+(localStorage.getItem('level')??0),xp=+(localStorage.getItem('xp')??0
 let diamonds=getPoints();updateDiamonds();function updateDiamonds(){document.querySelectorAll('.diamVal').forEach(e=>e.textContent=diamonds);}function enviarSaldo(tipo,qtd){let destino=document.getElementById('destinoEnvio').value;if(destino=='eu'){tipo=='moedas'?buyCoins(qtd):buyDiamonds(qtd);}else{let chave='saldo_'+destino+'_'+tipo;let atual=+(localStorage.getItem(chave)??0);localStorage.setItem(chave,atual+qtd);toast((tipo=='moedas'?'🪙 +':'💎 +')+qtd+' para @'+destino+' (total '+(atual+qtd)+')');}}
 let usuariosBD=JSON.parse(localStorage.getItem('usuariosBD')||'[]');function carregarUsuarios(){let s=document.getElementById('destinoEnvio');let atual=s.value;s.innerHTML='<option value="eu">👤 Eu mesmo</option>';['usuario1','usuario2','usuario3'].concat(usuariosBD.map(u=>u.user)).forEach(u=>{let o=document.createElement('option');o.value=u;o.textContent='👤 @'+u;s.appendChild(o);});s.value=atual||'eu';}function cadastrarReseller(){let nome=document.getElementById('novoReseller').value.trim().replace('@','').replaceAll(' ','_').toLowerCase();if(!nome){toast('⚠️ Digita o @ do reseller');return;}if(usuariosBD.some(u=>u.user==nome)){toast('⚠️ @'+nome+' já existe');return;}usuariosBD.push({user:nome,cargo:'Reseller'});localStorage.setItem('usuariosBD',JSON.stringify(usuariosBD));document.getElementById('novoReseller').value='';carregarUsuarios();document.getElementById('destinoEnvio').value=nome;toast('👥 Reseller @'+nome+' cadastrado!');}carregarUsuarios();
 function promoverUsuario(){let destino=document.getElementById('destinoEnvio').value;let cargo=document.getElementById('cargoNovo').value;if(destino=='eu'){toast('⚠️ Escolhe um usuário na listinha de cima');return;}let u=usuariosBD.find(x=>x.user==destino);if(!u){u={user:destino,cargo:'Reseller'};usuariosBD.push(u);}u.cargo=cargo;localStorage.setItem('usuariosBD',JSON.stringify(usuariosBD));carregarUsuarios();let s=document.getElementById('destinoEnvio');s.value=destino;s.options[s.selectedIndex].textContent='👤 @'+destino+' • '+cargo;toast('👑 @'+destino+' agora é '+cargo+'!');}
-function tagCargo(c){return c=='Super Admin'?'👑 [SUPER ADMIN]':c=='Admin'?'🔴 [ADMIN]':c=='Gerente'?'🟢 [GERENTE]':'🔵 [RESELLER]';}function carregarUsuarios(){let s=document.getElementById('destinoEnvio');let atual=s.value;s.innerHTML='<option value="eu">👤 Eu mesmo</option><option value="usuario1">🔵 [RESELLER] @usuario1</option><option value="usuario2">🔵 [RESELLER] @usuario2</option><option value="usuario3">🔵 [RESELLER] @usuario3</option>'+usuariosBD.map(u=>'<option value="'+u.user+'">'+tagCargo(u.cargo)+' @'+u.user+'</option>').join('');s.value=atual||'eu';}function promoverUsuario(){let destino=document.getElementById('destinoEnvio').value;let cargo=document.getElementById('cargoNovo').value;if(destino=='eu'){toast('⚠️ Escolhe um usuário na listinha de cima');return;}let u=usuariosBD.find(x=>x.user==destino);if(!u){u={user:destino,cargo:'Reseller'};usuariosBD.push(u);}u.cargo=cargo;localStorage.setItem('usuariosBD',JSON.stringify(usuariosBD));carregarUsuarios();document.getElementById('destinoEnvio').value=destino;toast(tagCargo(cargo)+' @'+destino+' promovido!');}carregarUsuarios();
-function tagCargoTexto(c){return c=='Super Admin'?'👑 [SUPER ADMIN]':c=='Admin'?'🔴 [ADMIN]':c=='Gerente'?'🟢 [GERENTE]':'🔵 [RESELLER]';}function carregarUsuarios(){let s=document.getElementById('destinoEnvio');let atual=s.value;s.innerHTML='<option value="eu">👤 Eu mesmo</option><option value="usuario1">🔵 [RESELLER] @usuario1</option><option value="usuario2">🔵 [RESELLER] @usuario2</option><option value="usuario3">🔵 [RESELLER] @usuario3</option>'+usuariosBD.map(u=>'<option value="'+u.user+'">'+tagCargoTexto(u.cargo)+' @'+u.user+'</option>').join('');s.value=atual||'eu';}function promoverUsuario(){let destino=document.getElementById('destinoEnvio').value;let cargo=document.getElementById('cargoNovo').value;if(destino=='eu'){toast('⚠️ Escolhe um usuário na listinha de cima');return;}let u=usuariosBD.find(x=>x.user==destino);if(!u){u={user:destino,cargo:'Reseller'};usuariosBD.push(u);}u.cargo=cargo;localStorage.setItem('usuariosBD',JSON.stringify(usuariosBD));carregarUsuarios();document.getElementById('destinoEnvio').value=destino;toast(tagCargoTexto(cargo)+' @'+destino+' promovido!');}carregarUsuarios();
-function carregarUsuarios(){let s=document.getElementById('destinoEnvio');let atual=s.value;let fixos=['usuario1','usuario2','usuario3'].filter(u=>!usuariosBD.find(x=>x.user==u));s.innerHTML='<option value="eu">👤 Eu mesmo</option>'+fixos.map(u=>'<option value="'+u+'">🔵 [RESELLER] @'+u+'</option>').join('')+usuariosBD.map(u=>'<option value="'+u.user+'">'+tagCargoTexto(u.cargo)+' @'+u.user+'</option>').join('');s.value=atual||'eu';}carregarUsuarios();
-function buyDiamonds(n){diamonds=getPoints()+n;setPoints(diamonds);updateDiamonds();toast('✅ +'+n+' diamantes');}function buyItem(name,cost){if(coins<cost)return toast('❌ Moedas insuficientes: você tem '+coins.toLocaleString('pt-BR')+' e o presente custa '+cost.toLocaleString('pt-BR'));
+function tagCargo(c){return c=='Super Admin'?'👑 [SUPER ADMIN]':c=='Admin'?'🔴 [ADMIN]':c=='Gerente'?'🟢 [GERENTE]':'🔵 [RESELLER]';}function carregarUsuarios(){let s=document.getElementById('destinoEnvio');let atual=s.value;s.innerHTML='<option value="eu">👤 Eu mesmo</option><option value="usuario1">🔵 [RESELLER] @usuario1</option><option value="usuario2">🔵 [RESELLER] @usuario2</option><option value="usuario3">🔵 [RESELLER] @usuario3</option>'+usuariosBD.map(u=>'<option value="'+esc(u.user)+'">'+tagCargo(u.cargo)+' @'+esc(u.user)+'</option>').join('');s.value=atual||'eu';}function promoverUsuario(){let destino=document.getElementById('destinoEnvio').value;let cargo=document.getElementById('cargoNovo').value;if(destino=='eu'){toast('⚠️ Escolhe um usuário na listinha de cima');return;}let u=usuariosBD.find(x=>x.user==destino);if(!u){u={user:destino,cargo:'Reseller'};usuariosBD.push(u);}u.cargo=cargo;localStorage.setItem('usuariosBD',JSON.stringify(usuariosBD));carregarUsuarios();document.getElementById('destinoEnvio').value=destino;toast(tagCargo(cargo)+' @'+destino+' promovido!');}carregarUsuarios();
+function tagCargoTexto(c){return c=='Super Admin'?'👑 [SUPER ADMIN]':c=='Admin'?'🔴 [ADMIN]':c=='Gerente'?'🟢 [GERENTE]':'🔵 [RESELLER]';}function carregarUsuarios(){let s=document.getElementById('destinoEnvio');let atual=s.value;s.innerHTML='<option value="eu">👤 Eu mesmo</option><option value="usuario1">🔵 [RESELLER] @usuario1</option><option value="usuario2">🔵 [RESELLER] @usuario2</option><option value="usuario3">🔵 [RESELLER] @usuario3</option>'+usuariosBD.map(u=>'<option value="'+esc(u.user)+'">'+tagCargoTexto(u.cargo)+' @'+esc(u.user)+'</option>').join('');s.value=atual||'eu';}function promoverUsuario(){let destino=document.getElementById('destinoEnvio').value;let cargo=document.getElementById('cargoNovo').value;if(destino=='eu'){toast('⚠️ Escolhe um usuário na listinha de cima');return;}let u=usuariosBD.find(x=>x.user==destino);if(!u){u={user:destino,cargo:'Reseller'};usuariosBD.push(u);}u.cargo=cargo;localStorage.setItem('usuariosBD',JSON.stringify(usuariosBD));carregarUsuarios();document.getElementById('destinoEnvio').value=destino;toast(tagCargoTexto(cargo)+' @'+destino+' promovido!');}carregarUsuarios();
+function carregarUsuarios(){let s=document.getElementById('destinoEnvio');let atual=s.value;let fixos=['usuario1','usuario2','usuario3'].filter(u=>!usuariosBD.find(x=>x.user==u));s.innerHTML='<option value="eu">👤 Eu mesmo</option>'+fixos.map(u=>'<option value="'+esc(u)+'">🔵 [RESELLER] @'+esc(u)+'</option>').join('')+usuariosBD.map(u=>'<option value="'+esc(u.user)+'">'+tagCargoTexto(u.cargo)+' @'+esc(u.user)+'</option>').join('');s.value=atual||'eu';}carregarUsuarios();
+function buyDiamonds(n){diamonds=getPoints()+n;setPoints(diamonds);updateDiamonds();toast('✅ +'+esc(n)+' diamantes');}function buyItem(name,cost){if(coins<cost)return toast('❌ Moedas insuficientes: você tem '+coins.toLocaleString('pt-BR')+' e o presente custa '+cost.toLocaleString('pt-BR'));
   coins-=cost;updateCoins();toast('✅ Você comprou: '+name);}
 function showPanel(id){['wallet','shop'].forEach(x=>document.getElementById(x).style.display=x===id?'block':'none');}
 function editProfile(){
@@ -627,19 +637,19 @@ p.innerHTML=`
 <style>#editPanel>*{max-width:480px;margin-left:auto!important;margin-right:auto!important}#editPanel input,#editPanel select{background:transparent!important;color:#111!important}#editPanel select,#editPanel input[type=date]{width:auto!important;text-align:right}#editPanel textarea{background:#f4f4f6!important;color:#111!important}</style>
 <div style="display:flex;align-items:center;gap:16px"><button onclick="document.getElementById('editPanel').remove()" style="background:none;border:none;font-size:28px;cursor:pointer">‹</button><h2 style="margin:0 auto">Editar Perfil</h2><span style="width:28px"></span></div>
 <div style="text-align:center;margin:24px 0;position:relative">
-<div id="epPhoto" style="width:110px;height:110px;border-radius:50%;margin:auto;background:#ddd;display:flex;align-items:center;justify-content:center;font-size:52px;overflow:hidden">${photo?'<img src="'+photo+'" style="width:100%;height:100%;object-fit:cover">':'😎'}</div>
+<div id="epPhoto" style="width:110px;height:110px;border-radius:50%;margin:auto;background:#ddd;display:flex;align-items:center;justify-content:center;font-size:52px;overflow:hidden">${photo?'<img src="'+esc(photo)+'" style="width:100%;height:100%;object-fit:cover">':'😎'}</div>
 <div style="position:absolute;left:calc(50% + 28px);bottom:0;background:#f5a623;border:2px solid #fff;border-radius:50%;width:44px;height:44px;font-size:19px;cursor:pointer;display:flex;align-items:center;justify-content:center;z-index:6">📷<input id="epFile" type="file" accept="image/*" style="position:absolute;inset:0;width:100%;height:100%;margin:0;padding:0;opacity:0;cursor:pointer;z-index:6;font-size:0"></div>
 </div>
 <div style="background:#fff;border-radius:14px;padding:6px 16px">
 <h3>Informações Básicas</h3>
-<div style="display:flex;justify-content:space-between;align-items:center;padding:14px 0;border-bottom:1px solid #eee"><span style="color:#999">Apelido</span><input id="epName" value="${localStorage.getItem('diamondName')||myName}" style="border:none;text-align:right;font-size:16px;outline:none;width:60%"></div>
+<div style="display:flex;justify-content:space-between;align-items:center;padding:14px 0;border-bottom:1px solid #eee"><span style="color:#999">Apelido</span><input id="epName" value="${esc(localStorage.getItem('diamondName')||myName)}" style="border:none;text-align:right;font-size:16px;outline:none;width:60%"></div>
 <div style="display:flex;justify-content:space-between;align-items:center;padding:14px 0;border-bottom:1px solid #eee"><span style="color:#999">Gênero</span><select id="epGender" style="border:none;font-size:16px;background:none;outline:none"><option>masculino</option><option>feminino</option><option>outro</option></select></div>
-<div style="display:flex;justify-content:space-between;align-items:center;padding:14px 0;border-bottom:1px solid #eee"><span style="color:#999">Aniversário</span><input id="epBirth" type="date" value="${localStorage.getItem('diamondBirth')||''}" style="border:none;font-size:16px;outline:none"></div>
+<div style="display:flex;justify-content:space-between;align-items:center;padding:14px 0;border-bottom:1px solid #eee"><span style="color:#999">Aniversário</span><input id="epBirth" type="date" value="${esc(localStorage.getItem('diamondBirth')||'')}" style="border:none;font-size:16px;outline:none"></div>
 <div style="display:flex;justify-content:space-between;align-items:center;padding:14px 0"><span style="color:#999">País</span><select id="epCountry" style="border:none;font-size:16px;background:none;outline:none"><option>🇧🇷 Brazil</option><option>🇵🇹 Portugal</option><option>🇦🇴 Angola</option><option>🇲🇿 Moçambique</option></select></div>
 </div>
 <div style="background:#fff;border-radius:14px;padding:6px 16px 16px;margin-top:16px">
 <h3>Bio</h3>
-<textarea id="epBio" rows="3" placeholder="Escreva sobre você..." style="width:100%;box-sizing:border-box;border:none;background:#f4f4f6;border-radius:10px;padding:12px;font-size:15px;outline:none;resize:none">${localStorage.getItem('diamondBio')||''}</textarea>
+<textarea id="epBio" rows="3" placeholder="Escreva sobre você..." style="width:100%;box-sizing:border-box;border:none;background:#f4f4f6;border-radius:10px;padding:12px;font-size:15px;outline:none;resize:none">${esc(localStorage.getItem('diamondBio')||'')}</textarea>
 </div>
 <button id="epSave" style="width:100%;margin-top:20px;padding:15px;border:none;border-radius:14px;background:linear-gradient(90deg,#b8860b,#ffd700);font-size:17px;font-weight:bold;cursor:pointer">Salvar</button>`;
 document.body.appendChild(p);
@@ -659,7 +669,7 @@ if(!bmp){
 let side=Math.min(bmp.width,bmp.height),canvas=document.createElement('canvas');canvas.width=canvas.height=512;
 canvas.getContext('2d').drawImage(bmp,(bmp.width-side)/2,(bmp.height-side)/2,side,side,0,0,512,512);
 let dataUrl=canvas.toDataURL('image/jpeg',0.85);
-let ep=document.getElementById('epPhoto');if(ep)ep.innerHTML='<img src="'+dataUrl+'" style="width:100%;height:100%;object-fit:cover">';
+let ep=document.getElementById('epPhoto');if(ep)ep.innerHTML='<img src="'+esc(dataUrl)+'" style="width:100%;height:100%;object-fit:cover">';
 let a=document.querySelector('#profile .avatar');
 if(a){a.style.overflow='visible';a.style.padding='0';a.querySelectorAll('img:not(#reiFrame):not(#roleFrameImg):not(#oficialFrame)').forEach(i=>i.remove());let im=document.createElement('img');im.src=dataUrl;im.style.cssText='width:100%;height:100%;object-fit:cover;object-position:center 22%;border-radius:50%';a.prepend(im);}
 window.diamondPhotoURL=dataUrl;
@@ -719,7 +729,7 @@ let p=document.createElement('div');p.id='invoicePanel';
 p.style.cssText='position:fixed;inset:0;background:#f4f4f6;color:#111;z-index:1000;overflow:auto;padding:16px;font-family:sans-serif';
 let gifts=JSON.parse(localStorage.getItem('diamondGifts')||'[]');
 let recs=JSON.parse(localStorage.getItem('diamondRecharges')||'[]');
-let list=a=>a.length?a.map(x=>`<div style="background:#fff;border-radius:12px;padding:14px;margin-top:10px;display:flex;justify-content:space-between"><span>${x.name||'Recarga de moedas'}</span><span style="text-align:right"><b>🪙 ${x.coins}</b><div style="color:#999;font-size:12px">${x.date}</div></span></div>`).join(''):'<p style="text-align:center;color:#999;margin-top:40px">Nenhum registro ainda</p>';
+let list=a=>a.length?a.map(x=>`<div style="background:#fff;border-radius:12px;padding:14px;margin-top:10px;display:flex;justify-content:space-between"><span>${esc(x.name||'Recarga de moedas')}</span><span style="text-align:right"><b>🪙 ${Number(x.coins)||0}</b><div style="color:#999;font-size:12px">${esc(x.date)}</div></span></div>`).join(''):'<p style="text-align:center;color:#999;margin-top:40px">Nenhum registro ainda</p>';
 p.innerHTML=`
 <style>#invoicePanel>*{max-width:480px;margin-left:auto!important;margin-right:auto!important}</style>
 <div style="display:flex;align-items:center;gap:16px"><button onclick="document.getElementById('invoicePanel').remove()" style="background:none;border:none;font-size:28px;cursor:pointer">‹</button><h2 style="margin:0 auto">Faturas</h2><span style="width:28px"></span></div>
@@ -1210,7 +1220,7 @@ let on=myEquip[myCat]==it[0];
 let img=myCat=='frame'||myCat=='voice'?frameImg(it,110):myCat=='balloon'?balloonImg(it,170,'Olá!'):`<img src="${it[6]}" style="width:130px;height:110px;object-fit:contain">`;
 return `<div style="background:#fff;border-radius:16px;padding:12px;box-shadow:0 2px 8px #0001">
 <div style="display:flex;justify-content:space-between;font-size:12px;color:#999"><span>◷ ${days} dia</span>${on?'<span>Vinculando</span>':''}</div>
-<div style="height:120px;display:flex;align-items:center;justify-content:center;background:#1a0b2e;border-radius:12px;margin:8px 0">${img}</div>
+<div style="height:120px;display:flex;align-items:center;justify-content:center;background:#1a0b2e;border-radius:12px;margin:8px 0">${esc(img)}</div>
 <div style="text-align:center;font-weight:bold;font-size:13px;margin-bottom:8px">${it[0]}</div>
 <button onclick="${on?`delete myEquip['${myCat}']`:`myEquip['${myCat}']='${it[0]}'`};saveShop();applyEquip();openMyItems()" style="width:100%;padding:11px;border:none;border-radius:10px;font-size:15px;${on?'background:#eee;color:#666':'background:#a855f7;color:#fff'}">${on?'Desvincular':'vincular'}</button>
 </div>`;
@@ -1538,7 +1548,7 @@ document.querySelectorAll('*').forEach(el=>{
 if(el.children.length==0&&el.textContent.trim()=='Black Diamond'&&!el.dataset.vipBadge){
 el.dataset.vipBadge=1;
 let b=document.createElement('span');
-b.innerHTML='<img src="vip'+n+'.png.jpeg" style="width:34px;height:34px;object-fit:contain;mix-blend-mode:screen;vertical-align:middle"> <span style="background:linear-gradient(90deg,#b45309,#fde68a);color:#111;border-radius:999px;padding:2px 10px;font-size:12px;font-weight:bold">VIP'+n+'</span>';
+b.innerHTML='<img src="vip'+esc(n)+'.png.jpeg" style="width:34px;height:34px;object-fit:contain;mix-blend-mode:screen;vertical-align:middle"> <span style="background:linear-gradient(90deg,#b45309,#fde68a);color:#111;border-radius:999px;padding:2px 10px;font-size:12px;font-weight:bold">VIP'+esc(n)+'</span>';
 el.after(b);
 }
 if(el.children.length==0&&el.textContent.includes('Você:')){
@@ -1553,7 +1563,7 @@ let old=document.getElementById('vipBanner');if(old)old.remove();
 let d=document.createElement('div');
 d.id='vipBanner';
 d.style.cssText='position:fixed;top:70px;left:50%;transform:translateX(-50%);z-index:9997;display:flex;align-items:center;gap:12px;background:linear-gradient(90deg,#2a1660,#92400e,#2a1660);border:2px solid #fbbf24;border-radius:999px;padding:8px 22px 8px 8px;color:#fff;font-family:sans-serif;box-shadow:0 0 30px #f59e0b;pointer-events:none';
-d.innerHTML='<img src="vip'+n+'.png.jpeg" style="width:56px;height:56px;object-fit:contain;mix-blend-mode:screen"><div><b>👑 VIP'+n+' Black Diamond</b><br><small style="color:#fde68a">entrou na sala ✨</small></div>';
+d.innerHTML='<img src="vip'+esc(n)+'.png.jpeg" style="width:56px;height:56px;object-fit:contain;mix-blend-mode:screen"><div><b>👑 VIP'+esc(n)+' Black Diamond</b><br><small style="color:#fde68a">entrou na sala ✨</small></div>';
 document.body.appendChild(d);
 setTimeout(()=>d.remove(),3500);
 }
@@ -1568,7 +1578,7 @@ el=el.parentElement;
 },true);
 startFloat();
 startFloat(); savedName=localStorage.getItem('diamondName');if(savedName){myName=savedName;const h=document.querySelector('#profile h2');if(h)h.childNodes[0].textContent=savedName+' ';}
-const savedPhoto=localStorage.getItem('diamondPhoto');if(savedPhoto){const a=document.querySelector('#profile .avatar');if(a){a.style.overflow='hidden';a.style.padding='0';a.innerHTML='<img src="'+savedPhoto+'" style="width:100%;height:100%;object-fit:cover;border-radius:50%">';}}
+const savedPhoto=localStorage.getItem('diamondPhoto');if(savedPhoto){const a=document.querySelector('#profile .avatar');if(a){a.style.overflow='hidden';a.style.padding='0';a.innerHTML='<img src="'+esc(savedPhoto)+'" style="width:100%;height:100%;object-fit:cover;border-radius:50%">';}}
 async function createRoom(){const name=document.getElementById('newName').value.trim()||'Minha Sala';
   const theme=document.getElementById('newTheme').value;
   const cover=localStorage.getItem('roomCover_'+name)||'';
@@ -1646,7 +1656,7 @@ function applyRoleVisual(role){
   }
   if(tag){
     tag.style.display='block';
-    tag.innerHTML='<span style="position:relative;display:inline-flex;align-items:center;gap:10px;padding:8px 26px 8px 12px;border-radius:99px;background:'+v.bg+';border:2px solid '+v.border+';color:'+v.color+';font-weight:900;font-size:14px;letter-spacing:3px;box-shadow:0 0 22px '+v.frame+'88,inset 0 1px 0 rgba(255,255,255,.55)">'+'<span style="background:radial-gradient(circle,#fde68a,#b45309);border:2px solid #fbbf24;border-radius:50%;width:34px;height:34px;display:inline-flex;align-items:center;justify-content:center;font-size:19px;box-shadow:0 0 14px #f59e0b">'+v.icon+'</span>'+v.label+'</span>';
+    tag.innerHTML='<span style="position:relative;display:inline-flex;align-items:center;gap:10px;padding:8px 26px 8px 12px;border-radius:99px;background:'+v.bg+';border:2px solid '+v.border+';color:'+v.color+';font-weight:900;font-size:14px;letter-spacing:3px;box-shadow:0 0 22px '+v.frame+'88,inset 0 1px 0 rgba(255,255,255,.55)">'+'<span style="background:radial-gradient(circle,#fde68a,#b45309);border:2px solid #fbbf24;border-radius:50%;width:34px;height:34px;display:inline-flex;align-items:center;justify-content:center;font-size:19px;box-shadow:0 0 14px #f59e0b">'+esc(v.icon)+'</span>'+v.label+'</span>';
   }
   if(medal){
     medal.style.display='block';
@@ -1684,7 +1694,7 @@ function refreshRoomHeader(){
   const isMine=!!ownerUid&&ownerUid===window.diamondUid;
   if(isMine){
     const photo=myPhoto();
-    ph.innerHTML=photo?'<img src="'+photo+'" referrerpolicy="no-referrer">':'💎';
+    ph.innerHTML=photo?'<img src="'+esc(photo)+'" referrerpolicy="no-referrer">':'💎';
     if(idEl)idEl.textContent=window.diamondMyAppId||'—';
     if(infoId)infoId.textContent='ID: '+(window.diamondMyAppId||'—');
   }else{
@@ -1698,8 +1708,8 @@ function applyRoomCover(dataUrl){
   const page=document.getElementById('roomPage');
   const thumb=document.getElementById('roomCoverThumb');
   if(dataUrl){
-    page.style.background="linear-gradient(180deg,rgba(10,6,30,.25),rgba(10,6,30,.12) 40%,rgba(8,4,24,.72)),url('"+dataUrl+"') center/cover no-repeat fixed,#160a33";
-    if(thumb)thumb.innerHTML='<img src="'+dataUrl+'" style="width:100%;height:100%;object-fit:cover">';
+    page.style.background="linear-gradient(180deg,rgba(10,6,30,.25),rgba(10,6,30,.12) 40%,rgba(8,4,24,.72)),url('"+diamondSafeUrl(dataUrl)+"') center/cover no-repeat fixed,#160a33";
+    if(thumb)thumb.innerHTML='<img src="'+esc(dataUrl)+'" style="width:100%;height:100%;object-fit:cover">';
   }else{
     page.style.background='';
     if(thumb)thumb.textContent='💎';
@@ -1747,10 +1757,10 @@ function openRoom(title,key){currentRoom=title;
   const _r=_byKey||_byTitle.find(r=>window.diamondUid&&r[8]===window.diamondUid)||_byTitle.find(r=>r[2]===myName)||(_byTitle.length===1?_byTitle[0]:null);
   currentRoomKey=(_r&&_r[7])||key||title;
   currentRoomOwnerUid=(_r&&_r[8])||((_r&&_r[2]===myName&&window.diamondUid)?window.diamondUid:'');
-  if(!currentRoomOwnerUid&&title==='Black Diamond'&&window.diamondUid&&(window.diamondIsOwner||window.diamondMyAppId==='000001'))currentRoomOwnerUid=window.diamondUid;
+  if(!currentRoomOwnerUid&&title==='Black Diamond'&&window.diamondUid&&window.diamondIsOwner)currentRoomOwnerUid=window.diamondUid;
   window.currentRoomOwnerUid=currentRoomOwnerUid;window.currentRoomKey=currentRoomKey;window.currentRoom=title;
   if(window.diamondResolveRoomOwner)diamondResolveRoomOwner(title,currentRoomKey);
-  const _ph=document.getElementById('roomOwnerPhoto');if(_ph){delete _ph.dataset.ownerUid;delete _ph.dataset.loadedUid;}if(window.diamondIsOwner)setTimeout(()=>showOfficialEntrance(myName,myPhoto()),450);else if(+localStorage.getItem('vipLevel')>0)setTimeout(()=>showVipEntrance(myName,myPhoto(),+localStorage.getItem('vipLevel')),450);if(socket.connected)socket.emit('join-room',{room:currentRoomKey,roomTitle:title,name:myName,seat:0,photo:myPhoto(),official:!!window.diamondIsOwner,vip:+localStorage.getItem('vipLevel')||0,blocked:getBlocked().map(b=>b.uid)});
+  const _ph=document.getElementById('roomOwnerPhoto');if(_ph){delete _ph.dataset.ownerUid;delete _ph.dataset.loadedUid;}if(window.diamondIsOwner)setTimeout(()=>showOfficialEntrance(myName,myPhoto()),450);else if(+localStorage.getItem('vipLevel')>0)setTimeout(()=>showVipEntrance(myName,myPhoto(),+localStorage.getItem('vipLevel')),450);if(socket.connected)socket.emit('join-room',{room:currentRoomKey,roomTitle:title,name:myName,seat:0,photo:myPhoto(),blocked:getBlocked().map(b=>b.uid)});
   document.getElementById('roomTitle').textContent=title;
   document.getElementById('roomPage').style.display='block';
   document.getElementById('roomMsgs').innerHTML='<div class="msg">📢 Bem-vindo à sala. Clique numa cadeira livre pra subir e falar.</div>';
@@ -1789,10 +1799,10 @@ function openSlotMenu(el,locked){
   const isOther=el.classList.contains('occupied')&&occUid&&occName!==myName;
   let html='';
   if(isOther){
-    html+='<button style="'+b+';background:#7f1d1d" onclick="toggleBlockUser(\''+occUid+'\',\''+occName.replace(/'/g,'')+'\')">'+(isBlocked(occUid)?'✅ Desbloquear ':'🚫 Bloquear ')+occName+'</button>';
-    html+='<button style="'+b+';background:#4c1d95" onclick="closeSlotMenu();openPublicProfile(\''+occUid+'\')">👤 Ver perfil</button>';
-    html+='<button style="'+b+';background:linear-gradient(90deg,#059669,#10b981);font-weight:900" onclick="closeSlotMenu();diamondStartChat(\''+occUid+'\',\''+occName.replace(/'/g,'')+'\')">💬 Enviar mensagem</button>';
-    html+='<button style="'+b+';background:#92400e" onclick="reportUser(\''+occUid+'\',\''+occName.replace(/'/g,'')+'\')">⚠️ Denunciar '+occName+'</button>';
+    html+='<button style="'+b+';background:#7f1d1d" onclick="toggleBlockUser('+diamondJsArg(occUid)+','+diamondJsArg(occName.replace(/'/g,''))+')">'+(isBlocked(occUid)?'✅ Desbloquear ':'🚫 Bloquear ')+esc(occName)+'</button>';
+    html+='<button style="'+b+';background:#4c1d95" onclick="closeSlotMenu();openPublicProfile('+diamondJsArg(occUid)+')">👤 Ver perfil</button>';
+    html+='<button style="'+b+';background:linear-gradient(90deg,#059669,#10b981);font-weight:900" onclick="closeSlotMenu();diamondStartChat('+diamondJsArg(occUid)+','+diamondJsArg(occName.replace(/'/g,''))+')">💬 Enviar mensagem</button>';
+    html+='<button style="'+b+';background:#92400e" onclick="reportUser('+diamondJsArg(occUid)+','+diamondJsArg(occName.replace(/'/g,''))+')">⚠️ Denunciar '+esc(occName)+'</button>';
   }else{
     html+='<button style="'+b+'" onclick="closeSlotMenu();sit(slotEl,slotLocked)">🎤 Ocupar Slot</button>';
     html+='<button style="'+b+'" onclick="toggleLock()">'+(locked?'🔓 Destrancar Este Slot':'🔒 Trancar Este Slot')+'</button>';
@@ -1812,7 +1822,7 @@ async function sit(el,locked){if(window.diamondTaskProgress)diamondTaskProgress(
   document.getElementById('micBtn').textContent='🎤';
   el.classList.add('occupied');
 showSeatPhoto(el,myName,myPhoto());refreshRoomHeader();
-  socket.emit('join-room',{room:currentRoomKey||currentRoom,name:myName,seat:Number(el.dataset.seat),photo:myPhoto(),official:!!window.diamondIsOwner,vip:+localStorage.getItem('vipLevel')||0,blocked:getBlocked().map(b=>b.uid)});
+  socket.emit('join-room',{room:currentRoomKey||currentRoom,name:myName,seat:Number(el.dataset.seat),photo:myPhoto(),blocked:getBlocked().map(b=>b.uid)});
   toast('🎤 Você subiu na cadeira');
 }
 function placeUser(id,name,seat,photo,uid){
@@ -1858,10 +1868,10 @@ function showOfficialEntrance(name,photo){
   el.innerHTML='<style>@keyframes officialSpark{0%{opacity:0;transform:translateY(18px) scale(.4)}35%{opacity:1}100%{opacity:0;transform:translateY(-52px) scale(1.25)}}@keyframes officialIn{0%{transform:translateY(46px) scale(.82);opacity:0}55%{transform:translateY(-6px) scale(1.04);opacity:1}100%{transform:none;opacity:1}}</style>'
     +sparks
     +'<div style="text-align:center;animation:officialIn .65s cubic-bezier(.2,1.4,.4,1) forwards;padding:0 18px">'
-    +(photo?'<img src="'+photo+'" style="width:104px;height:104px;border-radius:50%;object-fit:cover;border:4px solid #d4af37;box-shadow:0 0 0 3px rgba(212,175,55,.35),0 0 42px rgba(212,175,55,.95)">':'<div style="font-size:84px">👑</div>')
+    +(photo?'<img src="'+esc(photo)+'" style="width:104px;height:104px;border-radius:50%;object-fit:cover;border:4px solid #d4af37;box-shadow:0 0 0 3px rgba(212,175,55,.35),0 0 42px rgba(212,175,55,.95)">':'<div style="font-size:84px">👑</div>')
     +'<div style="margin-top:16px;display:inline-block;padding:12px 34px;border-radius:99px;background:linear-gradient(160deg,#2b2108,#0a0a0a 48%,#3a2a08);border:2px solid #d4af37;box-shadow:0 0 34px rgba(212,175,55,.8),inset 0 1px 0 rgba(255,240,180,.8)">'
     +'<div style="color:#f6d365;font-weight:900;letter-spacing:5px;font-size:15px">👑 CONTA OFICIAL ◆</div>'
-    +'<div style="color:#fff;font-weight:900;font-size:24px;margin-top:5px">'+name+'</div>'
+    +'<div style="color:#fff;font-weight:900;font-size:24px;margin-top:5px">'+esc(name)+'</div>'
     +'<div style="color:#ffe9a8;font-size:13px;margin-top:3px">entrou na sala ✨</div>'
     +'</div></div>';
   document.body.appendChild(el);
@@ -1876,7 +1886,7 @@ socket.on('connect', () => socket.emit('get-room-counts'));
 socket.on('user-joined',u=>{
   if(u.official)showOfficialEntrance(u.name,u.photo);else if(u.vip>0&&window.showVipEntrance)showVipEntrance(u.name,u.photo,u.vip);
   placeUser(u.id,u.name,u.seat,u.photo,u.uid);
-  document.getElementById('roomMsgs').innerHTML+='<div class="msg">👋 <b>'+u.name+'</b> subiu na cadeira '+u.seat+'</div>';
+  document.getElementById('roomMsgs').innerHTML+='<div class="msg">👋 <b>'+esc(u.name)+'</b> subiu na cadeira '+u.seat+'</div>';
 });
 socket.on('signal',async({from,data})=>{
   let pc=peers[from]||await createPeer(from,false);
@@ -1910,13 +1920,13 @@ function diamondRoomAppend(html){
   if(nearBottom)requestAnimationFrame(()=>{box.scrollTop=box.scrollHeight;});
 }
 socket.on('room-message',({name,text})=>{
-  diamondRoomAppend('<div class="msg"><b>'+name+':</b> '+text+'</div>');
+  diamondRoomAppend('<div class="msg"><b>'+esc(name)+':</b> '+esc(text)+'</div>');
   if(name!==myName)notifyNewMessage(name,text);
 });
 socket.on('receive-gift', ({ name, emoji, to, uid }) => {
   if(uid&&isBlocked(uid))return;
   flyGift(name, to, emoji);
-  diamondRoomAppend(`<div class="msg">🎁 <b>${name}</b> enviou ${emoji} para <b>${to}</b></div>`);
+  diamondRoomAppend(`<div class="msg">🎁 <b>${esc(name)}</b> enviou ${esc(emoji)} para <b>${esc(to)}</b></div>`);
 });
 function toggleMic(){
   if(!seated||!localStream)return toast('Senta numa cadeira primeiro');
@@ -1929,7 +1939,7 @@ function toggleEmojiPicker(){
 let old=document.getElementById('emojiPicker');if(old){old.remove();return;}
 let d=document.createElement('div');d.id='emojiPicker';
 d.style.cssText='position:fixed;left:50%;transform:translateX(-50%);bottom:130px;z-index:10003;background:#1b1b2e;border:1px solid #ffd700;border-radius:18px;padding:14px;display:grid;grid-template-columns:repeat(6,44px);gap:6px;box-shadow:0 18px 44px rgba(0,0,0,.6)';
-d.innerHTML=['😀','😂','😍','🥰','😎','🤩','👏','🔥','💎','👑','❤️','💜','🎉','🍀','⭐','🙏','😴','🤔','😱','🥳','💋','🌹','🎤','🎵'].map(e=>'<button style="font-size:26px;background:none;border:none;cursor:pointer" onclick="pickEmoji(\''+e+'\')">'+e+'</button>').join('');
+d.innerHTML=['😀','😂','😍','🥰','😎','🤩','👏','🔥','💎','👑','❤️','💜','🎉','🍀','⭐','🙏','😴','🤔','😱','🥳','💋','🌹','🎤','🎵'].map(e=>'<button style="font-size:26px;background:none;border:none;cursor:pointer" onclick="pickEmoji('+diamondJsArg(e)+')">'+e+'</button>').join('');
 document.body.appendChild(d);
 }
 function pickEmoji(e){let i=document.getElementById('roomInput')||document.querySelector('#room input');if(i){i.value+=e;i.focus();}let d=document.getElementById('emojiPicker');if(d)d.remove();}
@@ -1937,8 +1947,8 @@ function sendRoomMsg(){const i=document.getElementById('roomInput');if(!i.value.
   if(window.diamondTaskProgress)diamondTaskProgress('msg',1);socket.emit('room-message',{room:currentRoomKey||currentRoom,name:myName,text:i.value});i.value='';}
 
 const giftList=[["🎄","Feliz Natal",5999],["🎄","Árvore de Natal",9999],["🎅","Votos de Natal",16999],["⛄","Boneco de Neve",23999],["🎂","Feliz Aniversário",32999],["🎉","Aniversário",89999],["🗡️","Magic Dagger",1300],["👠","Heels",3150],["🥂","Champagne",3800],["⚔️","Curved Blade",4600],["🎁","Music Box",7360],["🍰","Dessert Table",8800],["👑","Golden Crown",9880],["🪄","Magic Carpet",10500],["🥩","Truffle Steak",12600],["🕌","Mosque",15000],["👑","Royal Crown",19800],["🧿","Amulet",22500],["🥮","Baklava",25500],["🍯","Honey Crisp",25500],["☕","Teacup",31600],["⌚","Luxury Watch",33000],["🌙","Starry Bloom",42500],["🌯","Shawarma",48000],["🐉","Gold Dragon",53000],["🏎️","Golden Sports",63000],["💰","Treasure Chest",75000],["🤴","Big Spender",79000],["🏖️","Seaside Noble",83500],["🗝️","Secret Key",92000],["🦁","Golden Lion",126000],["👸","Golden Lady",155000],["🐎","Steed",162000],["⛵","Treasure Boat",228000],["👗","Dream Dress",268885],["🦁","Lion Prestige",300000],["🏰","Diamond Castle",325000],["🐆","Leopard Lady",536885],["🏜️","Desert Princess",755000],["👑","Commander",1228000]];
-document.getElementById('gifts').innerHTML=giftList.map(g=>`<div class="gift" onclick="sendGift('${g[0]}',${g[2]})">${g[0]}<br>${g[1]}<br><small>🪙${g[2]}</small></div>`).join('');document.head.insertAdjacentHTML('beforeend','<style>#giftPanel{background:#151515!important}.gifts{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;max-height:55vh;overflow:auto}.gift{background:#222;border-radius:12px;padding:10px 2px;text-align:center;color:#fff;font-size:13px;cursor:pointer}.gift .gi{font-size:44px;display:block;line-height:1.2}.gift small{color:#f5c542;font-size:12px}</style>');
-document.getElementById('gifts').innerHTML=giftList.map(g=>`<div class="gift" onclick="sendGift('${g[0]}',${g[2]})"><span class="gi">${g[0]}</span>${g[1]}<br><small>🪙 ${g[2].toLocaleString('pt-BR')}</small></div>`).join('');
+document.getElementById('gifts').innerHTML=giftList.map(g=>`<div class="gift" onclick="sendGift(${diamondJsArg(g[0])},${Number(g[2])||0})">${esc(g[0])}<br>${esc(g[1])}<br><small>🪙${Number(g[2])||0}</small></div>`).join('');document.head.insertAdjacentHTML('beforeend','<style>#giftPanel{background:#151515!important}.gifts{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;max-height:55vh;overflow:auto}.gift{background:#222;border-radius:12px;padding:10px 2px;text-align:center;color:#fff;font-size:13px;cursor:pointer}.gift .gi{font-size:44px;display:block;line-height:1.2}.gift small{color:#f5c542;font-size:12px}</style>');
+document.getElementById('gifts').innerHTML=giftList.map(g=>`<div class="gift" onclick="sendGift(${diamondJsArg(g[0])},${Number(g[2])||0})"><span class="gi">${esc(g[0])}</span>${esc(g[1])}<br><small>🪙 ${g[2].toLocaleString('pt-BR')}</small></div>`).join('');
 const sorte=[["🍪","Boneco",20],["🎅","Chapéu",50],["🔔","Sino",70],["🍎","Maçã",100],["🎈","Balões",50],["🎂","Bolo",100],["👑","Parabéns",80],["🐱","Desejo",20],["⭐","Estrela",20],["🐾","Pegar",30],["❤️","Amor",30],["💐","Buquê",60],["🎁","Surpresa",60],["🌹","Rosa",20],["💌","Envelope",20],["🎈","Balão",30],["👠","Sapato",50],["🍰","Bolo",50],["📻","Gramofone",50],["🫒","Olive",60],["💜","Lavender",100],["🧿","Blue Eye",160],["💎","Bazaar",160],["🥂","Sparkling",250],["⛵","Sailboat",250],["🌙","Moon Badge",320],["🥜","Pistachio",480],["🍎","Pomegranate",480],["🐱","Cat",640],["🐚","Pearl Shell",640],["🌷","Tulip",640],["🕊️","Seagull",800],["🍩","Donut",800],["🍦","Ice Cream",950],["✈️","Plane",1600],["🎀","Bow",1900],["🪴","Succulent",2600],["🦁","Stone Lion",3200],["🧰","Spice Box",4800]];
 function emojiCode(e){return [...e].map(c=>c.codePointAt(0).toString(16)).filter(x=>x!=='fe0f').join('_');}
 function emojiImg(e,cls){
@@ -1955,10 +1965,10 @@ function giftTier(price){
 function renderGifts(list,lucky){
   document.getElementById('gifts').innerHTML=list.map(g=>{
     const [tier,label]=giftTier(g[2]);
-    return `<div class="gift tier-${tier}" onclick="selectGift(this,'${g[0]}',${g[2]},'${g[1]}',${!!lucky})">
-      ${lucky?'<span class="gift-badge" style="color:#86efac;border:1px solid rgba(134,239,172,.7)">🍀 ATÉ 1000x</span>':(label?`<span class="gift-badge">${label}</span>`:'')}
+    return `<div class="gift tier-${tier}" onclick="selectGift(this,${diamondJsArg(g[0])},${Number(g[2])||0},${diamondJsArg(g[1])},${!!lucky})">
+      ${lucky?'<span class="gift-badge" style="color:#86efac;border:1px solid rgba(134,239,172,.7)">🍀 ATÉ 1000x</span>':(label?`<span class="gift-badge">${esc(label)}</span>`:'')}
       <span class="gi">${emojiImg(g[0])}<span class="gift-shadow"></span></span>
-      <span class="gift-name">${g[1]}</span>
+      <span class="gift-name">${esc(g[1])}</span>
       <span class="gift-price">🪙 ${g[2].toLocaleString('pt-BR')}</span><button class="send-btn" onclick="event.stopPropagation();sendSelectedGift()">Enviar</button>
     </div>`;
   }).join('');
@@ -2001,7 +2011,7 @@ document.querySelectorAll('.chair.occupied').forEach(c=>{
 let n=c.querySelector('small')?.textContent;
 if(n&&n!==myName)people.push({id:n,name:n,icon:'👤'});
 });
-box.innerHTML=people.map(p=>`<div onclick="pickRecipient('${p.id.replace(/'/g,'')}')" style="text-align:center;min-width:58px;cursor:pointer;opacity:${giftTo===p.id?1:.55}"><div style="width:52px;height:52px;margin:auto;border-radius:50%;background:#2a2a3a;display:flex;align-items:center;justify-content:center;font-size:24px;border:2px solid ${giftTo===p.id?'#ff2e88':'transparent'}">${p.icon}</div><small>${p.name}</small></div>`).join('');
+box.innerHTML=people.map(p=>`<div onclick="pickRecipient(${diamondJsArg(p.id)})" style="text-align:center;min-width:58px;cursor:pointer;opacity:${giftTo===p.id?1:.55}"><div style="width:52px;height:52px;margin:auto;border-radius:50%;background:#2a2a3a;display:flex;align-items:center;justify-content:center;font-size:24px;border:2px solid ${giftTo===p.id?'#ff2e88':'transparent'}">${esc(p.icon)}</div><small>${esc(p.name)}</small></div>`).join('');
 }
 let comboN=0,comboLast='',comboTimer;
 function showCombo(emoji,cost){
@@ -2097,7 +2107,7 @@ function showBatida(emoji,cost,name,lucky){
   btn.onclick=()=>{batidaGift.lucky?sendLuckyGift(batidaGift.emoji,batidaGift.cost,batidaGift.name):sendGift(batidaGift.emoji,batidaGift.cost,batidaGift.name);};
   let banner=document.getElementById('comboBanner');
   if(!banner){banner=document.createElement('div');banner.id='comboBanner';document.body.appendChild(banner);}
-  if(banner.dataset.gift!==emoji){banner.dataset.gift=emoji;banner.innerHTML='<span>👑 '+myName+'</span>'+emojiImg(emoji)+'<span class="combo-x">x'+batidaCount+'</span>';}else{const cx=banner.querySelector('.combo-x');if(cx)cx.textContent='x'+batidaCount;}
+  if(banner.dataset.gift!==emoji){banner.dataset.gift=emoji;banner.innerHTML='<span>👑 '+esc(myName)+'</span>'+emojiImg(emoji)+'<span class="combo-x">x'+batidaCount+'</span>';}else{const cx=banner.querySelector('.combo-x');if(cx)cx.textContent='x'+batidaCount;}
   banner.style.display='flex';
   banner.animate([{transform:'translateX(-50%) scale(.92)'},{transform:'translateX(-50%) scale(1.04)'},{transform:'translateX(-50%) scale(1)'}],{duration:260});
   clearTimeout(batidaTimer);
@@ -2271,14 +2281,14 @@ socket.on('lucky-result',function(d){
 function cfgToggle(id,label,sub,locked){
  let on=localStorage.getItem('cfg_'+id)==='1';
  return `<div style="display:flex;align-items:center;gap:12px;padding:16px 4px;border-bottom:1px solid #222">
- <div style="flex:1"><div style="font-size:16px">${label}</div>${sub?`<div style="color:#999;font-size:13px;margin-top:3px">${sub}</div>`:''}</div>
+ <div style="flex:1"><div style="font-size:16px">${esc(label)}</div>${sub?`<div style="color:#999;font-size:13px;margin-top:3px">${esc(sub)}</div>`:''}</div>
  ${locked?'<span style="color:#f5c542">🔒 VIP5+</span>':`<input type="checkbox" ${on?'checked':''} onchange="localStorage.setItem('cfg_${id}',this.checked?'1':'0');toast(this.checked?'✅ Ativado':'Desativado')" style="width:46px;height:26px;accent-color:#8b5cf6;cursor:pointer">`}
  </div>`;
 }
 function cfgRow(icon,label,fn){
  return `<div onclick="${fn}" style="display:flex;align-items:center;gap:14px;padding:17px 4px;border-bottom:1px solid #222;cursor:pointer">
  <span style="font-size:21px;width:28px;text-align:center">${icon}</span>
- <span style="flex:1;font-size:16px">${label}</span><span style="color:#777;font-size:20px">›</span></div>`;
+ <span style="flex:1;font-size:16px">${esc(label)}</span><span style="color:#777;font-size:20px">›</span></div>`;
 }
 function openSettings(){
  let vip=+(localStorage.getItem('vipLevel')||0);
@@ -2310,7 +2320,7 @@ function openSettings(){
 function cfgToggle(id,label,sub,locked){
  let on=localStorage.getItem('cfg_'+id)==='1';
  return `<div style="display:flex;align-items:center;gap:12px;padding:16px 4px;border-bottom:1px solid #222">
- <div style="flex:1"><div style="font-size:16px">${label}</div>${sub?`<div style="color:#999;font-size:13px;margin-top:3px">${sub}</div>`:''}</div>
+ <div style="flex:1"><div style="font-size:16px">${esc(label)}</div>${sub?`<div style="color:#999;font-size:13px;margin-top:3px">${esc(sub)}</div>`:''}</div>
  ${locked?'<span style="color:#f5c542">🔒 VIP5+</span>':`<span onclick="let v=localStorage.getItem('cfg_${id}')==='1';localStorage.setItem('cfg_${id}',v?'0':'1');window.diamondSaveSettings&&diamondSaveSettings({['privacy.'+'${id}']:!v});toast(v?'Desativado':'✅ Ativado');openSettings()" style="width:50px;height:28px;border-radius:99px;background:${on?'#8b5cf6':'#333'};display:inline-flex;align-items:center;padding:3px;cursor:pointer;box-sizing:border-box"><span style="width:22px;height:22px;border-radius:50%;background:#fff;margin-left:${on?'22px':'0'};transition:.2s"></span></span>`}
  </div>`;
 }
@@ -2353,9 +2363,9 @@ function openThemes(){
  <span onclick="openSettings()" style="font-size:26px;cursor:pointer">‹</span>
  <b style="font-size:20px">Tema do app</b></div>
  ${TEMAS.map(t=>`
- <div onclick="aplicarTema('${t.id}');toast('🎨 Tema aplicado: ${t.nome}');openThemes()" style="display:flex;align-items:center;gap:14px;padding:14px;border:1px solid ${atual===t.id?t.cor:'#262633'};border-radius:16px;margin-bottom:12px;cursor:pointer;background:#15151f">
- <span style="width:52px;height:52px;border-radius:14px;background:${t.bg};border:2px solid ${t.cor};display:flex;align-items:center;justify-content:center;font-size:26px">${t.emoji}</span>
- <span style="flex:1"><div style="font-size:16px">${t.nome}</div>
+ <div onclick="aplicarTema(${diamondJsArg(t.id)});toast('🎨 Tema aplicado');openThemes()" style="display:flex;align-items:center;gap:14px;padding:14px;border:1px solid ${atual===t.id?t.cor:'#262633'};border-radius:16px;margin-bottom:12px;cursor:pointer;background:#15151f">
+ <span style="width:52px;height:52px;border-radius:14px;background:${t.bg};border:2px solid ${t.cor};display:flex;align-items:center;justify-content:center;font-size:26px">${esc(t.emoji)}</span>
+ <span style="flex:1"><div style="font-size:16px">${esc(t.nome)}</div>
  <div style="color:#999;font-size:13px;margin-top:3px">${atual===t.id?'Em uso':'Baixado'}</div></span>
  ${atual===t.id?`<span style="color:${t.cor};font-size:20px">✓</span>`:''}
  </div>`).join('')}`;
@@ -2367,7 +2377,7 @@ aplicarTema(localStorage.getItem('cfg_tema')||'classico',false);
 function notifToggle(id,label,sub){
  let on=localStorage.getItem('cfg_'+id)!=='0';
  return `<div style="display:flex;align-items:center;gap:12px;padding:16px 4px;border-bottom:1px solid #222">
- <div style="flex:1"><div style="font-size:16px">${label}</div>${sub?`<div style="color:#999;font-size:13px;margin-top:3px">${sub}</div>`:''}</div>
+ <div style="flex:1"><div style="font-size:16px">${esc(label)}</div>${sub?`<div style="color:#999;font-size:13px;margin-top:3px">${esc(sub)}</div>`:''}</div>
  <span onclick="let v=localStorage.getItem('cfg_${id}')!=='0';localStorage.setItem('cfg_${id}',v?'0':'1');window.diamondSaveSettings&&diamondSaveSettings({['notifications.'+'${id}']:!v});toast(v?'Desativado':'✅ Ativado');openNotifications()" style="width:50px;height:28px;border-radius:99px;background:${on?'#8b5cf6':'#333'};display:inline-flex;align-items:center;padding:3px;cursor:pointer;box-sizing:border-box"><span style="width:22px;height:22px;border-radius:50%;background:#fff;margin-left:${on?'22px':'0'};transition:.2s"></span></span>
  </div>`;
 }
@@ -2492,8 +2502,8 @@ function openBlocks(){
  let corpo=lista.length?lista.map(function(b){
   return `<div style="display:flex;align-items:center;gap:14px;padding:16px 4px;border-bottom:1px solid #222">
   <span style="font-size:26px">🚫</span>
-  <div style="flex:1;font-size:16px">${b.name}</div>
-  <button onclick="toggleBlockUser('${b.uid}','${String(b.name).replace(/'/g,'')}');openBlocks()" style="background:#8b5cf6;color:#fff;border:0;border-radius:99px;padding:9px 16px;cursor:pointer">Desbloquear</button>
+  <div style="flex:1;font-size:16px">${esc(b.name)}</div>
+  <button onclick="toggleBlockUser(${diamondJsArg(b.uid)},${diamondJsArg(b.name)});openBlocks()" style="background:#8b5cf6;color:#fff;border:0;border-radius:99px;padding:9px 16px;cursor:pointer">Desbloquear</button>
   </div>`;
  }).join(''):`<div style="text-align:center;padding:60px 20px;color:#999">
  <div style="font-size:52px;margin-bottom:14px">🚫</div>
@@ -2550,7 +2560,7 @@ function openAbout(){
 function secToggle(id,label,sub){
  let on=localStorage.getItem('cfg_'+id)==='1';
  return `<div style="display:flex;align-items:center;gap:12px;padding:16px 4px;border-bottom:1px solid #222">
- <div style="flex:1"><div style="font-size:16px">${label}</div><div style="color:#999;font-size:13px;margin-top:3px">${sub}</div></div>
+ <div style="flex:1"><div style="font-size:16px">${esc(label)}</div><div style="color:#999;font-size:13px;margin-top:3px">${esc(sub)}</div></div>
  <span onclick="let v=localStorage.getItem('cfg_${id}')==='1';localStorage.setItem('cfg_${id}',v?'0':'1');toast(v?'Desativado':'✅ Ativado');openSecurity()" style="width:50px;height:28px;border-radius:99px;background:${on?'#8b5cf6':'#333'};display:inline-flex;align-items:center;padding:3px;cursor:pointer;box-sizing:border-box"><span style="width:22px;height:22px;border-radius:50%;background:#fff;margin-left:${on?'22px':'0'};transition:.2s"></span></span>
  </div>`;
 }
@@ -2562,10 +2572,10 @@ function openSecurity(){
  <div style="display:flex;align-items:center;gap:14px;margin-bottom:8px">
  <span onclick="openSettings()" style="font-size:26px;cursor:pointer">‹</span>
  <b style="font-size:20px">Conta e segurança</b></div>
- <div style="display:flex;align-items:center;gap:14px;padding:16px 4px;border-bottom:1px solid #222"><span>👤</span><div style="flex:1">Conta<div style="color:#999;font-size:13px;margin-top:3px">${info.name||'Usuário'} • entrada por ${provider}</div></div></div>
- <div style="display:flex;align-items:center;gap:14px;padding:16px 4px;border-bottom:1px solid #222"><span>📧</span><div style="flex:1">E-mail<div style="color:#999;font-size:13px;margin-top:3px">${info.email||'Não vinculado'}${info.email?(info.emailVerified?' • ✅ verificado':' • ⚠️ não verificado'):''}</div></div>
+ <div style="display:flex;align-items:center;gap:14px;padding:16px 4px;border-bottom:1px solid #222"><span>👤</span><div style="flex:1">Conta<div style="color:#999;font-size:13px;margin-top:3px">${esc(info.name||'Usuário')} • entrada por ${provider}</div></div></div>
+ <div style="display:flex;align-items:center;gap:14px;padding:16px 4px;border-bottom:1px solid #222"><span>📧</span><div style="flex:1">E-mail<div style="color:#999;font-size:13px;margin-top:3px">${esc(info.email||'Não vinculado')}${info.email?(info.emailVerified?' • ✅ verificado':' • ⚠️ não verificado'):''}</div></div>
  ${info.email&&!info.emailVerified?`<button onclick="diamondSecurityAction('verifyEmail')" style="background:#8b5cf6;color:#fff;border:0;border-radius:99px;padding:9px 16px;cursor:pointer">Verificar</button>`:''}</div>
- <div style="display:flex;align-items:center;gap:14px;padding:16px 4px;border-bottom:1px solid #222"><span>📱</span><div style="flex:1">Telefone<div style="color:#999;font-size:13px;margin-top:3px">${info.phone||'Não vinculado'}</div></div></div>
+ <div style="display:flex;align-items:center;gap:14px;padding:16px 4px;border-bottom:1px solid #222"><span>📱</span><div style="flex:1">Telefone<div style="color:#999;font-size:13px;margin-top:3px">${esc(info.phone||'Não vinculado')}</div></div></div>
  <div onclick="diamondSecurityAction('changePassword')" style="display:flex;align-items:center;gap:14px;padding:16px 4px;border-bottom:1px solid #222;cursor:pointer"><span>🔑</span><div style="flex:1">Alterar senha<div style="color:#999;font-size:13px;margin-top:3px">${info.provider==='password'?'Trocar a senha da conta':'Enviar link de senha para o seu e-mail'}</div></div><span style="color:#777">›</span></div>
  <div style="color:#999;font-size:13px;line-height:1.6;padding:18px 4px">🛡️ Sua conta é protegida pelo login do Firebase. Nunca compartilhe sua senha ou códigos de verificação com ninguém — nem com quem se disser da equipe do app.</div>`;
  d.style.display='block';
@@ -3174,10 +3184,10 @@ window.diamondCarregarEventos=async function(){
     box.innerHTML='<b style="color:#fde68a">Eventos lançados</b>'+evs.map(x=>{
       const d=x.eventAt?new Date(x.eventAt):null;
       const quando=d&&!isNaN(d)?d.toLocaleDateString('pt-BR')+' '+d.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}):'';
-      const t=String(x.title||'Evento').replace(/</g,'&lt;');
+      const t=esc(x.title||'Evento');
       return '<div style="display:flex;gap:8px;align-items:center;background:rgba(255,255,255,.07);border-radius:12px;padding:10px;margin:8px 0">'
         +'<div style="flex:1;min-width:0"><b style="color:#fff">'+t+'</b>'+(quando?'<div style="color:#8fd8ff;font-size:12px">📅 '+quando+'</div>':'')+'</div>'
-        +'<button onclick="diamondApagarEvento(\''+x.id+'\')" style="border:none;border-radius:10px;background:#b91c1c;color:#fff;font-weight:800;padding:9px 12px;cursor:pointer">Apagar</button></div>';
+        +'<button onclick="diamondApagarEvento('+diamondJsArg(x.id)+')" style="border:none;border-radius:10px;background:#b91c1c;color:#fff;font-weight:800;padding:9px 12px;cursor:pointer">Apagar</button></div>';
     }).join('');
   }catch(e){console.warn('Eventos:',e);box.innerHTML='<div style="color:#fca5a5">Não consegui carregar os eventos. Confira as regras de broadcasts.</div>';}
 };
@@ -3338,7 +3348,7 @@ window.diamondResolveRoomOwner = async function(title, key) {
               if (label && typeof myName !== 'undefined' && label.textContent === myName) seat = Number(el.dataset.seat) || 0;
             });
             socket.emit('join-room', { room: found.id, roomTitle: title, name: typeof myName !== 'undefined' ? myName : '', seat,
-              photo: window.myPhoto ? myPhoto() : '', official: !!window.diamondIsOwner,
+              photo: window.myPhoto ? myPhoto() : '',
               vip: +localStorage.getItem('vipLevel') || 0,
               blocked: window.getBlocked ? getBlocked().map(b => b.uid) : [] });
           }
@@ -3426,7 +3436,7 @@ window.openAgency = async function() {
         let guildLv = 1; guildLevels.forEach((n,i)=>{ if(points>=n) guildLv=i+1; });
         const nextGuild = guildLevels[guildLv] || null;
         const guildPct = nextGuild ? Math.min(100, Math.round(points/nextGuild*100)) : 100;
-        const row = (icon,label,extra,id) => `<button ${id?`id="${id}"`:''} style="display:flex;align-items:center;gap:14px;width:100%;text-align:left;background:#fff;border:none;border-radius:16px;padding:19px 18px;margin:12px 0;font-size:17px;color:#171733;cursor:pointer;box-shadow:0 2px 10px rgba(30,20,80,.06)"><span style="font-size:24px">${icon}</span><span style="flex:1">${label}</span>${extra||''}<span style="color:#bbb;font-size:22px">›</span></button>`;
+        const row = (icon,label,extra,id) => `<button ${id?`id="${id}"`:''} style="display:flex;align-items:center;gap:14px;width:100%;text-align:left;background:#fff;border:none;border-radius:16px;padding:19px 18px;margin:12px 0;font-size:17px;color:#171733;cursor:pointer;box-shadow:0 2px 10px rgba(30,20,80,.06)"><span style="font-size:24px">${icon}</span><span style="flex:1">${esc(label)}</span>${extra||''}<span style="color:#bbb;font-size:22px">›</span></button>`;
         body.style.textAlign = 'left'; body.style.padding = '0';
         body.innerHTML = `
           <div style="background:linear-gradient(160deg,#7c3aed,#4c1d95);color:#fff;padding:18px 18px 64px;border-radius:0 0 28px 28px">
@@ -3438,9 +3448,9 @@ window.openAgency = async function() {
                 <div style="flex:1">
                   <div style="font-size:15px;color:#333">💎 Total de pontos ganhos pela agência:</div>
                   <div style="font-size:38px;font-weight:900;margin:6px 0">+${points.toLocaleString('pt-BR')}</div>
-                  <div style="color:#888;font-size:13px">${ag.name} ${isOwnerAg?'👑':''} • Código ${ag.code || ''}</div>
+                  <div style="color:#888;font-size:13px">${esc(ag.name)} ${isOwnerAg?'👑':''} • Código ${esc(ag.code || '')}</div>
                 </div>
-                ${me.photo ? `<img src="${me.photo}" style="width:74px;height:74px;border-radius:50%;object-fit:cover;border:3px solid #ede9fe">` : '<div style="font-size:64px">🏢</div>'}
+                ${me.photo ? `<img src="${esc(me.photo)}" style="width:74px;height:74px;border-radius:50%;object-fit:cover;border:3px solid #ede9fe">` : '<div style="font-size:64px">🏢</div>'}
               </div>
               <div style="display:flex;border-top:1px solid #eee;margin-top:16px;padding-top:16px">
                 <div style="flex:1"><div style="color:#666;font-size:14px">Pontos de comissão estimados</div><div style="font-size:28px;font-weight:900;margin-top:6px">${commission.toLocaleString('pt-BR')}</div></div>
@@ -3463,14 +3473,14 @@ window.openAgency = async function() {
         const memberInfo = ag.memberInfo || {};
         const memberList = (ag.members || []).map(uid => ({ uid, ...(memberInfo[uid] || {}), name: (memberInfo[uid]||{}).name || (uid===ag.ownerUid ? ag.ownerName : 'Membro') }));
         const subView = (title, html) => {
-          body.innerHTML = `<div style="padding:18px 16px 26px"><button id="agBack" style="background:none;border:none;font-size:26px;cursor:pointer">‹</button><h3 style="text-align:center;margin:-32px 0 18px">${title}</h3>${html}</div>`;
+          body.innerHTML = `<div style="padding:18px 16px 26px"><button id="agBack" style="background:none;border:none;font-size:26px;cursor:pointer">‹</button><h3 style="text-align:center;margin:-32px 0 18px">${esc(title)}</h3>${html}</div>`;
           body.querySelector('#agBack').onclick = openAgency;
         };
         body.querySelector('#agIncome').onclick = () => {
-          subView('Renda do membro', memberList.map(m=>`<div style="display:flex;align-items:center;gap:12px;background:#fff;border-radius:16px;padding:14px;margin:10px 0">${m.photo?`<img src="${m.photo}" style="width:48px;height:48px;border-radius:50%;object-fit:cover">`:'<span style="font-size:34px">👤</span>'}<div style="flex:1"><b>${m.name}</b><div style="color:#888;font-size:12px">ID ${m.appId||'—'}</div></div><b>💎 ${(m.points||0).toLocaleString('pt-BR')}</b></div>`).join('') + '<p style="color:#888;font-size:13px;line-height:1.5">Os pontos de cada membro sobem quando ele recebe presentes. A comissão estimada da agência é 5% dos pontos.</p>');
+          subView('Renda do membro', memberList.map(m=>`<div style="display:flex;align-items:center;gap:12px;background:#fff;border-radius:16px;padding:14px;margin:10px 0">${m.photo?`<img src="${esc(m.photo)}" style="width:48px;height:48px;border-radius:50%;object-fit:cover">`:'<span style="font-size:34px">👤</span>'}<div style="flex:1"><b>${esc(m.name)}</b><div style="color:#888;font-size:12px">ID ${esc(m.appId||'—')}</div></div><b>💎 ${(m.points||0).toLocaleString('pt-BR')}</b></div>`).join('') + '<p style="color:#888;font-size:13px;line-height:1.5">Os pontos de cada membro sobem quando ele recebe presentes. A comissão estimada da agência é 5% dos pontos.</p>');
         };
         body.querySelector('#agMembers').onclick = () => {
-          subView('Gestão de Membros', `<div style="font-size:18px;margin-bottom:12px"><b>Membros: ${memberCount}</b></div>` + memberList.map(m=>`<div style="display:flex;align-items:center;gap:12px;background:#fff;border-radius:16px;padding:14px;margin:10px 0">${m.photo?`<img src="${m.photo}" style="width:48px;height:48px;border-radius:50%;object-fit:cover">`:'<span style="font-size:34px">👤</span>'}<div style="flex:1"><b>${m.name}</b> ${m.uid===ag.ownerUid?'👑':''}<div style="color:#888;font-size:12px">ID ${m.appId||'—'}</div></div>${isOwnerAg && m.uid!==user.uid ? `<button data-remove="${m.uid}" style="background:#e11d48;color:#fff;border:none;border-radius:10px;padding:10px 16px;font-weight:800;cursor:pointer">Remover</button>`:''}</div>`).join(''));
+          subView('Gestão de Membros', `<div style="font-size:18px;margin-bottom:12px"><b>Membros: ${memberCount}</b></div>` + memberList.map(m=>`<div style="display:flex;align-items:center;gap:12px;background:#fff;border-radius:16px;padding:14px;margin:10px 0">${m.photo?`<img src="${esc(m.photo)}" style="width:48px;height:48px;border-radius:50%;object-fit:cover">`:'<span style="font-size:34px">👤</span>'}<div style="flex:1"><b>${esc(m.name)}</b> ${m.uid===ag.ownerUid?'👑':''}<div style="color:#888;font-size:12px">ID ${esc(m.appId||'—')}</div></div>${isOwnerAg && m.uid!==user.uid ? `<button data-remove="${esc(m.uid)}" style="background:#e11d48;color:#fff;border:none;border-radius:10px;padding:10px 16px;font-weight:800;cursor:pointer">Remover</button>`:''}</div>`).join(''));
           body.querySelectorAll('[data-remove]').forEach(b=>{ b.onclick = async () => {
             if(!confirm('Remover este membro da agência?')) return;
             await updateDoc(doc(db,'agencies',me.agencyId),{members:arrayRemove(b.dataset.remove),updatedAt:serverTimestamp()});
@@ -3478,7 +3488,7 @@ window.openAgency = async function() {
           };});
         };
         body.querySelector('#agInvite').onclick = () => {
-          subView('Convite de membro', `<div style="background:#fff;border-radius:18px;padding:22px;text-align:center"><div style="color:#888">Código de convite da agência</div><div style="font-size:30px;font-weight:900;letter-spacing:1px;margin:12px 0">${ag.code||''}</div><p style="color:#888;line-height:1.6">Envie este código para o usuário. Ele entra em Perfil → Agência → Entrar na agência e cola o código.</p><button id="copyAgCode" style="background:linear-gradient(90deg,#7c3aed,#db2777);color:#fff;border:none;border-radius:14px;padding:15px 26px;font-size:16px;font-weight:900;cursor:pointer">📋 Copiar código</button></div>`);
+          subView('Convite de membro', `<div style="background:#fff;border-radius:18px;padding:22px;text-align:center"><div style="color:#888">Código de convite da agência</div><div style="font-size:30px;font-weight:900;letter-spacing:1px;margin:12px 0">${esc(ag.code||'')}</div><p style="color:#888;line-height:1.6">Envie este código para o usuário. Ele entra em Perfil → Agência → Entrar na agência e cola o código.</p><button id="copyAgCode" style="background:linear-gradient(90deg,#7c3aed,#db2777);color:#fff;border:none;border-radius:14px;padding:15px 26px;font-size:16px;font-weight:900;cursor:pointer">📋 Copiar código</button></div>`);
           body.querySelector('#copyAgCode').onclick = async () => { try{ await navigator.clipboard.writeText(ag.code||''); toast('✅ Código copiado'); }catch(e){ toast(ag.code||''); } };
         };
         body.querySelector('#agFamily').onclick = () => openFamily();
@@ -3486,10 +3496,10 @@ window.openAgency = async function() {
           const inp2 = 'display:block;width:100%;box-sizing:border-box;margin:8px 0 16px;padding:15px;border:1px solid #ddd;border-radius:14px;font-size:16px;background:#fff';
           subView('Autenticação do agente', `
             <p style="color:#666;line-height:1.6;text-align:center">Preencha os dados do responsável pela agência.</p>
-            <label>Nome da agência</label><input id="authAgName" value="${ag.name||''}" style="${inp2}">
-            <label>Telefone</label><input id="authPhone" value="${ag.authPhone||''}" placeholder="DDD + número" style="${inp2}">
+            <label>Nome da agência</label><input id="authAgName" value="${esc(ag.name||'')}" style="${inp2}">
+            <label>Telefone</label><input id="authPhone" value="${esc(ag.authPhone||'')}" placeholder="DDD + número" style="${inp2}">
             <label>E-mail</label><input id="authEmail" value="${ag.authEmail||me.email||''}" style="${inp2}">
-            <label>Endereço</label><input id="authAddress" value="${ag.authAddress||''}" placeholder="Rua, número, cidade" style="${inp2}">
+            <label>Endereço</label><input id="authAddress" value="${esc(ag.authAddress||'')}" placeholder="Rua, número, cidade" style="${inp2}">
             <button id="saveAgAuth" style="display:block;width:100%;padding:16px;border:none;border-radius:99px;background:${ag.verified?'#666':'linear-gradient(90deg,#7c3aed,#db2777)'};color:#fff;font-size:17px;font-weight:900;cursor:pointer">${ag.verified?'✅ Autenticado — atualizar dados':'Enviar autenticação'}</button>
           `);
           body.querySelector('#saveAgAuth').onclick = async () => {
@@ -3669,8 +3679,8 @@ window.openRoomRankings = async function(){
         return '<div style="flex:1;text-align:center;'+(i===0?'transform:translateY(-14px) scale(1.08)':'')+'">'
           +'<div style="font-weight:1000;color:#ffd700;text-shadow:0 2px 8px #000">TOP'+(i+1)+'</div>'
           +'<div style="margin-top:6px;padding:16px 6px 12px;border-radius:18px 18px 28px 28px;background:linear-gradient(180deg,#6d28d9,#2a0a3a);border:3px solid '+(i===0?'#f59e0b':i===1?'#d1d5db':'#fb923c')+';box-shadow:0 12px 28px rgba(0,0,0,.55)">'
-          +(x&&x[2]?'<img src="'+x[2]+'" style="width:58px;height:58px;margin:auto;border-radius:50%;object-fit:cover;border:3px solid #ffd700;display:block">':'<div style="width:58px;height:58px;margin:auto;border-radius:50%;background:'+colors[i]+';display:flex;align-items:center;justify-content:center;font-size:30px;border:3px solid #fff3">⭐</div>')
-          +'<div style="margin-top:8px;font-weight:1000;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+(x?x[0]:'—')+'</div>'
+          +(x&&x[2]?'<img src="'+esc(x[2])+'" style="width:58px;height:58px;margin:auto;border-radius:50%;object-fit:cover;border:3px solid #ffd700;display:block">':'<div style="width:58px;height:58px;margin:auto;border-radius:50%;background:'+colors[i]+';display:flex;align-items:center;justify-content:center;font-size:30px;border:3px solid #fff3">⭐</div>')
+          +'<div style="margin-top:8px;font-weight:1000;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+esc(x?x[0]:'—')+'</div>'
           +'<div style="margin-top:6px;color:#fde68a;font-weight:1000">🪙 '+(x?fmt(x[1]):'-')+'</div></div></div>';
       };
       let html='<div style="display:flex;gap:10px;align-items:flex-start;margin-top:22px">'+shield(arr[1],1)+shield(arr[0],0)+shield(arr[2],2)+'</div>';
@@ -3716,8 +3726,8 @@ window.openHourlyRanking = async function(){
     body.innerHTML=arr.length?arr.map((x,i)=>
       '<div style="display:flex;align-items:center;gap:12px;margin-top:10px;padding:10px 14px;border-radius:16px;background:linear-gradient(90deg,'+(i===0?'#92400e,#7c2d12':'#3b0764,#2a0a3a')+');border:1px solid '+(i===0?'#f59e0b':'#7c3aed')+'">'
       +'<b style="width:34px;color:#ffd700">'+(i===0?'🥇':i===1?'🥈':i===2?'🥉':'TOP'+(i+1))+'</b>'
-      +(x[2]?'<img src="'+x[2]+'" style="width:46px;height:46px;border-radius:50%;object-fit:cover;border:2px solid #ffd700">':'<div style="width:46px;height:46px;border-radius:50%;background:#6d28d9;display:flex;align-items:center;justify-content:center;font-size:24px">⭐</div>')
-      +'<span style="flex:1;font-weight:900;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+x[0]+'</span>'
+      +(x[2]?'<img src="'+esc(x[2])+'" style="width:46px;height:46px;border-radius:50%;object-fit:cover;border:2px solid #ffd700">':'<div style="width:46px;height:46px;border-radius:50%;background:#6d28d9;display:flex;align-items:center;justify-content:center;font-size:24px">⭐</div>')
+      +'<span style="flex:1;font-weight:900;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+esc(x[0])+'</span>'
       +'<b style="color:#fde68a">🪙 '+fmt(x[1])+'</b></div>').join('')
       :'<div style="text-align:center;color:#cbb8e8;margin-top:24px">Nenhum presente nesta hora ainda.<br>O ranking reinicia às '+fmtT(end)+'.</div>';
   }catch(e){body.textContent='Não consegui carregar o ranking por hora.';}
@@ -3893,8 +3903,8 @@ window.showVipEntrance = function(name, photo, vip){
   const d=document.createElement('div'); d.id='vipEntrance';
   d.style.cssText='position:fixed;left:50%;top:22%;transform:translateX(-50%);z-index:10005;pointer-events:none;text-align:center;animation:vipIn .6s ease-out';
   d.innerHTML='<style>@keyframes vipIn{from{opacity:0;transform:translateX(-50%) scale(.7)}to{opacity:1;transform:translateX(-50%) scale(1)}}</style>'
-    +(photo?'<img src="'+photo+'" style="width:92px;height:92px;border-radius:50%;object-fit:cover;border:4px solid '+c+';box-shadow:0 0 34px '+c+'">':'<div style="font-size:80px">👑</div>')
-    +'<div style="margin-top:8px;background:linear-gradient(90deg,#111,'+c+',#111);border:2px solid '+c+';color:#fff;border-radius:99px;padding:8px 22px;font-weight:900;box-shadow:0 0 24px '+c+'">👑 VIP'+vip+' · '+name+' entrou ✨</div>';
+    +(photo?'<img src="'+esc(photo)+'" style="width:92px;height:92px;border-radius:50%;object-fit:cover;border:4px solid '+c+';box-shadow:0 0 34px '+c+'">':'<div style="font-size:80px">👑</div>')
+    +'<div style="margin-top:8px;background:linear-gradient(90deg,#111,'+c+',#111);border:2px solid '+c+';color:#fff;border-radius:99px;padding:8px 22px;font-weight:900;box-shadow:0 0 24px '+c+'">👑 VIP'+vip+' · '+esc(name)+' entrou ✨</div>';
   document.body.appendChild(d);
   setTimeout(()=>{d.style.transition='opacity .5s';d.style.opacity='0';setTimeout(()=>d.remove(),520);},3200);
 };
@@ -3914,9 +3924,9 @@ window.openCouple = async function(){
     const sent=mine.find(c=>c.status==='pending'&&c.invitedBy===user.uid);
     if(active){
       const other=active.names[active.members.indexOf(user.uid)===0?1:0];
-      body.innerHTML='<div style="font-size:70px">💑</div><h3>Você & '+other+'</h3><p style="color:#f9a8d4">Pontos do casal: <b>'+Number(active.points||0).toLocaleString('pt-BR')+'</b></p><p style="color:#cbb8e8">Os pontos sobem quando vocês enviam presentes.</p><button onclick="breakCouple(\''+active.id+'\')" style="margin-top:16px;padding:13px 22px;border:none;border-radius:12px;background:#7f1d1d;color:#fff;font-weight:900;cursor:pointer">💔 Desfazer casal</button>';
+      body.innerHTML='<div style="font-size:70px">💑</div><h3>Você & '+esc(other)+'</h3><p style="color:#f9a8d4">Pontos do casal: <b>'+Number(active.points||0).toLocaleString('pt-BR')+'</b></p><p style="color:#cbb8e8">Os pontos sobem quando vocês enviam presentes.</p><button onclick="breakCouple('+diamondJsArg(active.id)+')" style="margin-top:16px;padding:13px 22px;border:none;border-radius:12px;background:#7f1d1d;color:#fff;font-weight:900;cursor:pointer">💔 Desfazer casal</button>';
     }else if(received){
-      body.innerHTML='<div style="font-size:60px">💌</div><h3>'+received.names[received.members.indexOf(user.uid)===0?1:0]+' te convidou para ser casal!</h3><div style="display:flex;gap:10px;margin-top:16px"><button onclick="answerCouple(\''+received.id+'\',true)" style="flex:1;padding:14px;border:none;border-radius:12px;background:linear-gradient(90deg,#db2777,#f59e0b);color:#fff;font-weight:900;cursor:pointer">💑 Aceitar</button><button onclick="answerCouple(\''+received.id+'\',false)" style="flex:1;padding:14px;border:none;border-radius:12px;background:#374151;color:#fff;font-weight:900;cursor:pointer">Recusar</button></div>';
+      body.innerHTML='<div style="font-size:60px">💌</div><h3>'+esc(received.names[received.members.indexOf(user.uid)===0?1:0])+' te convidou para ser casal!</h3><div style="display:flex;gap:10px;margin-top:16px"><button onclick="answerCouple('+diamondJsArg(received.id)+',true)" style="flex:1;padding:14px;border:none;border-radius:12px;background:linear-gradient(90deg,#db2777,#f59e0b);color:#fff;font-weight:900;cursor:pointer">💑 Aceitar</button><button onclick="answerCouple('+diamondJsArg(received.id)+',false)" style="flex:1;padding:14px;border:none;border-radius:12px;background:#374151;color:#fff;font-weight:900;cursor:pointer">Recusar</button></div>';
     }else{
       body.innerHTML=(sent?'<p style="color:#f9a8d4">💌 Convite enviado, aguardando aceite...</p>':'<p style="color:#cbb8e8">Convida alguém pelo ID para formar casal e entrar no ranking CP.</p>')
       +'<input id="cpInviteId" placeholder="ID da pessoa (ex: 000002)" style="width:100%;box-sizing:border-box;padding:14px;border-radius:12px;border:none;background:rgba(255,255,255,.1);color:#fff;margin:12px 0;text-align:center;font-size:17px"><button onclick="inviteCouple()" style="width:100%;padding:15px;border:none;border-radius:12px;background:linear-gradient(90deg,#db2777,#f59e0b);color:#fff;font-weight:900;font-size:16px;cursor:pointer">💌 Enviar convite</button>';
@@ -3970,7 +3980,7 @@ window.diamondLoadRoomOwnerHeader = async function(ownerUid){
     const snap=await getDoc(doc(db,'publicProfiles',ownerUid));
     if(window.currentRoomOwnerUid!==ownerUid) return;
     const u=snap.exists()?snap.data():{};
-    ph.innerHTML=u.photo?'<img src="'+u.photo+'" referrerpolicy="no-referrer">':'👑';
+    ph.innerHTML=u.photo?'<img src="'+esc(u.photo)+'" referrerpolicy="no-referrer">':'👑';
     const idEl=document.getElementById('roomOwnerId'); if(idEl)idEl.textContent=u.appId||'—';
     const infoId=document.getElementById('roomInfoId'); if(infoId)infoId.textContent='ID: '+(u.appId||'—');
   }catch(e){}
@@ -4000,17 +4010,17 @@ window.openPublicProfile = async function(uid){
     const _agencyName=u.agencyId?await diamondAgencyName(u.agencyId):'';
     let _album=Array.isArray(u.albumThumbs)?u.albumThumbs.filter(x=>typeof x==='string'&&(x.indexOf('data:image')===0||x.indexOf('https://')===0)):[];
     if(!_album.length&&me&&me.uid===uid){try{const _local=JSON.parse(localStorage.getItem('diamondAlbum')||'[]');if(Array.isArray(_local))_album=_local;}catch(e){}}
-    const _avatar=u.photo?'<img src="'+u.photo+'" referrerpolicy="no-referrer" style="width:112px;height:112px;border-radius:50%;object-fit:cover;object-position:center 30%;border:4px solid #ffd700;box-shadow:0 8px 28px rgba(0,0,0,.55)">':'<div style="width:112px;height:112px;margin:0 auto;border-radius:50%;background:linear-gradient(135deg,#7c3aed,#ec4899);display:flex;align-items:center;justify-content:center;font-size:56px;border:4px solid #ffd700;box-shadow:0 8px 28px rgba(0,0,0,.55)">👤</div>';
+    const _avatar=u.photo?'<img src="'+esc(u.photo)+'" referrerpolicy="no-referrer" style="width:112px;height:112px;border-radius:50%;object-fit:cover;object-position:center 30%;border:4px solid #ffd700;box-shadow:0 8px 28px rgba(0,0,0,.55)">':'<div style="width:112px;height:112px;margin:0 auto;border-radius:50%;background:linear-gradient(135deg,#7c3aed,#ec4899);display:flex;align-items:center;justify-content:center;font-size:56px;border:4px solid #ffd700;box-shadow:0 8px 28px rgba(0,0,0,.55)">👤</div>';
     body.innerHTML=(_album.length
       ?'<div id="pubAlbumHero" style="position:relative;height:300px;border-radius:24px;overflow:hidden;background:linear-gradient(160deg,#3b0764,#111827)"><div style="position:absolute;left:0;right:0;bottom:22px;z-index:4;display:flex;justify-content:center">'+_avatar+'</div></div>'
       :_avatar)
-      +'<h2 style="margin:26px 0 4px">'+(u.name||'Usuário')+(u.role==='owner'?' <span style="color:#3b82f6">✔</span>':'')+'</h2>'
-      +'<div style="color:#ffd700;font-weight:900">ID '+(u.appId||'—')+(u.country?' • '+u.country:'')+'</div>'
+      +'<h2 style="margin:26px 0 4px">'+esc(u.name||'Usuário')+(u.role==='owner'?' <span style="color:#3b82f6">✔</span>':'')+'</h2>'
+      +'<div style="color:#ffd700;font-weight:900">ID '+esc(u.appId||'—')+(u.country?' • '+esc(u.country):'')+'</div>'
       +(_badges?'<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;justify-content:center;margin:14px 0">'+_badges+'</div>':'')
-      +'<div style="text-align:left;margin:18px 0 4px"><h3>🏢 Agência</h3>'+(_agencyName?'<div style="background:linear-gradient(90deg,#312e81,#7c3aed);color:#fff;border-radius:18px;padding:18px"><b>'+_agencyName+'</b></div>':'<div style="color:#cbb8e8">Sem agência</div>')+'</div>'
-      +'<div style="display:flex;justify-content:space-around;margin:24px 0 10px;text-align:center;background:rgba(255,255,255,.06);border-radius:18px;padding:16px 6px"><div onclick="diamondShowFollows(\'friends\',\''+uid+'\',\''+String(u.name||'Usuário').replace(/'/g,'')+'\')" style="cursor:pointer;flex:1"><b>'+_friends.length+'</b><br><small style="color:#cbb8e8">Amigos</small></div><div onclick="diamondShowFollows(\'following\',\''+uid+'\',\''+String(u.name||'Usuário').replace(/'/g,'')+'\')" style="cursor:pointer;flex:1"><b>'+_following.length+'</b><br><small style="color:#cbb8e8">Seguir</small></div><div onclick="diamondShowFollows(\'followers\',\''+uid+'\',\''+String(u.name||'Usuário').replace(/'/g,'')+'\')" style="cursor:pointer;flex:1"><b>'+_followers.length+'</b><br><small style="color:#cbb8e8">Fãs</small></div></div>'
+      +'<div style="text-align:left;margin:18px 0 4px"><h3>🏢 Agência</h3>'+(_agencyName?'<div style="background:linear-gradient(90deg,#312e81,#7c3aed);color:#fff;border-radius:18px;padding:18px"><b>'+esc(_agencyName)+'</b></div>':'<div style="color:#cbb8e8">Sem agência</div>')+'</div>'
+      +'<div style="display:flex;justify-content:space-around;margin:24px 0 10px;text-align:center;background:rgba(255,255,255,.06);border-radius:18px;padding:16px 6px"><div onclick="diamondShowFollows(\'friends\','+diamondJsArg(uid)+','+diamondJsArg(u.name||'Usuário')+')" style="cursor:pointer;flex:1"><b>'+_friends.length+'</b><br><small style="color:#cbb8e8">Amigos</small></div><div onclick="diamondShowFollows(\'following\','+diamondJsArg(uid)+','+diamondJsArg(u.name||'Usuário')+')" style="cursor:pointer;flex:1"><b>'+_following.length+'</b><br><small style="color:#cbb8e8">Seguir</small></div><div onclick="diamondShowFollows(\'followers\','+diamondJsArg(uid)+','+diamondJsArg(u.name||'Usuário')+')" style="cursor:pointer;flex:1"><b>'+_followers.length+'</b><br><small style="color:#cbb8e8">Fãs</small></div></div>'
       +'<div style="display:flex;justify-content:space-around;margin:10px 0 24px;text-align:center"><div><b>'+Number(u.giftSent||0).toLocaleString('pt-BR')+'</b><br><small style="color:#cbb8e8">Moedas enviadas</small></div><div><b>'+Number(u.giftReceived||0).toLocaleString('pt-BR')+'</b><br><small style="color:#cbb8e8">Diamantes recebidos</small></div></div>'
-      +(me&&me.uid!==uid?'<div style="display:flex;flex-direction:column;gap:10px"><button onclick="document.getElementById(\'pubProfilePanel\').remove();diamondStartChat(\''+uid+'\',\''+String(u.name||'Usuário').replace(/'/g,'')+'\',\''+(u.photo||'')+'\',\''+(u.appId||'')+'\')" style="width:100%;padding:17px;border:none;border-radius:14px;background:linear-gradient(90deg,#059669,#10b981);color:#fff;font-weight:900;font-size:17px;cursor:pointer;box-shadow:0 8px 24px rgba(16,185,129,.45)">💬 Enviar mensagem</button><button onclick="diamondToggleFollow(\''+uid+'\',\''+String(u.name||'Usuário').replace(/'/g,'')+'\',this)" style="width:100%;padding:14px;border:none;border-radius:12px;background:linear-gradient(90deg,#7c3aed,#db2777);color:#fff;font-weight:900;cursor:pointer">➕ Seguir</button></div>':'');
+      +(me&&me.uid!==uid?'<div style="display:flex;flex-direction:column;gap:10px"><button onclick="document.getElementById(\'pubProfilePanel\').remove();diamondStartChat('+diamondJsArg(uid)+','+diamondJsArg(u.name||'Usuário')+','+diamondJsArg(u.photo||'')+','+diamondJsArg(u.appId||'')+')" style="width:100%;padding:17px;border:none;border-radius:14px;background:linear-gradient(90deg,#059669,#10b981);color:#fff;font-weight:900;font-size:17px;cursor:pointer;box-shadow:0 8px 24px rgba(16,185,129,.45)">💬 Enviar mensagem</button><button onclick="diamondToggleFollow('+diamondJsArg(uid)+','+diamondJsArg(u.name||'Usuário')+',this)" style="width:100%;padding:14px;border:none;border-radius:12px;background:linear-gradient(90deg,#7c3aed,#db2777);color:#fff;font-weight:900;cursor:pointer">➕ Seguir</button></div>':'');
     const _hero=body.querySelector('#pubAlbumHero');
     if(_hero&&window.diamondAlbumSlideshow)diamondAlbumSlideshow(_hero,_album);
   }catch(e){console.error(e);body.textContent='Não consegui carregar o perfil.';}
@@ -4030,7 +4040,7 @@ window.openUserSearch = function(prefill){
     +'</div>'
     +'<div id="usUserTab">'
     +'<div style="display:flex;gap:8px">'
-    +'<input id="usIdInput" inputmode="numeric" placeholder="Digite o ID do usuário" value="'+startId.replace(/"/g,'')+'" style="flex:1;padding:14px;border-radius:12px;border:2px solid #7c3aed;background:#fff;color:#111;font-size:17px;font-weight:700;outline:none">'
+    +'<input id="usIdInput" inputmode="numeric" placeholder="Digite o ID do usuário" value="'+esc(startId)+'" style="flex:1;padding:14px;border-radius:12px;border:2px solid #7c3aed;background:#fff;color:#111;font-size:17px;font-weight:700;outline:none">'
     +'<button id="usGo" style="padding:14px 20px;border:none;border-radius:12px;background:linear-gradient(90deg,#b45309,#f59e0b);color:#fff;font-weight:900;cursor:pointer">Procurar</button>'
     +'</div>'
     +'<div style="color:#cbb8e8;font-size:13px;margin:8px 2px">Exemplo: 157195 ou 000001</div>'
@@ -4187,7 +4197,7 @@ window.openReports = async function(){
     const snap=await getDocs(query(collection(db,'reports'),where('status','==','pending')));
     const list=[]; snap.forEach(d=>list.push({id:d.id,...d.data()}));
     if(!list.length){body.textContent='Nenhuma denúncia pendente. 🎉';return;}
-    body.innerHTML=list.map(r=>'<div style="background:rgba(255,255,255,.07);border:1px solid rgba(245,158,11,.5);border-radius:16px;padding:14px;margin:10px 0;text-align:left"><b>'+r.targetName+'</b><div style="color:#fde68a;margin:6px 0">“'+r.reason+'”</div><div style="display:flex;gap:8px"><button onclick="banUser(\''+r.id+'\',\''+r.targetUid+'\')" style="flex:1;padding:12px;border:none;border-radius:10px;background:#7f1d1d;color:#fff;font-weight:900;cursor:pointer">🚫 Banir usuário</button><button onclick="dismissReport(\''+r.id+'\')" style="flex:1;padding:12px;border:none;border-radius:10px;background:#374151;color:#fff;font-weight:900;cursor:pointer">Ignorar</button></div></div>').join('');
+    body.innerHTML=list.map(r=>'<div style="background:rgba(255,255,255,.07);border:1px solid rgba(245,158,11,.5);border-radius:16px;padding:14px;margin:10px 0;text-align:left"><b>'+esc(r.targetName)+'</b><div style="color:#fde68a;margin:6px 0">“'+esc(r.reason)+'”</div><div style="display:flex;gap:8px"><button onclick="banUser('+diamondJsArg(r.id)+','+diamondJsArg(r.targetUid)+')" style="flex:1;padding:12px;border:none;border-radius:10px;background:#7f1d1d;color:#fff;font-weight:900;cursor:pointer">🚫 Banir usuário</button><button onclick="dismissReport('+diamondJsArg(r.id)+')" style="flex:1;padding:12px;border:none;border-radius:10px;background:#374151;color:#fff;font-weight:900;cursor:pointer">Ignorar</button></div></div>').join('');
   }catch(e){console.error(e);body.textContent='Não consegui carregar. Confira as regras.';}
 };
 window.banUser = async function(reportId, uid){
@@ -4213,13 +4223,13 @@ window.openNotifications = async function(){
     const fs=await getDocs(query(collection(db,'follows'),where('target','==',user.uid)));
     const followers=[]; fs.forEach(d=>followers.push(d.data().follower));
     for(const uid of followers.slice(-20)){
-      try{const pp=await getDoc(doc(db,'publicProfiles',uid)); const n=pp.exists()?pp.data().name:'Alguém'; items.push({icon:'➕',text:'<b>'+n+'</b> começou a te seguir'});}catch(e){}
+      try{const pp=await getDoc(doc(db,'publicProfiles',uid)); const n=pp.exists()?pp.data().name:'Alguém'; items.push({icon:'➕',text:'<b>'+esc(n)+'</b> começou a te seguir'});}catch(e){}
     }
   }catch(e){}
   try{
     const cs=await getDocs(query(collection(db,'chats'),where('participants','array-contains',user.uid)));
     cs.forEach(d=>{const c=d.data(); const msgs=c.messages||[]; const last=msgs[msgs.length-1];
-      if(last&&last.from!==user.uid)items.push({icon:'💬',text:'Mensagem de <b>'+(c.names&&c.names[last.from]||'alguém')+'</b>: '+String(last.text||'').slice(0,60)});});
+      if(last&&last.from!==user.uid)items.push({icon:'💬',text:'Mensagem de <b>'+esc(c.names&&c.names[last.from]||'alguém')+'</b>: '+esc(String(last.text||'').slice(0,60))});});
   }catch(e){}
   try{
     const rs=await getDocs(query(collection(db,'rechargeOrders'),where('uid','==',user.uid)));
@@ -4227,7 +4237,7 @@ window.openNotifications = async function(){
   }catch(e){}
   try{
     const ws=await getDocs(query(collection(db,'withdrawOrders'),where('uid','==',user.uid)));
-    ws.forEach(d=>{const o=d.data(); if(o.status==='paid')items.push({icon:'💎',text:'Saque pago: <b>'+o.value+'</b>'});});
+    ws.forEach(d=>{const o=d.data(); if(o.status==='paid')items.push({icon:'💎',text:'Saque pago: <b>'+esc(o.value)+'</b>'});});
   }catch(e){}
   body.innerHTML=items.length?items.reverse().map(i=>'<div style="background:rgba(255,255,255,.07);border:1px solid rgba(255,215,0,.3);border-radius:14px;padding:14px;margin:10px 0;text-align:left">'+i.icon+' '+i.text+'</div>').join(''):'Nenhuma notificação ainda. 🔕';
 };
@@ -4240,10 +4250,10 @@ window.openMissions = function(){
   p.style.cssText='position:fixed;inset:0;z-index:10002;background:linear-gradient(170deg,#2a0a3a,#0b0b1e);color:#fff;overflow:auto;padding:18px';
   p.innerHTML='<div style="max-width:480px;margin:auto"><span onclick="document.getElementById(\'missionsPanel\').remove()" style="font-size:28px;cursor:pointer">‹</span><h2 style="text-align:center">🎯 Missões Diárias</h2><p style="text-align:center;color:#cbb8e8">Complete e colete moedas todos os dias!</p>'
   +DAILY_TASKS.map(t=>{const prog=Math.min(st.progress[t.id]||0,t.goal);const done=prog>=t.goal;const got=claimed.done[t.id];const reward=t.xp*2;
-    return '<div style="background:rgba(255,255,255,.07);border:1px solid rgba(255,215,0,.35);border-radius:16px;padding:14px;margin:10px 0"><div style="display:flex;justify-content:space-between;align-items:center"><b>'+t.icon+' '+t.name+'</b><span style="color:#ffd700;font-weight:900">🪙 '+reward+'</span></div>'
+    return '<div style="background:rgba(255,255,255,.07);border:1px solid rgba(255,215,0,.35);border-radius:16px;padding:14px;margin:10px 0"><div style="display:flex;justify-content:space-between;align-items:center"><b>'+esc(t.icon)+' '+esc(t.name)+'</b><span style="color:#ffd700;font-weight:900">🪙 '+reward+'</span></div>'
     +'<div style="background:#333;border-radius:99px;height:10px;margin:10px 0;overflow:hidden"><div style="background:linear-gradient(90deg,#f59e0b,#ffd700);height:100%;width:'+(prog/t.goal*100)+'%"></div></div>'
     +'<div style="display:flex;justify-content:space-between;align-items:center"><span style="color:#cbb8e8">'+prog+'/'+t.goal+'</span>'
-    +(got?'<span style="color:#34d399;font-weight:900">✅ Coletado</span>':done?'<button onclick="claimMission(\''+t.id+'\','+reward+')" style="padding:10px 18px;border:none;border-radius:10px;background:linear-gradient(90deg,#b45309,#f59e0b);color:#fff;font-weight:900;cursor:pointer">Coletar</button>':'<span style="color:#cbb8e8">Em andamento</span>')
+    +(got?'<span style="color:#34d399;font-weight:900">✅ Coletado</span>':done?'<button onclick="claimMission('+diamondJsArg(t.id)+','+reward+')" style="padding:10px 18px;border:none;border-radius:10px;background:linear-gradient(90deg,#b45309,#f59e0b);color:#fff;font-weight:900;cursor:pointer">Coletar</button>':'<span style="color:#cbb8e8">Em andamento</span>')
     +'</div></div>';}).join('')+'</div>';
   document.body.appendChild(p);
 };
@@ -4358,7 +4368,7 @@ window.openWithdrawOrders = async function(){
     const snap=await getDocs(query(collection(db,'withdrawOrders'),where('status','==','pending')));
     const list=[]; snap.forEach(d=>list.push({id:d.id,...d.data()}));
     if(!list.length){body.textContent='Nenhum saque pendente. 🎉';return;}
-    body.innerHTML=list.map(o=>'<div style="background:rgba(255,255,255,.07);border:1px solid rgba(56,189,248,.5);border-radius:16px;padding:14px;margin:10px 0;text-align:left"><b>'+o.name+'</b> <span style="color:#cbb8e8">ID '+(o.appId||'—')+'</span><div style="margin:6px 0">💎 '+Number(o.diamonds).toLocaleString('pt-BR')+' → <b style="color:#ffd700">'+o.value+'</b></div><div style="background:#fff;color:#111;border-radius:10px;padding:10px;font-weight:800;word-break:break-all">Pix: '+o.pixKey+'</div><div style="display:flex;gap:8px;margin-top:10px"><button onclick="confirmWithdraw(\''+o.id+'\',\''+o.uid+'\','+o.diamonds+')" style="flex:1;padding:12px;border:none;border-radius:10px;background:#059669;color:#fff;font-weight:900;cursor:pointer">✅ Já paguei</button><button onclick="rejectWithdraw(\''+o.id+'\',\''+o.uid+'\','+o.diamonds+')" style="flex:1;padding:12px;border:none;border-radius:10px;background:#7f1d1d;color:#fff;font-weight:900;cursor:pointer">❌ Recusar e devolver</button></div></div>').join('');
+    body.innerHTML=list.map(o=>'<div style="background:rgba(255,255,255,.07);border:1px solid rgba(56,189,248,.5);border-radius:16px;padding:14px;margin:10px 0;text-align:left"><b>'+esc(o.name)+'</b> <span style="color:#cbb8e8">ID '+esc(o.appId||'—')+'</span><div style="margin:6px 0">💎 '+Number(o.diamonds).toLocaleString('pt-BR')+' → <b style="color:#ffd700">'+esc(o.value)+'</b></div><div style="background:#fff;color:#111;border-radius:10px;padding:10px;font-weight:800;word-break:break-all">Pix: '+esc(o.pixKey)+'</div><div style="display:flex;gap:8px;margin-top:10px"><button onclick="confirmWithdraw('+diamondJsArg(o.id)+','+diamondJsArg(o.uid)+','+(Number(o.diamonds)||0)+')" style="flex:1;padding:12px;border:none;border-radius:10px;background:#059669;color:#fff;font-weight:900;cursor:pointer">✅ Já paguei</button><button onclick="rejectWithdraw('+diamondJsArg(o.id)+','+diamondJsArg(o.uid)+','+(Number(o.diamonds)||0)+')" style="flex:1;padding:12px;border:none;border-radius:10px;background:#7f1d1d;color:#fff;font-weight:900;cursor:pointer">❌ Recusar e devolver</button></div></div>').join('');
   }catch(e){console.error(e);body.textContent='Não consegui carregar. Confira as regras.';}
 };
 window.confirmWithdraw = async function(orderId, uid, diamonds){
@@ -4417,7 +4427,7 @@ window.openRechargeOrders = async function(){
     const snap=await getDocs(query(collection(db,'rechargeOrders'),where('status','==','pending')));
     const list=[]; snap.forEach(d=>list.push({id:d.id,...d.data()}));
     if(!list.length){body.textContent='Nenhum pedido pendente. 🎉';return;}
-    body.innerHTML=list.map(o=>'<div style="background:rgba(255,255,255,.07);border:1px solid rgba(255,215,0,.4);border-radius:16px;padding:14px;margin:10px 0;text-align:left"><b>'+o.name+'</b> <span style="color:#cbb8e8">ID '+(o.appId||'—')+'</span><div style="margin:6px 0">🪙 '+Number(o.coins).toLocaleString('pt-BR')+' moedas · <b style="color:#ffd700">'+o.price+'</b></div><div style="display:flex;gap:8px"><button onclick="confirmRecharge(\''+o.id+'\',\''+o.uid+'\','+o.coins+')" style="flex:1;padding:12px;border:none;border-radius:10px;background:#059669;color:#fff;font-weight:900;cursor:pointer">✅ Confirmar Pix</button><button onclick="rejectRecharge(\''+o.id+'\')" style="flex:1;padding:12px;border:none;border-radius:10px;background:#7f1d1d;color:#fff;font-weight:900;cursor:pointer">❌ Recusar</button></div></div>').join('');
+    body.innerHTML=list.map(o=>'<div style="background:rgba(255,255,255,.07);border:1px solid rgba(255,215,0,.4);border-radius:16px;padding:14px;margin:10px 0;text-align:left"><b>'+esc(o.name)+'</b> <span style="color:#cbb8e8">ID '+esc(o.appId||'—')+'</span><div style="margin:6px 0">🪙 '+Number(o.coins).toLocaleString('pt-BR')+' moedas · <b style="color:#ffd700">'+esc(o.price)+'</b></div><div style="display:flex;gap:8px"><button onclick="confirmRecharge('+diamondJsArg(o.id)+','+diamondJsArg(o.uid)+','+(Number(o.coins)||0)+')" style="flex:1;padding:12px;border:none;border-radius:10px;background:#059669;color:#fff;font-weight:900;cursor:pointer">✅ Confirmar Pix</button><button onclick="rejectRecharge('+diamondJsArg(o.id)+')" style="flex:1;padding:12px;border:none;border-radius:10px;background:#7f1d1d;color:#fff;font-weight:900;cursor:pointer">❌ Recusar</button></div></div>').join('');
   }catch(e){console.error(e);body.textContent='Não consegui carregar. Confira as regras.';}
 };
 window.confirmRecharge = async function(orderId, uid, coinsAmount){
@@ -4446,7 +4456,7 @@ window.openRanking = async function(tab){
   const panel = document.createElement('div');
   panel.id = 'rankingPanel';
   panel.style.cssText = 'position:fixed;inset:0;z-index:9999;background:linear-gradient(170deg,#2a0a3a,#0b0b1e);color:#fff;overflow:auto;padding:18px';
-  const tabBtn = (id,label)=>'<button onclick="openRanking(\''+id+'\')" style="flex:1;padding:12px 4px;border:none;border-radius:12px;font-weight:900;cursor:pointer;background:'+(tab===id?'linear-gradient(90deg,#ffd700,#ff9d00);color:#3a2400':'rgba(255,255,255,.12);color:#fff')+'">'+label+'</button>';
+  const tabBtn = (id,label)=>'<button onclick="openRanking('+diamondJsArg(id)+')" style="flex:1;padding:12px 4px;border:none;border-radius:12px;font-weight:900;cursor:pointer;background:'+(tab===id?'linear-gradient(90deg,#ffd700,#ff9d00);color:#3a2400':'rgba(255,255,255,.12);color:#fff')+'">'+esc(label)+'</button>';
   panel.innerHTML = '<div style="max-width:480px;margin:auto"><span onclick="document.getElementById(\'rankingPanel\').remove()" style="font-size:28px;cursor:pointer">‹</span><h2 style="text-align:center">🏆 Rankings</h2>'
     + '<div style="display:flex;gap:8px;margin:14px 0">' + tabBtn('riqueza','👑 Riqueza') + tabBtn('anfitrioes','🎤 Anfitriões') + tabBtn('familia','👨‍👩‍👧 Família') + tabBtn('cp','💑 CP') + '</div>'
     + '<div id="rankingBody" style="text-align:center;padding:20px 0">Carregando...</div></div>';
@@ -4455,8 +4465,8 @@ window.openRanking = async function(tab){
   const medal = i => ['🥇','🥈','🥉'][i] || ('<b style="display:inline-block;width:28px">'+(i+1)+'</b>');
   const row = (i, photo, name, sub, value) => '<div style="display:flex;align-items:center;gap:12px;background:rgba(255,255,255,.07);border:1px solid rgba(255,215,0,'+(i<3?'.55':'.15')+');border-radius:16px;padding:12px;margin:8px 0;text-align:left">'
     + '<div style="font-size:24px;width:34px;text-align:center">'+medal(i)+'</div>'
-    + (photo ? '<img src="'+photo+'" style="width:48px;height:48px;border-radius:50%;object-fit:cover;border:2px solid #ffd700">' : '<div style="width:48px;height:48px;border-radius:50%;background:#5b2a86;display:flex;align-items:center;justify-content:center;font-size:22px">💎</div>')
-    + '<div style="flex:1;min-width:0"><b>'+name+'</b><div style="color:#cbb8e8;font-size:13px">'+sub+'</div></div>'
+    + (photo ? '<img src="'+esc(photo)+'" style="width:48px;height:48px;border-radius:50%;object-fit:cover;border:2px solid #ffd700">' : '<div style="width:48px;height:48px;border-radius:50%;background:#5b2a86;display:flex;align-items:center;justify-content:center;font-size:22px">💎</div>')
+    + '<div style="flex:1;min-width:0"><b>'+esc(name)+'</b><div style="color:#cbb8e8;font-size:13px">'+esc(sub)+'</div></div>'
     + '<b style="color:#ffd700">'+value+'</b></div>';
   try {
     if (tab === 'cp') {
@@ -4464,7 +4474,7 @@ window.openRanking = async function(tab){
       const couples=[]; cs.forEach(d=>couples.push(d.data()));
       if(!couples.length){body.innerHTML='<div style="padding:30px 10px">💑<br><br>Nenhum casal ainda. Forma o teu em Perfil → Casal (CP).</div>';return;}
       couples.sort((a,b)=>(b.points||0)-(a.points||0));
-      body.innerHTML=couples.slice(0,50).map((c,i)=>'<div style="display:flex;align-items:center;gap:12px;background:rgba(255,255,255,.07);border-radius:14px;padding:12px;margin:8px 0;text-align:left"><b style="font-size:20px">'+(i===0?'🥇':i===1?'🥈':i===2?'🥉':(i+1)+'º')+'</b><div style="flex:1"><b>💑 '+c.names[0]+' & '+c.names[1]+'</b></div><b style="color:#ffd700">'+Number(c.points||0).toLocaleString('pt-BR')+'</b></div>').join('');
+      body.innerHTML=couples.slice(0,50).map((c,i)=>'<div style="display:flex;align-items:center;gap:12px;background:rgba(255,255,255,.07);border-radius:14px;padding:12px;margin:8px 0;text-align:left"><b style="font-size:20px">'+(i===0?'🥇':i===1?'🥈':i===2?'🥉':(i+1)+'º')+'</b><div style="flex:1"><b>💑 '+esc(c.names[0])+' & '+esc(c.names[1])+'</b></div><b style="color:#ffd700">'+Number(c.points||0).toLocaleString('pt-BR')+'</b></div>').join('');
       return;
     }
     if (tab === 'familia') {
@@ -4480,7 +4490,7 @@ window.openRanking = async function(tab){
     const list = []; snap.forEach(d => { const v=d.data(); if ((v[field]||0)>0) list.push(v); });
     list.sort((a,b)=>(b[field]||0)-(a[field]||0));
     const label = tab === 'riqueza' ? '🪙 moedas presenteadas' : '💎 diamantes recebidos';
-    body.innerHTML = list.length ? list.slice(0,50).map((u,i)=>row(i,u.photo||'',u.name||'Usuário','ID '+(u.appId||'—'),(u[field]||0).toLocaleString('pt-BR'))).join('') + '<p style="color:#cbb8e8">'+label+'</p>'
+    body.innerHTML = list.length ? list.slice(0,50).map((u,i)=>row(i,u.photo||'',u.name||'Usuário','ID '+(u.appId||'—'),(u[field]||0).toLocaleString('pt-BR'))).join('') + '<p style="color:#cbb8e8">'+esc(label)+'</p>'
       : 'Ainda sem dados. Assim que os presentes começarem, o ranking aparece aqui.';
   } catch(e) { console.error(e); body.textContent = 'Não consegui carregar o ranking. Confira as regras do Firestore.'; }
 };
@@ -4517,17 +4527,17 @@ window.openFamily = async function() {
           const done = prog >= t.goal;
           const claimed = st.claimed[t.id];
           return `<div style="display:flex;align-items:center;gap:12px;background:#1e2a4a;border-radius:14px;padding:13px;margin:8px 0;text-align:left">
-            <span style="font-size:26px">${t.icon}</span>
-            <div style="flex:1"><b>${t.name}</b><div style="color:#aaa;font-size:12px">${prog}/${t.goal} • +${t.xp} XP da família</div></div>
+            <span style="font-size:26px">${esc(t.icon)}</span>
+            <div style="flex:1"><b>${esc(t.name)}</b><div style="color:#aaa;font-size:12px">${prog}/${t.goal} • +${t.xp} XP da família</div></div>
             ${claimed ? '<span style="color:#4ade80;font-weight:900">✅</span>'
-              : done ? `<button data-claim="${t.id}" style="background:linear-gradient(90deg,#b45309,#f59e0b);color:#fff;border:none;border-radius:99px;padding:9px 16px;font-weight:900;cursor:pointer">Coletar</button>`
+              : done ? `<button data-claim="${esc(t.id)}" style="background:linear-gradient(90deg,#b45309,#f59e0b);color:#fff;border:none;border-radius:99px;padding:9px 16px;font-weight:900;cursor:pointer">Coletar</button>`
               : '<span style="color:#777;font-weight:800">...</span>'}
           </div>`;
         }).join('');
         body.innerHTML = `
           <div style="font-size:60px">👨‍👩‍👧</div>
-          <h3 style="font-size:26px;margin:8px 0">${fam.name}</h3>
-          <p style="color:#aaa">Líder: ${fam.ownerName || ''} ${fam.ownerUid === user.uid ? '(você 👑)' : ''} • Membros: ${(fam.members || []).length}</p>
+          <h3 style="font-size:26px;margin:8px 0">${esc(fam.name)}</h3>
+          <p style="color:#aaa">Líder: ${esc(fam.ownerName || '')} ${fam.ownerUid === user.uid ? '(você 👑)' : ''} • Membros: ${(fam.members || []).length}</p>
           <div style="background:#1e2a4a;border-radius:16px;padding:16px;margin:16px 0;text-align:left">
             <b>⭐ Nível ${lv}</b> <span style="color:#aaa">• ${xp.toLocaleString('pt-BR')} XP</span>
             <div style="height:12px;background:#0b1530;border-radius:99px;margin:10px 0;overflow:hidden"><div style="height:100%;width:${pct}%;background:linear-gradient(90deg,#7c3aed,#db2777,#f59e0b);border-radius:99px"></div></div>
@@ -4535,7 +4545,7 @@ window.openFamily = async function() {
           </div>
           <div style="background:#1e2a4a;border-radius:14px;padding:14px;margin:14px 0">
             <div style="color:#f9a8d4;font-size:13px">Código de convite da família</div>
-            <div style="font-size:20px;font-weight:900;letter-spacing:1px">${fam.code || ''}</div>
+            <div style="font-size:20px;font-weight:900;letter-spacing:1px">${esc(fam.code || '')}</div>
           </div>
           <h3 style="text-align:left;margin:20px 0 6px">📋 Tarefas diárias</h3>
           ${tasksHtml}
@@ -4729,7 +4739,7 @@ function diamondOfficialCard(x){
   const date=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
   let inner='';
   if(x.type==='follow'){
-    inner='<div style="display:flex;gap:16px;align-items:center;cursor:pointer" onclick="'+(x.fromUid?'openPublicProfile(\''+x.fromUid+'\')':'')+'">'
+    inner='<div style="display:flex;gap:16px;align-items:center;cursor:pointer" onclick="'+(x.fromUid?'openPublicProfile('+diamondJsArg(x.fromUid)+')':'')+'">'
       +(x.photo?'<img src="'+diamondEsc(x.photo)+'" referrerpolicy="no-referrer" style="width:74px;height:74px;object-fit:cover;border-radius:6px">':'<div style="width:74px;height:74px;background:linear-gradient(135deg,#7c3aed,#ec4899);border-radius:6px;display:flex;align-items:center;justify-content:center;font-size:36px">👤</div>')
       +'<div><div style="font-size:21px;font-weight:800;color:#111">'+diamondEsc(x.name||'Usuário')+'</div><div style="color:#8a8a93;font-size:17px;margin-top:5px">Seguiu você</div></div></div>';
   }else if(x.type==='event'||x.type==='ranking'){
@@ -4745,7 +4755,7 @@ function diamondOfficialCard(x){
           +'<div style="font-size:30px;margin-top:4px">🎤⭐🏆</div></div>')
       +(evQuando?'<div style="color:#7c3aed;font-weight:800;font-size:15px;margin-bottom:6px">'+evQuando+'</div>':'')
       +'<div style="color:#8a8a93;font-size:16px;line-height:1.55">'+diamondEsc(x.text||'')+'</div>'
-      +'<div onclick="diamondOfficialAction(\''+(x.action||'home')+'\')" style="display:flex;justify-content:space-between;align-items:center;margin-top:14px;padding-top:14px;border-top:1px solid #f0f0f3;cursor:pointer"><span style="color:#7c3aed;font-size:17px">Clique para ver</span><span style="color:#b6b6bf;font-size:24px">›</span></div>';
+      +'<div onclick="diamondOfficialAction('+diamondJsArg(x.action||'home')+')" style="display:flex;justify-content:space-between;align-items:center;margin-top:14px;padding-top:14px;border-top:1px solid #f0f0f3;cursor:pointer"><span style="color:#7c3aed;font-size:17px">Clique para ver</span><span style="color:#b6b6bf;font-size:24px">›</span></div>';
   }else if(x.type==='seat_invite'){
     inner='<div style="font-size:20px;font-weight:800;color:#111">🎤 '+diamondEsc(x.title||'Convite para cadeira')+'</div>'
       +'<div style="color:#8a8a93;font-size:16px;line-height:1.55;margin-top:8px">'+diamondEsc(x.text||'')+'</div>'
@@ -4818,7 +4828,7 @@ function diamondAssistantCard(x){
   let inner='<div style="font-size:20px;font-weight:800;color:#1e1b4b">'+diamondEsc(x.title||'Assistant')+'</div>'
     +'<div style="color:#8a8a93;font-size:16px;line-height:1.55;margin-top:6px">'+diamondEsc(x.text||'')+'</div>';
   if(x.type==='withdraw'){
-    inner+='<div onclick="diamondOfficialAction(\''+(x.action||'wallet')+'\')" style="display:flex;justify-content:space-between;align-items:center;margin-top:14px;padding-top:14px;border-top:1px solid #f0f0f3;cursor:pointer"><span style="color:#7c3aed;font-size:17px">Clique para ver</span><span style="color:#b6b6bf;font-size:24px">›</span></div>';
+    inner+='<div onclick="diamondOfficialAction('+diamondJsArg(x.action||'wallet')+')" style="display:flex;justify-content:space-between;align-items:center;margin-top:14px;padding-top:14px;border-top:1px solid #f0f0f3;cursor:pointer"><span style="color:#7c3aed;font-size:17px">Clique para ver</span><span style="color:#b6b6bf;font-size:24px">›</span></div>';
   }
   return '<div style="text-align:center;color:#9a9aa3;font-size:15px;margin:22px 0 10px">'+diamondAssistantDateLabel(x.at)+'</div>'
     +'<div style="display:flex;gap:10px;align-items:flex-start"><img src="/assistant-black-diamond.webp" alt="Assistant" style="width:52px;height:52px;border-radius:50%;object-fit:cover;border:2px solid #facc15;flex:none">'
@@ -5023,6 +5033,8 @@ window.diamondLoadChats = async function() {
       list.innerHTML = diamondSystemMessagesHtml() + '<div class="msgEmpty">💬 Nenhuma conversa ainda.<br>Para conversar, abra o perfil do usuário e toque em 💬 Enviar mensagem.</div>';
       return;
     }
+    const _roles = {};
+    await Promise.all(mine.map(async c => { const ou = c.participants.find(u => u !== user.uid); try { const ps = await getDoc(doc(db, 'publicProfiles', ou)); _roles[ou] = ps.exists() ? (ps.data().role || '') : ''; } catch(e) {} }));
     list.innerHTML = diamondSystemMessagesHtml() + mine.map(c => {
       const otherUid = c.participants.find(u => u !== user.uid);
       const other = (c.names || {})[otherUid] || 'Usuário';
@@ -5031,8 +5043,8 @@ window.diamondLoadChats = async function() {
       const msgs = c.messages || [];
       const last = msgs[msgs.length - 1];
       const when = diamondChatTime(last && last.at ? last.at : (c.updatedAt && c.updatedAt.seconds ? c.updatedAt.seconds*1000 : 0));
-      const isOfficial = String(appId) === '000001' || /oficial/i.test(other);
-      return `<div class="msgRow" onclick="diamondOpenChat('${c.id}','${otherUid}',this.dataset.name,this.dataset.photo,this.dataset.appid)" data-name="${diamondEsc(other)}" data-photo="${diamondEsc(photo)}" data-appid="${diamondEsc(appId)}">
+      const isOfficial = _roles[otherUid] === 'owner';
+      return `<div class="msgRow" onclick="diamondOpenChat(${diamondJsArg(c.id)},${diamondJsArg(otherUid)},this.dataset.name,this.dataset.photo,this.dataset.appid)" data-name="${diamondEsc(other)}" data-photo="${diamondEsc(photo)}" data-appid="${diamondEsc(appId)}">
         ${photo ? `<img class="msgAvatar" src="${diamondEsc(photo)}" referrerpolicy="no-referrer" alt="">` : '<div class="msgAvatar">👤</div>'}
         <div class="msgMain"><div class="msgName${isOfficial ? ' officialName' : ''}">${diamondEsc(other)}${isOfficial ? diamondVerifiedBadge() : ''}</div><div class="msgPreview">${last ? diamondEsc(last.text) : 'Toque para conversar'}</div></div>
         ${when ? `<div class="msgTime">${when}</div>` : ''}
@@ -5051,9 +5063,9 @@ window.diamondSearchUser = async function() {
     const found = snap.docs.map(d => ({ uid: d.id, ...d.data() }))
       .filter(u => u.uid !== user.uid && (String(u.name||'').toLowerCase().includes(q) || String(u.appId||'') === q));
     box.innerHTML = found.length ? found.map(u => `
-      <div class="chatitem" style="cursor:pointer" onclick="diamondStartChat('${u.uid}',this.dataset.name,this.dataset.photo,this.dataset.appid)" data-name="${diamondEsc(u.name||'Usuário')}" data-photo="${diamondEsc(u.photo||'')}" data-appid="${diamondEsc(u.appId||'')}">
+      <div class="chatitem" style="cursor:pointer" onclick="diamondStartChat(${diamondJsArg(u.uid)},this.dataset.name,this.dataset.photo,this.dataset.appid)" data-name="${diamondEsc(u.name||'Usuário')}" data-photo="${diamondEsc(u.photo||'')}" data-appid="${diamondEsc(u.appId||'')}">
         ${u.photo ? `<img src="${diamondEsc(u.photo)}" referrerpolicy="no-referrer" style="width:52px;height:52px;border-radius:50%;object-fit:cover">` : '<div class="pic">👤</div>'}
-        <div style="flex:1"><b>${diamondEsc(u.name||'Usuário')}</b><p class="muted">ID ${diamondEsc(u.appId||'—')} • Toque para conversar</p></div><button onclick="event.stopPropagation();diamondToggleFollow('${u.uid}',this.closest('.chatitem').dataset.name,this)" style="background:linear-gradient(90deg,#7c3aed,#db2777);color:#fff;border:none;border-radius:99px;padding:9px 14px;font-weight:900;cursor:pointer">➕ Seguir</button><span>💬</span>
+        <div style="flex:1"><b>${diamondEsc(u.name||'Usuário')}</b><p class="muted">ID ${diamondEsc(u.appId||'—')} • Toque para conversar</p></div><button onclick="event.stopPropagation();diamondToggleFollow(${diamondJsArg(u.uid)},this.closest('.chatitem').dataset.name,this)" style="background:linear-gradient(90deg,#7c3aed,#db2777);color:#fff;border:none;border-radius:99px;padding:9px 14px;font-weight:900;cursor:pointer">➕ Seguir</button><span>💬</span>
       </div>`).join('')
       : '<div style="color:#aaa;padding:12px">Nenhum usuário encontrado. Ele precisa entrar no app uma vez depois da atualização.</div>';
   } catch(e) { console.error(e); box.innerHTML = '<div style="color:#aaa;padding:10px">❌ Erro na busca. Confira as regras.</div>'; }
@@ -5213,7 +5225,7 @@ window.diamondShowFollows = async function(kind, targetUid, targetName) {
   panel.style.cssText = 'position:fixed;inset:0;z-index:10006;background:linear-gradient(170deg,#171733,#0b0b1e);color:#fff;overflow:auto;padding:18px';
   const label = kind === 'following' ? 'Seguir' : kind === 'followers' ? 'Fãs' : 'Amigos';
   const title = isMe ? label : label + (targetName ? ' de ' + targetName : '');
-  const tab = (k, txt) => `<button onclick="diamondShowFollows('${k}','${uid}',window._followPanelState.name)" style="flex:1;padding:11px 4px;border:none;border-radius:99px;font-weight:900;cursor:pointer;${kind===k?'background:linear-gradient(90deg,#7c3aed,#db2777);color:#fff':'background:rgba(255,255,255,.1);color:#cbb8e8'}">${txt} <span id="followTabCount_${k}"></span></button>`;
+  const tab = (k, txt) => `<button onclick="diamondShowFollows('${k}',${diamondJsArg(uid)},window._followPanelState.name)" style="flex:1;padding:11px 4px;border:none;border-radius:99px;font-weight:900;cursor:pointer;${kind===k?'background:linear-gradient(90deg,#7c3aed,#db2777);color:#fff':'background:rgba(255,255,255,.1);color:#cbb8e8'}">${txt} <span id="followTabCount_${k}"></span></button>`;
   panel.innerHTML = `<div style="max-width:480px;margin:auto"><span onclick="document.getElementById('followPanel').remove()" style="font-size:28px;cursor:pointer">‹</span><h2 style="text-align:center;margin:4px 0 14px">${diamondEsc(title)}</h2><div style="display:flex;gap:8px">${tab('friends','Amigos')}${tab('following','Seguir')}${tab('followers','Fãs')}</div><div id="followBody" style="padding:14px 0">Carregando...</div></div>`;
   document.body.appendChild(panel);
   const body = panel.querySelector('#followBody');
@@ -5247,11 +5259,11 @@ window.diamondShowFollows = async function(kind, targetUid, targetName) {
       const pr = profiles[puid] || {};
       const isFollowing = myFollowing.includes(puid);
       const souEu = puid === user.uid;
-      return `<div onclick="document.getElementById('followPanel').remove();openPublicProfile('${puid}')" data-name="${diamondEsc(pr.name||'Usuário')}" data-photo="${diamondEsc(pr.photo||'')}" data-appid="${diamondEsc(pr.appId||'')}" style="display:flex;align-items:center;gap:12px;background:#1e2a4a;border-radius:16px;padding:14px;margin:10px 0;cursor:pointer">
+      return `<div onclick="document.getElementById('followPanel').remove();openPublicProfile(${diamondJsArg(puid)})" data-name="${diamondEsc(pr.name||'Usuário')}" data-photo="${diamondEsc(pr.photo||'')}" data-appid="${diamondEsc(pr.appId||'')}" style="display:flex;align-items:center;gap:12px;background:#1e2a4a;border-radius:16px;padding:14px;margin:10px 0;cursor:pointer">
         ${pr.photo ? `<img src="${diamondEsc(pr.photo)}" referrerpolicy="no-referrer" style="width:52px;height:52px;border-radius:50%;object-fit:cover;flex:0 0 auto">` : '<span style="font-size:38px;flex:0 0 auto">👤</span>'}
         <div style="flex:1;min-width:0"><b>${diamondEsc(pr.name || 'Usuário')}</b>${pr.role==='owner'?' <span style="color:#3b82f6">✔</span>':''}<div style="color:#aaa;font-size:12px">ID ${diamondEsc(pr.appId || '—')}</div></div>
-        ${souEu ? '<span style="color:#cbb8e8;font-weight:900">Você</span>' : `<button title="Enviar mensagem" onclick="event.stopPropagation();const r=this.closest('[data-name]');document.getElementById('followPanel').remove();diamondStartChat('${puid}',r.dataset.name,r.dataset.photo,r.dataset.appid)" style="background:linear-gradient(90deg,#059669,#10b981);color:#fff;border:none;border-radius:99px;padding:10px 14px;font-weight:900;cursor:pointer;white-space:nowrap">💬</button>
-        <button onclick="event.stopPropagation();diamondToggleFollow('${puid}',this.closest('[data-name]').dataset.name,this)" style="background:${isFollowing ? '#26264a' : 'linear-gradient(90deg,#7c3aed,#db2777)'};color:#fff;border:none;border-radius:99px;padding:10px 16px;font-weight:900;cursor:pointer;white-space:nowrap">${isFollowing ? '✅ Seguindo' : '➕ Seguir'}</button>`}
+        ${souEu ? '<span style="color:#cbb8e8;font-weight:900">Você</span>' : `<button title="Enviar mensagem" onclick="event.stopPropagation();const r=this.closest('[data-name]');document.getElementById('followPanel').remove();diamondStartChat(${diamondJsArg(puid)},r.dataset.name,r.dataset.photo,r.dataset.appid)" style="background:linear-gradient(90deg,#059669,#10b981);color:#fff;border:none;border-radius:99px;padding:10px 14px;font-weight:900;cursor:pointer;white-space:nowrap">💬</button>
+        <button onclick="event.stopPropagation();diamondToggleFollow(${diamondJsArg(puid)},this.closest('[data-name]').dataset.name,this)" style="background:${isFollowing ? '#26264a' : 'linear-gradient(90deg,#7c3aed,#db2777)'};color:#fff;border:none;border-radius:99px;padding:10px 16px;font-weight:900;cursor:pointer;white-space:nowrap">${isFollowing ? '✅ Seguindo' : '➕ Seguir'}</button>`}
       </div>`;
     }).join('') : `<div style="text-align:center;color:#aaa;padding:26px;line-height:1.6">${emptyMsg}<br>Abra o perfil de um usuário para seguir e enviar mensagem.</div>`;
   } catch(e) { console.error(e); body.innerHTML = '❌ Erro ao carregar. Confira as regras.'; }
@@ -5465,7 +5477,7 @@ async function fetchCheckinState(){
   }finally{checkinFetching=false;}
 }
 function checkinRewardArt(r){
-  if(r.type==='item')return '<img src="'+r.icon+'" alt="" style="width:58px;height:58px;object-fit:contain;display:block;margin:auto;filter:drop-shadow(0 5px 8px rgba(80,40,160,.28))">';
+  if(r.type==='item')return '<img src="'+esc(r.icon)+'" alt="" style="width:58px;height:58px;object-fit:contain;display:block;margin:auto;filter:drop-shadow(0 5px 8px rgba(80,40,160,.28))">';
   return '<span style="width:52px;height:52px;border-radius:50%;margin:auto;display:flex;align-items:center;justify-content:center;background:radial-gradient(circle at 35% 28%,#fff7ad,#ffd21f 48%,#f59e0b 78%,#b45309);border:3px solid #fbbf24;box-shadow:inset 0 0 0 3px rgba(255,255,255,.45),0 6px 12px rgba(217,119,6,.28);color:#92400e;font-size:27px;font-weight:1000">♛</span>';
 }
 function renderCheckin(state){
@@ -5811,7 +5823,7 @@ onAuthStateChanged(auth, async user => {
   window.diamondLoadRooms && diamondLoadRooms();
   window.diamondLoadFollowCounts && diamondLoadFollowCounts();
   diamondLoadBanners();
-  const isOwner = profile.role === 'owner' || profile.appId === '000001';
+  const isOwner = profile.role === 'owner';
   window.diamondUid=user.uid; window.diamondIsOwner = isOwner; window.diamondRole=profile.role||'';
   window.diamondMyProfile={uid:user.uid,appId:profile.appId||'',role:profile.role||'',agencyId:profile.agencyId||'',vipLevel:(typeof profile.vipLevel==='number'?profile.vipLevel:null),country:localStorage.getItem('diamondCountry')||'🇧🇷 Brazil'};
   const _mc=document.getElementById('myCountry'); if(_mc)_mc.textContent=window.diamondMyProfile.country;
@@ -5832,7 +5844,8 @@ onAuthStateChanged(auth, async user => {
     applyAccountSettings(data.settings);
     if (data.settings && data.settings.kitNew) window.diamondKitNewRemote = data.settings.kitNew;
     if (typeof applyIdBadge === 'function') applyIdBadge(data.appId);
-    const ownerNow = data.role === 'owner' || data.appId === '000001';
+    if (data.role === 'banned') { signOut(auth); location.reload(); return; }
+    const ownerNow = data.role === 'owner';
     window.diamondIsOwner = ownerNow; window.diamondRole=data.role||'';
     window.diamondMyProfile={uid:user.uid,appId:data.appId||'',role:data.role||'',agencyId:data.agencyId||'',vipLevel:(typeof data.vipLevel==='number'?data.vipLevel:null),country:localStorage.getItem('diamondCountry')||'🇧🇷 Brazil'};
     if (ownerTag) ownerTag.style.display = ownerNow ? 'block' : 'none';
@@ -6037,7 +6050,7 @@ setInterval(function(){
   if(!vipItems.length){if(box)box.remove();return;}
   if(!box){box=document.createElement('div');box.id='myVipItems';host.after(box);}
   var html='<div style="background:#fff;border-radius:18px;padding:14px;margin:14px 0;box-shadow:0 4px 18px rgba(0,0,0,.06)"><b>👑 Meus itens VIP'+vip+'</b><div style="display:flex;gap:10px;overflow-x:auto;margin-top:12px">'
-    +vipItems.map(function(o){return '<div style="flex:none;text-align:center;width:84px"><img src="/vip'+o.vip+'.webp" style="width:64px;height:64px;border-radius:50%;object-fit:cover;animation:vipFloat 3s ease-in-out infinite"><div style="font-size:11px;color:#374151;margin-top:4px">'+o.name+'</div></div>';}).join('')
+    +vipItems.map(function(o){return '<div style="flex:none;text-align:center;width:84px"><img src="/vip'+o.vip+'.webp" style="width:64px;height:64px;border-radius:50%;object-fit:cover;animation:vipFloat 3s ease-in-out infinite"><div style="font-size:11px;color:#374151;margin-top:4px">'+esc(o.name)+'</div></div>';}).join('')
     +'</div></div>';
   if(box.innerHTML!==html)box.innerHTML=html;
 },1500);
@@ -6059,8 +6072,8 @@ window.previewVehicle=function(img,name){
   var d=document.createElement('div'); d.id='vehiclePreview';
   d.style.cssText='position:fixed;inset:0;z-index:10006;background:#000;overflow:hidden;pointer-events:none';
   d.innerHTML='<style>@keyframes vehZoom{0%{transform:scale(1.6);opacity:0}18%{opacity:1}55%{transform:scale(1.08) translateX(-2%)}100%{transform:scale(1) translateX(0);opacity:1}}@keyframes vehFade{0%,82%{opacity:1}100%{opacity:0}}</style>'
-    +'<img src="'+img+'" style="width:100%;height:100%;object-fit:cover;animation:vehZoom 4.2s ease-out forwards">'
-    +'<div style="position:absolute;left:50%;bottom:12%;transform:translateX(-50%);background:linear-gradient(90deg,#111,#7c3aed,#111);border:2px solid #fde68a;color:#fff;border-radius:99px;padding:10px 26px;font-weight:900;white-space:nowrap">✨ '+name+' ✨</div>';
+    +'<img src="'+esc(img)+'" style="width:100%;height:100%;object-fit:cover;animation:vehZoom 4.2s ease-out forwards">'
+    +'<div style="position:absolute;left:50%;bottom:12%;transform:translateX(-50%);background:linear-gradient(90deg,#111,#7c3aed,#111);border:2px solid #fde68a;color:#fff;border-radius:99px;padding:10px 26px;font-weight:900;white-space:nowrap">✨ '+esc(name)+' ✨</div>';
   d.style.animation='vehFade 4.4s forwards';
   document.body.appendChild(d);
   setTimeout(function(){d.remove();},4450);
@@ -6106,8 +6119,8 @@ window.previewBalloon=function(img,name){
   d.innerHTML='<div style="width:min(92vw,430px);background:#3b0764;border:2px solid #f59e0b;border-radius:18px;padding:18px;color:#fff">'
     +'<div style="display:flex;gap:16px;margin-bottom:14px"><b>tudo</b><span style="opacity:.7">conversar com</span><span style="opacity:.7">Presente</span><button onclick="document.getElementById(\'balloonPreview\').remove()" style="margin-left:auto;background:#fff3;border:none;color:#fff;border-radius:50%;width:34px;height:34px;cursor:pointer">✕</button></div>'
     +'<div style="background:#581c87;border-radius:12px;padding:12px;color:#fde68a;margin-bottom:14px">Aviso do Sistema: Bem-vindo ao Black Diamond Lives, obedeça às especificações da plataforma.</div>'
-    +'<div style="position:relative;margin-bottom:12px"><img src="'+img+'" style="width:62%;height:64px;object-fit:cover;border-radius:12px"><span style="position:absolute;left:18px;top:20px;font-weight:700">Olá!</span></div>'
-    +'<div style="position:relative"><img src="'+img+'" style="width:92%;height:64px;object-fit:cover;border-radius:12px"><span style="position:absolute;left:18px;top:20px;font-weight:700">Prazer em conhecê-lo!</span></div>'
+    +'<div style="position:relative;margin-bottom:12px"><img src="'+esc(img)+'" style="width:62%;height:64px;object-fit:cover;border-radius:12px"><span style="position:absolute;left:18px;top:20px;font-weight:700">Olá!</span></div>'
+    +'<div style="position:relative"><img src="'+esc(img)+'" style="width:92%;height:64px;object-fit:cover;border-radius:12px"><span style="position:absolute;left:18px;top:20px;font-weight:700">Prazer em conhecê-lo!</span></div>'
     +'<button onclick="buyShop();document.getElementById(\'balloonPreview\').remove()" style="display:block;margin:20px auto 0;background:linear-gradient(90deg,#f59e0b,#fde68a);border:none;border-radius:99px;padding:14px 70px;font-weight:900;font-size:17px;cursor:pointer">Compra</button></div>';
   document.body.appendChild(d);
 };
@@ -6121,12 +6134,12 @@ window.previewFloat=function(img,name){
   var parts='';
   for(var i=0;i<14;i++){
     var left=Math.random()*88, delay=(Math.random()*2.4).toFixed(2), size=44+Math.random()*70;
-    parts+='<img src="'+img+'" style="position:absolute;left:'+left+'%;bottom:-18%;width:'+size+'px;height:'+size+'px;object-fit:contain;border-radius:50%;animation:floatUp 4.6s ease-in '+delay+'s forwards">';
+    parts+='<img src="'+esc(img)+'" style="position:absolute;left:'+left+'%;bottom:-18%;width:'+size+'px;height:'+size+'px;object-fit:contain;border-radius:50%;animation:floatUp 4.6s ease-in '+delay+'s forwards">';
   }
   d.innerHTML='<style>@keyframes floatUp{0%{transform:translateY(0) rotate(-6deg);opacity:0}15%{opacity:1}100%{transform:translateY(-118vh) rotate(8deg);opacity:0}}</style>'
     +parts
     +'<button onclick="document.getElementById(\'floatPreview\').remove()" style="position:absolute;top:16px;right:16px;background:#fff3;border:none;color:#fff;border-radius:50%;width:38px;height:38px;font-size:18px;cursor:pointer">✕</button>'
-    +'<div style="position:absolute;left:50%;bottom:9%;transform:translateX(-50%);background:linear-gradient(90deg,#111,#7c3aed,#111);border:2px solid #fde68a;color:#fff;border-radius:99px;padding:10px 26px;font-weight:900;white-space:nowrap">✨ '+name+' ✨</div>';
+    +'<div style="position:absolute;left:50%;bottom:9%;transform:translateX(-50%);background:linear-gradient(90deg,#111,#7c3aed,#111);border:2px solid #fde68a;color:#fff;border-radius:99px;padding:10px 26px;font-weight:900;white-space:nowrap">✨ '+esc(name)+' ✨</div>';
   document.body.appendChild(d);
   setTimeout(function(){if(d.parentNode)d.remove();},7600);
 };
@@ -6141,18 +6154,18 @@ window.openBackpack=function(){
   var equip={}; try{equip=JSON.parse(localStorage.getItem('myEquip')||'{}');}catch(e){}
   var cat=window.backpackCat||'frame';
   var tabs=cats.map(function(c){
-    return '<button onclick="setBackpackCat(\''+c[0]+'\')" style="background:none;border:none;color:'+(cat===c[0]?'#fbbf24':'#c4b5fd')+';font-weight:'+(cat===c[0]?'900':'600')+';font-size:15px;padding:12px 10px;white-space:nowrap;cursor:pointer">'+c[1]+'</button>';
+    return '<button onclick="setBackpackCat('+diamondJsArg(c[0])+')" style="background:none;border:none;color:'+(cat===c[0]?'#fbbf24':'#c4b5fd')+';font-weight:'+(cat===c[0]?'900':'600')+';font-size:15px;padding:12px 10px;white-space:nowrap;cursor:pointer">'+c[1]+'</button>';
   }).join('');
   var mine=owned.filter(function(o){return o.cat===cat&&(!o.until||o.until>Date.now());});
   var cards=mine.length?mine.map(function(o){
     var days=o.until?Math.max(1,Math.ceil((o.until-Date.now())/86400000)):30;
     var on=equip[cat]===o.name;
     var img=window.backpackArt?backpackArt(o,cat):null;
-    return '<div onclick="toggleEquip(\''+cat+'\',\''+o.name.replace(/'/g,"\\'")+'\')" style="background:linear-gradient(180deg,#6d28d9,#4c1d95);border:2px solid '+(on?'#fbbf24':'#a855f7')+';border-radius:14px;padding:8px 4px;text-align:center;cursor:pointer;position:relative">'
+    return '<div onclick="toggleEquip('+diamondJsArg(cat)+','+diamondJsArg(o.name.replace(/'/g,"\\'"))+')" style="background:linear-gradient(180deg,#6d28d9,#4c1d95);border:2px solid '+(on?'#fbbf24':'#a855f7')+';border-radius:14px;padding:8px 4px;text-align:center;cursor:pointer;position:relative">'
       +'<div style="display:flex;justify-content:space-between;font-size:11px;color:#e9d5ff"><span>◷ '+days+'Dia</span><span style="background:#f59e0b;color:#451a03;border-radius:6px;padding:1px 6px;font-weight:800">Atividade</span></div>'
-      +'<div style="height:96px;display:flex;align-items:center;justify-content:center;position:relative">'+(img?(img.slice(-5)==='.webm'&&!(window.diamondNoVideoAlpha&&window.diamondNoVideoAlpha())?'<video src="'+img+'" autoplay loop muted playsinline style="width:96px;height:96px;object-fit:contain;border-radius:10px"></video>':'<img src="'+(window.diamondWebpFallback?window.diamondWebpFallback(img):img)+'" style="width:96px;height:96px;object-fit:contain;border-radius:10px">'):'<span style="font-size:54px">'+(o.icon||'🎒')+'</span>')
-      +((cat==='vehicle'||cat==='float')&&img?'<span onclick="event.stopPropagation();'+(cat==='vehicle'?'previewVehicle':'previewFloat')+'(\''+img+'\',\''+o.name.replace(/'/g,"\\'")+'\')" style="position:absolute;right:6px;bottom:2px;background:#0008;border:1px solid #fbbf24;color:#fbbf24;border-radius:50%;width:30px;height:30px;display:flex;align-items:center;justify-content:center">▶</span>':'')+'</div>'
-      +'<div style="font-weight:800;font-size:13px;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+o.name+'</div>'
+      +'<div style="height:96px;display:flex;align-items:center;justify-content:center;position:relative">'+(img?(img.slice(-5)==='.webm'&&!(window.diamondNoVideoAlpha&&window.diamondNoVideoAlpha())?'<video src="'+esc(img)+'" autoplay loop muted playsinline style="width:96px;height:96px;object-fit:contain;border-radius:10px"></video>':'<img src="'+esc(window.diamondWebpFallback?window.diamondWebpFallback(img):img)+'" style="width:96px;height:96px;object-fit:contain;border-radius:10px">'):'<span style="font-size:54px">'+esc(o.icon||'🎒')+'</span>')
+      +((cat==='vehicle'||cat==='float')&&img?'<span onclick="event.stopPropagation();'+(cat==='vehicle'?'previewVehicle':'previewFloat')+'('+diamondJsArg(img)+','+diamondJsArg(o.name.replace(/'/g,"\\'"))+')" style="position:absolute;right:6px;bottom:2px;background:#0008;border:1px solid #fbbf24;color:#fbbf24;border-radius:50%;width:30px;height:30px;display:flex;align-items:center;justify-content:center">▶</span>':'')+'</div>'
+      +'<div style="font-weight:800;font-size:13px;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+esc(o.name)+'</div>'
       +'<div style="color:#fde68a;font-size:13px;margin-top:3px">'+(on?'✅ Desativar':'▶️ Ativar')+'</div></div>';
   }).join(''):'<div style="grid-column:1/-1;text-align:center;color:#e9d5ff;padding:90px 0;font-size:16px"><div style="font-size:84px">📦</div>Sem dados</div>';
   var d=document.createElement('div'); d.id='backpackScreen';
@@ -6270,7 +6283,7 @@ setInterval(function(){
   var photo=wrap.children[1];
   if(photo&&window.myPhoto){
     var src=myPhoto();
-    if(src&&photo.dataset.src!==src){photo.dataset.src=src;photo.innerHTML='<img src="'+src+'" style="width:100%;height:100%;object-fit:cover;border-radius:50%">';}
+    if(src&&photo.dataset.src!==src){photo.dataset.src=src;photo.innerHTML='<img src="'+esc(src)+'" style="width:100%;height:100%;object-fit:cover;border-radius:50%">';}
   }
   var img=document.getElementById('shopFramePreview');
   var art=shopSel[6]||shopSel[1];
@@ -6329,9 +6342,9 @@ window.showWinnerBanner=function(name,text,emoji){
     var d=document.createElement('div'); d.id='winnerBanner';
     d.style.cssText='position:fixed;left:8px;right:8px;top:118px;z-index:10003;pointer-events:none;animation:winnerSlide 1.8s ease-in-out forwards';
     d.innerHTML='<div style="display:flex;align-items:center;gap:10px;background:linear-gradient(90deg,#7c2d12,#b45309 35%,#f59e0b 65%,#92400e);border:2px solid #fde68a;border-radius:16px;padding:9px 14px;box-shadow:0 10px 30px rgba(0,0,0,.55);color:#fff">'
-      +'<span style="font-size:30px">'+item.emoji+'</span>'
-      +'<div style="min-width:0"><div style="font-weight:1000;font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+item.name+'</div>'
-      +'<div style="font-size:13px;color:#fef3c7;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+item.text+'</div></div>'
+      +'<span style="font-size:30px">'+esc(item.emoji)+'</span>'
+      +'<div style="min-width:0"><div style="font-weight:1000;font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+esc(item.name)+'</div>'
+      +'<div style="font-size:13px;color:#fef3c7;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+esc(item.text)+'</div></div>'
       +'<span style="margin-left:auto;font-size:24px">🏆</span></div>';
     document.body.appendChild(d);
     setTimeout(next,1850);
@@ -6433,7 +6446,7 @@ window.openRoomOwnerProfile=async function(){
     var title=window.currentRoom||(document.getElementById('roomTitle')||{}).textContent||'';
     ownerUid=await diamondResolveRoomOwner(title,window.currentRoomKey||'');
   }
-  if(!ownerUid&&window.diamondUid&&(window.diamondIsOwner||window.diamondMyAppId==='000001')
+  if(!ownerUid&&window.diamondUid&&window.diamondIsOwner
      &&(window.currentRoom==='Black Diamond'))ownerUid=window.diamondUid;
   if(ownerUid&&window.openPublicProfile)return openPublicProfile(ownerUid);
   toast('Não consegui identificar o dono desta sala');
@@ -6521,7 +6534,7 @@ setInterval(function(){
         document.querySelectorAll('.gtab').forEach(function(x){x.style.borderBottom='3px solid transparent'});
         t.style.borderBottom='3px solid #fff';
         document.getElementById('gifts').innerHTML=window.emojiGifts.map(function(g){
-          return '<div class="gift" onclick="selectGift(this,\''+g[0]+'\','+g[2]+',\''+g[1]+'\',false)"><span class="gi"><img src="'+g[3]+'"></span><span class="gift-name">'+g[1]+'</span><span class="gift-price">🪙 '+g[2].toLocaleString('pt-BR')+'</span><button class="send-btn" onclick="event.stopPropagation();sendSelectedGift()">Enviar</button></div>';
+          return '<div class="gift" onclick="selectGift(this,'+diamondJsArg(g[0])+','+(Number(g[2])||0)+','+diamondJsArg(g[1])+',false)"><span class="gi"><img src="'+g[3]+'"></span><span class="gift-name">'+esc(g[1])+'</span><span class="gift-price">🪙 '+g[2].toLocaleString('pt-BR')+'</span><button class="send-btn" onclick="event.stopPropagation();sendSelectedGift()">Enviar</button></div>';
         }).join('');
       };
     }
@@ -6557,7 +6570,7 @@ setInterval(function(){
         t.style.borderBottom='3px solid #fff';
         var list=window.recentGifts();
         document.getElementById('gifts').innerHTML=list.length?list.map(function(g){
-          return '<div class="gift" onclick="selectGift(this,\''+g[0]+'\','+g[2]+',\''+g[1]+'\',false)"><span class="gi">'+emojiImg(g[0])+'</span><span class="gift-name">'+g[1]+'</span><span class="gift-price">🪙 '+Number(g[2]).toLocaleString('pt-BR')+'</span><button class="send-btn" onclick="event.stopPropagation();sendSelectedGift()">Enviar</button></div>';
+          return '<div class="gift" onclick="selectGift(this,'+diamondJsArg(g[0])+','+(Number(g[2])||0)+','+diamondJsArg(g[1])+',false)"><span class="gi">'+emojiImg(g[0])+'</span><span class="gift-name">'+esc(g[1])+'</span><span class="gift-price">🪙 '+Number(g[2]).toLocaleString('pt-BR')+'</span><button class="send-btn" onclick="event.stopPropagation();sendSelectedGift()">Enviar</button></div>';
         }).join(''):'<div style="grid-column:1/-1;text-align:center;color:#9ca3af;padding:34px 12px">Nenhum presente jogado ainda.<br>Os presentes que você enviar aparecem aqui para jogar de novo.</div>';
       };
     }
@@ -6590,7 +6603,7 @@ setInterval(function(){
         document.querySelectorAll('.gtab').forEach(function(x){x.style.borderBottom='3px solid transparent'});
         t.style.borderBottom='3px solid #fff';
         document.getElementById('gifts').innerHTML=window.presenteGifts.map(function(g){
-          return '<div class="gift" onclick="selectGift(this,\''+g[0]+'\','+g[2]+',\''+g[1]+'\',false)"><span class="gi"><img src="'+g[3]+'"></span><span class="gift-name">'+g[1]+'</span><span class="gift-price">🪙 '+g[2].toLocaleString('pt-BR')+'</span><button class="send-btn" onclick="event.stopPropagation();sendSelectedGift()">Enviar</button></div>';
+          return '<div class="gift" onclick="selectGift(this,'+diamondJsArg(g[0])+','+(Number(g[2])||0)+','+diamondJsArg(g[1])+',false)"><span class="gi"><img src="'+g[3]+'"></span><span class="gift-name">'+esc(g[1])+'</span><span class="gift-price">🪙 '+g[2].toLocaleString('pt-BR')+'</span><button class="send-btn" onclick="event.stopPropagation();sendSelectedGift()">Enviar</button></div>';
         }).join('');
       };
     }
@@ -6608,7 +6621,7 @@ setInterval(function(){
     document.querySelectorAll('.gtab').forEach(function(x){x.style.borderBottom='3px solid transparent'});
     t.style.borderBottom='3px solid #fff';
     document.getElementById('gifts').innerHTML=window.descontoGifts.map(function(g,idx){
-     return '<div class="gift" onclick="selectGift(this,\''+g[0]+'\','+g[2]+',\''+g[1]+'\',true)"><span class="gi"><img src="'+g[3]+'"></span><span class="gift-name">'+g[1]+'</span><span class="gift-price">🪙 '+g[2].toLocaleString('pt-BR')+'</span><button class="send-btn" onclick="event.stopPropagation();sendSelectedGift()">Enviar</button></div>';
+     return '<div class="gift" onclick="selectGift(this,'+diamondJsArg(g[0])+','+(Number(g[2])||0)+','+diamondJsArg(g[1])+',true)"><span class="gi"><img src="'+g[3]+'"></span><span class="gift-name">'+esc(g[1])+'</span><span class="gift-price">🪙 '+g[2].toLocaleString('pt-BR')+'</span><button class="send-btn" onclick="event.stopPropagation();sendSelectedGift()">Enviar</button></div>';
     }).join('');
    };
   }
@@ -6631,7 +6644,7 @@ document.addEventListener('click',function(e){
       document.querySelectorAll('.gtab').forEach(function(x){x.style.borderBottom='3px solid transparent'});
       t.style.borderBottom='3px solid #fff';
       document.getElementById('gifts').innerHTML=window.descontoGifts.map(function(g){
-        return '<div class="gift" onclick="selectGift(this,\''+g[0]+'\','+g[2]+',\''+g[1]+'\',true)"><span class="gi" style="position:relative"><img src="'+g[3]+'" loading="eager">'+((idx===1||idx===2)?'<span style="position:absolute;top:2px;right:2px;background:linear-gradient(90deg,#7c3aed,#db2777);color:#fff;font-size:9px;font-weight:1000;padding:2px 7px;border-radius:99px">Diamond</span>':'')+'</span><span class="gift-name">'+g[1]+'</span><span class="gift-price">🪙 '+g[2].toLocaleString('pt-BR')+'</span><button class="send-btn" onclick="event.stopPropagation();sendSelectedGift()">Enviar</button></div>';
+        return '<div class="gift" onclick="selectGift(this,'+diamondJsArg(g[0])+','+(Number(g[2])||0)+','+diamondJsArg(g[1])+',true)"><span class="gi" style="position:relative"><img src="'+g[3]+'" loading="eager">'+((idx===1||idx===2)?'<span style="position:absolute;top:2px;right:2px;background:linear-gradient(90deg,#7c3aed,#db2777);color:#fff;font-size:9px;font-weight:1000;padding:2px 7px;border-radius:99px">Diamond</span>':'')+'</span><span class="gift-name">'+esc(g[1])+'</span><span class="gift-price">🪙 '+g[2].toLocaleString('pt-BR')+'</span><button class="send-btn" onclick="event.stopPropagation();sendSelectedGift()">Enviar</button></div>';
       }).join('');
     }
   }
@@ -6651,7 +6664,7 @@ document.addEventListener('click',function(e){
 <script>
 window.renderGiftList=function(list,lucky){
   document.getElementById('gifts').innerHTML=list.map(function(g,idx){
-    return '<div class="gift" onclick="selectGift(this,\''+g[0]+'\','+g[2]+',\''+g[1]+'\','+(lucky?'true':'false')+')"><span class="gi" style="position:relative"><img src="'+g[3]+'">'+((lucky&&(idx===1||idx===2))?'<span style="position:absolute;top:2px;right:2px;background:linear-gradient(90deg,#7c3aed,#db2777);color:#fff;font-size:9px;font-weight:1000;padding:2px 7px;border-radius:99px">Diamond</span>':'')+'</span><span class="gift-name">'+g[1]+'</span><span class="gift-price">🪙 '+g[2].toLocaleString('pt-BR')+'</span><button class="send-btn" onclick="event.stopPropagation();sendSelectedGift()">Enviar</button></div>';
+    return '<div class="gift" onclick="selectGift(this,'+diamondJsArg(g[0])+','+(Number(g[2])||0)+','+diamondJsArg(g[1])+','+(lucky?'true':'false')+')"><span class="gi" style="position:relative"><img src="'+g[3]+'">'+((lucky&&(idx===1||idx===2))?'<span style="position:absolute;top:2px;right:2px;background:linear-gradient(90deg,#7c3aed,#db2777);color:#fff;font-size:9px;font-weight:1000;padding:2px 7px;border-radius:99px">Diamond</span>':'')+'</span><span class="gift-name">'+esc(g[1])+'</span><span class="gift-price">🪙 '+g[2].toLocaleString('pt-BR')+'</span><button class="send-btn" onclick="event.stopPropagation();sendSelectedGift()">Enviar</button></div>';
   }).join('');
   document.getElementById('gifts').scrollTop=0;
 };
@@ -6679,7 +6692,7 @@ document.addEventListener('pointerdown',function(e){
       :'<button disabled style="width:100%;padding:13px;border:none;border-radius:14px;background:#374151;color:#9ca3af;font-weight:1000">🔒 Liberado no nível 40</button>')
     +'</div>';
   document.getElementById('gifts').innerHTML=head+(mine.length?mine.map(function(g){
-    return '<div class="gift" onclick="selectGift(this,\''+g[0]+'\','+g[2]+',\''+g[1]+'\',false)"><span class="gi">'+emojiImg(g[0])+'</span><span class="gift-name">'+g[1]+'</span><span class="gift-price">🪙 '+g[2].toLocaleString('pt-BR')+'</span><button class="send-btn" onclick="event.stopPropagation();sendSelectedGift()">Enviar</button></div>';
+    return '<div class="gift" onclick="selectGift(this,'+diamondJsArg(g[0])+','+(Number(g[2])||0)+','+diamondJsArg(g[1])+',false)"><span class="gi">'+emojiImg(g[0])+'</span><span class="gift-name">'+esc(g[1])+'</span><span class="gift-price">🪙 '+g[2].toLocaleString('pt-BR')+'</span><button class="send-btn" onclick="event.stopPropagation();sendSelectedGift()">Enviar</button></div>';
   }).join(''):'');
 },true);
 window.createCelebGift=function(){
@@ -6705,7 +6718,7 @@ document.addEventListener('pointerdown',function(e){
       :'<button disabled style="width:100%;padding:13px;border:none;border-radius:14px;background:#374151;color:#9ca3af;font-weight:1000">🔒 Liberado no nível 40 da agência</button>')
     +'</div>';
   document.getElementById('gifts').innerHTML=head+(mine.length?mine.map(function(g){
-    return '<div class="gift" onclick="selectGift(this,\''+g[0]+'\','+g[2]+',\''+g[1]+'\',false)"><span class="gi">'+emojiImg(g[0])+'</span><span class="gift-name">'+g[1]+'</span><span class="gift-price">🪙 '+g[2].toLocaleString('pt-BR')+'</span><button class="send-btn" onclick="event.stopPropagation();sendSelectedGift()">Enviar</button></div>';
+    return '<div class="gift" onclick="selectGift(this,'+diamondJsArg(g[0])+','+(Number(g[2])||0)+','+diamondJsArg(g[1])+',false)"><span class="gi">'+emojiImg(g[0])+'</span><span class="gift-name">'+esc(g[1])+'</span><span class="gift-price">🪙 '+g[2].toLocaleString('pt-BR')+'</span><button class="send-btn" onclick="event.stopPropagation();sendSelectedGift()">Enviar</button></div>';
   }).join(''):'');
 },true);
 window.createAgencyCelebGift=function(){
@@ -6732,7 +6745,7 @@ document.addEventListener('pointerdown',function(e){
  var myVip=Number(localStorage.getItem('vipLevel')||0);
  document.getElementById('gifts').innerHTML=window.vipGifts.map(function(g){
   var locked=myVip<g[4];
-  return '<div class="gift"  onclick="'+(locked?'toast(\'🔒 Este presente é só para VIP'+g[4]+'\')':'selectGift(this,\''+g[0]+'\','+g[2]+',\''+g[1]+'\',false)')+'"><span class="gi" style="position:relative"><img src="'+g[3]+'"><span style="position:absolute;top:2px;right:2px;background:linear-gradient(90deg,#f59e0b,#ffd700);color:#111;font-size:9px;font-weight:1000;padding:2px 7px;border-radius:99px">VIP'+g[4]+'</span>'+(locked?'<span style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:26px">🔒</span>':'')+'</span><span class="gift-name">'+g[1]+'</span><span class="gift-price">🪙 '+g[2].toLocaleString('pt-BR')+'</span><button class="send-btn" onclick="event.stopPropagation();sendSelectedGift()">Enviar</button></div>';
+  return '<div class="gift"  onclick="'+(locked?'toast(\'🔒 Este presente é só para VIP'+(Number(g[4])||0)+'\')':'selectGift(this,'+diamondJsArg(g[0])+','+(Number(g[2])||0)+','+diamondJsArg(g[1])+',false)')+'"><span class="gi" style="position:relative"><img src="'+g[3]+'"><span style="position:absolute;top:2px;right:2px;background:linear-gradient(90deg,#f59e0b,#ffd700);color:#111;font-size:9px;font-weight:1000;padding:2px 7px;border-radius:99px">VIP'+g[4]+'</span>'+(locked?'<span style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:26px">🔒</span>':'')+'</span><span class="gift-name">'+esc(g[1])+'</span><span class="gift-price">🪙 '+g[2].toLocaleString('pt-BR')+'</span><button class="send-btn" onclick="event.stopPropagation();sendSelectedGift()">Enviar</button></div>';
  }).join('');
 },true);
 </script>
@@ -6794,7 +6807,7 @@ document.addEventListener('pointerdown',function(e){
   var t=e.target.closest('.gtab'); if(!t||t.textContent.trim()!=='🎒 Mochila')return;
   var list=window.backpackGifts();
   document.getElementById('gifts').innerHTML=list.length?list.map(function(g){
-    return '<div class="gift" onclick="selectGift(this,\''+g[0]+'\',0,\''+g[1]+'\',false)"><span class="gi" style="position:relative">'+(g[3]?'<img src="'+g[3]+'">':emojiImg(g[0]))+'<span style="position:absolute;top:2px;right:2px;background:#ffd21f;color:#111;font-size:10px;font-weight:1000;padding:2px 7px;border-radius:99px">x'+(g[4]||1)+'</span></span><span class="gift-name">'+g[1]+'</span><span class="gift-price">🎒 Na mochila</span><button class="send-btn" onclick="event.stopPropagation();sendSelectedGift()">Enviar</button></div>';
+    return '<div class="gift" onclick="selectGift(this,'+diamondJsArg(g[0])+',0,'+diamondJsArg(g[1])+',false)"><span class="gi" style="position:relative">'+(g[3]?'<img src="'+esc(g[3])+'">':emojiImg(g[0]))+'<span style="position:absolute;top:2px;right:2px;background:#ffd21f;color:#111;font-size:10px;font-weight:1000;padding:2px 7px;border-radius:99px">x'+(g[4]||1)+'</span></span><span class="gift-name">'+esc(g[1])+'</span><span class="gift-price">🎒 Na mochila</span><button class="send-btn" onclick="event.stopPropagation();sendSelectedGift()">Enviar</button></div>';
   }).join(''):'<div style="grid-column:1/-1;text-align:center;color:#9ca3af;padding:34px 12px">🎒 Sua mochila está vazia.<br>Presentes ganhos em bombas e atividades aparecem aqui automaticamente.</div>';
 },true);
 (function(){
@@ -6943,7 +6956,7 @@ window.toggleRoomChat=function(){
  +tool('⚙️','Configuração dos quartos','openRoomConfig()')+tool('👤','gerente de quarto',"toast('👤 Gerente de quarto')")+tool('🚫','Lista negra de sala','openBlocks()')+tool('💬','Feedback',"toast('💬 Feedback enviado')")
  +tool('🎁','Registro de presente',"toast('🎁 Registro de presentes')")+tool('🔗','Partilhar','shareRoom()')+tool('🧹','Limpeza Anômala',"toast('🧹 Limpeza feita')")+tool('📱','Limpar tela',"document.getElementById('roomMsgs').innerHTML=''")
  +'</div></div>';
- function tool(icon,label,fn){return '<div onclick="closeFolha();'+fn+'" style="cursor:pointer"><div style="width:58px;height:58px;margin:auto;border:1px solid #e5e7eb;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:26px;color:#2e1065">'+icon+'</div><div style="margin-top:6px;color:#4b5563">'+label+'</div></div>'}
+ function tool(icon,label,fn){return '<div onclick="closeFolha();'+fn+'" style="cursor:pointer"><div style="width:58px;height:58px;margin:auto;border:1px solid #e5e7eb;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:26px;color:#2e1065">'+icon+'</div><div style="margin-top:6px;color:#4b5563">'+esc(label)+'</div></div>'}
  sheet.onclick=function(e){if(e.target===sheet)closeFolha()};
  document.body.appendChild(sheet);
  window.closeFolha=function(){sheet.style.display='none'};
@@ -6983,14 +6996,14 @@ window.toggleRoomChat=function(){
 (function(){
  function page(title,body){
   var d=document.createElement('div');d.style.cssText='position:fixed;inset:0;background:#f6f6f8;color:#1e1b4b;z-index:140;overflow-y:auto';
-  d.innerHTML='<div style="display:flex;align-items:center;justify-content:space-between;padding:18px"><button onclick="this.closest(\'div[style*=fixed]\').remove()" style="border:none;background:none;font-size:24px">‹</button><b style="font-size:19px">'+title+'</b><span style="color:#7c3aed;font-weight:700" onclick="toast(\'Guardado\');this.closest(\'div[style*=fixed]\').remove()">Guardar</span></div>'+body;
+  d.innerHTML='<div style="display:flex;align-items:center;justify-content:space-between;padding:18px"><button onclick="this.closest(\'div[style*=fixed]\').remove()" style="border:none;background:none;font-size:24px">‹</button><b style="font-size:19px">'+esc(title)+'</b><span style="color:#7c3aed;font-weight:700" onclick="toast(\'Guardado\');this.closest(\'div[style*=fixed]\').remove()">Guardar</span></div>'+body;
   document.body.appendChild(d);return d;
  }
- function row(label,value,fn){return '<div onclick="'+fn+'" style="display:flex;justify-content:space-between;align-items:center;background:#fff;padding:18px;margin:0 14px;border-bottom:1px solid #eee;cursor:pointer"><b>'+label+'</b><span style="color:#7c3aed">'+value+' ›</span></div>'}
- function toggle(label,desc,on){return '<div style="display:flex;justify-content:space-between;gap:14px;background:#fff;padding:18px;margin:0 14px;border-bottom:1px solid #eee"><div><b>'+label+'</b>'+(desc?'<div style="color:#9ca3af;font-size:13px;margin-top:5px">'+desc+'</div>':'')+'</div><input type="checkbox" '+(on?'checked':'')+' style="width:52px;height:30px;accent-color:#7c3aed"></div>'}
+ function row(label,value,fn){return '<div onclick="'+fn+'" style="display:flex;justify-content:space-between;align-items:center;background:#fff;padding:18px;margin:0 14px;border-bottom:1px solid #eee;cursor:pointer"><b>'+esc(label)+'</b><span style="color:#7c3aed">'+esc(value)+' ›</span></div>'}
+ function toggle(label,desc,on){return '<div style="display:flex;justify-content:space-between;gap:14px;background:#fff;padding:18px;margin:0 14px;border-bottom:1px solid #eee"><div><b>'+esc(label)+'</b>'+(desc?'<div style="color:#9ca3af;font-size:13px;margin-top:5px">'+esc(desc)+'</div>':'')+'</div><input type="checkbox" '+(on?'checked':'')+' style="width:52px;height:30px;accent-color:#7c3aed"></div>'}
  window.openRoomConfigNew=function(){
   page('Configuração dos quartos',
-   '<div style="background:#fff;margin:14px;border-radius:18px;overflow:hidden"><div style="display:flex;justify-content:space-between;padding:18px"><b>Nome do quarto</b><input id="cfgNameNew" value="'+(window.currentRoom||'Minha Sala')+'" style="border:none;text-align:right;font-size:16px;outline:none;width:150px"></div><div style="display:flex;justify-content:space-between;padding:18px;border-top:1px solid #eee"><b>Senha</b><input id="cfgPassNew" type="password" placeholder="Sem senha" style="border:none;text-align:right;font-size:16px;outline:none;width:150px"></div></div>'
+   '<div style="background:#fff;margin:14px;border-radius:18px;overflow:hidden"><div style="display:flex;justify-content:space-between;padding:18px"><b>Nome do quarto</b><input id="cfgNameNew" value="'+esc(window.currentRoom||'Minha Sala')+'" style="border:none;text-align:right;font-size:16px;outline:none;width:150px"></div><div style="display:flex;justify-content:space-between;padding:18px;border-top:1px solid #eee"><b>Senha</b><input id="cfgPassNew" type="password" placeholder="Sem senha" style="border:none;text-align:right;font-size:16px;outline:none;width:150px"></div></div>'
    +row('Tema','','openThemes()')+row('Cobertura do quarto','','openPhotoChat()')+row('Modo de sala','Modo clássico','openModeControl()')
    +toggle('Informações do quarto','Incluindo barragem de entrada na sala, banner de entrada na sala e efeitos especiais de veículos.',true)
    +toggle('Efeitos especiais para pequenos presentes','',true)
@@ -7232,7 +7245,7 @@ setInterval(function(){var av=document.querySelector('#profile .avatar');if(av)a
  window.renderAlbum=function(){
   var box=document.getElementById('albumGrid');if(!box)return;
   var album=getAlbum();
-  box.innerHTML=album.map(function(src,i){return '<div style="position:relative;height:110px"><img src="'+src+'" style="width:100%;height:110px;object-fit:cover;border-radius:14px;display:block"><button onclick="deleteAlbumPhoto('+i+')" aria-label="Excluir foto" style="position:absolute;top:6px;right:6px;width:28px;height:28px;border:none;border-radius:50%;background:rgba(0,0,0,.65);color:#fff;font-size:15px;line-height:1;cursor:pointer;z-index:7">✕</button></div>'}).join('')
+  box.innerHTML=album.map(function(src,i){return '<div style="position:relative;height:110px"><img src="'+esc(src)+'" style="width:100%;height:110px;object-fit:cover;border-radius:14px;display:block"><button onclick="deleteAlbumPhoto('+i+')" aria-label="Excluir foto" style="position:absolute;top:6px;right:6px;width:28px;height:28px;border:none;border-radius:50%;background:rgba(0,0,0,.65);color:#fff;font-size:15px;line-height:1;cursor:pointer;z-index:7">✕</button></div>'}).join('')
    +(album.length<MAX_PHOTOS?'<div style="position:relative;height:110px;border:2px dashed #c4b5fd;border-radius:14px;display:flex;align-items:center;justify-content:center;font-size:36px;color:#7c3aed;cursor:pointer;overflow:hidden">+<input type="file" accept="image/*" onchange="addAlbumPhoto(this)" style="position:absolute;inset:0;width:100%;height:100%;margin:0;padding:0;opacity:0;cursor:pointer;z-index:6;font-size:0"></div>':'');
  };
  setInterval(function(){
@@ -7487,7 +7500,7 @@ setInterval(function(){
   if(!nameEl)return;
   if(!box){box=document.createElement('div');box.id='loboBrasao';box.style.cssText='text-align:center;margin:2px 0 6px';nameEl.after(box)}
   var src=window.diamondWebpFallback?window.diamondWebpFallback('/nivel-lobo-'+m[1]+'-brasao.webm'):'/nivel-lobo-'+m[1]+'-brasao.webm';
-  if(box.dataset.src!==src){box.dataset.src=src;box.innerHTML=src.slice(-5)==='.webp'?'<img src="'+src+'" style="width:96px;height:96px;object-fit:contain;pointer-events:none;animation:frameGlow 2s ease-in-out infinite">':'<video src="'+src+'" autoplay loop muted playsinline style="width:96px;height:96px;object-fit:contain;pointer-events:none"></video>'}
+  if(box.dataset.src!==src){box.dataset.src=src;box.innerHTML=src.slice(-5)==='.webp'?'<img src="'+esc(src)+'" style="width:96px;height:96px;object-fit:contain;pointer-events:none;animation:frameGlow 2s ease-in-out infinite">':'<video src="'+esc(src)+'" autoplay loop muted playsinline style="width:96px;height:96px;object-fit:contain;pointer-events:none"></video>'}
  }
  // entrada na sala: barra deslizando com o nome
  window.showLoboEntrance=function(){
@@ -7500,7 +7513,7 @@ setInterval(function(){
   d.innerHTML='<style>@keyframes loboSlide{from{transform:translateX(-160%) scale(.8);opacity:0}to{transform:translateX(-50%) scale(1);opacity:1}}@keyframes loboShine{0%,100%{filter:drop-shadow(0 0 6px gold)}50%{filter:drop-shadow(0 0 22px gold)}}</style>'
    +'<div style="position:relative;width:min(86vw,380px);animation:loboShine 1.2s ease-in-out infinite">'
    +'<img src="/nivel-lobo-'+m[1]+'-barra.webp" style="width:100%;display:block">'
-   +'<div style="position:absolute;left:34%;right:4%;top:50%;transform:translateY(-50%);color:#fff;font-weight:900;font-size:19px;text-shadow:0 2px 6px #000;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+name+'</div></div>';
+   +'<div style="position:absolute;left:34%;right:4%;top:50%;transform:translateY(-50%);color:#fff;font-weight:900;font-size:19px;text-shadow:0 2px 6px #000;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+esc(name)+'</div></div>';
   document.body.appendChild(d);
   setTimeout(function(){d.style.transition='opacity .5s';d.style.opacity='0';setTimeout(function(){d.remove()},550)},3400);
  };
@@ -7606,7 +7619,7 @@ setInterval(function(){
   d.innerHTML='<style>@keyframes newSlide{from{transform:translateX(-160%) scale(.8);opacity:0}to{transform:translateX(-50%) scale(1);opacity:1}}@keyframes newShine{0%,100%{filter:drop-shadow(0 0 6px gold)}50%{filter:drop-shadow(0 0 22px gold)}}</style>'
    +'<div style="position:relative;width:min(86vw,380px);animation:newShine 1.2s ease-in-out infinite">'
    +'<img src="/entrada-new.webp" style="width:100%;display:block">'
-   +'<div style="position:absolute;left:30%;right:6%;top:50%;transform:translateY(-50%);color:#fff;font-weight:900;font-size:19px;text-shadow:0 2px 6px #000;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+name+' entrou na sala</div></div>';
+   +'<div style="position:absolute;left:30%;right:6%;top:50%;transform:translateY(-50%);color:#fff;font-weight:900;font-size:19px;text-shadow:0 2px 6px #000;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+esc(name)+' entrou na sala</div></div>';
   document.body.appendChild(d);
   setTimeout(function(){d.style.transition='opacity .5s';d.style.opacity='0';setTimeout(function(){d.remove()},550)},3400);
  };
@@ -7876,7 +7889,7 @@ setInterval(function(){
    +'<style>@keyframes vip1Bear{0%{transform:translateX(-70vw) scale(.55) rotate(-3deg);opacity:0}45%{transform:translateX(0) scale(1.08) rotate(1deg);opacity:1}55%{transform:scale(1.03) rotate(-1.2deg)}65%{transform:scale(1.07) rotate(1.2deg)}75%{transform:scale(1.02) rotate(0)}100%{transform:scale(1.05) rotate(0);opacity:1}}@keyframes vip1BearGlow{0%,100%{filter:drop-shadow(0 0 10px rgba(168,85,247,.8)) drop-shadow(0 0 24px rgba(251,191,36,.55))}50%{filter:drop-shadow(0 0 22px rgba(168,85,247,1)) drop-shadow(0 0 44px rgba(251,191,36,.9))}}</style>'
    +(cfg.animal?'<img src="'+cfg.animal+'" style="height:min(46vh,340px);display:block;margin:0 auto -18px;animation:vip1Bear 1.15s cubic-bezier(.2,1.3,.4,1) both,vip1BearGlow 1.2s ease-in-out 1.15s infinite">':'<div style="font-size:34px;line-height:1;animation:vip1Crown 1.4s ease-in-out infinite">👑</div>')
    +'<img src="'+cfg.bar+'" style="width:100%;display:block">'
-   +'<div style="margin-top:-6px;display:inline-block;background:linear-gradient(90deg,#2b1055,#7c3aed,#2b1055);border:2px solid #fde68a;color:#fff;border-radius:99px;padding:7px 22px;font-weight:900;font-size:18px;text-shadow:0 2px 6px #000;white-space:nowrap;max-width:92%;overflow:hidden;text-overflow:ellipsis">👑 '+cfg.label+' · '+name+' entrou na sala ✨</div></div>';
+   +'<div style="margin-top:-6px;display:inline-block;background:linear-gradient(90deg,#2b1055,#7c3aed,#2b1055);border:2px solid #fde68a;color:#fff;border-radius:99px;padding:7px 22px;font-weight:900;font-size:18px;text-shadow:0 2px 6px #000;white-space:nowrap;max-width:92%;overflow:hidden;text-overflow:ellipsis">👑 '+cfg.label+' · '+esc(name)+' entrou na sala ✨</div></div>';
   document.body.appendChild(d);
   setTimeout(function(){d.style.transition='opacity .5s,transform .5s';d.style.opacity='0';setTimeout(function(){d.remove()},550)},3500);
  };
@@ -7948,7 +7961,7 @@ function unlockedModels(){return Math.max(1,Math.min(12,wealth()||1))}
 function unlockedFormats(){var w=wealth();return FORMATS.filter(function(f){return w>=f.lv})}
 function plaque(id,modelIdx,small){
  var m=MODELS[modelIdx]||MODELS[0];
- return '<span style="display:inline-flex;align-items:center;gap:6px;max-width:100%;box-sizing:border-box;padding:'+(small?'5px 9px':'7px 16px')+';border-radius:99px;background:'+m.bg+';color:'+m.color+';border:1.5px solid '+m.border+';box-shadow:0 0 14px '+m.glow+',inset 0 1px 0 rgba(255,255,255,.75);font-weight:900;font-size:'+(small?'13px':'16px')+';letter-spacing:1px;white-space:nowrap;text-shadow:0 1px 2px rgba(0,0,0,.35)">'+m.icon+' ID '+esc(id)+' ✨</span>';
+ return '<span style="display:inline-flex;align-items:center;gap:6px;max-width:100%;box-sizing:border-box;padding:'+(small?'5px 9px':'7px 16px')+';border-radius:99px;background:'+m.bg+';color:'+m.color+';border:1.5px solid '+m.border+';box-shadow:0 0 14px '+m.glow+',inset 0 1px 0 rgba(255,255,255,.75);font-weight:900;font-size:'+(small?'13px':'16px')+';letter-spacing:1px;white-space:nowrap;text-shadow:0 1px 2px rgba(0,0,0,.35)">'+esc(m.icon)+' ID '+esc(id)+' ✨</span>';
 }
 window.diamondPrettyIdPlaque=plaque;
 function applyStyleToBadge(id){
@@ -8024,7 +8037,7 @@ window.openPrettyId=function(){
    return '<span style="display:inline-block;margin:3px;padding:6px 11px;border-radius:99px;font-weight:900;font-size:13px;'+(on?'background:linear-gradient(90deg,#92400e,#f59e0b,#fde68a);color:#422006;border:1px solid #ffe082':'background:rgba(255,255,255,.12);color:#fecaca;border:1px solid rgba(255,255,255,.25)')+'">'+(on?'✨ ':'🔒 ')+f.p+' · Nv.'+f.lv+'</span>';
  }).join('');
  var layoutChips=['ALL'].concat(fmts.map(function(f){return f.p})).map(function(p){
-   return '<button onclick="diamondPrettyLayout(\''+p+'\',this)" data-layout="'+p+'" style="margin:3px;padding:9px 14px;border-radius:99px;border:1.5px solid '+(layout===p?'#fde68a':'rgba(255,255,255,.35)')+';background:'+(layout===p?'linear-gradient(90deg,#d97706,#facc15)':'rgba(0,0,0,.3)')+';color:'+(layout===p?'#422006':'#fff')+';font-weight:900;cursor:pointer">'+(p==='ALL'?'Formato ALL':p)+'</button>';
+   return '<button onclick="diamondPrettyLayout('+diamondJsArg(p)+',this)" data-layout="'+p+'" style="margin:3px;padding:9px 14px;border-radius:99px;border:1.5px solid '+(layout===p?'#fde68a':'rgba(255,255,255,.35)')+';background:'+(layout===p?'linear-gradient(90deg,#d97706,#facc15)':'rgba(0,0,0,.3)')+';color:'+(layout===p?'#422006':'#fff')+';font-weight:900;cursor:pointer">'+(p==='ALL'?'Formato ALL':p)+'</button>';
  }).join('');
  page.innerHTML=''
  +'<div style="max-width:560px;margin:0 auto;padding:16px 16px 42px;text-align:center">'
@@ -8139,9 +8152,9 @@ window.diamondPrettySearch=async function(){
    +'<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">'
    +free.map(function(id,i){
       var mi=i%maxModel;
-      return '<button onclick="diamondPrettyChoose(\''+id+'\','+mi+')" style="background:rgba(255,255,255,.09);border:1px solid rgba(253,230,138,.45);border-radius:16px;padding:12px 6px;cursor:pointer;color:#fff">'
+      return '<button onclick="diamondPrettyChoose('+diamondJsArg(id)+','+mi+')" style="background:rgba(255,255,255,.09);border:1px solid rgba(253,230,138,.45);border-radius:16px;padding:12px 6px;cursor:pointer;color:#fff">'
        +plaque(id,mi,true)
-       +'<div style="font-size:11px;margin-top:7px;color:#fde68a;font-weight:800">'+MODELS[mi].name+'</div></button>';
+       +'<div style="font-size:11px;margin-top:7px;color:#fde68a;font-weight:800">'+esc(MODELS[mi].name)+'</div></button>';
     }).join('')
    +'</div><p style="font-size:12.5px;color:#fecaca;line-height:1.55">Toque numa plaquinha para confirmar a troca. Opções restantes: '+remaining()+'</p>';
  }catch(e){
@@ -8513,7 +8526,7 @@ window.diamondPrettyChoose=async function(id,modelIdx){
     }
     if(!res){
       /* Servidor antigo: usa o join-room que já existia */
-      if(sock&&sock.connected)sock.emit('join-room',{room:roomKey(),name:myNameVal()||'',seat:seat,photo:window.myPhoto?myPhoto():'',official:!!window.diamondIsOwner,vip:+localStorage.getItem('vipLevel')||0,blocked:window.getBlocked?getBlocked().map(function(b){return b.uid;}):[]});
+      if(sock&&sock.connected)sock.emit('join-room',{room:roomKey(),name:myNameVal()||'',seat:seat,photo:window.myPhoto?myPhoto():'',blocked:window.getBlocked?getBlocked().map(function(b){return b.uid;}):[]});
     }
     if(previous&&previous!==seat){
       var old=document.querySelector('.chair[data-seat="'+previous+'"]');
@@ -8626,7 +8639,7 @@ window.diamondPrettyChoose=async function(id,modelIdx){
       items.push({label:'Descer da cadeira',fn:async function(){
         closeSlotMenu();
         var res=await emitAck('move-seat',{room:roomKey(),roomTitle:roomTitle()||'',seat:0},2500);
-        if(!res&&sock&&sock.connected)sock.emit('join-room',{room:roomKey(),name:myNameVal()||'',seat:0,unseat:true,photo:window.myPhoto?myPhoto():'',official:!!window.diamondIsOwner,vip:+localStorage.getItem('vipLevel')||0,blocked:window.getBlocked?getBlocked().map(function(b){return b.uid;}):[]});
+        if(!res&&sock&&sock.connected)sock.emit('join-room',{room:roomKey(),name:myNameVal()||'',seat:0,unseat:true,photo:window.myPhoto?myPhoto():'',blocked:window.getBlocked?getBlocked().map(function(b){return b.uid;}):[]});
         clearChair(el); state.mySeat=0; seated=false;
         if(window.refreshRoomHeader)refreshRoomHeader();
         if(window.toast)toast('Você desceu da cadeira');

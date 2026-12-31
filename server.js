@@ -119,11 +119,24 @@ function fieldString(doc, name) {
   const f = doc && doc.fields && doc.fields[name];
   return f && typeof f.stringValue === 'string' ? f.stringValue : '';
 }
-async function loadUserRole(uid, token) {
+function fieldInt(doc, name) {
+  const f = doc && doc.fields && doc.fields[name];
+  if (!f) return 0;
+  const n = Number(f.integerValue ?? f.doubleValue ?? 0);
+  return Number.isFinite(n) ? Math.floor(n) : 0;
+}
+// Identidade vem SOMENTE do documento users no Firestore.
+// O cliente nunca manda official/vip/role: payload e ignorado.
+async function loadUserIdentity(uid, token) {
   try {
     const doc = await firestoreGet('users/' + encodeURIComponent(uid), token);
-    return fieldString(doc, 'role');
-  } catch (e) { return ''; }
+    return {
+      role: fieldString(doc, 'role'),
+      vip: Math.min(12, Math.max(0, fieldInt(doc, 'vipLevel'))),
+      appId: fieldString(doc, 'appId'),
+      name: fieldString(doc, 'name'),
+    };
+  } catch (e) { return { role: '', vip: 0, appId: '', name: '' }; }
 }
 
 // Só aceita conexão Socket.IO de usuário logado no Firebase.
@@ -132,7 +145,12 @@ io.use(async (socket, next) => {
     const token = socket.handshake.auth?.token;
     socket.user = await verifyFirebaseToken(token);
     socket.user.token = token;
-    socket.user.role = await loadUserRole(socket.user.uid, token);
+    const identity = await loadUserIdentity(socket.user.uid, token);
+    if (identity.role === 'banned') throw new Error('Conta banida.');
+    socket.user.role = identity.role;
+    socket.user.vip = identity.vip;
+    socket.user.appId = identity.appId;
+    socket.user.profileName = identity.name;
     next();
   } catch (err) {
     next(new Error('Não autenticado: ' + err.message));
@@ -256,7 +274,7 @@ function creditGift(room, senderId, senderName, to, cost, lucky, txId) {
 }
 
 function cleanText(value, max = 80) {
-  return String(value ?? '').trim().slice(0, max);
+  return String(value ?? '').split('<').join('').split('>').join('').trim().slice(0, max);
 }
 
 function cleanPhoto(value, fallback = '') {
@@ -309,6 +327,13 @@ io.on('connection', (socket) => {
   });
 
   socket.on('join-room', async (payload = {}) => {
+    // Recarrega identidade: banimento/VIP/cargo valem na hora,
+    // sem confiar em official/vip vindos do cliente.
+    const identity = await loadUserIdentity(socket.user.uid, socket.user.token);
+    if (identity.role === 'banned') { socket.emit('banned'); socket.disconnect(true); return; }
+    socket.user.role = identity.role;
+    socket.user.vip = identity.vip;
+    socket.user.appId = identity.appId;
     const room = cleanText(payload.room, 80);
     if (!room) return;
     const roomTitle = cleanText(payload.roomTitle, 80) || room;
@@ -336,8 +361,8 @@ io.on('connection', (socket) => {
     const moved = sameRoom && previous.seat !== seat;
     users[socket.id] = {
       room, roomTitle, name, seat, uid: socket.user.uid, photo, blocked,
-      official: socket.user.role === 'owner' || payload.official === true,
-      vip: Math.min(12, Math.max(0, Number(payload.vip) || 0)),
+      official: socket.user.role === 'owner',
+      vip: socket.user.vip || 0,
       muted: sameRoom ? !!previous.muted : false,
     };
     broadcastCounts();
@@ -500,7 +525,7 @@ io.on('connection', (socket) => {
     if (multiplier > 0 && payout > 0) {
       io.to(room).emit('lucky-result', {
         name: me.name, multiplier, payout, cost, uid: socket.user.uid,
-        photo: me.photo || '', vip: Math.min(12, Math.max(0, Number(payload.vip) || me.vip || 0)),
+        photo: me.photo || '', vip: me.vip || 0,
         level: Math.min(100, Math.max(0, Number(payload.level) || 0)),
         giftName: cleanText(payload.giftName, 40),
       });
