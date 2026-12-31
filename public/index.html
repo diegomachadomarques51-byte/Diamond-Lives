@@ -590,7 +590,7 @@ window.applyRealRooms = function(realRooms) {
     merged.push(r);
   }
   rooms.length = 0; rooms.push(...merged);
-  localStorage.setItem('diamondRooms', JSON.stringify(rooms.map(r => [...r.slice(0, 6), ''])));
+  localStorage.setItem('diamondRooms', JSON.stringify(rooms.map(r => [...r.slice(0, 6), '', r[7] || '', r[8] || ''])));
   renderRooms(rooms);
   if (typeof socket !== 'undefined' && socket.connected) socket.emit('get-room-counts');
 };
@@ -1576,9 +1576,11 @@ async function createRoom(){const name=document.getElementById('newName').value.
   const existing=rooms.findIndex(r=>r[1]===name&&r[2]===myName);
   if(existing>=0)rooms.splice(existing,1);
   rooms.unshift(["🎉",name,myName,theme,1,"#00acc1",cover,"",window.diamondUid||""]);
-  localStorage.setItem('diamondRooms',JSON.stringify(rooms.map(r=>[...r.slice(0,6),''])));
-  renderRooms(rooms);openRoom(name);toast('✅ Sala criada e salva');
-  if(window.diamondSaveRoom)await diamondSaveRoom(name,theme,cover);}
+  localStorage.setItem('diamondRooms',JSON.stringify(rooms.map(r=>[...r.slice(0,6),'',r[7]||'',r[8]||''])));
+  renderRooms(rooms);openRoom(name);
+  const saved=window.diamondSaveRoom?await diamondSaveRoom(name,theme,cover):false;
+  toast(saved?'✅ Sala criada e salva na conta':'⚠️ Sala aberta, mas não salvou na conta. Confira as regras do Firestore.');
+  if(saved&&window.diamondLoadRooms)diamondLoadRooms();}
 
 document.getElementById('chatList').innerHTML='<div style="text-align:center;color:#aaa;padding:18px">Carregando conversas...</div>';
 function openChat(){if(window.diamondLoadChats)diamondLoadChats();}
@@ -1615,7 +1617,7 @@ function resetSeat(el){
   el.querySelector('.seat').innerHTML=seatHTML(+el.dataset.seat,locked);
   el.querySelector('small').textContent=el.dataset.seat;
 }
-function openCreate(btn){const mine=rooms.find(r=>r[2]===myName)||rooms.find(r=>r[1]==='Black Diamond');if(mine){openRoom(mine[1]);}else if(localStorage.getItem('diamondRoomName')){openRoom(localStorage.getItem('diamondRoomName'));}else{showPage('create',btn);}}
+function openCreate(btn){const mine=rooms.find(r=>window.diamondUid&&r[8]===window.diamondUid)||rooms.find(r=>r[2]===myName)||(window.diamondIsOwner?rooms.find(r=>r[1]==='Black Diamond'):null);if(mine){openRoom(mine[1],mine[7]||'');}else if(window.diamondFindMyRoom){diamondFindMyRoom().then(m=>{if(m)openRoom(m[1],m[7]||'');else if(localStorage.getItem('diamondRoomName'))openRoom(localStorage.getItem('diamondRoomName'));else showPage('create',btn);});}else if(localStorage.getItem('diamondRoomName')){openRoom(localStorage.getItem('diamondRoomName'));}else{showPage('create',btn);}}
 function filterRoomChat(el,mode){
   document.querySelectorAll('.chat-tabs span').forEach(t=>t.classList.remove('sel'));
   el.classList.add('sel');
@@ -1740,11 +1742,16 @@ async function removeRoomCover(){
   if(window.diamondSaveRoomCover)await diamondSaveRoomCover(currentRoom,'');
   toast('🐯 Capa removida, voltou o tigre');
 }
-function openRoom(title,key){currentRoom=title;currentRoomKey=key||title;
-  const _r=rooms.find(r=>(key&&r[7]===key)||r[1]===title);
+function openRoom(title,key){currentRoom=title;
+  const _byKey=key?rooms.find(r=>r[7]===key):null;
+  const _byTitle=rooms.filter(r=>r[1]===title);
+  const _r=_byKey||_byTitle.find(r=>window.diamondUid&&r[8]===window.diamondUid)||_byTitle.find(r=>r[2]===myName)||(_byTitle.length===1?_byTitle[0]:null);
+  currentRoomKey=(_r&&_r[7])||key||title;
   currentRoomOwnerUid=(_r&&_r[8])||((_r&&_r[2]===myName&&window.diamondUid)?window.diamondUid:'');
-  window.currentRoomOwnerUid=currentRoomOwnerUid;
-  const _ph=document.getElementById('roomOwnerPhoto');if(_ph){delete _ph.dataset.ownerUid;delete _ph.dataset.loadedUid;}if(window.diamondIsOwner)setTimeout(()=>showOfficialEntrance(myName,myPhoto()),450);else if(+localStorage.getItem('vipLevel')>0)setTimeout(()=>showVipEntrance(myName,myPhoto(),+localStorage.getItem('vipLevel')),450);if(socket.connected)socket.emit('join-room',{room:currentRoomKey,name:myName,seat:0,photo:myPhoto(),official:!!window.diamondIsOwner,vip:+localStorage.getItem('vipLevel')||0,blocked:getBlocked().map(b=>b.uid)});
+  if(!currentRoomOwnerUid&&title==='Black Diamond'&&window.diamondUid&&(window.diamondIsOwner||window.diamondMyAppId==='000001'))currentRoomOwnerUid=window.diamondUid;
+  window.currentRoomOwnerUid=currentRoomOwnerUid;window.currentRoomKey=currentRoomKey;window.currentRoom=title;
+  if(window.diamondResolveRoomOwner)diamondResolveRoomOwner(title,currentRoomKey);
+  const _ph=document.getElementById('roomOwnerPhoto');if(_ph){delete _ph.dataset.ownerUid;delete _ph.dataset.loadedUid;}if(window.diamondIsOwner)setTimeout(()=>showOfficialEntrance(myName,myPhoto()),450);else if(+localStorage.getItem('vipLevel')>0)setTimeout(()=>showVipEntrance(myName,myPhoto(),+localStorage.getItem('vipLevel')),450);if(socket.connected)socket.emit('join-room',{room:currentRoomKey,roomTitle:title,name:myName,seat:0,photo:myPhoto(),official:!!window.diamondIsOwner,vip:+localStorage.getItem('vipLevel')||0,blocked:getBlocked().map(b=>b.uid)});
   document.getElementById('roomTitle').textContent=title;
   document.getElementById('roomPage').style.display='block';
   document.getElementById('roomMsgs').innerHTML='<div class="msg">📢 Bem-vindo à sala. Clique numa cadeira livre pra subir e falar.</div>';
@@ -2822,7 +2829,8 @@ async function saveProfile(user) {
   }
   if (typeof existing.coins !== 'number') lastSyncedBalances = currentBalances();
   if (!snap.exists()) data.createdAt = serverTimestamp();
-  await setDoc(ref, data, { merge: true });
+  try { await setDoc(ref, data, { merge: true }); }
+  catch(e){ console.warn('Perfil nao salvo no Firestore:',e); if(window.diamondSaveError)diamondSaveError('perfil'); }
     const pubBase = {
         name: existing.customName || data.name || 'Usuário',
         appId: data.appId || existing.appId || '',
@@ -2840,7 +2848,7 @@ async function saveProfile(user) {
     } catch(e) {
       // Regras atuais só permitem name/appId/photo/giftSent/giftReceived/updatedAt:
       // garante nome, ID e foto públicos mesmo sem os campos extras.
-      try { await setDoc(doc(db, 'publicProfiles', user.uid), pubBase, { merge: true }); } catch(_e) {}
+      try { await setDoc(doc(db, 'publicProfiles', user.uid), pubBase, { merge: true }); } catch(_e) { if(window.diamondSaveError)diamondSaveError('perfil publico'); }
     }
   return { ...existing, ...data };
 }
@@ -3176,26 +3184,98 @@ function roomDocId(title, uid) {
 window.diamondSaveRoomCover = async function(title, dataUrl) {
   const user = auth.currentUser;
   if (!user) return false;
+  const ownerName = localStorage.getItem('diamondCustomName') || localStorage.getItem('diamondName') || user.displayName || 'Usuário';
+  const ref = doc(db, 'rooms', roomDocId(title, user.uid));
   try {
-    await setDoc(doc(db, 'rooms', roomDocId(title, user.uid)), {
-      title, cover: dataUrl, ownerUid: user.uid,
-      ownerName: user.displayName || localStorage.getItem('diamondName') || 'Usuário', ownerAppId: window.diamondMyAppId || '', ownerPhoto: (window.myPhoto ? myPhoto() : ''),
+    await setDoc(ref, {
+      title, cover: dataUrl, ownerUid: user.uid, ownerName,
+      ownerAppId: window.diamondMyAppId || '', ownerPhoto: (window.myPhoto ? myPhoto() : ''),
       updatedAt: serverTimestamp()
     }, { merge: true });
     return true;
-  } catch (e) { console.warn('Não foi possível salvar a capa:', e); return false; }
+  } catch (e) {
+    // Regras antigas de rooms nao permitem ownerAppId/ownerPhoto: salva sem eles.
+    try {
+      await setDoc(ref, { title, cover: dataUrl, ownerUid: user.uid, ownerName, updatedAt: serverTimestamp() }, { merge: true });
+      return true;
+    } catch (e2) {
+      console.warn('Não foi possível salvar a capa:', e2);
+      if (window.diamondSaveError) diamondSaveError('capa da sala');
+      return false;
+    }
+  }
 };
 window.diamondSaveRoom = async function(title, theme, cover) {
   const user = auth.currentUser;
   if (!user) return false;
+  const ownerName = localStorage.getItem('diamondCustomName') || localStorage.getItem('diamondName') || user.displayName || 'Usuário';
+  const ref = doc(db, 'rooms', roomDocId(title, user.uid));
   try {
-    await setDoc(doc(db, 'rooms', roomDocId(title, user.uid)), {
+    await setDoc(ref, {
       title, theme: theme || 'Conversa', cover: cover || '',
-      ownerUid: user.uid, ownerName: user.displayName || localStorage.getItem('diamondName') || 'Usuário', ownerAppId: window.diamondMyAppId || '', ownerPhoto: (window.myPhoto ? myPhoto() : ''),
+      ownerUid: user.uid, ownerName, ownerAppId: window.diamondMyAppId || '', ownerPhoto: (window.myPhoto ? myPhoto() : ''),
       updatedAt: serverTimestamp()
     }, { merge: true });
     return true;
-  } catch (e) { console.warn('Não foi possível salvar a sala:', e); return false; }
+  } catch (e) {
+    // Regras antigas de rooms nao permitem ownerAppId/ownerPhoto: salva sem eles.
+    try {
+      await setDoc(ref, { title, theme: theme || 'Conversa', cover: cover || '', ownerUid: user.uid, ownerName, updatedAt: serverTimestamp() }, { merge: true });
+      return true;
+    } catch (e2) {
+      console.warn('Não foi possível salvar a sala:', e2);
+      if (window.diamondSaveError) diamondSaveError('sala');
+      return false;
+    }
+  }
+};
+/* Resolve o dono da sala no Firestore: doc pela chave, senao salas com o
+   titulo (prefere a do proprio usuario; se houver uma so, e ela). Nunca
+   chuta dono entre salas homonimas de outras pessoas. */
+window.diamondResolveRoomOwner = async function(title, key) {
+  const user = auth.currentUser;
+  if (!user) return window.currentRoomOwnerUid || '';
+  try {
+    let found = null;
+    if (key && key !== title) {
+      const snap = await getDoc(doc(db, 'rooms', key));
+      if (snap.exists()) found = { id: snap.id, ...snap.data() };
+    }
+    if (!found || !found.ownerUid) {
+      const snap = await getDocs(query(collection(db, 'rooms'), where('title', '==', title)));
+      const list = snap.docs.map(d => ({ id: d.id, ...d.data() })).filter(r => r.ownerUid);
+      found = list.find(r => r.ownerUid === user.uid) || (list.length === 1 ? list[0] : found);
+    }
+    if (found && found.ownerUid && (window.currentRoom || title) === title) {
+      window.currentRoomOwnerUid = found.ownerUid;
+      try { currentRoomOwnerUid = found.ownerUid; } catch (e) {}
+      if (found.id && (!key || key === title)) {
+        window.currentRoomKey = found.id;
+        try { currentRoomKey = found.id; } catch (e) {}
+        // Entrou pelo titulo: muda o socket para a chave real da sala,
+        // mantendo a cadeira, para nao ficar numa sala separada dos outros.
+        try {
+          const page = document.getElementById('roomPage');
+          if (typeof socket !== 'undefined' && socket.connected && page && page.style.display !== 'none') {
+            let seat = 0;
+            document.querySelectorAll('.chair.occupied').forEach(el => {
+              const label = el.querySelector('small');
+              if (label && typeof myName !== 'undefined' && label.textContent === myName) seat = Number(el.dataset.seat) || 0;
+            });
+            socket.emit('join-room', { room: found.id, roomTitle: title, name: typeof myName !== 'undefined' ? myName : '', seat,
+              photo: window.myPhoto ? myPhoto() : '', official: !!window.diamondIsOwner,
+              vip: +localStorage.getItem('vipLevel') || 0,
+              blocked: window.getBlocked ? getBlocked().map(b => b.uid) : [] });
+          }
+        } catch (e) {}
+      }
+      const ph = document.getElementById('roomOwnerPhoto');
+      if (ph) { delete ph.dataset.ownerUid; delete ph.dataset.loadedUid; }
+      if (typeof refreshRoomHeader === 'function') refreshRoomHeader();
+      return found.ownerUid;
+    }
+  } catch (e) { console.warn('Resolver dono da sala:', e); }
+  return window.currentRoomOwnerUid || '';
 };
 window.diamondLoadRooms = async function() {
   if (!auth.currentUser) return;
@@ -3206,7 +3286,32 @@ window.diamondLoadRooms = async function() {
       return ['🎉', r.title || 'Sala', r.ownerName || 'Usuário', r.theme || 'Conversa', 1, '#00acc1', r.cover || '', d.id, r.ownerUid || ''];
     }).filter(r => r[1]);
     if (window.applyRealRooms) applyRealRooms(list);
-  } catch (e) { console.warn('Não foi possível carregar as salas:', e); }
+  } catch (e) { console.warn('Não foi possível carregar as salas:', e); if (window.diamondSaveError) diamondSaveError('lista de salas'); }
+};
+/* Erro de salvamento visivel (no maximo 1 aviso a cada 5 min por item):
+   nada mais falha em silencio achando que salvou. */
+window.diamondSaveError = function(what) {
+  const now = Date.now();
+  window._diamondSaveErrAt = window._diamondSaveErrAt || {};
+  if (now - (window._diamondSaveErrAt[what] || 0) < 300000) return;
+  window._diamondSaveErrAt[what] = now;
+  if (typeof toast === 'function') toast('⚠️ Não consegui salvar ' + what + ' na conta. Confira as regras do Firestore.');
+};
+window.diamondFindMyRoomRemote = async function() {
+  const user = auth.currentUser;
+  if (!user) return null;
+  const snap = await getDocs(query(collection(db, 'rooms'), where('ownerUid', '==', user.uid)));
+  const list = snap.docs.map(d => ({ id: d.id, ...d.data() })).filter(r => r.title);
+  if (!list.length) return null;
+  list.sort((a, b) => {
+    const off = (b.title === 'Black Diamond') - (a.title === 'Black Diamond');
+    if (off) return off;
+    const ta = a.updatedAt && a.updatedAt.toMillis ? a.updatedAt.toMillis() : 0;
+    const tb = b.updatedAt && b.updatedAt.toMillis ? b.updatedAt.toMillis() : 0;
+    return tb - ta;
+  });
+  const r = list[0];
+  return ['🎉', r.title, r.ownerName || 'Usuário', r.theme || 'Conversa', 1, '#00acc1', r.cover || '', r.id, r.ownerUid || user.uid];
 };
 window.diamondLoadRoomCover = async function(key) {
   if (!auth.currentUser) return null;
@@ -3402,7 +3507,7 @@ window.diamondTaskProgress = function(id, amount){
 window.diamondFamilyXP = async function(coinsSpent){
   window.diamondTaskProgress('gift', 1); if(window.logRoomGift)logRoomGift(coinsSpent);
   const user = auth.currentUser; if (!user) return;
-  try { await setDoc(doc(db, 'publicProfiles', user.uid), { giftSent: increment(coinsSpent), updatedAt: serverTimestamp() }, { merge: true }); } catch(e) {}
+  try { await setDoc(doc(db, 'publicProfiles', user.uid), { giftSent: increment(coinsSpent), updatedAt: serverTimestamp() }, { merge: true }); } catch(e) { if(window.diamondSaveError)diamondSaveError('moedas enviadas no perfil'); }
   try {
     const meSnap = await getDoc(doc(db, 'users', user.uid));
     const meData = meSnap.exists() ? meSnap.data() : {};
@@ -3418,14 +3523,19 @@ window.diamondFamilyXP = async function(coinsSpent){
 
 window.logRoomGift = async function(coinsSpent){
   const user=auth.currentUser; if(!user)return;
+  const base={
+    room: String(window.currentRoomKey||window.currentRoom||''),
+    senderUid:user.uid, senderName:(document.getElementById('profileName')||{}).textContent||window.myName||'Usuário',
+    receiverName:String(window.giftTo||'Todos'), coins:coinsSpent,
+    createdAt:serverTimestamp()
+  };
   try{
-    await setDoc(doc(collection(db,'roomGifts')),{
-      room: String(window.currentRoomKey||window.currentRoom||''),
-      senderUid:user.uid, senderName:(document.getElementById('profileName')||{}).textContent||window.myName||'Usuário', senderPhoto:window.myPhoto?myPhoto():'',
-      receiverName:String(window.giftTo||'Todos'), coins:coinsSpent,
-      createdAt:serverTimestamp()
-    });
-  }catch(e){}
+    await setDoc(doc(collection(db,'roomGifts')),Object.assign({},base,{senderPhoto:window.myPhoto?myPhoto():''}));
+  }catch(e){
+    // Regras antigas de roomGifts nao permitem senderPhoto: grava sem a foto.
+    try{ await setDoc(doc(collection(db,'roomGifts')),base); }
+    catch(e2){ console.warn('Presente nao registrado:',e2); if(window.diamondSaveError)diamondSaveError('registro de presente'); }
+  }
 };
 window.openRoomRankings = async function(){
   let old=document.getElementById('roomRankPanel'); if(old)old.remove();
@@ -4349,7 +4459,7 @@ window.diamondNotify=async function(targetUid,data){
   try{
     await setDoc(doc(db,'notifications',targetUid,'items',item.id),Object.assign({},item,{createdAt:serverTimestamp()}));
     return true;
-  }catch(e){console.warn('Notificação não gravada no Firestore (regras?):',e);return false;}
+  }catch(e){console.warn('Notificação não gravada no Firestore (regras?):',e);if(auth.currentUser&&targetUid!==auth.currentUser.uid&&window.diamondSaveError)diamondSaveError('notificação');return false;}
 };
 window.diamondNotifyMe=function(data){
   const u=auth.currentUser; if(!u)return;
@@ -5059,7 +5169,22 @@ window.diamondSaveSettings = async function(partial) {
   const data = { updatedAt: serverTimestamp() };
   for (const [key, value] of Object.entries(partial)) data['settings.' + key] = value;
   try { await updateDoc(doc(db, 'users', user.uid), data); return true; }
-  catch (e) { console.warn('Não foi possível salvar preferências:', e); return false; }
+  catch (e) {
+    // Documento ainda nao existe: cria ja com as preferencias aninhadas.
+    try {
+      const settings = {};
+      for (const [key, value] of Object.entries(partial)) {
+        const parts = key.split('.'); let node = settings;
+        parts.forEach((part, i) => { if (i === parts.length - 1) node[part] = value; else node = node[part] = node[part] || {}; });
+      }
+      await setDoc(doc(db, 'users', user.uid), { settings, updatedAt: serverTimestamp() }, { merge: true });
+      return true;
+    } catch (e2) {
+      console.warn('Não foi possível salvar preferências:', e2);
+      if (window.diamondSaveError) diamondSaveError('preferências');
+      return false;
+    }
+  }
 };
 
 // ===== Check-in diário Black Diamond (novo ciclo às 18:00 America/Sao_Paulo) =====
@@ -5503,7 +5628,7 @@ onAuthStateChanged(auth, async user => {
   window.diamondLoadRooms && diamondLoadRooms();
   window.diamondLoadFollowCounts && diamondLoadFollowCounts();
   diamondLoadBanners();
-  const isOwner = profile.role === 'owner';
+  const isOwner = profile.role === 'owner' || profile.appId === '000001';
   window.diamondUid=user.uid; window.diamondIsOwner = isOwner; window.diamondRole=profile.role||'';
   window.diamondMyProfile={uid:user.uid,appId:profile.appId||'',role:profile.role||'',agencyId:profile.agencyId||'',vipLevel:(typeof profile.vipLevel==='number'?profile.vipLevel:null),country:localStorage.getItem('diamondCountry')||'🇧🇷 Brazil'};
   const _mc=document.getElementById('myCountry'); if(_mc)_mc.textContent=window.diamondMyProfile.country;
@@ -5524,7 +5649,7 @@ onAuthStateChanged(auth, async user => {
     applyAccountSettings(data.settings);
     if (data.settings && data.settings.kitNew) window.diamondKitNewRemote = data.settings.kitNew;
     if (typeof applyIdBadge === 'function') applyIdBadge(data.appId);
-    const ownerNow = data.role === 'owner';
+    const ownerNow = data.role === 'owner' || data.appId === '000001';
     window.diamondIsOwner = ownerNow; window.diamondRole=data.role||'';
     window.diamondMyProfile={uid:user.uid,appId:data.appId||'',role:data.role||'',agencyId:data.agencyId||'',vipLevel:(typeof data.vipLevel==='number'?data.vipLevel:null),country:localStorage.getItem('diamondCountry')||'🇧🇷 Brazil'};
     if (ownerTag) ownerTag.style.display = ownerNow ? 'block' : 'none';
@@ -5882,8 +6007,12 @@ html,body{overscroll-behavior-y:none!important}
 <script>
 window.diamondFindMyRoom=async function(){
   if(!window.diamondUid)return null;
-  var mine=(typeof rooms!=='undefined'?rooms:[]).find(function(r){return r[7]&&r[7].indexOf(window.diamondUid.slice(0,8))>-1;});
-  return mine||null;
+  var local=(typeof rooms!=='undefined'?rooms:[]).find(function(r){return r[8]===window.diamondUid;})
+    ||(typeof rooms!=='undefined'?rooms:[]).find(function(r){return r[7]&&r[7].indexOf(window.diamondUid.slice(0,8).toLowerCase())>-1;});
+  if(window.diamondFindMyRoomRemote){
+    try{var remote=await diamondFindMyRoomRemote();if(remote)return remote;}catch(e){}
+  }
+  return local||null;
 };
 (function(){
   var origCreate=window.createRoom;
@@ -6117,6 +6246,12 @@ setInterval(function(){
 <script>
 window.openRoomOwnerProfile=async function(){
   var ownerUid=window.currentRoomOwnerUid||'';
+  if(!ownerUid&&window.diamondResolveRoomOwner){
+    var title=window.currentRoom||(document.getElementById('roomTitle')||{}).textContent||'';
+    ownerUid=await diamondResolveRoomOwner(title,window.currentRoomKey||'');
+  }
+  if(!ownerUid&&window.diamondUid&&(window.diamondIsOwner||window.diamondMyAppId==='000001')
+     &&(window.currentRoom==='Black Diamond'))ownerUid=window.diamondUid;
   if(ownerUid&&window.openPublicProfile)return openPublicProfile(ownerUid);
   toast('Não consegui identificar o dono desta sala');
 };
