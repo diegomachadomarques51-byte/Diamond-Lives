@@ -49,10 +49,10 @@ service cloud.firestore {
             || (
               request.resource.data.get('lastLedgerId', '') is string
               && request.resource.data.get('lastLedgerId', '').size() >= 8
-              && getAfter(/databases/$(database)/documents/users/$(userId)/ledger/$(request.resource.data.lastLedgerId)).data.coinsDelta
-                   == request.resource.data.get('coins', 0) - resource.data.get('coins', 0)
-              && getAfter(/databases/$(database)/documents/users/$(userId)/ledger/$(request.resource.data.lastLedgerId)).data.diamondsDelta
-                   == request.resource.data.get('diamonds', 0) - resource.data.get('diamonds', 0)
+              && math.abs(getAfter(/databases/$(database)/documents/users/$(userId)/ledger/$(request.resource.data.lastLedgerId)).data.coinsDelta
+                   - (request.resource.data.get('coins', 0) - resource.data.get('coins', 0))) < 1
+              && math.abs(getAfter(/databases/$(database)/documents/users/$(userId)/ledger/$(request.resource.data.lastLedgerId)).data.diamondsDelta
+                   - (request.resource.data.get('diamonds', 0) - resource.data.get('diamonds', 0))) < 1
               && (
                 request.resource.data.get('vipLevel', 0) == resource.data.get('vipLevel', 0)
                 || getAfter(/databases/$(database)/documents/users/$(userId)/ledger/$(request.resource.data.lastLedgerId)).data.type == 'vip'

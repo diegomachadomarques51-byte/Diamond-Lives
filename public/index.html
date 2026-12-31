@@ -2890,7 +2890,13 @@ window.diamondTxId = function(prefix) {
 };
 // Débito/crédito atômico e idempotente por UID.
 // O documento users/{uid}/ledger/{txId} impede aplicar duas vezes.
-window.diamondTxBalance = async function(opts) {
+let diamondTxQueue = Promise.resolve();
+window.diamondTxBalance = function(opts) {
+  const run = () => window.diamondTxBalanceOnce(opts);
+  diamondTxQueue = diamondTxQueue.then(run, run);
+  return diamondTxQueue;
+};
+window.diamondTxBalanceOnce = async function(opts) {
   const user = auth.currentUser;
   if (!user) throw new Error('login-necessario');
   const coinsDelta = Math.trunc(Number(opts && opts.coinsDelta) || 0);
@@ -2899,7 +2905,10 @@ window.diamondTxBalance = async function(opts) {
   const type = String((opts && opts.type) || 'balance').slice(0, 40);
   if (!coinsDelta && !diamondsDelta) return { txId, duplicate: false };
   if (Math.abs(coinsDelta) > 10000000 || Math.abs(diamondsDelta) > 2000000) throw new Error('valor-invalido');
-  const result = await runTransaction(db, async tx => {
+  let result;
+  for (let attempt = 0; ; attempt++) {
+   try {
+  result = await runTransaction(db, async tx => {
     const userRef = doc(db, 'users', user.uid);
     const ledgerRef = doc(db, 'users', user.uid, 'ledger', txId);
     const ledgerSnap = await tx.get(ledgerRef);
@@ -2922,6 +2931,13 @@ window.diamondTxBalance = async function(opts) {
     });
     return { txId, duplicate: false, coins: nextCoins, diamonds: nextDiamonds };
   });
+   break;
+   } catch (e) {
+     const code = String(e && (e.code || e.message) || '');
+     if (attempt >= 3 || !/aborted|unavailable|deadline|internal|contention/i.test(code)) throw e;
+     await new Promise(r => setTimeout(r, 250 * (attempt + 1)));
+   }
+  }
   applyRemoteBalances(result);
   return result;
 };
