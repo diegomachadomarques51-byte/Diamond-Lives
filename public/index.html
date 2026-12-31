@@ -9920,7 +9920,52 @@ var CATLABEL={classico:'Clássico',luxo:'Luxo',sorte:'Sorte',vip:'VIP'};
 window.diamondCustomGifts=[];
 function esc2(t){return window.esc?esc(t):String(t==null?'':t).replace(/[&<>"]/g,'')}
 function safeUrl(u){u=String(u||'').trim();return (/^https:\/\//.test(u)||/^\/[A-Za-z0-9._\-\/]+$/.test(u))?u:''}
-function metaOf(g){return {giftId:g.id,name:g.name,category:g.category,effectType:g.effectType,effectUrl:g.effectUrl||'',imageUrl:g.imageUrl||'',soundUrl:g.soundUrl||''}}
+function metaOf(g){return {giftId:g.id||'',name:g.name,category:g.category,effectType:g.effectType,effectUrl:g.effectUrl||'',imageUrl:g.imageUrl||'',soundUrl:g.soundUrl||''}}
+/* Efeitos vinculados a presentes que já existem na caixa (sem duplicar cartão).
+   No Estúdio, cadastrar com o mesmo nome de um presente existente vira vínculo:
+   preço e categoria originais são mantidos; só o efeito é aplicado no envio. */
+function normGiftName(n){return String(n||'').trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'')}
+var BUILTIN_GIFT_LISTS=[['classico','presenteGifts'],['sorte','descontoGifts'],['vip','vipGifts'],['classico','emojiGifts'],['classico','paisGifts'],['classico','cpGifts']];
+function existingGift(name,preferredCat){
+ var key=normGiftName(name);if(!key)return null;
+ var found=null;
+ BUILTIN_GIFT_LISTS.forEach(function(pair){
+   var list=window[pair[1]];if(!Array.isArray(list))return;
+   list.forEach(function(g){
+     if(normGiftName(g[1])!==key)return;
+     var item={name:g[1],price:Number(g[2])||0,category:pair[0],imageUrl:g[3]||''};
+     if(!found||pair[0]===preferredCat)found=item;
+   });
+ });
+ return found;
+}
+var DEFAULT_GIFT_EFFECTS={
+ 'magic lion':{name:'Magic Lion',category:'classico',effectType:'webm',effectUrl:'/leao-fogo.webm',imageUrl:'/leao-fogo.webp',soundUrl:''}
+};
+function effectForExisting(name){
+ var key=normGiftName(name);
+ var custom=(window.diamondCustomGifts||[]).find(function(g){return normGiftName(g.name)===key});
+ if(custom&&existingGift(custom.name,custom.category))return metaOf(custom);
+ return DEFAULT_GIFT_EFFECTS[key]?metaOf(DEFAULT_GIFT_EFFECTS[key]):null;
+}
+(function(){
+ var origGift=window.sendGift;
+ if(origGift&&!origGift.effectWrapped){
+   var wrappedGift=function(emoji,cost,name,backpackName,giftMeta){
+     if(!giftMeta){var fx=effectForExisting(name);if(fx)giftMeta=fx;}
+     return origGift.call(this,emoji,cost,name,backpackName,giftMeta);
+   };
+   wrappedGift.effectWrapped=true;window.sendGift=wrappedGift;
+ }
+ var origLucky=window.sendLuckyGift;
+ if(origLucky&&!origLucky.effectWrapped){
+   var wrappedLucky=function(emoji,cost,name,giftMeta){
+     if(!giftMeta){var fx=effectForExisting(name);if(fx)giftMeta=fx;}
+     return origLucky.call(this,emoji,cost,name,giftMeta);
+   };
+   wrappedLucky.effectWrapped=true;window.sendLuckyGift=wrappedLucky;
+ }
+})();
 /* --- palco / fila --- */
 var queue=[],busy=false;
 window.diamondGiftEffectQueue=function(sender,g){if(queue.length<12)queue.push({sender:sender,g:g});next();};
@@ -9929,16 +9974,16 @@ function next(){
  var item=queue.shift(),g=item.g||{};
  var wrap=document.createElement('div');
  wrap.style.cssText='position:fixed;inset:0;z-index:10004;pointer-events:none;display:flex;flex-direction:column;align-items:center;justify-content:center';
- wrap.innerHTML='<div style="position:relative;width:min(78vw,340px);height:min(78vw,340px)"></div>'
+ wrap.innerHTML='<div style="position:relative;width:min(86vw,380px);height:'+(g.effectType==='webm'?'min(68vh,560px)':'min(78vw,340px)')+'"></div>'
   +'<div style="margin-top:8px;padding:9px 22px;border-radius:99px;background:linear-gradient(90deg,#3b0764,#7c3aed,#db2777);color:#fff;font-weight:1000;box-shadow:0 10px 30px rgba(0,0,0,.55)">'+esc2(item.sender)+' enviou '+esc2(g.name||'presente')+'</div>';
  document.body.appendChild(wrap);
  var stage=wrap.firstElementChild;
  function done(){wrap.remove();busy=false;next();}
- var timer=setTimeout(done,3800);
+ var timer=setTimeout(done,g.effectType==='webm'?8500:3800);
  if(g.soundUrl&&safeUrl(g.soundUrl)){try{var a=new Audio(safeUrl(g.soundUrl));a.volume=.8;a.play().catch(function(){});}catch(e){}}
  if(g.effectType==='webm'&&safeUrl(g.effectUrl)){
    var v=document.createElement('video');v.src=safeUrl(g.effectUrl);v.autoplay=true;v.muted=true;v.playsInline=true;
-   v.style.cssText='width:100%;height:100%;object-fit:contain';v.onended=function(){clearTimeout(timer);done();};
+   v.style.cssText='width:100%;height:100%;object-fit:contain';v.onloadedmetadata=function(){if(isFinite(v.duration)&&v.duration>0){clearTimeout(timer);timer=setTimeout(done,Math.min(12000,v.duration*1000+400));}};v.onended=function(){clearTimeout(timer);done();};
    v.onerror=function(){particles(stage,g);};stage.appendChild(v);v.play().catch(function(){});
  }else if(g.effectType==='lottie'&&safeUrl(g.effectUrl)){
    loadLottie(function(ok){
@@ -10011,7 +10056,7 @@ document.addEventListener('pointerdown',function(e){
      t.style.borderBottom='3px solid #fff';
      document.getElementById('gifts').innerHTML='';
      appendCustom('luxo');
-     if(!window.diamondCustomGifts.some(function(g){return g.category==='luxo'}))
+     if(!window.diamondCustomGifts.some(function(g){return g.category==='luxo'&&!existingGift(g.name,g.category)}))
        document.getElementById('gifts').innerHTML='<div style="grid-column:1/-1;text-align:center;color:#9ca3af;padding:34px 12px">Nenhum presente de luxo ainda.</div>';
    },60);
  }else if(cat){
@@ -10021,7 +10066,7 @@ document.addEventListener('pointerdown',function(e){
 function appendCustom(cat){
  var box=document.getElementById('gifts');if(!box)return;
  box.querySelectorAll('[data-custom-gift]').forEach(function(el){el.remove()});
- window.diamondCustomGifts.filter(function(g){return g.category===cat}).forEach(function(g){
+ window.diamondCustomGifts.filter(function(g){return g.category===cat&&!existingGift(g.name,g.category)}).forEach(function(g){
    var d=document.createElement('div');d.className='gift';d.dataset.customGift=g.id;
    d.innerHTML='<span class="gi" style="position:relative">'
      +(g.imageUrl&&safeUrl(g.imageUrl)?'<img src="'+esc2(safeUrl(g.imageUrl))+'" loading="lazy">':'<span style="font-size:52px">🎁</span>')
@@ -10070,7 +10115,7 @@ function buildStudio(){
  var sec=document.createElement('div');sec.id='giftStudio';
  sec.style.cssText='margin-top:20px;padding-top:16px;border-top:2px solid rgba(0,198,255,.4);text-align:center';
  sec.innerHTML='<h3 style="color:#fff;margin:0 0 4px">🎁 Estúdio de Presentes & Efeitos</h3>'
- +'<p style="color:#8fd8ff;font-size:12px;margin:0">Cadastre presente com efeito animado para a sala.</p>'
+ +'<p style="color:#8fd8ff;font-size:12px;margin:0">Cadastre presente com efeito animado para a sala. Usando o nome de um presente que já existe (ex: Magic Lion), o efeito é vinculado a ele sem duplicar e mantendo preço/categoria.</p>'
  +field('gsName','Nome do presente','Ex: Leão Black Diamond')
  +field('gsPrice','Preço em moedas','Ex: 5000','number')
  +'<label style="display:block;text-align:left;color:#8fd8ff;font-size:12px;font-weight:900;margin:10px 0 4px">Categoria</label>'
@@ -10117,13 +10162,16 @@ window.diamondStudioTest=function(){
 };
 window.diamondStudioSave=async function(){
  if(!window.diamondIsOwner)return panelToast('🚫 Só o dono');
- var g=readForm();var err=validate(g);
+ var g=readForm();
+ var existing=existingGift(g.name,g.category);
+ if(existing){g.name=existing.name;g.price=existing.price;g.category=existing.category;if(!g.imageUrl)g.imageUrl=existing.imageUrl||'';}
+ var err=validate(g);
  if(err)return panelToast('⚠️ '+err);
  var fs=window.diamondFs;
  try{
    var ref=editingId?fs.doc(window.diamondDb,'gifts',editingId):fs.doc(fs.collection(window.diamondDb,'gifts'));
    await fs.setDoc(ref,Object.assign({},g,{authorUid:window.diamondUid,updatedAt:fs.serverTimestamp()}),{merge:true});
-   panelToast(editingId?'✅ Presente atualizado!':'🎁 Presente cadastrado!');
+   panelToast(existing?'🔗 Efeito vinculado ao presente existente '+existing.name+' (preço e categoria mantidos)!':(editingId?'✅ Presente atualizado!':'🎁 Presente cadastrado!'));
    diamondStudioCancel();
  }catch(e){console.error(e);panelToast('❌ Não consegui salvar. Confira as regras de gifts.');}
 };
@@ -10160,7 +10208,7 @@ function renderStudioList(){
    return '<div style="display:flex;align-items:center;gap:10px;background:rgba(255,255,255,.07);border:1px solid rgba(0,198,255,.35);border-radius:14px;padding:10px;margin:8px 0">'
    +(g.imageUrl&&safeUrl(g.imageUrl)?'<img src="'+esc2(safeUrl(g.imageUrl))+'" style="width:44px;height:44px;object-fit:contain;border-radius:10px">':'<span style="font-size:34px">🎁</span>')
    +'<div style="flex:1;min-width:0;color:#fff"><b>'+esc2(g.name)+'</b><br><small style="color:#8fd8ff">'
-   +esc2(CATLABEL[g.category]||g.category)+' • 🪙 '+Number(g.price).toLocaleString('pt-BR')+' • '+esc2(g.effectType)+'</small></div>'
+   +esc2(CATLABEL[g.category]||g.category)+' • 🪙 '+Number(g.price).toLocaleString('pt-BR')+' • '+esc2(g.effectType)+(existingGift(g.name,g.category)?' • 🔗 vinculado ao existente':'')+'</small></div>'
    +'<button onclick="diamondStudioEdit('+diamondJsArg(g.id)+')" style="border:none;border-radius:10px;padding:9px 12px;background:#7c3aed;color:#fff;font-weight:900">Editar</button>'
    +'<button onclick="diamondStudioDelete('+diamondJsArg(g.id)+')" style="border:none;border-radius:10px;padding:9px 12px;background:#dc2626;color:#fff;font-weight:900">Excluir</button></div>';
  }).join('');
