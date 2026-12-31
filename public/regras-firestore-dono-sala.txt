@@ -19,6 +19,28 @@ service cloud.firestore {
         && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('role', '') == 'owner';
     }
 
+    function validRecharge(coins, price) {
+      return (coins == 23000 && (price == 'R$ 4,29' || price == 'R$ 3,30 (revenda)'))
+        || (coins == 46000 && (price == 'R$ 8,58' || price == 'R$ 6,60 (revenda)'))
+        || (coins == 92000 && (price == 'R$ 16,90' || price == 'R$ 13,00 (revenda)'))
+        || (coins == 138000 && (price == 'R$ 25,35' || price == 'R$ 19,50 (revenda)'))
+        || (coins == 184000 && (price == 'R$ 33,67' || price == 'R$ 25,90 (revenda)'))
+        || (coins == 230000 && (price == 'R$ 42,12' || price == 'R$ 32,40 (revenda)'))
+        || (coins == 276000 && (price == 'R$ 50,44' || price == 'R$ 38,80 (revenda)'))
+        || (coins == 322000 && (price == 'R$ 58,76' || price == 'R$ 45,20 (revenda)'))
+        || (coins == 368000 && (price == 'R$ 67,21' || price == 'R$ 51,70 (revenda)'))
+        || (coins == 414000 && (price == 'R$ 75,66' || price == 'R$ 58,20 (revenda)'))
+        || (coins == 460000 && (price == 'R$ 83,98' || price == 'R$ 64,60 (revenda)'))
+        || (coins == 552000 && (price == 'R$ 100,75' || price == 'R$ 77,50 (revenda)'))
+        || (coins == 782000 && (price == 'R$ 143,00' || price == 'R$ 110,00 (revenda)'))
+        || (coins == 928000 && (price == 'R$ 167,70' || price == 'R$ 129,00 (revenda)'))
+        || (coins == 1150000 && (price == 'R$ 209,82' || price == 'R$ 161,40 (revenda)'))
+        || (coins == 1564000 && (price == 'R$ 285,35' || price == 'R$ 219,50 (revenda)'))
+        || (coins == 2300000 && (price == 'R$ 419,64' || price == 'R$ 322,80 (revenda)'))
+        || (coins == 4600000 && (price == 'R$ 839,15' || price == 'R$ 645,50 (revenda)'))
+        || (coins == 9200000 && (price == 'R$ 1.677,00' || price == 'R$ 1.290,00 (revenda)'));
+    }
+
     match /users/{userId} {
       allow read: if signedIn()
         && (request.auth.uid == userId || isOwner());
@@ -91,7 +113,7 @@ service cloud.firestore {
 
       match /ledger/{txId} {
         allow read: if signedIn() && (request.auth.uid == userId || isOwner());
-        allow create: if notBanned() && request.auth.uid == userId
+        allow create: if notBanned() && (request.auth.uid == userId || isOwner())
           && request.resource.data.keys().hasOnly(['type', 'coinsDelta', 'diamondsDelta', 'coinsAfter', 'diamondsAfter', 'targetUid', 'orderId', 'createdAt'])
           && request.resource.data.type is string
           && request.resource.data.coinsDelta is int
@@ -196,21 +218,66 @@ service cloud.firestore {
       allow delete: if isOwner();
     }
 
-    match /rechargeOrders/{orderId} {
+    // Trava anti-duplicado: um pedido pendente por pacote (recarga)
+    // e um saque pendente por usuario. So o dono apaga ao processar.
+    match /orderLocks/{lockId} {
       allow read: if signedIn() && (resource.data.uid == request.auth.uid || isOwner());
       allow create: if notBanned() && request.resource.data.uid == request.auth.uid
+        && request.resource.data.keys().hasOnly(['uid', 'kind', 'orderId', 'createdAt'])
+        && request.resource.data.kind in ['recharge', 'withdraw']
+        && request.resource.data.orderId is string;
+      allow update: if false;
+      allow delete: if isOwner();
+    }
+
+    match /rechargeOrders/{orderId} {
+      allow read: if signedIn() && (resource.data.uid == request.auth.uid || isOwner());
+      // Preco/moedas so da tabela oficial (plataforma ou revenda),
+      // appId real do usuario e trava criada na mesma transacao.
+      allow create: if notBanned() && request.resource.data.uid == request.auth.uid
         && request.resource.data.status == 'pending'
-        && request.resource.data.keys().hasOnly(['uid', 'name', 'appId', 'coins', 'price', 'status', 'createdAt']);
-      allow update: if isOwner();
+        && request.resource.data.keys().hasOnly(['uid', 'name', 'appId', 'coins', 'price', 'status', 'createdAt'])
+        && request.resource.data.coins is int
+        && validRecharge(request.resource.data.coins, request.resource.data.price)
+        && request.resource.data.appId == get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('appId', '')
+        && getAfter(/databases/$(database)/documents/orderLocks/$('recharge_' + request.auth.uid + '_' + string(request.resource.data.coins))).data.orderId == orderId;
+      // Dono confirma/recusa uma vez: so muda status, resto imutavel.
+      allow update: if isOwner()
+        && resource.data.status == 'pending'
+        && request.resource.data.status in ['confirmed', 'rejected']
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'confirmedAt', 'rejectedAt']);
       allow delete: if false;
     }
 
     match /withdrawOrders/{orderId} {
       allow read: if signedIn() && (resource.data.uid == request.auth.uid || isOwner());
+      // Minimo 600.000 = R$ 58,00 proporcional (valueCents confere),
+      // Pix valido, debito + ledger na mesma transacao e trava anti-duplicado.
       allow create: if notBanned() && request.resource.data.uid == request.auth.uid
         && request.resource.data.status == 'pending'
-        && request.resource.data.keys().hasOnly(['uid', 'name', 'appId', 'diamonds', 'value', 'pixKey', 'status', 'createdAt']);
-      allow update: if isOwner();
+        && request.resource.data.keys().hasOnly(['uid', 'name', 'appId', 'diamonds', 'value', 'valueCents', 'pixKey', 'status', 'createdAt'])
+        && request.resource.data.diamonds is int
+        && request.resource.data.diamonds >= 600000
+        && request.resource.data.diamonds <= 2000000
+        && request.resource.data.valueCents is int
+        && math.abs(request.resource.data.valueCents * 3000 - request.resource.data.diamonds * 29) <= 1500
+        && request.resource.data.pixKey is string
+        && request.resource.data.pixKey.size() >= 5
+        && request.resource.data.pixKey.size() <= 77
+        && (request.resource.data.pixKey.matches('[0-9]{11}')
+          || request.resource.data.pixKey.matches('[0-9]{14}')
+          || request.resource.data.pixKey.matches('[+]?[0-9]{10,13}')
+          || request.resource.data.pixKey.matches('[^@ ]+@[^@ ]+[.][^@ ]+')
+          || request.resource.data.pixKey.matches('[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}'))
+        && request.resource.data.appId == get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('appId', '')
+        && getAfter(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('lastLedgerId', '') == 'withdraw_' + orderId
+        && getAfter(/databases/$(database)/documents/users/$(request.auth.uid)/ledger/$('withdraw_' + orderId)).data.type == 'withdraw'
+        && getAfter(/databases/$(database)/documents/users/$(request.auth.uid)/ledger/$('withdraw_' + orderId)).data.diamondsDelta == -request.resource.data.diamonds
+        && getAfter(/databases/$(database)/documents/orderLocks/$('withdraw_' + request.auth.uid)).data.orderId == orderId;
+      allow update: if isOwner()
+        && resource.data.status == 'pending'
+        && request.resource.data.status in ['paid', 'rejected']
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'paidAt', 'rejectedAt']);
       allow delete: if false;
     }
 

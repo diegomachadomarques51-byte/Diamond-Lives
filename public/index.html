@@ -4237,7 +4237,7 @@ window.openNotifications = async function(){
   }catch(e){}
   try{
     const ws=await getDocs(query(collection(db,'withdrawOrders'),where('uid','==',user.uid)));
-    ws.forEach(d=>{const o=d.data(); if(o.status==='paid')items.push({icon:'💎',text:'Saque pago: <b>'+esc(o.value)+'</b>'});});
+    ws.forEach(d=>{const o=d.data(); if(o.status==='paid')items.push({icon:'💎',text:'Saque concluído: <b>'+Number(o.diamonds||0).toLocaleString('pt-BR')+' diamantes enviados</b>'}); if(o.status==='rejected')items.push({icon:'💎',text:'Saque recusado: diamantes devolvidos'});});
   }catch(e){}
   body.innerHTML=items.length?items.reverse().map(i=>'<div style="background:rgba(255,255,255,.07);border:1px solid rgba(255,215,0,.3);border-radius:14px;padding:14px;margin:10px 0;text-align:left">'+i.icon+' '+i.text+'</div>').join(''):'Nenhuma notificação ainda. 🔕';
 };
@@ -4318,6 +4318,20 @@ window.openReseller = async function(){
     }catch(e){console.error(e);this.disabled=false;this.textContent='Enviar moedas';toast('❌ Erro ao enviar');}
   };
 };
+window.DIAMOND_RECHARGE_PACKS=[[23000,'R$ 4,29','R$ 3,30 (revenda)'],[46000,'R$ 8,58','R$ 6,60 (revenda)'],[92000,'R$ 16,90','R$ 13,00 (revenda)'],[138000,'R$ 25,35','R$ 19,50 (revenda)'],[184000,'R$ 33,67','R$ 25,90 (revenda)'],[230000,'R$ 42,12','R$ 32,40 (revenda)'],[276000,'R$ 50,44','R$ 38,80 (revenda)'],[322000,'R$ 58,76','R$ 45,20 (revenda)'],[368000,'R$ 67,21','R$ 51,70 (revenda)'],[414000,'R$ 75,66','R$ 58,20 (revenda)'],[460000,'R$ 83,98','R$ 64,60 (revenda)'],[552000,'R$ 100,75','R$ 77,50 (revenda)'],[782000,'R$ 143,00','R$ 110,00 (revenda)'],[928000,'R$ 167,70','R$ 129,00 (revenda)'],[1150000,'R$ 209,82','R$ 161,40 (revenda)'],[1564000,'R$ 285,35','R$ 219,50 (revenda)'],[2300000,'R$ 419,64','R$ 322,80 (revenda)'],[4600000,'R$ 839,15','R$ 645,50 (revenda)'],[9200000,'R$ 1.677,00','R$ 1.290,00 (revenda)']];
+window.diamondValidRecharge=function(coins,price){return window.DIAMOND_RECHARGE_PACKS.some(pk=>pk[0]===Number(coins)&&(pk[1]===price||pk[2]===price));};
+window.diamondWithdrawCents=function(n){return Math.round(Number(n)*29/3000);};
+window.diamondWithdrawValue=function(n){return 'R$ '+(window.diamondWithdrawCents(n)/100).toFixed(2).replace('.',',');};
+window.diamondValidPix=function(pix){
+  pix=String(pix||'').trim();
+  if(pix.length<5||pix.length>77||/[\s<>]/.test(pix))return false;
+  const digits=pix.replace(/[^0-9]/g,'');
+  if(/^[0-9]{11}$/.test(pix)||/^[0-9]{14}$/.test(pix))return true;
+  if(/^\+?[0-9]{10,13}$/.test(pix))return true;
+  if(/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(pix))return true;
+  if(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/.test(pix))return true;
+  return false;
+};
 window.openWithdraw = function(){
   let old=document.getElementById('withdrawPanel'); if(old)old.remove();
   const balance=(typeof getPoints==='function')?getPoints():0;
@@ -4337,24 +4351,26 @@ window.openWithdraw = function(){
     const n=parseInt(amt.value||'0'); const pix=p.querySelector('#wdPix').value.trim();
     if(!n||n<600000)return toast('Saque mínimo: 600.000 diamantes (US$ 10,00)');
     if(n>balance)return toast('Saldo insuficiente');
-    if(pix.length<5)return toast('Informe sua chave Pix');
+    if(!window.diamondValidPix(pix))return toast('Chave Pix inválida. Confira CPF, telefone, e-mail ou chave aleatória.');
     const user=auth.currentUser; if(!user)return toast('Faça login primeiro');
     this.disabled=true; this.textContent='Enviando...';
     try{
       const wdRef=doc(collection(db,'withdrawOrders'));
       const md=await runTransaction(db,async tx=>{
-        const userRef=doc(db,'users',user.uid);
-        const snap=await tx.get(userRef); const data=snap.exists()?snap.data():{};
+        const userRef=doc(db,'users',user.uid), lockRef=doc(db,'orderLocks','withdraw_'+user.uid);
+        const [snap,lockSnap]=await Promise.all([tx.get(userRef),tx.get(lockRef)]); const data=snap.exists()?snap.data():{};
+        if(lockSnap.exists())throw new Error('saque-pendente');
         if((data.diamonds||0)<n)throw new Error('diamantes-insuficientes');
         tx.update(userRef,{diamonds:data.diamonds-n,lastLedgerId:'withdraw_'+wdRef.id,updatedAt:serverTimestamp()});
         tx.set(doc(db,'users',user.uid,'ledger','withdraw_'+wdRef.id),{type:'withdraw',coinsDelta:0,diamondsDelta:-n,orderId:wdRef.id,createdAt:serverTimestamp()});
-        tx.set(wdRef,{uid:user.uid,name:data.customName||data.name||user.displayName||'Usuário',appId:data.appId||'',diamonds:n,value:'R$ '+(n/600000*58).toFixed(2).replace('.',','),pixKey:pix,status:'pending',createdAt:serverTimestamp()});
+        tx.set(lockRef,{uid:user.uid,kind:'withdraw',orderId:wdRef.id,createdAt:serverTimestamp()});
+        tx.set(wdRef,{uid:user.uid,name:data.customName||data.name||user.displayName||'Usuário',appId:data.appId||'',diamonds:n,value:window.diamondWithdrawValue(n),valueCents:window.diamondWithdrawCents(n),pixKey:pix,status:'pending',createdAt:serverTimestamp()});
         return data;
       });
       if(typeof setPoints==='function')setPoints(balance-n);
       if(window.diamondNotifyMe)diamondNotifyMe({channel:'assistant',type:'withdraw',status:'pending',title:'Pedido de saque enviado',diamonds:n,orderId:wdRef.id,text:'Seu pedido de saque ['+wdRef.id+'] de '+n.toLocaleString('pt-BR')+' diamantes foi enviado e está em análise. Clique e confira.',preview:'Pedido de saque: '+n.toLocaleString('pt-BR')+' diamantes em análise',action:'wallet'});
       p.innerHTML='<div style="max-width:440px;margin:80px auto;text-align:center"><div style="font-size:60px">✅</div><h2>Saque solicitado!</h2><p style="color:#cbb8e8">Você receberá R$ '+(n/600000*58).toFixed(2).replace('.',',')+' na sua chave Pix após a conferência.</p><button onclick="document.getElementById(\'withdrawPanel\').remove()" style="width:100%;padding:15px;border:none;border-radius:12px;background:linear-gradient(90deg,#b45309,#f59e0b);color:#fff;font-weight:900;cursor:pointer">Voltar</button></div>';
-    }catch(e){console.error(e);this.disabled=false;this.textContent='Solicitar saque';toast('❌ Não consegui enviar. Confira as regras.');}
+    }catch(e){console.error(e);this.disabled=false;this.textContent='Solicitar saque';toast(e&&e.message==='saque-pendente'?'⚠️ Você já tem um saque em análise. Aguarde a conferência.':'❌ Não consegui enviar. Confira as regras.');}
   };
 };
 window.openWithdrawOrders = async function(){
@@ -4368,30 +4384,46 @@ window.openWithdrawOrders = async function(){
     const snap=await getDocs(query(collection(db,'withdrawOrders'),where('status','==','pending')));
     const list=[]; snap.forEach(d=>list.push({id:d.id,...d.data()}));
     if(!list.length){body.textContent='Nenhum saque pendente. 🎉';return;}
-    body.innerHTML=list.map(o=>'<div style="background:rgba(255,255,255,.07);border:1px solid rgba(56,189,248,.5);border-radius:16px;padding:14px;margin:10px 0;text-align:left"><b>'+esc(o.name)+'</b> <span style="color:#cbb8e8">ID '+esc(o.appId||'—')+'</span><div style="margin:6px 0">💎 '+Number(o.diamonds).toLocaleString('pt-BR')+' → <b style="color:#ffd700">'+esc(o.value)+'</b></div><div style="background:#fff;color:#111;border-radius:10px;padding:10px;font-weight:800;word-break:break-all">Pix: '+esc(o.pixKey)+'</div><div style="display:flex;gap:8px;margin-top:10px"><button onclick="confirmWithdraw('+diamondJsArg(o.id)+','+diamondJsArg(o.uid)+','+(Number(o.diamonds)||0)+')" style="flex:1;padding:12px;border:none;border-radius:10px;background:#059669;color:#fff;font-weight:900;cursor:pointer">✅ Já paguei</button><button onclick="rejectWithdraw('+diamondJsArg(o.id)+','+diamondJsArg(o.uid)+','+(Number(o.diamonds)||0)+')" style="flex:1;padding:12px;border:none;border-radius:10px;background:#7f1d1d;color:#fff;font-weight:900;cursor:pointer">❌ Recusar e devolver</button></div></div>').join('');
+    body.innerHTML=list.map(o=>'<div style="background:rgba(255,255,255,.07);border:1px solid rgba(56,189,248,.5);border-radius:16px;padding:14px;margin:10px 0;text-align:left"><b>'+esc(o.name)+'</b> <span style="color:#cbb8e8">ID '+esc(o.appId||'—')+'</span><div style="margin:6px 0">💎 '+Number(o.diamonds).toLocaleString('pt-BR')+' → <b style="color:#ffd700">'+esc(window.diamondWithdrawValue(Number(o.diamonds)||0))+'</b></div><div style="background:#fff;color:#111;border-radius:10px;padding:10px;font-weight:800;word-break:break-all">Pix: '+esc(o.pixKey)+'</div><div style="display:flex;gap:8px;margin-top:10px"><button onclick="confirmWithdraw('+diamondJsArg(o.id)+','+diamondJsArg(o.uid)+','+(Number(o.diamonds)||0)+')" style="flex:1;padding:12px;border:none;border-radius:10px;background:#059669;color:#fff;font-weight:900;cursor:pointer">✅ Já paguei</button><button onclick="rejectWithdraw('+diamondJsArg(o.id)+','+diamondJsArg(o.uid)+','+(Number(o.diamonds)||0)+')" style="flex:1;padding:12px;border:none;border-radius:10px;background:#7f1d1d;color:#fff;font-weight:900;cursor:pointer">❌ Recusar e devolver</button></div></div>').join('');
   }catch(e){console.error(e);body.textContent='Não consegui carregar. Confira as regras.';}
 };
-window.confirmWithdraw = async function(orderId, uid, diamonds){
+window.confirmWithdraw = async function(orderId){
   if(!confirm('Confirmar que você já pagou este saque via Pix?'))return;
-  try{await updateDoc(doc(db,'withdrawOrders',orderId),{status:'paid',paidAt:serverTimestamp()});
-    if(uid)window.diamondNotify(uid,{channel:'assistant',type:'withdraw',status:'paid',title:'Pedido concluído',diamonds:Number(diamonds||0),orderId:orderId,text:'Seu pedido de saque ['+orderId+'] foi concluído. '+Number(diamonds||0).toLocaleString('pt-BR')+' diamantes foram enviados. Clique e confira.',preview:'Pedido concluído: '+Number(diamonds||0).toLocaleString('pt-BR')+' diamantes enviados',action:'wallet'});
-    toast('✅ Saque marcado como pago');openWithdrawOrders();}
-  catch(e){toast('❌ Erro ao confirmar');}
+  try{
+    const order=await runTransaction(db,async tx=>{
+      const orderRef=doc(db,'withdrawOrders',orderId);
+      const orderSnap=await tx.get(orderRef);
+      if(!orderSnap.exists()||orderSnap.data().status!=='pending')throw new Error('pedido-ja-processado');
+      const o=orderSnap.data();
+      tx.update(orderRef,{status:'paid',paidAt:serverTimestamp()});
+      tx.delete(doc(db,'orderLocks','withdraw_'+o.uid));
+      return o;
+    });
+    window.diamondNotify(order.uid,{channel:'assistant',type:'withdraw',status:'paid',title:'Pedido concluído',diamonds:Number(order.diamonds||0),orderId:orderId,text:'Seu pedido de saque ['+orderId+'] foi concluído. '+Number(order.diamonds||0).toLocaleString('pt-BR')+' diamantes foram enviados. Clique e confira.',preview:'Pedido concluído: '+Number(order.diamonds||0).toLocaleString('pt-BR')+' diamantes enviados',action:'wallet'});
+    toast('✅ Saque marcado como pago');openWithdrawOrders();
+  }catch(e){toast(e&&e.message==='pedido-ja-processado'?'⚠️ Este pedido já foi processado':'❌ Erro ao confirmar');openWithdrawOrders();}
 };
-window.rejectWithdraw = async function(orderId, uid, diamonds){
+window.rejectWithdraw = async function(orderId){
   if(!confirm('Recusar e devolver os diamantes ao usuário?'))return;
   try{
-    await runTransaction(db,async tx=>{
-      const orderRef=doc(db,'withdrawOrders',orderId), userRef=doc(db,'users',uid);
-      const [orderSnap,userSnap]=await Promise.all([tx.get(orderRef),tx.get(userRef)]);
+    const order=await runTransaction(db,async tx=>{
+      const orderRef=doc(db,'withdrawOrders',orderId);
+      const orderSnap=await tx.get(orderRef);
       if(!orderSnap.exists()||orderSnap.data().status!=='pending')throw new Error('pedido-ja-processado');
-      const amount=Math.trunc(Number(orderSnap.data().diamonds)||0);
+      const o=orderSnap.data(), userRef=doc(db,'users',o.uid);
+      const ledgerRef=doc(db,'users',o.uid,'ledger','withdraw-refund_'+orderId);
+      const [userSnap,ledgerSnap]=await Promise.all([tx.get(userRef),tx.get(ledgerRef)]);
+      if(ledgerSnap.exists())throw new Error('pedido-ja-processado');
+      const amount=Math.trunc(Number(o.diamonds)||0);
       tx.update(userRef,{diamonds:(Number(userSnap.data().diamonds)||0)+amount,updatedAt:serverTimestamp()});
-      tx.update(orderRef,{status:'rejected'});
+      tx.set(ledgerRef,{type:'withdraw-refund',coinsDelta:0,diamondsDelta:amount,orderId:orderId,createdAt:serverTimestamp()});
+      tx.update(orderRef,{status:'rejected',rejectedAt:serverTimestamp()});
+      tx.delete(doc(db,'orderLocks','withdraw_'+o.uid));
+      return o;
     });
-    if(uid)window.diamondNotify(uid,{channel:'assistant',type:'withdraw',status:'rejected',title:'Pedido recusado',diamonds:Number(diamonds||0),orderId:orderId,text:'Seu pedido de saque ['+orderId+'] foi recusado e '+Number(diamonds||0).toLocaleString('pt-BR')+' diamantes foram devolvidos para a sua conta. Clique e confira.',preview:'Pedido recusado: diamantes devolvidos',action:'wallet'});
+    window.diamondNotify(order.uid,{channel:'assistant',type:'withdraw',status:'rejected',title:'Pedido recusado',diamonds:Number(order.diamonds||0),orderId:orderId,text:'Seu pedido de saque ['+orderId+'] foi recusado e '+Number(order.diamonds||0).toLocaleString('pt-BR')+' diamantes foram devolvidos para a sua conta. Clique e confira.',preview:'Pedido recusado: diamantes devolvidos',action:'wallet'});
     toast('Diamantes devolvidos');openWithdrawOrders();
-  }catch(e){toast('❌ Erro ao recusar');}
+  }catch(e){toast(e&&e.message==='pedido-ja-processado'?'⚠️ Este pedido já foi processado':'❌ Erro ao recusar');openWithdrawOrders();}
 };
 window.openPixOrder = function(coinsAmount, price){
   let old=document.getElementById('pixPanel'); if(old)old.remove();
@@ -4408,12 +4440,20 @@ window.openPixOrder = function(coinsAmount, price){
   document.body.appendChild(p);
   p.querySelector('#pixPaidBtn').onclick=async function(){
     const user=auth.currentUser; if(!user)return toast('Faça login primeiro');
+    if(!window.diamondValidRecharge(coinsAmount,price))return toast('⚠️ Pacote inválido. Volte e escolha um pacote da tabela.');
     this.disabled=true; this.textContent='Enviando...';
     try{
-      const me=await getDoc(doc(db,'users',user.uid)); const md=me.exists()?me.data():{};
-      await setDoc(doc(collection(db,'rechargeOrders')),{uid:user.uid,name:md.customName||md.name||user.displayName||'Usuário',appId:md.appId||'',coins:coinsAmount,price:price,status:'pending',createdAt:serverTimestamp()});
+      const orderRef=doc(collection(db,'rechargeOrders'));
+      await runTransaction(db,async tx=>{
+        const userRef=doc(db,'users',user.uid), lockRef=doc(db,'orderLocks','recharge_'+user.uid+'_'+coinsAmount);
+        const [me,lockSnap]=await Promise.all([tx.get(userRef),tx.get(lockRef)]);
+        if(lockSnap.exists())throw new Error('recarga-pendente');
+        const md=me.exists()?me.data():{};
+        tx.set(lockRef,{uid:user.uid,kind:'recharge',orderId:orderRef.id,createdAt:serverTimestamp()});
+        tx.set(orderRef,{uid:user.uid,name:md.customName||md.name||user.displayName||'Usuário',appId:md.appId||'',coins:coinsAmount,price:price,status:'pending',createdAt:serverTimestamp()});
+      });
       p.innerHTML='<div style="max-width:440px;margin:80px auto;text-align:center"><div style="font-size:60px">✅</div><h2>Pedido enviado!</h2><p style="color:#cbb8e8">Assim que o pagamento for confirmado, suas '+coinsAmount.toLocaleString('pt-BR')+' moedas caem na sua conta.</p><button onclick="document.getElementById(\'pixPanel\').remove()" style="width:100%;padding:15px;border:none;border-radius:12px;background:linear-gradient(90deg,#b45309,#f59e0b);color:#fff;font-weight:900;cursor:pointer">Voltar</button></div>';
-    }catch(e){console.error(e);this.disabled=false;this.textContent='✅ Já paguei';toast('❌ Não consegui enviar. Confira as regras.');}
+    }catch(e){console.error(e);this.disabled=false;this.textContent='✅ Já paguei';toast(e&&e.message==='recarga-pendente'?'⚠️ Você já tem este pacote em análise. Aguarde a confirmação.':'❌ Não consegui enviar. Confira as regras.');}
   };
 };
 window.openRechargeOrders = async function(){
@@ -4430,25 +4470,73 @@ window.openRechargeOrders = async function(){
     body.innerHTML=list.map(o=>'<div style="background:rgba(255,255,255,.07);border:1px solid rgba(255,215,0,.4);border-radius:16px;padding:14px;margin:10px 0;text-align:left"><b>'+esc(o.name)+'</b> <span style="color:#cbb8e8">ID '+esc(o.appId||'—')+'</span><div style="margin:6px 0">🪙 '+Number(o.coins).toLocaleString('pt-BR')+' moedas · <b style="color:#ffd700">'+esc(o.price)+'</b></div><div style="display:flex;gap:8px"><button onclick="confirmRecharge('+diamondJsArg(o.id)+','+diamondJsArg(o.uid)+','+(Number(o.coins)||0)+')" style="flex:1;padding:12px;border:none;border-radius:10px;background:#059669;color:#fff;font-weight:900;cursor:pointer">✅ Confirmar Pix</button><button onclick="rejectRecharge('+diamondJsArg(o.id)+')" style="flex:1;padding:12px;border:none;border-radius:10px;background:#7f1d1d;color:#fff;font-weight:900;cursor:pointer">❌ Recusar</button></div></div>').join('');
   }catch(e){console.error(e);body.textContent='Não consegui carregar. Confira as regras.';}
 };
-window.confirmRecharge = async function(orderId, uid, coinsAmount){
-  if(!confirm('Confirmar que o Pix caiu e liberar '+Number(coinsAmount).toLocaleString('pt-BR')+' moedas?'))return;
+window.confirmRecharge = async function(orderId){
+  if(!confirm('Confirmar que o Pix caiu e liberar as moedas deste pedido?'))return;
   try{
-    await runTransaction(db,async tx=>{
-      const orderRef=doc(db,'rechargeOrders',orderId), userRef=doc(db,'users',uid);
-      const [orderSnap,userSnap]=await Promise.all([tx.get(orderRef),tx.get(userRef)]);
+    const order=await runTransaction(db,async tx=>{
+      const orderRef=doc(db,'rechargeOrders',orderId);
+      const orderSnap=await tx.get(orderRef);
       if(!orderSnap.exists()||orderSnap.data().status!=='pending')throw new Error('pedido-ja-processado');
-      const amount=Math.trunc(Number(orderSnap.data().coins)||0);
+      const o=orderSnap.data();
+      if(!window.diamondValidRecharge(o.coins,o.price))throw new Error('pacote-invalido');
+      const userRef=doc(db,'users',o.uid), ledgerRef=doc(db,'users',o.uid,'ledger','recharge_'+orderId);
+      const [userSnap,ledgerSnap]=await Promise.all([tx.get(userRef),tx.get(ledgerRef)]);
+      if(ledgerSnap.exists())throw new Error('pedido-ja-processado');
+      const amount=Math.trunc(Number(o.coins)||0);
       tx.update(userRef,{coins:(Number(userSnap.data().coins)||0)+amount,updatedAt:serverTimestamp()});
+      tx.set(ledgerRef,{type:'recharge',coinsDelta:amount,diamondsDelta:0,orderId:orderId,createdAt:serverTimestamp()});
       tx.update(orderRef,{status:'confirmed',confirmedAt:serverTimestamp()});
+      tx.delete(doc(db,'orderLocks','recharge_'+o.uid+'_'+amount));
+      return o;
     });
-    window.diamondNotify(uid,{type:'recharge',title:'Recarga confirmada',resellerId:window.diamondMyAppId||'000001',coins:Number(coinsAmount),text:'Parabéns, você recarregou com sucesso através do agente de recarga (id: '+(window.diamondMyAppId||'000001')+'), '+Number(coinsAmount).toLocaleString('pt-BR')+' moedas de ouro foram recebidas, verifique',preview:'Recarga de '+Number(coinsAmount).toLocaleString('pt-BR')+' moedas confirmada',action:'wallet'});
+    window.diamondNotify(order.uid,{type:'recharge',title:'Recarga confirmada',resellerId:window.diamondMyAppId||'000001',coins:Number(order.coins),text:'Parabéns, você recarregou com sucesso através do agente de recarga (id: '+(window.diamondMyAppId||'000001')+'), '+Number(order.coins).toLocaleString('pt-BR')+' moedas de ouro foram recebidas, verifique',preview:'Recarga de '+Number(order.coins).toLocaleString('pt-BR')+' moedas confirmada',action:'wallet'});
     toast('✅ Moedas liberadas!'); openRechargeOrders();
-  }catch(e){console.error(e);toast('❌ Erro ao confirmar');}
+  }catch(e){console.error(e);toast(e&&e.message==='pedido-ja-processado'?'⚠️ Este pedido já foi processado':e&&e.message==='pacote-invalido'?'❌ Pacote fora da tabela, não liberei':'❌ Erro ao confirmar');openRechargeOrders();}
 };
 window.rejectRecharge = async function(orderId){
   if(!confirm('Recusar este pedido?'))return;
-  try{await updateDoc(doc(db,'rechargeOrders',orderId),{status:'rejected'});toast('Pedido recusado');openRechargeOrders();}
-  catch(e){toast('❌ Erro ao recusar');}
+  try{
+    const order=await runTransaction(db,async tx=>{
+      const orderRef=doc(db,'rechargeOrders',orderId);
+      const orderSnap=await tx.get(orderRef);
+      if(!orderSnap.exists()||orderSnap.data().status!=='pending')throw new Error('pedido-ja-processado');
+      const o=orderSnap.data();
+      tx.update(orderRef,{status:'rejected',rejectedAt:serverTimestamp()});
+      tx.delete(doc(db,'orderLocks','recharge_'+o.uid+'_'+Math.trunc(Number(o.coins)||0)));
+      return o;
+    });
+    window.diamondNotify(order.uid,{type:'recharge',title:'Recarga recusada',coins:Number(order.coins||0),text:'Seu pedido de recarga de '+Number(order.coins||0).toLocaleString('pt-BR')+' moedas foi recusado. Se você pagou, fale com o suporte no WhatsApp 011 95859-1518.',preview:'Recarga recusada',action:'wallet'});
+    toast('Pedido recusado');openRechargeOrders();
+  }catch(e){toast(e&&e.message==='pedido-ja-processado'?'⚠️ Este pedido já foi processado':'❌ Erro ao recusar');openRechargeOrders();}
+};
+
+window.openInvoices=async function(){
+  let old=document.getElementById('invoicePanel'); if(old)old.remove();
+  const p=document.createElement('div'); p.id='invoicePanel';
+  p.style.cssText='position:fixed;inset:0;background:#f4f4f6;color:#111;z-index:1000;overflow:auto;padding:16px;font-family:sans-serif';
+  p.innerHTML='<style>#invoicePanel>*{max-width:480px;margin-left:auto!important;margin-right:auto!important}</style>'
+  +'<div style="display:flex;align-items:center;gap:16px"><button onclick="document.getElementById(\'invoicePanel\').remove()" style="background:none;border:none;font-size:28px;cursor:pointer">‹</button><h2 style="margin:0 auto">Faturas</h2><span style="width:28px"></span></div>'
+  +'<div style="display:flex;background:#e8e8ec;border-radius:12px;padding:4px;margin-top:18px"><button id="tabGifts" style="flex:1;border:none;border-radius:9px;padding:10px;background:#fff;font-weight:bold;cursor:pointer">Presentes de despesas</button><button id="tabRecs" style="flex:1;border:none;border-radius:9px;padding:10px;background:transparent;cursor:pointer">Registo de Recarga</button></div>'
+  +'<div id="invList"><p style="text-align:center;color:#999;margin-top:40px">Carregando...</p></div>';
+  document.body.appendChild(p);
+  const il=p.querySelector('#invList'), tg=p.querySelector('#tabGifts'), tr=p.querySelector('#tabRecs');
+  let gifts=[]; try{gifts=JSON.parse(localStorage.getItem('diamondGifts')||'[]');}catch(e){}
+  const row=(name,right,date)=>'<div style="background:#fff;border-radius:12px;padding:14px;margin-top:10px;display:flex;justify-content:space-between"><span>'+esc(name)+'</span><span style="text-align:right"><b>'+right+'</b><div style="color:#999;font-size:12px">'+esc(date||'')+'</div></span></div>';
+  const showGifts=()=>{tg.style.background='#fff';tg.style.fontWeight='bold';tr.style.background='transparent';tr.style.fontWeight='normal';
+    il.innerHTML=gifts.length?gifts.map(x=>row(x.name||'Presente','🪙 '+(Number(x.coins)||0).toLocaleString('pt-BR'),x.date)).join(''):'<p style="text-align:center;color:#999;margin-top:40px">Nenhum registro ainda</p>';};
+  const showRecs=async()=>{tr.style.background='#fff';tr.style.fontWeight='bold';tg.style.background='transparent';tg.style.fontWeight='normal';
+    il.innerHTML='<p style="text-align:center;color:#999;margin-top:40px">Carregando...</p>';
+    const user=auth.currentUser; let rows=[];
+    if(user){try{
+      const rs=await getDocs(query(collection(db,'rechargeOrders'),where('uid','==',user.uid)));
+      rs.forEach(d=>rows.push(Object.assign({id:d.id},d.data())));
+      rows.sort((a,b)=>((b.createdAt&&b.createdAt.toMillis?b.createdAt.toMillis():0)-(a.createdAt&&a.createdAt.toMillis?a.createdAt.toMillis():0)));
+    }catch(e){}}
+    if(!rows.length){let local=[];try{local=JSON.parse(localStorage.getItem('diamondRecharges')||'[]');}catch(e){}
+      il.innerHTML=local.length?local.map(x=>row('Recarga de moedas','🪙 '+(Number(x.coins)||0).toLocaleString('pt-BR'),x.date)).join(''):'<p style="text-align:center;color:#999;margin-top:40px">Nenhum registro ainda</p>';return;}
+    const st={pending:'⏳ Em análise',confirmed:'✅ Confirmada',rejected:'❌ Recusada'};
+    il.innerHTML=rows.map(o=>row('Recarga · '+(st[o.status]||o.status||''),'🪙 '+(Number(o.coins)||0).toLocaleString('pt-BR')+' · '+esc(o.price||''),o.createdAt&&o.createdAt.toDate?o.createdAt.toDate().toLocaleString('pt-BR'):'' )).join('');};
+  tg.onclick=showGifts; tr.onclick=showRecs; showGifts();
 };
 window.openRanking = async function(tab){
   tab = tab || 'riqueza';
@@ -4824,7 +4912,7 @@ function diamondAssistantDateLabel(at){
   if(diff===2)return 'Anteontem';
   return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
 }
-function diamondAssistantCard(x){
+function diamondAssistantCard(x){ if(x&&x.type==='withdraw'){x=Object.assign({},x);x.text=String(x.text||'').replace(/R\$\s*[0-9.,]+/g,'');x.preview=String(x.preview||'').replace(/R\$\s*[0-9.,]+/g,'');}
   let inner='<div style="font-size:20px;font-weight:800;color:#1e1b4b">'+diamondEsc(x.title||'Assistant')+'</div>'
     +'<div style="color:#8a8a93;font-size:16px;line-height:1.55;margin-top:6px">'+diamondEsc(x.text||'')+'</div>';
   if(x.type==='withdraw'){
