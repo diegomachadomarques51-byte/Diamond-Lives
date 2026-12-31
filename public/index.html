@@ -259,7 +259,7 @@ input,select{width:100%;padding:13px;border:none;border-radius:12px;margin:8px 0
 </div>
 
 <div class="app">
-<div class="top"><div class="logo">💎 Diamond</div><div class="coins">🟡 <span class="coinVal">1250</span> &nbsp; 💎 <span class="diamVal">186</span></div></div>
+<div class="top"><div class="logo">💎 Diamond</div><div class="coins">🟡 <span class="coinVal">0</span> &nbsp; 💎 <span class="diamVal">0</span></div></div>
 
 <section id="home" class="page active">
 <div class="home-tabs"><span class="sel">Em alta</span><span onclick="showPage('discover')">Descobrir</span><span>País</span><span style="margin-left:auto;cursor:pointer" onclick="if(window.openUserSearch)openUserSearch();else document.getElementById('search').focus()">🔍</span></div>
@@ -462,7 +462,7 @@ input,select{width:100%;padding:13px;border:none;border-radius:12px;margin:8px 0
 <div class="pmRow" onclick="openBlocks()"><svg viewBox="0 0 24 24" width="27" height="27" fill="#222" aria-hidden="true"><circle cx="10" cy="8" r="3.6"/><path d="M3 20.5c.6-3.8 3.4-5.7 7-5.7 1.5 0 2.9.35 4 1.05-.85.8-1.35 1.9-1.35 3.15 0 .55.1 1.05.3 1.55z"/><circle cx="17.5" cy="17.5" r="4.2"/><path fill="#f4f4f6" d="M15.2 16.7h4.6v1.6h-4.6z"/></svg><span>Lista negra</span><i>›</i></div>
 </div>
 <div id="wallet" class="card" style="display:none"><h3>👛 Carteira</h3>
-<p style="margin:10px 0">🪙 <span class="coinVal">1250</span> moedas • 💎 <span class="diamVal">86</span> diamantes</p>
+<p style="margin:10px 0">🪙 <span class="coinVal">0</span> moedas • 💎 <span class="diamVal">0</span> diamantes</p>
 <button class="btn main" onclick="buyCoins(100)">Recarregar 100</button>
 <button class="btn main" onclick="buyCoins(500)">Recarregar 500</button>
 <button class="btn main" onclick="buyCoins(1000)">Recarregar 1000</button></div>
@@ -528,7 +528,7 @@ input,select{width:100%;padding:13px;border:none;border-radius:12px;margin:8px 0
 const socket = io({ autoConnect: false });
 let myName = 'Você ' + Math.floor(10 + Math.random() * 90);
 document.getElementById('profileName').textContent = myName;
-let coins = +(localStorage.getItem('coins') ?? 1250), micOn = true, seated = false;
+let coins = +(localStorage.getItem('coins') ?? 0), micOn = true, seated = false;
 let currentRoom = '', currentRoomKey = '', localStream = null;
 const peers = {};
 
@@ -608,7 +608,7 @@ function toast(t){const el=document.getElementById('toast');el.textContent=t;el.
 function toggleRoomMenu(){const el=document.getElementById('roomMenu');el.style.display=el.style.display=='block'?'none':'block';}function openMsgsFromRoom(){document.getElementById('roomPage').style.display='none';showPage('messages');let b=document.getElementById('backRoomBtn');if(!b){b=document.createElement('button');b.id='backRoomBtn';b.textContent='← Voltar pra sala';b.style.cssText='position:fixed;left:50%;transform:translateX(-50%);bottom:90px;z-index:99;background:#7c3aed;color:#fff;border:none;padding:12px 20px;border-radius:30px;font-size:15px;cursor:pointer;box-shadow:0 4px 16px rgba(0,0,0,.5)';b.onclick=backToRoom;document.body.appendChild(b);}b.style.display='block';}function backToRoom(){document.getElementById('backRoomBtn').style.display='none';document.getElementById('roomPage').style.display='block';}
 function openRoomConfig(){document.getElementById('roomMenu').style.display='none';document.getElementById('cfgRoomName').value=document.getElementById('roomTitle').textContent;document.getElementById('roomConfig').style.display='block';}function closeRoomConfig(){document.getElementById('roomConfig').style.display='none';}function saveRoomConfig(){const n=document.getElementById('cfgRoomName').value.trim();if(!n){toast('⚠️ Dá um nome pra sala');return;}document.getElementById('roomTitle').textContent=n;currentRoom=n;const p=document.getElementById('cfgRoomPass').value;const q=+document.getElementById('cfgRoomLimit').value;localStorage.setItem('cfg_'+n,JSON.stringify({pass:p,limit:q}));buildChairs(q);closeRoomConfig();toast(p?'🔒 Sala salva com senha':'✅ Config. da sala salva');}
 function updateCoins(){localStorage.setItem('coins',coins);document.querySelectorAll('.coinVal').forEach(e=>e.textContent=coins);}updateCoins();function buyCoins(n){coins+=n;updateCoins();toast('✅ +'+n+' moedas');}
-let level=+(localStorage.getItem('level')??12),xp=+(localStorage.getItem('xp')??650);function updateXP(){while(xp>=1000){xp-=1000;level++;toast('⭐ Nível '+level+'!');}localStorage.setItem('level',level);localStorage.setItem('xp',xp);document.querySelectorAll('.lvlVal').forEach(e=>e.textContent=level);document.querySelectorAll('.lvlNext').forEach(e=>e.textContent=level+1);document.querySelectorAll('.xpLeft').forEach(e=>e.textContent=1000-xp);document.querySelectorAll('.xpBar').forEach(e=>e.style.width=(xp/10)+'%');}function gainXP(n){xp+=n;updateXP();toast('⭐ +'+n+' XP');}updateXP();
+let level=+(localStorage.getItem('level')??0),xp=+(localStorage.getItem('xp')??0);function updateXP(){while(xp>=1000){xp-=1000;level++;toast('⭐ Nível '+level+'!');}localStorage.setItem('level',level);localStorage.setItem('xp',xp);document.querySelectorAll('.lvlVal').forEach(e=>e.textContent=level);document.querySelectorAll('.lvlNext').forEach(e=>e.textContent=level+1);document.querySelectorAll('.xpLeft').forEach(e=>e.textContent=1000-xp);document.querySelectorAll('.xpBar').forEach(e=>e.style.width=(xp/10)+'%');}function gainXP(n){xp+=n;updateXP();toast('⭐ +'+n+' XP');}updateXP();
 let diamonds=getPoints();updateDiamonds();function updateDiamonds(){document.querySelectorAll('.diamVal').forEach(e=>e.textContent=diamonds);}function enviarSaldo(tipo,qtd){let destino=document.getElementById('destinoEnvio').value;if(destino=='eu'){tipo=='moedas'?buyCoins(qtd):buyDiamonds(qtd);}else{let chave='saldo_'+destino+'_'+tipo;let atual=+(localStorage.getItem(chave)??0);localStorage.setItem(chave,atual+qtd);toast((tipo=='moedas'?'🪙 +':'💎 +')+qtd+' para @'+destino+' (total '+(atual+qtd)+')');}}
 let usuariosBD=JSON.parse(localStorage.getItem('usuariosBD')||'[]');function carregarUsuarios(){let s=document.getElementById('destinoEnvio');let atual=s.value;s.innerHTML='<option value="eu">👤 Eu mesmo</option>';['usuario1','usuario2','usuario3'].concat(usuariosBD.map(u=>u.user)).forEach(u=>{let o=document.createElement('option');o.value=u;o.textContent='👤 @'+u;s.appendChild(o);});s.value=atual||'eu';}function cadastrarReseller(){let nome=document.getElementById('novoReseller').value.trim().replace('@','').replaceAll(' ','_').toLowerCase();if(!nome){toast('⚠️ Digita o @ do reseller');return;}if(usuariosBD.some(u=>u.user==nome)){toast('⚠️ @'+nome+' já existe');return;}usuariosBD.push({user:nome,cargo:'Reseller'});localStorage.setItem('usuariosBD',JSON.stringify(usuariosBD));document.getElementById('novoReseller').value='';carregarUsuarios();document.getElementById('destinoEnvio').value=nome;toast('👥 Reseller @'+nome+' cadastrado!');}carregarUsuarios();
 function promoverUsuario(){let destino=document.getElementById('destinoEnvio').value;let cargo=document.getElementById('cargoNovo').value;if(destino=='eu'){toast('⚠️ Escolhe um usuário na listinha de cima');return;}let u=usuariosBD.find(x=>x.user==destino);if(!u){u={user:destino,cargo:'Reseller'};usuariosBD.push(u);}u.cargo=cargo;localStorage.setItem('usuariosBD',JSON.stringify(usuariosBD));carregarUsuarios();let s=document.getElementById('destinoEnvio');s.value=destino;s.options[s.selectedIndex].textContent='👤 @'+destino+' • '+cargo;toast('👑 @'+destino+' agora é '+cargo+'!');}
@@ -733,7 +733,7 @@ let tg=document.getElementById('tabGifts'),tr=document.getElementById('tabRecs')
 tg.onclick=()=>{tg.style.background='#fff';tg.style.fontWeight='bold';tr.style.background='transparent';tr.style.fontWeight='normal';il.innerHTML=list(gifts);};
 tr.onclick=()=>{tr.style.background='#fff';tr.style.fontWeight='bold';tg.style.background='transparent';tg.style.fontWeight='normal';il.innerHTML=list(recs);};
 }
-function getPoints(){return parseInt(localStorage.getItem('diamondPoints')||'86');}
+function getPoints(){return parseInt(localStorage.getItem('diamondPoints')||'0');}
 function setPoints(v){localStorage.setItem('diamondPoints',v);let e=document.getElementById('pPoints');if(e)e.textContent=v;}
 function openPoint(){
 let old=document.getElementById('pointPanel');if(old)old.remove();
@@ -876,11 +876,11 @@ document.getElementById('shopPrevName').textContent=shopSel[0]+' • '+shopSel[3
 document.getElementById('shopBalloon').style.display=shopCat=='balloon'?'block':'none';
 }
 function previewShop(){toast('👀 Pré-visualizando: '+shopSel[0]);}
-function buyShop(){
+async function buyShop(){
 let c=document.querySelector('.coinVal');
-let bal=c?parseInt(c.textContent):0;
+let bal=typeof coins==='number'?coins:(c?parseInt(c.textContent):0);
 if(bal<shopSel[2])return toast('⚠️ Moedas insuficientes, recarregue na carteira');
-bal-=shopSel[2];
+try{const r=await window.diamondTxBalance({coinsDelta:-shopSel[2],txId:window.diamondTxId('shop'),type:'shop'});bal=r.coins;}catch(e){return toast('❌ Não consegui debitar a compra. Confira saldo/conexão.');}
 if(c)c.textContent=bal;
 if(typeof coins!=='undefined'){coins=bal;localStorage.setItem('coins',bal);if(typeof updateCoins==='function')updateCoins();}
 document.getElementById('shopCoins').textContent=bal;
@@ -1463,15 +1463,14 @@ ${vipSel==atual?'Renovar VIP'+vipSel:vipSel>atual?'Subir para VIP'+vipSel:'VIP'+
 </button></div>`;
 document.body.appendChild(d);
 }
-function buyVIP(){
+async function buyVIP(){
 let atual=+localStorage.getItem('vipLevel')||0;
 if(vipSel<atual){alert('Você já é VIP'+atual+', maior que o VIP'+vipSel+' 👑');return;}
 let preco=VIPS[vipSel-1][3];
 let saldo=typeof coins==='number'?coins:+localStorage.getItem('coins')||0;
 if(saldo<preco){alert('🪙 Moedas insuficientes. VIP'+vipSel+' custa '+preco.toLocaleString('pt-BR')+' e você tem '+saldo.toLocaleString('pt-BR')+'. Recarrega na Carteira!');return;}
 if(!confirm('Comprar VIP'+vipSel+' por '+preco.toLocaleString('pt-BR')+' moedas (30 dias)?'))return;
-if(typeof coins==='number'){coins-=preco;if(typeof updateCoins==='function')updateCoins();}
-localStorage.setItem('coins',Math.max(0,saldo-preco));
+try{await window.diamondTxBalance({coinsDelta:-preco,txId:window.diamondTxId('vip'),type:'vip',vipLevel:vipSel});}catch(e){alert('❌ Não consegui debitar o VIP. Confira saldo/conexão.');return;}
 localStorage.setItem('vipLevel',vipSel);
 localStorage.setItem('vipUntil',Date.now()+30*864e5);
 alert('👑 VIP'+vipSel+' ativo por 30 dias!');
@@ -2055,10 +2054,17 @@ targets.forEach((t,ti)=>{
   },Math.max(0,launchAt-now)+ti*60);
 });
 }
-function sendGift(emoji,cost,name){
+async function sendGift(emoji,cost,name){
+  cost=Math.trunc(Number(cost)||0);
+  if(cost<0)return;
   if(coins<cost)return toast('❌ Moedas insuficientes: você tem '+coins.toLocaleString('pt-BR')+' e o presente custa '+cost.toLocaleString('pt-BR'));
-  coins-=cost;updateCoins();if(window.diamondFamilyXP)diamondFamilyXP(cost,false);
-  socket.emit('send-gift',{room:currentRoomKey||currentRoom,name:myName,emoji,to:giftTo,cost});
+  const txId=window.diamondTxId?diamondTxId('gift'):('gift_'+Date.now());
+  if(cost>0){
+    try{await window.diamondTxBalance({coinsDelta:-cost,txId:txId,type:'gift'});}
+    catch(e){return toast(e&&e.message==='moedas-insuficientes'?'❌ Moedas insuficientes na conta':'❌ Não consegui debitar o presente. Confira a conexão.');}
+  }
+  if(window.diamondFamilyXP)diamondFamilyXP(cost,false);
+  socket.emit('send-gift',{room:currentRoomKey||currentRoom,name:myName,emoji,to:giftTo,cost,txId},async(res)=>{if(res&&res.error&&cost>0){try{await window.diamondTxBalance({coinsDelta:cost,txId:txId+'_refund',type:'gift-refund'});}catch(e){}toast('❌ '+res.error+', moedas devolvidas');}});
   if(typeof showBatida==='function')showBatida(emoji,cost,name||'',false);
 }
 let selectedGift=null,giftQty=1,batidaGift=null,batidaCount=0,batidaTimer=null,medalQueue=[],medalBusy=false;
@@ -2121,13 +2127,24 @@ function luckyMedal(multiplier,payout){
   };
   next();
 }
-function sendLuckyGift(emoji,cost,name){
+async function sendLuckyGift(emoji,cost,name){
+  cost=Math.trunc(Number(cost)||0);
   if(coins<cost)return toast('❌ Moedas insuficientes: você tem '+coins.toLocaleString('pt-BR')+' e o presente custa '+cost.toLocaleString('pt-BR'));
   if(!socket.connected)return toast('❌ Sem conexão com a sala');
-  coins-=cost;updateCoins();if(window.diamondFamilyXP)diamondFamilyXP(cost,true);if(window.diamondTaskProgress)diamondTaskProgress('lucky',1);showBatida(emoji,cost,name,true);
-  socket.emit('lucky-roll',{room:currentRoomKey||currentRoom,emoji,cost,to:giftTo,giftName:name||'',level:+localStorage.getItem('diamondLevel')||0,vip:+localStorage.getItem('vipLevel')||0},(res)=>{
-    if(!res||res.error){coins+=cost;updateCoins();if(window.diamondAdjustWealthXP)diamondAdjustWealthXP(-cost*0.091);return toast('❌ '+(res&&res.error?res.error:'Erro no sorteio, moedas devolvidas'));}
-    if(res.payout>0){coins+=res.payout;updateCoins();luckyMedal(res.multiplier,res.payout);}
+  const txId=window.diamondTxId?diamondTxId('lucky'):('lucky_'+Date.now());
+  try{await window.diamondTxBalance({coinsDelta:-cost,txId:txId,type:'lucky'});}
+  catch(e){return toast(e&&e.message==='moedas-insuficientes'?'❌ Moedas insuficientes na conta':'❌ Não consegui debitar o presente. Confira a conexão.');}
+  if(window.diamondFamilyXP)diamondFamilyXP(cost,true);if(window.diamondTaskProgress)diamondTaskProgress('lucky',1);showBatida(emoji,cost,name,true);
+  socket.emit('lucky-roll',{room:currentRoomKey||currentRoom,emoji,cost,to:giftTo,giftName:name||'',txId,level:+localStorage.getItem('diamondLevel')||0,vip:+localStorage.getItem('vipLevel')||0},async(res)=>{
+    if(!res||res.error){
+      try{await window.diamondTxBalance({coinsDelta:cost,txId:txId+'_refund',type:'lucky-refund'});}catch(e){}
+      if(window.diamondAdjustWealthXP)diamondAdjustWealthXP(-cost*0.091);
+      return toast('❌ '+(res&&res.error?res.error:'Erro no sorteio, moedas devolvidas'));
+    }
+    if(res.payout>0){
+      try{await window.diamondTxBalance({coinsDelta:res.payout,txId:txId+'_payout',type:'lucky-payout'});}catch(e){toast('⚠️ Prêmio da sorte pendente de sincronização');}
+      luckyMedal(res.multiplier,res.payout);
+    }
   });
 }
 socket.on('trophy-update',({room,trophy})=>{
@@ -2135,9 +2152,13 @@ socket.on('trophy-update',({room,trophy})=>{
   const el=document.getElementById('roomTrophy');
   if(el)el.textContent=Number(trophy||0).toLocaleString('pt-BR',{minimumFractionDigits:1,maximumFractionDigits:1});
 });
-socket.on('gift-credit',({diamonds:amount,lucky,from})=>{
+socket.on('gift-credit',async({diamonds:amount,lucky,from,txId})=>{
+  amount=Math.trunc(Number(amount)||0);
   if(!amount)return;
-  diamonds=getPoints()+amount;setPoints(diamonds);updateDiamonds();
+  try{
+    const r=await window.diamondTxBalance({diamondsDelta:amount,txId:(txId||window.diamondTxId('credit'))+'_diamond',type:lucky?'lucky-credit':'gift-credit'});
+    if(r&&r.duplicate)return;
+  }catch(e){console.warn('Crédito de presente:',e);return;}
   if(window.diamondGiftReceived)diamondGiftReceived(amount,lucky===true);if(window.diamondHostAdd)diamondHostAdd('points',amount);
 });
 // Ganhos da sorte: cartão no chat + faixa voando da direita para a esquerda para toda a sala + som de moedas (100x+)
@@ -2764,10 +2785,10 @@ function localNumber(key, fallback) {
 let lastSyncedBalances = null;
 function currentBalances() {
   return {
-    coins: localNumber('coins', 1250),
-    diamonds: localNumber('diamondPoints', 86),
-    level: localNumber('level', 12),
-    xp: localNumber('xp', 650),
+    coins: localNumber('coins', 0),
+    diamonds: localNumber('diamondPoints', 0),
+    level: localNumber('level', 0),
+    xp: localNumber('xp', 0),
     vipLevel: localNumber('vipLevel', 0)
   };
 }
@@ -2807,11 +2828,12 @@ async function saveProfile(user) {
   // Primeira entrada: migra os saldos que estavam só neste navegador.
   // Entradas seguintes: restaura os saldos salvos na conta.
   if (typeof existing.coins !== 'number') {
-    data.coins = localNumber('coins', 1250);
+    // Saldo inicial fixo do servidor de regras; nunca migra saldo local.
+    data.coins = 1250;
     data.diamonds = 0;
-    data.level = localNumber('level', 12);
-    data.xp = localNumber('xp', 650);
-    data.vipLevel = localNumber('vipLevel', 0);
+    data.level = 0;
+    data.xp = 0;
+    data.vipLevel = 0;
   } else {
     applyRemoteBalances(existing);
   }
@@ -2855,17 +2877,54 @@ async function saveProfile(user) {
 
 let balanceSyncTimer = null;
 async function syncBalances(user) {
+  // Somente leitura: Firestore é a fonte da verdade. Nunca grava saldo
+  // absoluto local por cima da conta.
   if (!user || auth.currentUser?.uid !== user.uid) return;
-  const balances = currentBalances();
-  // Só grava quando algo mudou neste aparelho. Assim, moedas enviadas
-  // pelo Painel Oficial não são apagadas pela sincronização periódica.
-  if (lastSyncedBalances && JSON.stringify(balances) === JSON.stringify(lastSyncedBalances)) return;
-  await setDoc(doc(db, 'users', user.uid), {
-    ...balances,
-    updatedAt: serverTimestamp()
-  }, { merge: true });
-  lastSyncedBalances = balances;
+  const snap = await getDoc(doc(db, 'users', user.uid));
+  if (snap.exists()) applyRemoteBalances(snap.data());
 }
+window.diamondTxId = function(prefix) {
+  const rand = (window.crypto && crypto.randomUUID) ? crypto.randomUUID() :
+    Date.now().toString(36) + Math.random().toString(36).slice(2, 12);
+  return (prefix || 'tx') + '_' + rand.replace(/[^A-Za-z0-9_-]/g, '');
+};
+// Débito/crédito atômico e idempotente por UID.
+// O documento users/{uid}/ledger/{txId} impede aplicar duas vezes.
+window.diamondTxBalance = async function(opts) {
+  const user = auth.currentUser;
+  if (!user) throw new Error('login-necessario');
+  const coinsDelta = Math.trunc(Number(opts && opts.coinsDelta) || 0);
+  const diamondsDelta = Math.trunc(Number(opts && opts.diamondsDelta) || 0);
+  const txId = String((opts && opts.txId) || window.diamondTxId('tx')).replace(/[^A-Za-z0-9_-]/g, '').slice(0, 120);
+  const type = String((opts && opts.type) || 'balance').slice(0, 40);
+  if (!coinsDelta && !diamondsDelta) return { txId, duplicate: false };
+  if (Math.abs(coinsDelta) > 10000000 || Math.abs(diamondsDelta) > 2000000) throw new Error('valor-invalido');
+  const result = await runTransaction(db, async tx => {
+    const userRef = doc(db, 'users', user.uid);
+    const ledgerRef = doc(db, 'users', user.uid, 'ledger', txId);
+    const ledgerSnap = await tx.get(ledgerRef);
+    const userSnap = await tx.get(userRef);
+    if (!userSnap.exists()) throw new Error('conta-nao-encontrada');
+    const data = userSnap.data();
+    const curCoins = Math.trunc(Number(data.coins) || 0);
+    const curDiamonds = Math.trunc(Number(data.diamonds) || 0);
+    if (ledgerSnap.exists()) return { txId, duplicate: true, coins: curCoins, diamonds: curDiamonds };
+    const nextCoins = curCoins + coinsDelta;
+    const nextDiamonds = curDiamonds + diamondsDelta;
+    if (nextCoins < 0) throw new Error('moedas-insuficientes');
+    if (nextDiamonds < 0) throw new Error('diamantes-insuficientes');
+    const extra={}; if(opts&&Number.isFinite(Number(opts.vipLevel)))extra.vipLevel=Math.trunc(Number(opts.vipLevel));
+    tx.update(userRef, { coins: nextCoins, diamonds: nextDiamonds, lastLedgerId: txId, ...extra, updatedAt: serverTimestamp() });
+    tx.set(ledgerRef, {
+      type, coinsDelta, diamondsDelta,
+      coinsAfter: nextCoins, diamondsAfter: nextDiamonds,
+      createdAt: serverTimestamp()
+    });
+    return { txId, duplicate: false, coins: nextCoins, diamonds: nextDiamonds };
+  });
+  applyRemoteBalances(result);
+  return result;
+};
 
 // ===== Painel Oficial ligado aos usuários reais =====
 let realUsers = [];
@@ -3726,8 +3785,7 @@ window.openRoomLevel=async function(){
     hostState.redeemed=[].concat(hostState.redeemed||[],[lv]);
     if(window.diamondSaveHostWeek)await diamondSaveHostWeek(hostState);
     const user=auth.currentUser;
-    if(user){try{await setDoc(doc(db,'users',user.uid),{coins:increment(L.reward),updatedAt:serverTimestamp()},{merge:true});}catch(e){}}
-    if(window.buyCoins)buyCoins(L.reward);
+    if(user){try{await window.diamondTxBalance({coinsDelta:L.reward,txId:'host_'+hostState.week+'_lv'+lv,type:'host'});}catch(e){hostState.redeemed=(hostState.redeemed||[]).filter(x=>x!==lv);return toast('❌ Não consegui creditar o prêmio. Tente de novo.');}}
     if(window.diamondNotifyMe)diamondNotifyMe({type:'reward',title:'Recompensa de Nível de Host',text:'Parabéns! Você resgatou '+L.reward.toLocaleString('pt-BR')+' moedas do Nível de Host LV.'+lv+'. A recompensa já caiu na sua carteira~',preview:'Host LV.'+lv+': +'+L.reward.toLocaleString('pt-BR')+' moedas',action:'wallet'});
     toast('🎉 Resgatou '+L.reward.toLocaleString('pt-BR')+' moedas do LV.'+lv);
     renderHostLevel(lv);
@@ -4209,10 +4267,21 @@ window.openReseller = async function(){
       const snap=await getDocs(query(collection(db,'publicProfiles'),where('appId','==',id)));
       let targetUid=null; snap.forEach(d=>targetUid=d.id);
       if(!targetUid){this.disabled=false;this.textContent='Enviar moedas';return toast('❌ Cliente não encontrado. Ele precisa entrar no app uma vez.');}
-      const me=await getDoc(doc(db,'users',user.uid)); const myCoins=me.exists()?(me.data().coins||0):0;
-      if(myCoins<n){this.disabled=false;this.textContent='Enviar moedas';return toast('❌ Seu saldo é '+myCoins.toLocaleString('pt-BR')+' moedas');}
-      await updateDoc(doc(db,'users',user.uid),{coins:increment(-n),updatedAt:serverTimestamp()});
-      await updateDoc(doc(db,'users',targetUid),{coins:increment(n),updatedAt:serverTimestamp()});
+      const me=await getDoc(doc(db,'users',user.uid));
+      const transferId=window.diamondTxId('reseller');
+      await runTransaction(db,async tx=>{
+        const senderRef=doc(db,'users',user.uid), targetRef=doc(db,'users',targetUid);
+        const ledgerRef=doc(db,'users',user.uid,'ledger',transferId);
+        const [senderSnap,targetSnap,ledgerSnap]=await Promise.all([tx.get(senderRef),tx.get(targetRef),tx.get(ledgerRef)]);
+        if(ledgerSnap.exists())return;
+        if(!senderSnap.exists()||!targetSnap.exists())throw new Error('conta-nao-encontrada');
+        const senderCoins=Number(senderSnap.data().coins)||0;
+        if(senderCoins<n)throw new Error('moedas-insuficientes');
+        tx.update(senderRef,{coins:senderCoins-n,lastLedgerId:transferId,updatedAt:serverTimestamp()});
+        tx.update(targetRef,{coins:(Number(targetSnap.data().coins)||0)+n,lastLedgerId:transferId,updatedAt:serverTimestamp()});
+        tx.set(ledgerRef,{type:'reseller-transfer',coinsDelta:-n,diamondsDelta:0,targetUid,createdAt:serverTimestamp()});
+      });
+      await syncBalances(user);
       window.diamondNotify(targetUid,{type:'recharge',title:'Recarga confirmada',resellerId:window.diamondMyAppId||(me.exists()?me.data().appId:'')||'',coins:n,text:'Parabéns, você recarregou com sucesso através do agente de recarga (id: '+(window.diamondMyAppId||(me.exists()?me.data().appId:'')||'—')+'), '+n.toLocaleString('pt-BR')+' moedas de ouro foram recebidas, verifique',preview:'Recarga de '+n.toLocaleString('pt-BR')+' moedas confirmada',action:'wallet'});
       toast('✅ '+n.toLocaleString('pt-BR')+' moedas enviadas para o ID '+id);
       this.disabled=false;this.textContent='Enviar moedas';
@@ -4242,10 +4311,16 @@ window.openWithdraw = function(){
     const user=auth.currentUser; if(!user)return toast('Faça login primeiro');
     this.disabled=true; this.textContent='Enviando...';
     try{
-      const me=await getDoc(doc(db,'users',user.uid)); const md=me.exists()?me.data():{};
-      if((md.diamonds||0)<n){this.disabled=false;this.textContent='Solicitar saque';return toast('Saldo insuficiente na conta');}
-      await updateDoc(doc(db,'users',user.uid),{diamonds:increment(-n),updatedAt:serverTimestamp()});
-      const wdRef=doc(collection(db,'withdrawOrders')); await setDoc(wdRef,{uid:user.uid,name:md.customName||md.name||user.displayName||'Usuário',appId:md.appId||'',diamonds:n,value:'R$ '+(n/600000*58).toFixed(2).replace('.',','),pixKey:pix,status:'pending',createdAt:serverTimestamp()});
+      const wdRef=doc(collection(db,'withdrawOrders'));
+      const md=await runTransaction(db,async tx=>{
+        const userRef=doc(db,'users',user.uid);
+        const snap=await tx.get(userRef); const data=snap.exists()?snap.data():{};
+        if((data.diamonds||0)<n)throw new Error('diamantes-insuficientes');
+        tx.update(userRef,{diamonds:data.diamonds-n,lastLedgerId:'withdraw_'+wdRef.id,updatedAt:serverTimestamp()});
+        tx.set(doc(db,'users',user.uid,'ledger','withdraw_'+wdRef.id),{type:'withdraw',coinsDelta:0,diamondsDelta:-n,orderId:wdRef.id,createdAt:serverTimestamp()});
+        tx.set(wdRef,{uid:user.uid,name:data.customName||data.name||user.displayName||'Usuário',appId:data.appId||'',diamonds:n,value:'R$ '+(n/600000*58).toFixed(2).replace('.',','),pixKey:pix,status:'pending',createdAt:serverTimestamp()});
+        return data;
+      });
       if(typeof setPoints==='function')setPoints(balance-n);
       if(window.diamondNotifyMe)diamondNotifyMe({channel:'assistant',type:'withdraw',status:'pending',title:'Pedido de saque enviado',diamonds:n,orderId:wdRef.id,text:'Seu pedido de saque ['+wdRef.id+'] de '+n.toLocaleString('pt-BR')+' diamantes foi enviado e está em análise. Clique e confira.',preview:'Pedido de saque: '+n.toLocaleString('pt-BR')+' diamantes em análise',action:'wallet'});
       p.innerHTML='<div style="max-width:440px;margin:80px auto;text-align:center"><div style="font-size:60px">✅</div><h2>Saque solicitado!</h2><p style="color:#cbb8e8">Você receberá R$ '+(n/600000*58).toFixed(2).replace('.',',')+' na sua chave Pix após a conferência.</p><button onclick="document.getElementById(\'withdrawPanel\').remove()" style="width:100%;padding:15px;border:none;border-radius:12px;background:linear-gradient(90deg,#b45309,#f59e0b);color:#fff;font-weight:900;cursor:pointer">Voltar</button></div>';
@@ -4276,8 +4351,14 @@ window.confirmWithdraw = async function(orderId, uid, diamonds){
 window.rejectWithdraw = async function(orderId, uid, diamonds){
   if(!confirm('Recusar e devolver os diamantes ao usuário?'))return;
   try{
-    await updateDoc(doc(db,'users',uid),{diamonds:increment(diamonds),updatedAt:serverTimestamp()});
-    await updateDoc(doc(db,'withdrawOrders',orderId),{status:'rejected'});
+    await runTransaction(db,async tx=>{
+      const orderRef=doc(db,'withdrawOrders',orderId), userRef=doc(db,'users',uid);
+      const [orderSnap,userSnap]=await Promise.all([tx.get(orderRef),tx.get(userRef)]);
+      if(!orderSnap.exists()||orderSnap.data().status!=='pending')throw new Error('pedido-ja-processado');
+      const amount=Math.trunc(Number(orderSnap.data().diamonds)||0);
+      tx.update(userRef,{diamonds:(Number(userSnap.data().diamonds)||0)+amount,updatedAt:serverTimestamp()});
+      tx.update(orderRef,{status:'rejected'});
+    });
     if(uid)window.diamondNotify(uid,{channel:'assistant',type:'withdraw',status:'rejected',title:'Pedido recusado',diamonds:Number(diamonds||0),orderId:orderId,text:'Seu pedido de saque ['+orderId+'] foi recusado e '+Number(diamonds||0).toLocaleString('pt-BR')+' diamantes foram devolvidos para a sua conta. Clique e confira.',preview:'Pedido recusado: diamantes devolvidos',action:'wallet'});
     toast('Diamantes devolvidos');openWithdrawOrders();
   }catch(e){toast('❌ Erro ao recusar');}
@@ -4322,8 +4403,14 @@ window.openRechargeOrders = async function(){
 window.confirmRecharge = async function(orderId, uid, coinsAmount){
   if(!confirm('Confirmar que o Pix caiu e liberar '+Number(coinsAmount).toLocaleString('pt-BR')+' moedas?'))return;
   try{
-    await updateDoc(doc(db,'users',uid),{coins:increment(coinsAmount),updatedAt:serverTimestamp()});
-    await updateDoc(doc(db,'rechargeOrders',orderId),{status:'confirmed',confirmedAt:serverTimestamp()});
+    await runTransaction(db,async tx=>{
+      const orderRef=doc(db,'rechargeOrders',orderId), userRef=doc(db,'users',uid);
+      const [orderSnap,userSnap]=await Promise.all([tx.get(orderRef),tx.get(userRef)]);
+      if(!orderSnap.exists()||orderSnap.data().status!=='pending')throw new Error('pedido-ja-processado');
+      const amount=Math.trunc(Number(orderSnap.data().coins)||0);
+      tx.update(userRef,{coins:(Number(userSnap.data().coins)||0)+amount,updatedAt:serverTimestamp()});
+      tx.update(orderRef,{status:'confirmed',confirmedAt:serverTimestamp()});
+    });
     window.diamondNotify(uid,{type:'recharge',title:'Recarga confirmada',resellerId:window.diamondMyAppId||'000001',coins:Number(coinsAmount),text:'Parabéns, você recarregou com sucesso através do agente de recarga (id: '+(window.diamondMyAppId||'000001')+'), '+Number(coinsAmount).toLocaleString('pt-BR')+' moedas de ouro foram recebidas, verifique',preview:'Recarga de '+Number(coinsAmount).toLocaleString('pt-BR')+' moedas confirmada',action:'wallet'});
     toast('✅ Moedas liberadas!'); openRechargeOrders();
   }catch(e){console.error(e);toast('❌ Erro ao confirmar');}
@@ -4751,10 +4838,9 @@ window.exchangePoints=async function(){
   if(coinsOut<=0)return toast('⚠️ Quantidade muito pequena para a taxa atual');
   diamondExchangeBusy=true;
   try{
-    const me=await getDoc(doc(db,'users',user.uid)); const md=me.exists()?me.data():{};
-    if((md.diamonds||0)<n){diamondExchangeBusy=false;return toast('⚠️ Diamantes insuficientes na conta');}
-    await updateDoc(doc(db,'users',user.uid),{diamonds:increment(-n),coins:increment(coinsOut),updatedAt:serverTimestamp()});
-    const newDiamonds=(md.diamonds||0)-n;
+    const txResult=await window.diamondTxBalance({diamondsDelta:-n,coinsDelta:coinsOut,txId:window.diamondTxId('exchange'),type:'exchange'});
+    const md={coins:txResult.coins-coinsOut};
+    const newDiamonds=txResult.diamonds;
     if(typeof setPoints==='function')setPoints(newDiamonds);
     document.querySelectorAll('.diamVal').forEach(e=>e.textContent=newDiamonds.toLocaleString('pt-BR'));
     try{coins=(md.coins||0)+coinsOut; if(typeof updateCoins==='function')updateCoins();}catch(e){}
@@ -5422,7 +5508,8 @@ async function claimDiamondCheckin(btn){
       if(st.claimed)throw new Error('checkin-ja-feito');
       const reward=CHECKIN_REWARDS[st.day-1];
       const newState={lastCycle:cycle,streak:st.day,total:(normalizeCheckinState(settings.checkin).total||0)+1,updatedAt:Date.now()};
-      const update={'settings.checkin':newState,updatedAt:serverTimestamp()};
+      const checkinTxId='checkin_'+cycle.replace(/[^A-Za-z0-9_-]/g,'');
+      const update={'settings.checkin':newState,lastLedgerId:checkinTxId,updatedAt:serverTimestamp()};
       let owned=mergeCheckinOwned(settings.shopOwned,localOwned);
       let coinsTotal=Number(data.coins)||0;
       if(reward.type==='coins'){
@@ -5438,6 +5525,7 @@ async function claimDiamondCheckin(btn){
         update['settings.shopOwned']=owned;
       }
       tx.update(ref,update);
+      tx.set(doc(db,'users',user.uid,'ledger',checkinTxId),{type:'checkin',coinsDelta:reward.type==='coins'?reward.amount:0,diamondsDelta:0,createdAt:serverTimestamp()});
       return{state:newState,reward:reward,coins:coinsTotal,owned:owned};
     });
     saveCheckinLocal(user.uid,result.state);
