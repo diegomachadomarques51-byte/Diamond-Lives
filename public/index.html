@@ -3677,13 +3677,14 @@ window.openRoomLevel=async function(){
     +'<div style="color:#fca5a5;font-size:13px;margin-top:14px">*Disponível apenas para hosts com tipo de agência [Voz]</div></div>';
   document.body.appendChild(p);
   const weekKey=monday.toISOString().slice(0,10);
-  let hostState={week:weekKey,minutes:0,points:0,redeemed:[]};
+  if(window.diamondHostTick)diamondHostTick(true);
+  let hostState={week:weekKey,minutes:0,seconds:0,points:0,redeemed:[]};
   try{const local=JSON.parse(localStorage.getItem('diamondHostWeek')||'null');if(local&&local.week===weekKey)hostState=Object.assign(hostState,local);}catch(e){}
-  hostState.minutes=Math.max(hostState.minutes||0,Number(localStorage.getItem('hostMinutesWeek_'+weekKey)||0));
+  hostState.seconds=Math.max(hostState.seconds||0,(hostState.minutes||0)*60,Number(localStorage.getItem('hostSecondsWeek_'+weekKey)||0),Number(localStorage.getItem('hostMinutesWeek_'+weekKey)||0)*60);hostState.minutes=Math.floor(hostState.seconds/60);
   try{
     const user=auth.currentUser;
     if(user){const snap=await getDoc(doc(db,'users',user.uid));const remote=snap.exists()&&snap.data().settings&&snap.data().settings.hostWeek;
-      if(remote&&remote.week===weekKey){hostState.minutes=Math.max(hostState.minutes||0,remote.minutes||0);hostState.points=Math.max(hostState.points||0,remote.points||0);hostState.redeemed=Array.from(new Set([].concat(hostState.redeemed||[],remote.redeemed||[])));}}
+      if(remote&&remote.week===weekKey){hostState.seconds=Math.max(hostState.seconds||0,remote.seconds||0,(remote.minutes||0)*60);hostState.minutes=Math.floor(hostState.seconds/60);hostState.points=Math.max(hostState.points||0,remote.points||0);hostState.redeemed=Array.from(new Set([].concat(hostState.redeemed||[],remote.redeemed||[])));}}
   }catch(e){}
   // Recupera presentes ja registrados (chave nova e titulo antigo da sala)
   try{
@@ -3696,12 +3697,14 @@ window.openRoomLevel=async function(){
     }
     if(recovered>hostState.points)hostState.points=recovered;
   }catch(e){}
-  let points=Math.floor(hostState.points||0), minutes=Math.floor(hostState.minutes||0);
+  let points=Math.floor(hostState.points||0), minutes=Math.floor((hostState.seconds||0)/60);
   window.diamondHostState=hostState;
+  window.diamondHostPanelSync=function(){if(window.diamondHostTick)diamondHostTick(true);const st=window.diamondHostState||hostState;hostState.seconds=Math.max(hostState.seconds||0,st.seconds||0);hostState.points=Math.max(hostState.points||0,st.points||0);hostState.redeemed=Array.from(new Set([].concat(hostState.redeemed||[],st.redeemed||[])));points=Math.floor(hostState.points||0);minutes=Math.floor((hostState.seconds||0)/60);hostState.minutes=minutes;let doneLv=0;for(const L of HOST_LEVELS)if(minutes>=L.minutes&&points>=L.points)doneLv=L.lv;const el=document.getElementById('roomLevel');if(el)el.textContent=doneLv;try{localStorage.setItem('hostLevel',String(doneLv));}catch(e){}window.hostLevelDone=doneLv>0;return doneLv;};
   if(window.diamondSaveHostWeek)diamondSaveHostWeek(hostState);
   let selected=0;
   for(const L of HOST_LEVELS)if(minutes>=L.minutes&&points>=L.points)selected=L.lv;
   window.renderHostLevel=function(lv){
+    if(window.diamondHostPanelSync)diamondHostPanelSync();
     selected=lv;
     document.getElementById('hostLevelCards').innerHTML=HOST_LEVELS.map(L=>{
       const done=minutes>=L.minutes&&points>=L.points, got=(hostState.redeemed||[]).includes(L.lv);
@@ -3716,6 +3719,7 @@ window.openRoomLevel=async function(){
       +'<div style="padding:16px;border:1.5px solid #f59e0b;border-radius:16px;background:rgba(69,10,10,.72);margin-top:12px"><div style="display:flex;gap:14px;align-items:center"><span style="font-size:44px">🎁</span><div style="flex:1"><b>Total de presentes recebidos: ('+points.toLocaleString('pt-BR')+'/'+L.points.toLocaleString('pt-BR')+') pontos</b>'+bar(points,L.points)+'</div></div></div>';
   };
   window.redeemHostLevel=async function(lv){
+    if(window.diamondHostPanelSync)diamondHostPanelSync();
     const L=HOST_LEVELS[lv-1];
     if((hostState.redeemed||[]).includes(lv))return toast('✅ LV.'+lv+' já resgatado esta semana');
     if(minutes<L.minutes||points<L.points)return toast('⏳ Complete as tarefas do LV.'+lv+' para resgatar');
@@ -3729,27 +3733,65 @@ window.openRoomLevel=async function(){
     renderHostLevel(lv);
   };
   renderHostLevel(Math.max(1,selected));
+  if(window._hostPanelTimer)clearInterval(window._hostPanelTimer);window._hostPanelTimer=setInterval(function(){const panel=document.getElementById('roomLevelPanel');if(!panel){clearInterval(window._hostPanelTimer);window._hostPanelTimer=null;return;}renderHostLevel(selected);},10000);
   const el=document.getElementById('roomLevel'); if(el)el.textContent=selected; localStorage.setItem('hostLevel',String(selected)); window.hostLevelDone=selected>0;
 };
 window.diamondHostWeekKey=function(){const now=new Date();const monday=new Date(now);monday.setDate(now.getDate()-((now.getDay()+6)%7));monday.setHours(0,0,0,0);return monday.toISOString().slice(0,10);};
 window.diamondSaveHostWeek=function(state){
-  try{localStorage.setItem('diamondHostWeek',JSON.stringify(state));localStorage.setItem('hostMinutesWeek_'+state.week,String(state.minutes||0));}catch(e){}
+  // Nunca grava menos tempo/pontos nem perde resgates: mescla com o local.
+  try{const local=JSON.parse(localStorage.getItem('diamondHostWeek')||'null');
+    if(local&&local.week===state.week){state.seconds=Math.max(state.seconds||0,local.seconds||0,(local.minutes||0)*60);state.points=Math.max(state.points||0,local.points||0);state.redeemed=Array.from(new Set([].concat(state.redeemed||[],local.redeemed||[])));}}catch(e){}
+  state.seconds=Math.max(state.seconds||0,(state.minutes||0)*60);state.minutes=Math.floor(state.seconds/60);
+  try{localStorage.setItem('diamondHostWeek',JSON.stringify(state));localStorage.setItem('hostMinutesWeek_'+state.week,String(state.minutes||0));localStorage.setItem('hostSecondsWeek_'+state.week,String(state.seconds||0));}catch(e){}
+  window.diamondHostState=state;
   if(window.diamondSaveSettings)return diamondSaveSettings({hostWeek:state});
 };
+window.diamondHostLoad=function(){
+  const week=diamondHostWeekKey();let state=window.diamondHostState;
+  if(!state||state.week!==week){try{state=JSON.parse(localStorage.getItem('diamondHostWeek')||'null');}catch(e){} if(!state||state.week!==week)state={week:week,minutes:0,seconds:0,points:0,redeemed:[]};}
+  try{state.seconds=Math.max(state.seconds||0,(state.minutes||0)*60,Number(localStorage.getItem('hostSecondsWeek_'+week)||0),Number(localStorage.getItem('hostMinutesWeek_'+week)||0)*60);}catch(e){}
+  state.minutes=Math.floor((state.seconds||0)/60);state.redeemed=state.redeemed||[];
+  window.diamondHostState=state;return state;
+};
 window.diamondHostAdd=function(field,amount){
-  const week=diamondHostWeekKey();
-  let state=window.diamondHostState;
-  if(!state||state.week!==week){try{state=JSON.parse(localStorage.getItem('diamondHostWeek')||'null');}catch(e){} if(!state||state.week!==week)state={week:week,minutes:0,points:0,redeemed:[]};}
-  state[field]=Math.max(0,Math.floor((state[field]||0)+(Number(amount)||0)));
+  const state=diamondHostLoad();
+  if(field==='minutes'){state.seconds=Math.max(0,Math.floor((state.seconds||0)+(Number(amount)||0)*60));}
+  else state[field]=Math.max(0,Math.floor((state[field]||0)+(Number(amount)||0)));
+  state.minutes=Math.floor((state.seconds||0)/60);
   window.diamondHostState=state;
   const now=Date.now();
-  if(field==='points'||!window._hostSaveAt||now-window._hostSaveAt>120000){window._hostSaveAt=now;diamondSaveHostWeek(state);}
-  else{try{localStorage.setItem('diamondHostWeek',JSON.stringify(state));}catch(e){}}
+  if(field==='points'||!window._hostSaveAt||now-window._hostSaveAt>60000){window._hostSaveAt=now;diamondSaveHostWeek(state);}
+  else{try{localStorage.setItem('diamondHostWeek',JSON.stringify(state));localStorage.setItem('hostSecondsWeek_'+state.week,String(state.seconds||0));}catch(e){}}
 };
-setInterval(function(){
-  const room=document.getElementById('roomPage');
-  if(room&&room.style.display!=='none'&&window.currentRoom&&window.diamondHostAdd)diamondHostAdd('minutes',1);
-},60000);
+// Duracao real da sessao na sala: heartbeat a cada 5s, acumula segundos,
+// persiste no aparelho e na conta. Trocar a chave/nome da sala nao zera,
+// fechar/reabrir painel ou app nao zera; tempo fora do app nao conta.
+window.diamondHostTick=function(force){
+  const now=Date.now();const room=document.getElementById('roomPage');
+  const inRoom=!!(room&&room.style.display!=='none'&&window.currentRoom&&!document.hidden);
+  let sess=null;try{sess=JSON.parse(localStorage.getItem('diamondHostSession')||'null');}catch(e){}
+  const week=diamondHostWeekKey();
+  if(inRoom){
+    if(!sess||sess.week!==week||!sess.lastTick){sess={week:week,startedAt:now,lastTick:now};}
+    else{
+      const gap=Math.floor((now-sess.lastTick)/1000);
+      // Recupera a sessao atual (inclusive reload rapido); teto evita
+      // contar tempo com o app fechado por horas.
+      if(gap>0&&gap<=300){const state=diamondHostLoad();state.seconds=(state.seconds||0)+gap;state.minutes=Math.floor(state.seconds/60);window.diamondHostState=state;
+        try{localStorage.setItem('diamondHostWeek',JSON.stringify(state));localStorage.setItem('hostSecondsWeek_'+week,String(state.seconds));localStorage.setItem('hostMinutesWeek_'+week,String(state.minutes));}catch(e){}
+        if(!window._hostSaveAt||now-window._hostSaveAt>60000){window._hostSaveAt=now;diamondSaveHostWeek(state);}}
+      sess.lastTick=now;
+    }
+    try{localStorage.setItem('diamondHostSession',JSON.stringify(sess));}catch(e){}
+  }else if(sess){
+    // Saiu da sala: encerra a sessao sem apagar o acumulado da semana.
+    try{localStorage.removeItem('diamondHostSession');}catch(e){}
+    const state=diamondHostLoad();diamondSaveHostWeek(state);
+  }
+};
+setInterval(function(){if(window.diamondHostTick)diamondHostTick(false);},5000);
+document.addEventListener('visibilitychange',function(){if(window.diamondHostTick)diamondHostTick(true);});
+window.addEventListener('pagehide',function(){if(window.diamondHostTick)diamondHostTick(true);});
 
 window.diamondGiftReceived = async function(amount){
   const user = auth.currentUser; if (!user) return;
