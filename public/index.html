@@ -7773,7 +7773,7 @@ setInterval(function(){
 </script>
 
 <script>
-window.presenteGifts=[['🎉','Festa',45000,'/presente-festa.webp'],['🎅','Papai Noel Bol...',25500,'/presente-papainoel.webp'],['🔮','Globo de neve',54000,'/presente-globo.webp'],['🎁','Fábrica de Pre...',84000,'/presente-fabrica.webp'],['🍀','Pacote da Sorte',1000,'/presente-pacote.webp'],['🎧','Festa com DJ',150000,'/presente-dj.webp'],['🎆','O Ano-Novo',192000,'/presente-ano.webp'],['🎄','Surpresa de Natal',270000,'/presente-surpresa.webp'],['🚂','Expresso do P...',450000,'/presente-expresso.webp'],['💎','Purple Jewel Box',7999,'/presente-joia.webp'],['🏺','Glass lamps',8999,'/presente-lampada.webp'],['🏎️','Platinum Super',19999,'/presente-carro.webp'],['🦁','Magic Lion',29999,'/presente-leao.webp'],['👑','Powerful New',300000,'/presente-trono.webp'],['🏍️','Wild Rider',180000,'/presente-moto.webp'],['👑','Baron',210000,'/presente-barao.webp'],['💼','Big Boss',180000,'/presente-chefao.webp'],['🎤','Diva',210000,'/presente-diva.webp'],['✨','Ornamento',75000,'/presente-ornamento.webp'],['🎆','Festa de Ano 2026',89999,'/presente-2026.webp'],['💄','Golden Lipstick',14999,'/presente-batom.webp'],['💍','Golden Diamond',29999,'/presente-anel.webp'],['🪄','Vara Luminosa',500,'/presente-vara.webp'],['🌹','Rosa',50,'/presente-rosa.webp'],['⭐','Estrelinha',50,'/presente-estrela.webp'],['⛵','Barco Estelar',500,'/presente-barco.webp'],['👻','Fantasma',89999,'/presente-fantasma.webp'],['🎃','Doçura ou trav...',159999,'/presente-docura.webp'],['🎭','Carnaval',299999,'/presente-carnaval.webp'],['🦅','Rei Falcão',210000,'/presente-falcao.webp'],['🌙','Moon Queen',210000,'/presente-lua.webp'],['🏰','Castle spaceship',180000,'/presente-castelo.webp'],['🛡️','Honor Shield',180000,'/presente-escudo.webp'],['👑','Coroa de Diamante',3000,'/presente-coroa.webp'],['🦪','Caixa de Pérolas',2000,'/presente-perolas.webp'],['💎','Travesseiro de Diamante',2000,'/presente-travesseiro.webp']];
+window.presenteGifts=[['🎉','Festa',45000,'/presente-festa.webp'],['🎅','Papai Noel Bola de Neve',25500,'/presente-papainoel.webp'],['🔮','Globo de neve',54000,'/presente-globo.webp'],['🎁','Fábrica de Pre...',84000,'/presente-fabrica.webp'],['🍀','Pacote da Sorte',1000,'/presente-pacote.webp'],['🎧','Festa com DJ',150000,'/presente-dj.webp'],['🎆','O Ano-Novo',192000,'/presente-ano.webp'],['🎄','Surpresa de Natal',270000,'/presente-surpresa.webp'],['🚂','Expresso do P...',450000,'/presente-expresso.webp'],['💎','Purple Jewel Box',7999,'/presente-joia.webp'],['🏺','Glass lamps',8999,'/presente-lampada.webp'],['🏎️','Platinum Super',19999,'/presente-carro.webp'],['🦁','Magic Lion',29999,'/presente-leao.webp'],['👑','Powerful New',300000,'/presente-trono.webp'],['🏍️','Wild Rider',180000,'/presente-moto.webp'],['👑','Baron',210000,'/presente-barao.webp'],['💼','Big Boss',180000,'/presente-chefao.webp'],['🎤','Diva',210000,'/presente-diva.webp'],['✨','Ornamento',75000,'/presente-ornamento.webp'],['🎆','Festa de Ano 2026',89999,'/presente-2026.webp'],['💄','Golden Lipstick',14999,'/presente-batom.webp'],['💍','Golden Diamond',29999,'/presente-anel.webp'],['🪄','Vara Luminosa',500,'/presente-vara.webp'],['🌹','Rosa',50,'/presente-rosa.webp'],['⭐','Estrelinha',50,'/presente-estrela.webp'],['⛵','Barco Estelar',500,'/presente-barco.webp'],['👻','Fantasma',89999,'/presente-fantasma.webp'],['🎃','Doçura ou trav...',159999,'/presente-docura.webp'],['🎭','Carnaval',299999,'/presente-carnaval.webp'],['🦅','Rei Falcão',210000,'/presente-falcao.webp'],['🌙','Moon Queen',210000,'/presente-lua.webp'],['🏰','Castle spaceship',180000,'/presente-castelo.webp'],['🛡️','Honor Shield',180000,'/presente-escudo.webp'],['👑','Coroa de Diamante',3000,'/presente-coroa.webp'],['🦪','Caixa de Pérolas',2000,'/presente-perolas.webp'],['💎','Travesseiro de Diamante',2000,'/presente-travesseiro.webp']];
 setInterval(function(){
   document.querySelectorAll('.gtab').forEach(function(t){
     if(t.textContent.trim()==='Presente'&&!t.dataset.presente){
@@ -9940,10 +9940,12 @@ function existingGift(name,preferredCat){
  return found;
 }
 var DEFAULT_GIFT_EFFECTS={
- 'magic lion':{name:'Magic Lion',category:'classico',effectType:'webm',effectUrl:'/leao-fogo.webm',imageUrl:'/leao-fogo.webp',soundUrl:'/leao-fogo.mp3'}
+ 'magic lion':{name:'Magic Lion',category:'classico',effectType:'webm',effectUrl:'/leao-fogo.webm',imageUrl:'/leao-fogo.webp',soundUrl:'/leao-fogo.mp3'},
+ 'papai noel bola de neve':{name:'Papai Noel Bola de Neve',category:'classico',effectType:'webm',effectUrl:'/papai-noel.webm',imageUrl:'/papai-noel.webp',soundUrl:'/papai-noel.mp3'}
 };
 function effectForExisting(name){
  var key=normGiftName(name);
+ if(key==='santa claus')return null;
  var custom=(window.diamondCustomGifts||[]).find(function(g){return normGiftName(g.name)===key});
  if(custom&&existingGift(custom.name,custom.category)){
    var merged=metaOf(custom),def=DEFAULT_GIFT_EFFECTS[key];
@@ -9982,7 +9984,7 @@ window.diamondGiftEffectQueue=function(sender,g){if(queue.length<12)queue.push({
 function next(){
  if(busy||!queue.length)return; busy=true;
  var item=queue.shift(),g=item.g||{};
- var full=(g.name==='Magic Lion'||String(g.effectUrl||'').indexOf('leao-fogo')>=0);
+ var full=(g.name==='Magic Lion'||g.name==='Papai Noel Bola de Neve'||String(g.effectUrl||'').indexOf('leao-fogo')>=0||String(g.effectUrl||'').indexOf('papai-noel')>=0);
  var wrap=document.createElement('div');
  wrap.style.cssText='position:fixed;inset:0;z-index:10004;pointer-events:none;display:flex;flex-direction:column;align-items:center;justify-content:center';
  wrap.innerHTML='<div style="position:relative;'+(full?'width:100vw;height:100dvh':'width:min(86vw,380px);height:'+(g.effectType==='webm'?'min(68vh,560px)':'min(78vw,340px)'))+'"></div>'
@@ -9991,12 +9993,12 @@ function next(){
  var stage=wrap.firstElementChild;
  var audioEl=null;
  function done(){if(audioEl){try{audioEl.pause();audioEl.currentTime=0;}catch(e){}}wrap.remove();busy=false;next();}
- var timer=setTimeout(done,full?17500:(g.effectType==='webm'?8500:3800));
+ var timer=setTimeout(done,full?25500:(g.effectType==='webm'?8500:3800));
  if(g.soundUrl&&safeUrl(g.soundUrl)){try{audioEl=new Audio(safeUrl(g.soundUrl));audioEl.volume=.9;audioEl.preload='auto';if(!full)audioEl.play().catch(function(){});}catch(e){audioEl=null;}}
  if(g.effectType==='webm'&&safeUrl(g.effectUrl)){
    if(g.imageUrl&&safeUrl(g.imageUrl)){var poster=document.createElement('img');poster.src=safeUrl(g.imageUrl);poster.alt='';poster.style.cssText='position:absolute;inset:0;width:100%;height:100%;object-fit:'+(full?'cover':'contain');stage.appendChild(poster);}
    var v=document.createElement('video');v.src=safeUrl(g.effectUrl);if(g.imageUrl&&safeUrl(g.imageUrl))v.poster=safeUrl(g.imageUrl);v.autoplay=true;v.muted=true;v.playsInline=true;v.preload='auto';
-   v.style.cssText='position:relative;z-index:1;width:100%;height:100%;object-fit:'+(full?'cover':'contain');v.onloadedmetadata=function(){if(isFinite(v.duration)&&v.duration>0){clearTimeout(timer);timer=setTimeout(done,Math.min(full?17500:12000,v.duration*1000+400));}};v.onended=function(){clearTimeout(timer);done();};
+   v.style.cssText='position:relative;z-index:1;width:100%;height:100%;object-fit:'+(full?'cover':'contain');v.onloadedmetadata=function(){if(isFinite(v.duration)&&v.duration>0){clearTimeout(timer);timer=setTimeout(done,Math.min(full?25500:12000,v.duration*1000+400));}};v.onended=function(){clearTimeout(timer);done();};
    v.onerror=function(){if(audioEl)audioEl.play().catch(function(){});particles(stage,g);};
    v.onplaying=function(){if(full&&audioEl&&audioEl.paused){try{audioEl.currentTime=v.currentTime||0;}catch(e){}audioEl.play().catch(function(){});}};
    stage.appendChild(v);v.play().catch(function(){});
