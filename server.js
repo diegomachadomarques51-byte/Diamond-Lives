@@ -130,9 +130,12 @@ function fieldInt(doc, name) {
 async function loadUserIdentity(uid, token) {
   try {
     const doc = await firestoreGet('users/' + encodeURIComponent(uid), token);
+    const vipUntil = fieldInt(doc, 'vipUntil');
+    const vipRaw = Math.min(12, Math.max(0, fieldInt(doc, 'vipLevel')));
     return {
       role: fieldString(doc, 'role'),
-      vip: Math.min(12, Math.max(0, fieldInt(doc, 'vipLevel'))),
+      // VIP vale 30 dias: vencido (vipUntil no passado) nao entra na sala.
+      vip: vipUntil > 0 && vipUntil <= Date.now() ? 0 : vipRaw,
       appId: fieldString(doc, 'appId'),
       name: fieldString(doc, 'name'),
     };

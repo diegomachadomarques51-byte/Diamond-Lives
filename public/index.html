@@ -826,7 +826,7 @@ balloon:[['Balão Dourado','💬',250,7,'#ffd700',0],['Balão Roxo','🟣',300,7
 entrance:[['Entrada Pantera','🐆',80000,30,'#d4af37',1],['Entrada Diamante','💎',50000,30,'#7be7ff',1],['Entrada Fênix','🔥',35000,15,'#ff7a18',1],['Entrada Galáxia','🌌',25000,15,'#b26bff',0],['Entrada Ouro','👑',15000,7,'#ffd700',0]],
 float:[['Pétalas Rosas','🌸',200,7,'#ffb3e2',0],['Estrelas Caindo','⭐',250,7,'#ffe27a',1],['Borboletas','🦋',300,5,'#7be7ff',0],['Corações','💕',200,3,'#ff4d8d',0],['Neve Mágica','❄️',250,7,'#dff6ff',0],['Faíscas Ouro','✨',350,7,'#ffd700',1]]
 };
-const SHOP_TABS=[['frame','Moldura de perfil'],['vehicle','Veículo virtual'],['voice','Efeito de falando'],['balloon','Balão de chat'],['float','Efeito flutuante na tela'],['vip','Itens VIP'],['gift','Presentes']];
+const SHOP_TABS=[['frame','Moldura de perfil'],['vehicle','Veículo virtual'],['voice','Efeito de falando'],['balloon','Balão de chat'],['float','Efeito flutuante na tela']];
 function openShop(){
 let old=document.getElementById('shopPanel');if(old)old.remove();
 let p=document.createElement('div');p.id='shopPanel';
@@ -864,7 +864,7 @@ p.innerHTML=`
 <div style="position:fixed;bottom:0;left:0;right:0;background:#1a0b2e;border-top:1px solid #4a1a7a;padding:12px 16px;display:flex;align-items:center;gap:12px">
 <span style="font-weight:bold">🪙 <span id="shopCoins">${coins}</span></span>
 <button onclick="previewShop()" style="flex:1;background:none;border:2px solid #b26bff;color:#fff;border-radius:22px;padding:11px;cursor:pointer">Ver fora</button>
-<button onclick="buyShop()" style="flex:1;background:linear-gradient(90deg,#f5a623,#ffd700);border:none;color:#5b3a00;border-radius:22px;padding:12px;font-weight:bold;cursor:pointer">Compra</button>
+<button id="shopBuyBtn" onclick="buyEquip()" style="flex:1;background:linear-gradient(90deg,#f5a623,#ffd700);border:none;color:#5b3a00;border-radius:22px;padding:12px;font-weight:bold;cursor:pointer">Compra</button>
 </div>`;
 document.body.appendChild(p);
 renderShop();
@@ -886,20 +886,32 @@ document.getElementById('shopPrevName').textContent=shopSel[0]+' • '+shopSel[3
 document.getElementById('shopBalloon').style.display=shopCat=='balloon'?'block':'none';
 }
 function previewShop(){toast('👀 Pré-visualizando: '+shopSel[0]);}
+let diamondShopBuying=false;
 async function buyShop(){
+if(diamondShopBuying||!shopSel)return; diamondShopBuying=true;
+const cat=shopCat, sel=shopSel.slice();
+try{
 let c=document.querySelector('.coinVal');
 let bal=typeof coins==='number'?coins:(c?parseInt(c.textContent):0);
-if(bal<shopSel[2])return toast('⚠️ Moedas insuficientes, recarregue na carteira');
-try{const r=await window.diamondTxBalance({coinsDelta:-shopSel[2],txId:window.diamondTxId('shop'),type:'shop'});bal=r.coins;}catch(e){return toast('❌ Não consegui debitar a compra. Confira saldo/conexão.');}
+if(bal<sel[2])return toast('⚠️ Moedas insuficientes, recarregue na carteira');
+try{const r=await window.diamondTxBalance({coinsDelta:-sel[2],txId:window.diamondTxId('shop'),type:'shop'});bal=r.coins;}catch(e){return toast('❌ Não consegui debitar a compra. Confira saldo/conexão.');}
 if(c)c.textContent=bal;
 if(typeof coins!=='undefined'){coins=bal;localStorage.setItem('coins',bal);if(typeof updateCoins==='function')updateCoins();}
-document.getElementById('shopCoins').textContent=bal;
-let owned=JSON.parse(localStorage.getItem('diamondOwned')||'[]');
-owned.push({cat:shopCat,name:shopSel[0],icon:shopSel[1],color:shopSel[4],days:shopSel[3],until:Date.now()+shopSel[3]*86400000,date:new Date().toLocaleString('pt-BR')});
+const _sc=document.getElementById('shopCoins');if(_sc)_sc.textContent=bal;
+let owned=[];try{owned=JSON.parse(localStorage.getItem('diamondOwned')||'[]')}catch(e){}
+const prev=owned.find(o=>o.cat===cat&&o.name===sel[0]);
+const baseUntil=prev&&Number(prev.until)>Date.now()?Number(prev.until):Date.now();
+owned=owned.filter(o=>!(o.cat===cat&&o.name===sel[0]));
+owned.unshift({cat:cat,name:sel[0],icon:sel[6]||sel[1],color:sel[4],days:sel[3],until:baseUntil+sel[3]*86400000,date:new Date().toLocaleString('pt-BR')});
 localStorage.setItem('diamondOwned',JSON.stringify(owned));
-if(window.diamondSaveSettings)diamondSaveSettings({shopOwned:owned});
-if(shopCat==='frame'){let av=document.querySelector('.avatar');if(av){av.style.border='4px solid '+shopSel[4];av.style.boxShadow='0 0 22px '+shopSel[4];}}
-toast('✅ '+shopSel[0]+' comprado por '+shopSel[3]+' dias e equipado');
+let equip={};try{equip=JSON.parse(localStorage.getItem('myEquip')||'{}')}catch(e){}
+equip[cat]=sel[0];localStorage.setItem('myEquip',JSON.stringify(equip));
+if(typeof myEquip!=='undefined'){Object.keys(myEquip).forEach(k=>delete myEquip[k]);Object.assign(myEquip,equip);}
+if(window.diamondSaveSettings)diamondSaveSettings({shopOwned:owned,myEquip:equip});
+if(cat==='frame'){let av=document.querySelector('.avatar');if(av){av.style.border='4px solid '+sel[4];av.style.boxShadow='0 0 22px '+sel[4];}}
+toast('✅ '+sel[0]+' comprado por '+sel[3]+' dias, na Mochila e equipado');
+if(typeof renderShop==='function')renderShop();
+}finally{diamondShopBuying=false;}
 }function emojiImg(e,s){
 let code=[...e].map(c=>c.codePointAt(0).toString(16)).filter(c=>c!='fe0f').join('-');
 return `<img src="https://cdn.jsdelivr.net/gh/twitter/twemoji@14.0.2/assets/72x72/${code}.png" style="width:${s}px;height:${s}px;filter:drop-shadow(0 6px 10px rgba(0,0,0,.55))">`;
@@ -1163,19 +1175,20 @@ function setBalance(v){document.querySelectorAll('#shopCoins').forEach(el=>el.te
     const TAGS={'Super Admin':'linear-gradient(180deg,#ffe259,#ffa751)','Admin':'linear-gradient(180deg,#ff416c,#ff4b2b)','Manager':'linear-gradient(180deg,#11998e,#38ef7d)','Teste Admin':'linear-gradient(180deg,#8e2de2,#4a00e0)','Teste Super Admin':'linear-gradient(180deg,#fc00ff,#00dbde)','Moderator':'linear-gradient(180deg,#2193b0,#6dd5ed)','Helper':'linear-gradient(180deg,#56ab2f,#a8e063)','VIP':'linear-gradient(180deg,#f7971e,#ffd200)','Member':'linear-gradient(180deg,#606c88,#3f4c6b)','Oficial':'linear-gradient(180deg,#00c6ff,#0072ff)'};
 function tagCargo(c){if(!TAGS[c])return '';return `<span style="display:inline-block;padding:2px 10px;border-radius:6px;background:${TAGS[c]};color:#fff;font-weight:900;font-size:11px;letter-spacing:1px;text-shadow:0 1px 2px rgba(0,0,0,.5);box-shadow:inset 0 1px 0 rgba(255,255,255,.6),0 2px 6px rgba(0,0,0,.4);vertical-align:middle">${c.toUpperCase()}</span>`}
 
-function buyEquip(){let key=shopSel[0];if(['Admin','Super Admin','Manager','Teste Admin','Teste Super Admin'].includes(shopSel[0])){alert('🔒 Item exclusivo da equipe!');return;}
-if(myItems[key]){
-myEquip[shopCat]=shopSel[0];saveShop();applyEquip();renderShop();
+async function buyEquip(){
+if(['Admin','Super Admin','Manager','Teste Admin','Teste Super Admin'].includes(shopSel[0])){alert('🔒 Item exclusivo da equipe!');return;}
+let owned=[];try{owned=JSON.parse(localStorage.getItem('diamondOwned')||'[]')}catch(e){}
+const mine=owned.find(o=>o.cat===shopCat&&o.name===shopSel[0]&&(!o.until||Number(o.until)>Date.now()));
+if(mine){
+let equip={};try{equip=JSON.parse(localStorage.getItem('myEquip')||'{}')}catch(e){}
+equip[shopCat]=shopSel[0];localStorage.setItem('myEquip',JSON.stringify(equip));
+if(typeof myEquip!=='undefined'){Object.keys(myEquip).forEach(k=>delete myEquip[k]);Object.assign(myEquip,equip);}
+saveShop();applyEquip();renderShop();
+if(window.diamondSaveSettings)diamondSaveSettings({myEquip:equip});
 alert('✅ '+shopSel[0]+' equipado!');
 return;
 }
-let bal=shopBalance();
-if(bal<shopSel[2]){alert('🪙 Moedas insuficientes! Você tem '+bal.toLocaleString('pt-BR')+' e precisa de '+shopSel[2].toLocaleString('pt-BR'));return;}
-setBalance(bal-shopSel[2]);
-myItems[key]=Date.now()+shopSel[3]*86400000;
-myEquip[shopCat]=shopSel[0];
-saveShop();applyEquip();renderShop();
-alert('🎉 Você comprou e equipou: '+shopSel[0]+' por '+shopSel[3]+' dias!');
+await buyShop();
 }
 function applyEquip(){
 let b=SHOP.balloon.find(i=>i[0]==myEquip.balloon);
@@ -1189,10 +1202,10 @@ document.head.appendChild(st);
 let _renderShop=renderShop;
 renderShop=function(){
 _renderShop();
-let btn=[...document.querySelectorAll('button')].find(x=>/Comprar|Equipar|Equipado/.test(x.textContent)&&x.offsetParent);
+let btn=document.getElementById('shopBuyBtn');
 if(btn){
-let key=shopCat+':'+shopSel[0];
-btn.textContent=myEquip[shopCat]==shopSel[0]?'✅ Equipado':myItems[key]?'Equipar':'🪙 Comprar • '+shopSel[2].toLocaleString('pt-BR');
+let _own=[];try{_own=JSON.parse(localStorage.getItem('diamondOwned')||'[]')}catch(e){} let _has=_own.some(o=>o.cat===shopCat&&o.name===shopSel[0]&&(!o.until||Number(o.until)>Date.now()));
+btn.textContent=myEquip[shopCat]==shopSel[0]&&_has?'✅ Equipado':_has?'Equipar':'🪙 Comprar • '+shopSel[2].toLocaleString('pt-BR');
 btn.onclick=buyEquip;
 }
 };let myCat='frame';
@@ -1439,7 +1452,7 @@ const VIPS=[
 ];
 const VIP_PRIV=['Moldura VIP exclusiva','Banner de entrada','Emblema VIP no perfil','Bolha de chat VIP','Veículo VIP','Não pode ser seguido (VIP4+)','Visita anônima (VIP5+)','Anti-expulsão da sala'];
 function openVIP(){
-let atual=+localStorage.getItem('vipLevel')||0;
+let atual=window.diamondVipAtual?diamondVipAtual():(+localStorage.getItem('vipLevel')||0);
 let old=document.getElementById('vipScreen');if(old)old.remove();
 let v=VIPS[vipSel-1];
 let cards=VIPS.map(x=>`
@@ -1473,18 +1486,28 @@ ${vipSel==atual?'Renovar VIP'+vipSel:vipSel>atual?'Subir para VIP'+vipSel:'VIP'+
 </button></div>`;
 document.body.appendChild(d);
 }
+let diamondVipBuying=false;
 async function buyVIP(){
-let atual=+localStorage.getItem('vipLevel')||0;
-if(vipSel<atual){alert('Você já é VIP'+atual+', maior que o VIP'+vipSel+' 👑');return;}
-let preco=VIPS[vipSel-1][3];
+if(diamondVipBuying)return; diamondVipBuying=true;
+try{
+const sel=vipSel;
+if(window.diamondVipAtual)diamondVipAtual();
+let atual=window.diamondVipAtual?diamondVipAtual():(+localStorage.getItem('vipLevel')||0);
+if(sel<atual){alert('Você já é VIP'+atual+', maior que o VIP'+vipSel+' 👑');return;}
+let preco=VIPS[sel-1][3];
 let saldo=typeof coins==='number'?coins:+localStorage.getItem('coins')||0;
 if(saldo<preco){alert('🪙 Moedas insuficientes. VIP'+vipSel+' custa '+preco.toLocaleString('pt-BR')+' e você tem '+saldo.toLocaleString('pt-BR')+'. Recarrega na Carteira!');return;}
 if(!confirm('Comprar VIP'+vipSel+' por '+preco.toLocaleString('pt-BR')+' moedas (30 dias)?'))return;
-try{await window.diamondTxBalance({coinsDelta:-preco,txId:window.diamondTxId('vip'),type:'vip',vipLevel:vipSel});}catch(e){alert('❌ Não consegui debitar o VIP. Confira saldo/conexão.');return;}
-localStorage.setItem('vipLevel',vipSel);
-localStorage.setItem('vipUntil',Date.now()+30*864e5);
+const curUntil=+localStorage.getItem('vipUntil')||0;
+const newUntil=(atual>=sel&&curUntil>Date.now()?curUntil:Date.now())+30*864e5;
+try{await window.diamondTxBalance({coinsDelta:-preco,txId:window.diamondTxId('vip'),type:'vip',vipLevel:sel,vipUntil:newUntil});}catch(e){alert('❌ Não consegui debitar o VIP. Confira saldo/conexão.');return;}
+localStorage.setItem('vipLevel',sel);
+localStorage.setItem('vipUntil',newUntil);
+localStorage.setItem('vipItemsGranted',String(sel));
+if(window.grantVipItems)grantVipItems(sel,newUntil);
 alert('👑 VIP'+vipSel+' ativo por 30 dias!');
 openVIP();
+}finally{diamondVipBuying=false;}
 }
 document.addEventListener('click',e=>{
 if(e.target&&e.target.type==='file')return;
@@ -1499,7 +1522,7 @@ el=el.parentElement;
 }
 },true);
 function openVIP(){
-let atual=+localStorage.getItem('vipLevel')||0;
+let atual=window.diamondVipAtual?diamondVipAtual():(+localStorage.getItem('vipLevel')||0);
 let old=document.getElementById('vipScreen');if(old)old.remove();
 let v=VIPS[vipSel-1];
 let cards=VIPS.map(x=>`
@@ -2064,24 +2087,39 @@ targets.forEach((t,ti)=>{
   },Math.max(0,launchAt-now)+ti*60);
 });
 }
-async function sendGift(emoji,cost,name){
+async function sendGift(emoji,cost,name,backpackName){
   cost=Math.trunc(Number(cost)||0);
-  if(cost<0)return;
-  if(coins<cost)return toast('❌ Moedas insuficientes: você tem '+coins.toLocaleString('pt-BR')+' e o presente custa '+cost.toLocaleString('pt-BR'));
+  if(cost<0)return false;
+  const fromBackpack=!!backpackName;
+  if(fromBackpack&&window.diamondBackpackStock&&diamondBackpackStock(backpackName)<1)return toast('🎒 Esse presente acabou na Mochila'),false;
+  if(!fromBackpack&&coins<cost)return toast('❌ Moedas insuficientes: você tem '+coins.toLocaleString('pt-BR')+' e o presente custa '+cost.toLocaleString('pt-BR')),false;
+  if(cost<1)return toast('🎁 Presente inválido'),false;
   const txId=window.diamondTxId?diamondTxId('gift'):('gift_'+Date.now());
-  if(cost>0){
+  if(!fromBackpack){
     try{await window.diamondTxBalance({coinsDelta:-cost,txId:txId,type:'gift'});}
-    catch(e){return toast(e&&e.message==='moedas-insuficientes'?'❌ Moedas insuficientes na conta':'❌ Não consegui debitar o presente. Confira a conexão.');}
+    catch(e){return toast(e&&e.message==='moedas-insuficientes'?'❌ Moedas insuficientes na conta':'❌ Não consegui debitar o presente. Confira a conexão.'),false;}
   }
-  if(window.diamondFamilyXP)diamondFamilyXP(cost,false);
-  socket.emit('send-gift',{room:currentRoomKey||currentRoom,name:myName,emoji,to:giftTo,cost,txId},async(res)=>{if(res&&res.error&&cost>0){try{await window.diamondTxBalance({coinsDelta:cost,txId:txId+'_refund',type:'gift-refund'});}catch(e){}toast('❌ '+res.error+', moedas devolvidas');}});
-  if(typeof showBatida==='function')showBatida(emoji,cost,name||'',false);
+  const res=await new Promise(resolve=>{
+    let done=false;const fin=v=>{if(!done){done=true;resolve(v);}};
+    socket.emit('send-gift',{room:currentRoomKey||currentRoom,name:myName,emoji,to:giftTo,cost,txId},fin);
+    setTimeout(()=>fin({error:'Sem resposta da sala'}),8000);
+  });
+  if(!res||res.error){
+    if(!fromBackpack){try{await window.diamondTxBalance({coinsDelta:cost,txId:txId+'_refund',type:'gift-refund'});}catch(e){}}
+    toast('❌ '+((res&&res.error)||'Erro ao enviar')+(fromBackpack?', presente continua na Mochila':', moedas devolvidas'));
+    return false;
+  }
+  if(fromBackpack&&window.diamondConsumeBackpackGift)diamondConsumeBackpackGift(backpackName);
+  if(window.diamondFamilyXP)diamondFamilyXP(cost,false,txId);
+  if(window.diamondBombAdd)diamondBombAdd(cost,false);
+  if(typeof showBatida==='function')showBatida(emoji,fromBackpack?0:cost,name||'',false,fromBackpack?backpackName:null,cost);
+  return true;
 }
 let selectedGift=null,giftQty=1,batidaGift=null,batidaCount=0,batidaTimer=null,medalQueue=[],medalBusy=false;
-function selectGift(el,emoji,cost,name,lucky){
+function selectGift(el,emoji,cost,name,lucky,backpack){
   document.querySelectorAll('.gift.selected').forEach(g=>g.classList.remove('selected'));
   el.classList.add('selected');
-  selectedGift={emoji,cost,name,lucky};
+  selectedGift={emoji,cost,name,lucky,backpack:backpack===true};
 }
 function cycleGiftQty(){
   giftQty=giftQty===1?10:giftQty===10?50:giftQty===50?100:1;
@@ -2089,22 +2127,26 @@ function cycleGiftQty(){
 }
 function sendSelectedGift(){
   if(!selectedGift)return toast('🎁 Escolhe um presente primeiro');
-  const g={...selectedGift},qty=giftQty;let sent=0;
+  const g={...selectedGift};
+  let qty=giftQty;
+  if(g.backpack&&window.diamondBackpackStock)qty=Math.min(qty,diamondBackpackStock(g.name));
+  if(qty<1)return toast('🎒 Esse presente acabou na Mochila');
+  let sent=0;
   document.getElementById('giftPanel').style.display='none';
   const step=()=>{
     const batch=Math.min(2,qty-sent);
-    for(let i=0;i<batch;i++){g.lucky?sendLuckyGift(g.emoji,g.cost,g.name):sendGift(g.emoji,g.cost,g.name);sent++;}
+    for(let i=0;i<batch;i++){g.lucky?sendLuckyGift(g.emoji,g.cost,g.name):sendGift(g.emoji,g.cost,g.name,g.backpack?g.name:null);sent++;}
     if(sent<qty)setTimeout(step,110);
   };
   step();
 }
-function showBatida(emoji,cost,name,lucky){
-  if(!batidaGift||batidaGift.emoji!==emoji||batidaGift.cost!==cost)batidaCount=0;
-  batidaGift={emoji,cost,name,lucky};batidaCount++;if(window.diamondTaskProgress)diamondTaskProgress('batida',1);
+function showBatida(emoji,cost,name,lucky,backpackName,backpackCost){
+  if(!batidaGift||batidaGift.emoji!==emoji||batidaGift.cost!==cost||batidaGift.backpackName!==(backpackName||null))batidaCount=0;
+  batidaGift={emoji,cost,name,lucky,backpackName:backpackName||null,backpackCost:backpackCost||cost};batidaCount++;if(window.diamondTaskProgress)diamondTaskProgress('batida',1);
   let btn=document.getElementById('batidaBtn');
   if(!btn){btn=document.createElement('button');btn.id='batidaBtn';btn.textContent='Batida';document.body.appendChild(btn);}
   btn.style.display='block';
-  btn.onclick=()=>{batidaGift.lucky?sendLuckyGift(batidaGift.emoji,batidaGift.cost,batidaGift.name):sendGift(batidaGift.emoji,batidaGift.cost,batidaGift.name);};
+  btn.onclick=()=>{if(batidaGift.backpackName){sendGift(batidaGift.emoji,batidaGift.backpackCost,batidaGift.name,batidaGift.backpackName);}else if(batidaGift.lucky){sendLuckyGift(batidaGift.emoji,batidaGift.cost,batidaGift.name);}else{sendGift(batidaGift.emoji,batidaGift.cost,batidaGift.name);}};
   let banner=document.getElementById('comboBanner');
   if(!banner){banner=document.createElement('div');banner.id='comboBanner';document.body.appendChild(banner);}
   if(banner.dataset.gift!==emoji){banner.dataset.gift=emoji;banner.innerHTML='<span>👑 '+esc(myName)+'</span>'+emojiImg(emoji)+'<span class="combo-x">x'+batidaCount+'</span>';}else{const cx=banner.querySelector('.combo-x');if(cx)cx.textContent='x'+batidaCount;}
@@ -2144,13 +2186,15 @@ async function sendLuckyGift(emoji,cost,name){
   const txId=window.diamondTxId?diamondTxId('lucky'):('lucky_'+Date.now());
   try{await window.diamondTxBalance({coinsDelta:-cost,txId:txId,type:'lucky'});}
   catch(e){return toast(e&&e.message==='moedas-insuficientes'?'❌ Moedas insuficientes na conta':'❌ Não consegui debitar o presente. Confira a conexão.');}
-  if(window.diamondFamilyXP)diamondFamilyXP(cost,true);if(window.diamondTaskProgress)diamondTaskProgress('lucky',1);showBatida(emoji,cost,name,true);
+  if(window.diamondTaskProgress)diamondTaskProgress('lucky',1);showBatida(emoji,cost,name,true);
   socket.emit('lucky-roll',{room:currentRoomKey||currentRoom,emoji,cost,to:giftTo,giftName:name||'',txId,level:+localStorage.getItem('diamondLevel')||0,vip:+localStorage.getItem('vipLevel')||0},async(res)=>{
     if(!res||res.error){
       try{await window.diamondTxBalance({coinsDelta:cost,txId:txId+'_refund',type:'lucky-refund'});}catch(e){}
-      if(window.diamondAdjustWealthXP)diamondAdjustWealthXP(-cost*0.091);
+      if(window.diamondAdjustWealthXP)diamondAdjustWealthXP(-cost*0.091); /* ranking nao contou: sem ack */
       return toast('❌ '+(res&&res.error?res.error:'Erro no sorteio, moedas devolvidas'));
     }
+    if(window.diamondFamilyXP)diamondFamilyXP(cost,true,txId);
+    if(window.diamondBombAdd)diamondBombAdd(cost,true);
     if(res.payout>0){
       try{await window.diamondTxBalance({coinsDelta:res.payout,txId:txId+'_payout',type:'lucky-payout'});}catch(e){toast('⚠️ Prêmio da sorte pendente de sincronização');}
       luckyMedal(res.multiplier,res.payout);
@@ -2799,7 +2843,8 @@ function currentBalances() {
     diamonds: localNumber('diamondPoints', 0),
     level: localNumber('level', 0),
     xp: localNumber('xp', 0),
-    vipLevel: localNumber('vipLevel', 0)
+    vipLevel: localNumber('vipLevel', 0),
+    vipUntil: localNumber('vipUntil', 0)
   };
 }
 function applyRemoteBalances(data) {
@@ -2807,7 +2852,13 @@ function applyRemoteBalances(data) {
   if (typeof data.diamonds === 'number') localStorage.setItem('diamondPoints', data.diamonds);
   if (typeof data.level === 'number') localStorage.setItem('level', data.level);
   if (typeof data.xp === 'number') localStorage.setItem('xp', data.xp);
-  if (typeof data.vipLevel === 'number') localStorage.setItem('vipLevel', data.vipLevel);
+  if (typeof data.vipUntil === 'number') localStorage.setItem('vipUntil', data.vipUntil);
+  if (typeof data.vipLevel === 'number') {
+    const until = typeof data.vipUntil === 'number' ? data.vipUntil : localNumber('vipUntil', 0);
+    const expired = data.vipLevel > 0 && until > 0 && until <= Date.now();
+    localStorage.setItem('vipLevel', expired ? 0 : data.vipLevel);
+    if (expired && window.diamondExpireVip) diamondExpireVip();
+  }
   try {
     if (typeof data.coins === 'number') coins = data.coins;
     if (typeof data.diamonds === 'number') diamonds = data.diamonds;
@@ -2844,6 +2895,7 @@ async function saveProfile(user) {
     data.level = 0;
     data.xp = 0;
     data.vipLevel = 0;
+    data.vipUntil = 0;
   } else {
     applyRemoteBalances(existing);
   }
@@ -2914,7 +2966,8 @@ window.diamondTxBalanceOnce = async function(opts) {
   const txId = String((opts && opts.txId) || window.diamondTxId('tx')).replace(/[^A-Za-z0-9_-]/g, '').slice(0, 120);
   const type = String((opts && opts.type) || 'balance').slice(0, 40);
   if (!coinsDelta && !diamondsDelta) return { txId, duplicate: false };
-  if (Math.abs(coinsDelta) > 10000000 || Math.abs(diamondsDelta) > 2000000) throw new Error('valor-invalido');
+  const coinCap = type === 'vip' ? 250000000 : 10000000;
+  if (Math.abs(coinsDelta) > coinCap || Math.abs(diamondsDelta) > 2000000) throw new Error('valor-invalido');
   let result;
   for (let attempt = 0; ; attempt++) {
    try {
@@ -2932,13 +2985,16 @@ window.diamondTxBalanceOnce = async function(opts) {
     const nextDiamonds = curDiamonds + diamondsDelta;
     if (nextCoins < 0) throw new Error('moedas-insuficientes');
     if (nextDiamonds < 0) throw new Error('diamantes-insuficientes');
-    const extra={}; if(opts&&Number.isFinite(Number(opts.vipLevel)))extra.vipLevel=Math.trunc(Number(opts.vipLevel));
+    const extra={}; if(opts&&Number.isFinite(Number(opts.vipLevel)))extra.vipLevel=Math.trunc(Number(opts.vipLevel)); if(opts&&Number.isFinite(Number(opts.vipUntil)))extra.vipUntil=Math.trunc(Number(opts.vipUntil));
     tx.update(userRef, { coins: nextCoins, diamonds: nextDiamonds, lastLedgerId: txId, ...extra, updatedAt: serverTimestamp() });
-    tx.set(ledgerRef, {
+    const ledgerData = {
       type, coinsDelta, diamondsDelta,
       coinsAfter: nextCoins, diamondsAfter: nextDiamonds,
       createdAt: serverTimestamp()
-    });
+    };
+    if (extra.vipLevel !== undefined) ledgerData.vipLevel = extra.vipLevel;
+    if (extra.vipUntil !== undefined) ledgerData.vipUntil = extra.vipUntil;
+    tx.set(ledgerRef, ledgerData);
     return { txId, duplicate: false, coins: nextCoins, diamonds: nextDiamonds };
   });
    break;
@@ -3589,12 +3645,12 @@ window.diamondTaskProgress = function(id, amount){
   st.progress[id] = (st.progress[id] || 0) + (amount || 1);
   localStorage.setItem('familyTasks', JSON.stringify(st));
 };
-window.diamondFamilyXP = async function(coinsSpent,lucky){
+window.diamondFamilyXP = async function(coinsSpent,lucky,txId){
   // Regra do Diego: presente da sorte conta 20% do custo em trofeu,
   // rankings, host e diamantes (20 moedas = 4 pontos); geral conta 100%.
   // roomGifts grava os PONTOS (coins), nao o custo cheio da sorte.
   const points=Math.floor((Number(coinsSpent)||0)*(lucky===true?0.2:1));
-  window.diamondTaskProgress('gift', 1); if(window.logRoomGift)logRoomGift(points);
+  window.diamondTaskProgress('gift', 1); if(window.logRoomGift)logRoomGift(points,coinsSpent,lucky===true,txId);
   const user = auth.currentUser; if (!user) return;
   try { await setDoc(doc(db, 'publicProfiles', user.uid), { giftSent: increment(points), updatedAt: serverTimestamp() }, { merge: true }); } catch(e) { if(window.diamondSaveError)diamondSaveError('moedas enviadas no perfil'); }
   try {
@@ -3610,22 +3666,154 @@ window.diamondFamilyXP = async function(coinsSpent,lucky){
 };
 
 
-window.logRoomGift = async function(coinsSpent){
+window.logRoomGift = async function(points,cost,lucky,txId){
   const user=auth.currentUser; if(!user)return;
   const base={
     room: String(window.currentRoomKey||window.currentRoom||''),
     senderUid:user.uid, senderName:(document.getElementById('profileName')||{}).textContent||window.myName||'Usuário',
-    receiverName:String(window.giftTo||'Todos'), coins:coinsSpent,
+    receiverName:String(window.giftTo||'Todos'), coins:points, points:points,
+    cost:Math.trunc(Number(cost)||0), lucky:lucky===true, txId:String(txId||''),
     createdAt:serverTimestamp()
   };
   try{
     await setDoc(doc(collection(db,'roomGifts')),Object.assign({},base,{senderPhoto:window.myPhoto?myPhoto():''}));
   }catch(e){
-    // Regras antigas de roomGifts nao permitem senderPhoto: grava sem a foto.
-    try{ await setDoc(doc(collection(db,'roomGifts')),base); }
+    // Regras antigas: grava so os campos basicos.
+    try{ await setDoc(doc(collection(db,'roomGifts')),{room:base.room,senderUid:base.senderUid,senderName:base.senderName,receiverName:base.receiverName,coins:base.coins,createdAt:serverTimestamp()}); }
     catch(e2){ console.warn('Presente nao registrado:',e2); if(window.diamondSaveError)diamondSaveError('registro de presente'); }
   }
 };
+
+// ===== Bomba sincronizada (Firestore por sala/dia) + VIP com validade =====
+// Po: presente geral 1 moeda = 1 po; sorte 1 moeda = 0,1 po.
+// Metas LV1..LV7; ao cruzar, Top1/2/3 (por po contribuido no dia)
+// recebem premios na Mochila uma unica vez por explosao.
+const DIAMOND_BOMB_LEVELS=[1200000,2400000,4800000,9000000,18000000,36000000,72000000];
+window.diamondBombLevels=DIAMOND_BOMB_LEVELS;
+window.diamondBombState={powder:0,level:0,room:'',day:'',contributors:{},explosions:[]};
+function diamondBombDayKey(){
+  const parts=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Sao_Paulo',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date());
+  const o={};parts.forEach(x=>{o[x.type]=x.value;});
+  return o.year+'-'+o.month+'-'+o.day;
+}
+function diamondBombDocId(room,day){
+  return (String(room||'sala').replace(/[^A-Za-z0-9_-]/g,'_').slice(0,80)||'sala')+'_'+day;
+}
+window.bombPowder=function(){return Number(window.diamondBombState.powder)||0;};
+window.bombLevel=function(){return Number(window.diamondBombState.level)||0;};
+function diamondBombClaimPrizes(state){
+  const user=auth.currentUser; if(!user||!state)return;
+  const claimedKey='diamondBombClaimed_'+user.uid;
+  let claimed=[];try{claimed=JSON.parse(localStorage.getItem(claimedKey)||'[]');}catch(e){}
+  let changed=false;
+  (state.explosions||[]).forEach(function(ex){
+    const id=state.room+'_'+state.day+'_lv'+ex.level;
+    if(claimed.includes(id))return;
+    const winners=ex.winners||[];
+    const pos=winners.findIndex(w=>w&&w.uid===user.uid);
+    if(pos<0)return;
+    claimed.push(id);changed=true;
+    if(pos===0&&window.addToBackpack)addToBackpack('👑','Presente Top 1 da Bomba LV'+ex.level,300000,'/presente-festa.webp');
+    if(pos===1&&window.addToBackpack)addToBackpack('🎁','Presente Top 2 da Bomba LV'+ex.level,50000,'/gift-crown.webp');
+    if(pos===2){
+      let owned=[];try{owned=JSON.parse(localStorage.getItem('diamondOwned')||'[]');}catch(e){}
+      const until=Date.now()+30*864e5;
+      [['entrada','Entrada Top 3 da Bomba LV'+ex.level,'🚪'],['frame','Moldura Top 3 da Bomba LV'+ex.level,'🖼️']].forEach(function(it){
+        owned=owned.filter(o=>!(o.cat===it[0]&&o.name===it[1]));
+        owned.unshift({cat:it[0],name:it[1],icon:it[2],color:'#f59e0b',days:30,until:until,date:new Date().toLocaleString('pt-BR')});
+      });
+      localStorage.setItem('diamondOwned',JSON.stringify(owned));
+      if(window.diamondSaveSettings)diamondSaveSettings({shopOwned:owned});
+    }
+    if(typeof toast==='function')toast('💣 Bomba LV'+ex.level+' estourou! Você foi Top '+(pos+1)+' e o prêmio foi para a Mochila 🎒');
+    if(window.diamondNotifyMe)diamondNotifyMe({type:'reward',title:'Bomba LV'+ex.level+' estourou!',text:'Você ficou em Top '+(pos+1)+' da bomba da sala e seu prêmio já está na Mochila~',preview:'Bomba LV'+ex.level+': Top '+(pos+1),action:'backpack'});
+  });
+  if(changed)localStorage.setItem(claimedKey,JSON.stringify(claimed.slice(-100)));
+}
+let diamondBombUnsub=null,diamondBombListening='';
+window.diamondBombListen=function(){
+  const room=String(window.currentRoomKey||window.currentRoom||'');
+  if(!room||!auth.currentUser)return;
+  const day=diamondBombDayKey();
+  const id=diamondBombDocId(room,day);
+  if(diamondBombListening===id)return;
+  diamondBombListening=id;
+  if(diamondBombUnsub){try{diamondBombUnsub();}catch(e){}}
+  diamondBombUnsub=onSnapshot(doc(db,'bombRooms',id),snap=>{
+    const d=snap.exists()?snap.data():{};
+    window.diamondBombState={
+      powder:Number(d.powder)||0,
+      level:DIAMOND_BOMB_LEVELS.filter(m=>(Number(d.powder)||0)>=m).length,
+      room:room,day:day,
+      contributors:d.contributors||{},
+      explosions:Array.isArray(d.explosions)?d.explosions:[]
+    };
+    try{localStorage.setItem('diamondBombPowder',String(window.diamondBombState.powder));}catch(e){}
+    diamondBombClaimPrizes(window.diamondBombState);
+  },e=>console.warn('Bomba listener:',e));
+};
+window.diamondBombAdd=async function(cost,lucky){
+  const user=auth.currentUser; if(!user)return;
+  const room=String(window.currentRoomKey||window.currentRoom||'');
+  if(!room)return;
+  const add=(Number(cost)||0)*(lucky?0.1:1);
+  if(add<=0)return;
+  const day=diamondBombDayKey();
+  const ref=doc(db,'bombRooms',diamondBombDocId(room,day));
+  try{
+    await runTransaction(db,async tx=>{
+      const snap=await tx.get(ref);
+      const d=snap.exists()?snap.data():{};
+      const powder=(Number(d.powder)||0)+add;
+      const contributors=Object.assign({},d.contributors||{});
+      const me=contributors[user.uid]||{name:window.myName||'Usuário',powder:0};
+      me.name=String(window.myName||me.name||'Usuário').slice(0,40);
+      me.powder=(Number(me.powder)||0)+add;
+      contributors[user.uid]=me;
+      const explosions=Array.isArray(d.explosions)?d.explosions.slice():[];
+      DIAMOND_BOMB_LEVELS.forEach(function(goal,i){
+        const lv=i+1;
+        if(powder>=goal&&!explosions.some(e=>e.level===lv)){
+          const winners=Object.entries(contributors)
+            .sort((a,b)=>(Number(b[1].powder)||0)-(Number(a[1].powder)||0))
+            .slice(0,3)
+            .map(function(e){return {uid:e[0],name:String(e[1].name||'Usuário').slice(0,40),powder:Number(e[1].powder)||0};});
+          explosions.push({level:lv,at:Date.now(),winners:winners});
+        }
+      });
+      tx.set(ref,{room:room,day:day,powder:powder,contributors:contributors,explosions:explosions,updatedAt:serverTimestamp()},{merge:true});
+    });
+    window.diamondBombListen();
+  }catch(e){console.warn('Bomba nao sincronizou:',e);}
+};
+setInterval(function(){if(window.diamondBombListen)diamondBombListen();},4000);
+
+// VIP: validade mora na conta (vipUntil). Vencido = VIP 0 em todo lugar.
+window.diamondVipAtual=function(){
+  const vip=+localStorage.getItem('vipLevel')||0;
+  const until=+localStorage.getItem('vipUntil')||0;
+  if(vip>0&&until>0&&until<=Date.now()){
+    localStorage.setItem('vipLevel','0');
+    if(window.diamondExpireVip)diamondExpireVip();
+    return 0;
+  }
+  return vip;
+};
+let diamondVipExpiring=false;
+window.diamondExpireVip=async function(){
+  if(diamondVipExpiring)return; diamondVipExpiring=true;
+  try{
+    const user=auth.currentUser; if(!user)return;
+    await updateDoc(doc(db,'users',user.uid),{vipLevel:0,vipUntil:0,updatedAt:serverTimestamp()});
+    try{await setDoc(doc(db,'publicProfiles',user.uid),{vipLevel:0,updatedAt:serverTimestamp()},{merge:true});}catch(e){}
+    localStorage.setItem('vipLevel','0');localStorage.setItem('vipUntil','0');
+    localStorage.removeItem('vipItemsGranted');
+    if(typeof toast==='function')toast('👑 Seu VIP venceu. Renove no VIP Center para continuar.');
+  }catch(e){console.warn('Expirar VIP:',e);}
+  finally{diamondVipExpiring=false;}
+};
+setInterval(function(){if(window.diamondVipAtual)diamondVipAtual();},60000);
+
 window.openRoomRankings = async function(){
   let old=document.getElementById('roomRankPanel'); if(old)old.remove();
   const p=document.createElement('div'); p.id='roomRankPanel';
@@ -4819,7 +5007,7 @@ setInterval(async function(){
     const arr=Object.entries(totals).sort((a,b)=>b[1]-a[1]).slice(0,50);
     const pos=arr.findIndex(x=>x[0]===u.uid);
     localStorage.setItem(key,'1');
-    if(pos>=0)window.diamondNotifyMe({type:'ranking',title:'Ranking de Quarto de Hora',text:'Parabéns! Você ficou em '+(pos+1)+'º lugar no ranking de quarto de hora da sala '+room+', com '+arr[pos][1].toLocaleString('pt-BR')+' moedas enviadas. Sua recompensa já foi enviada, dá uma conferida~',preview:'Você ficou em '+(pos+1)+'º no Ranking de Quarto de Hora',action:'hourRank'});
+    if(pos>=0)window.diamondNotifyMe({type:'ranking',title:'Ranking da Última Hora',text:'Parabéns! Você ficou em '+(pos+1)+'º lugar no ranking da última hora, com '+arr[pos][1].toLocaleString('pt-BR')+' pontos de contribuição (presente da sorte conta 20%). Dá uma conferida no ranking~',preview:'Você ficou em '+(pos+1)+'º no Ranking da Última Hora',action:'hourRank'});
   }catch(e){}
 },60000);
 function diamondOfficialCard(x){
@@ -5770,6 +5958,8 @@ function applyAccountSettings(settings) {
   if (Array.isArray(settings.blocked)) localStorage.setItem('bloqueadosV2', JSON.stringify(settings.blocked));
   if (['all','friends','following'].includes(settings.dmPrivacy)) localStorage.setItem('diamondDmPrivacy', settings.dmPrivacy);
   if (Array.isArray(settings.shopOwned) && window.diamondMergeOwnedSettings) diamondMergeOwnedSettings(settings.shopOwned);
+  if (Array.isArray(settings.backpackGifts)) { try { localStorage.setItem('diamondBackpackGifts', JSON.stringify(settings.backpackGifts)); } catch(e) {} }
+  if (settings.myEquip && typeof settings.myEquip === 'object') { try { localStorage.setItem('myEquip', JSON.stringify(settings.myEquip)); } catch(e) {} }
   if (settings.checkin && auth.currentUser) {
     try { localStorage.setItem('diamondCheckin_' + auth.currentUser.uid, JSON.stringify(settings.checkin)); } catch(e) {}
   }
@@ -6031,7 +6221,7 @@ onAuthStateChanged(auth, async user => {
 <script>
 const VIP_THEMES=[['#78350f','#b45309'],['#44403c','#78716c'],['#065f46','#10b981'],['#86198f','#d946ef'],['#1e3a8a','#3b82f6'],['#14532d','#22c55e'],['#581c87','#a855f7'],['#7f1d1d','#ef4444'],['#831843','#ec4899'],['#713f12','#eab308'],['#164e63','#06b6d4'],['#111827','#d4af37']];
 window.openVIP=function(){
-  const atual=+localStorage.getItem('vipLevel')||0;
+  const atual=window.diamondVipAtual?diamondVipAtual():(+localStorage.getItem('vipLevel')||0);
   if(typeof vipSel==='undefined'||vipSel<1||vipSel>12)vipSel=Math.max(1,atual||1);
   const v=VIPS[vipSel-1], th=VIP_THEMES[vipSel-1];
   const old=document.getElementById('vipScreen'); if(old)old.remove();
@@ -6076,7 +6266,7 @@ setInterval(function(){
 </script>
 
 <script>
-window.grantVipItems=function(vip){
+window.grantVipItems=function(vip,untilMs){
   var items=vip===1?[
     {cat:'frame',name:'Moldura VIP1',icon:'/vip1-moldura.webp',color:'#d4af37',days:30},
     {cat:'entrada',name:'Entrada VIP1',icon:'/vip1-item-entrada.webp',color:'#d4af37',days:30},
@@ -6085,14 +6275,14 @@ window.grantVipItems=function(vip){
     {cat:'vehicle',name:'Veículo VIP1',icon:'/vip1-item-veiculo.webp',color:'#d4af37',days:30}
   ]:[
     {cat:'frame',name:'Moldura VIP'+vip,icon:'🪽',color:'#d4af37',days:30},
-    {cat:'entrance',name:'Entrada VIP'+vip,icon:'✨',color:'#d4af37',days:30},
+    {cat:'entrada',name:'Entrada VIP'+vip,icon:'✨',color:'#d4af37',days:30},
     {cat:'balloon',name:'Balão VIP'+vip,icon:'💬',color:'#d4af37',days:30},
     {cat:'medal',name:'Medalha VIP'+vip,icon:'🏅',color:'#d4af37',days:30},
     {cat:'vehicle',name:'Veículo VIP'+vip,icon:'👑',color:'#d4af37',days:30}
   ];
   var owned=[]; try{owned=JSON.parse(localStorage.getItem('diamondOwned')||'[]');}catch(e){}
   items.forEach(function(it){
-    it.until=Date.now()+30*864e5; it.date=new Date().toLocaleString('pt-BR'); it.vip=vip;
+    it.until=Number(untilMs)>Date.now()?Number(untilMs):Date.now()+30*864e5; it.date=new Date().toLocaleString('pt-BR'); it.vip=vip;
     owned=owned.filter(function(o){return o.name!==it.name;});
     owned.unshift(it);
   });
@@ -6114,8 +6304,7 @@ window.grantVipItems=function(vip){
       var before=+localStorage.getItem('vipLevel')||0;
       origBuy();
       var after=+localStorage.getItem('vipLevel')||0;
-      if(after>0&&after!==before||after===vipSel&&before!==after)grantVipItems(after);
-      else if(after>0&&after===before&&after===vipSel)grantVipItems(after);
+      /* itens VIP concedidos dentro do buyVIP, com a validade da conta */
     };
     wrapped._wrapped=true;
     window.buyVIP=wrapped;
@@ -6125,11 +6314,8 @@ window.grantVipItems=function(vip){
 
 <script>
 setInterval(function(){
-  var vip=+localStorage.getItem('vipLevel')||0;
-  if(vip>0&&window.grantVipItems&&localStorage.getItem('vipItemsGranted')!=String(vip)){
-    grantVipItems(vip);
-    localStorage.setItem('vipItemsGranted',String(vip));
-  }
+  var vip=window.diamondVipAtual?diamondVipAtual():(+localStorage.getItem('vipLevel')||0);
+  /* Sem concessao automatica: limpar dados nao renova VIP nem itens. */
   var host=document.querySelector('#profile .iconRow');
   if(!host)return;
   var box=document.getElementById('myVipItems');
@@ -6244,7 +6430,7 @@ window.openBackpack=function(){
   var tabs=cats.map(function(c){
     return '<button onclick="setBackpackCat('+diamondJsArg(c[0])+')" style="background:none;border:none;color:'+(cat===c[0]?'#fbbf24':'#c4b5fd')+';font-weight:'+(cat===c[0]?'900':'600')+';font-size:15px;padding:12px 10px;white-space:nowrap;cursor:pointer">'+c[1]+'</button>';
   }).join('');
-  var mine=owned.filter(function(o){return o.cat===cat&&(!o.until||o.until>Date.now());});
+  var mine=owned.filter(function(o){return (o.cat===cat||(cat==='entrada'&&o.cat==='entrance'))&&(!o.until||o.until>Date.now());});
   var cards=mine.length?mine.map(function(o){
     var days=o.until?Math.max(1,Math.ceil((o.until-Date.now())/86400000)):30;
     var on=equip[cat]===o.name;
@@ -6267,6 +6453,9 @@ window.openBackpack=function(){
   document.body.appendChild(d);
 };
 window.toggleEquip=function(cat,name){
+  var owned=[]; try{owned=JSON.parse(localStorage.getItem('diamondOwned')||'[]');}catch(e){}
+  var has=owned.some(function(o){return (o.cat===cat||(cat==='entrada'&&o.cat==='entrance'))&&o.name===name&&(!o.until||Number(o.until)>Date.now());});
+  if(!has){if(window.toast)toast('🎒 Item vencido ou fora da Mochila');openBackpack();return;}
   var equip={}; try{equip=JSON.parse(localStorage.getItem('myEquip')||'{}');}catch(e){}
   if(equip[cat]===name)delete equip[cat]; else equip[cat]=name;
   localStorage.setItem('myEquip',JSON.stringify(equip));
@@ -6379,7 +6568,8 @@ setInterval(function(){
     if(!img){img=document.createElement('img');img.id='shopFramePreview';
       img.style.cssText='position:absolute;left:50%;top:50%;width:215%;height:215%;transform:translate(-50%,-54%);object-fit:contain;pointer-events:none;z-index:6;animation:roleFrameGlow 2.6s ease-in-out infinite';
       wrap.appendChild(img);}
-    if(img.getAttribute('src')!==art)img.src=art;
+    var artSrc=art.slice(-5)==='.webm'?(window.diamondWebpFallback?diamondWebpFallback(art):art.replace('.webm','.webp')):art;
+    if(img.getAttribute('src')!==artSrc)img.src=artSrc;
     img.style.display='block';
   }else if(img)img.style.display='none';
 },2500);
@@ -6885,6 +7075,21 @@ window.addToBackpack=function(emoji,name,cost,img){
   var found=list.find(function(g){return g[1]===name});
   if(found)found[4]=(found[4]||1)+1; else list.unshift([emoji,name,cost,img||'',1]);
   localStorage.setItem('diamondBackpackGifts',JSON.stringify(list));
+  if(window.diamondSaveSettings)diamondSaveSettings({backpackGifts:list});
+};
+window.diamondBackpackStock=function(name){
+  var g=window.backpackGifts().find(function(x){return x[1]===name});
+  return g?Math.max(0,Number(g[4])||0):0;
+};
+window.diamondConsumeBackpackGift=function(name){
+  var list=window.backpackGifts();
+  var g=list.find(function(x){return x[1]===name});
+  if(!g||(Number(g[4])||0)<1)return false;
+  g[4]=(Number(g[4])||1)-1;
+  if(g[4]<=0)list=list.filter(function(x){return x!==g});
+  localStorage.setItem('diamondBackpackGifts',JSON.stringify(list));
+  if(window.diamondSaveSettings)diamondSaveSettings({backpackGifts:list});
+  return true;
 };
 setInterval(function(){
   document.querySelectorAll('.gtab').forEach(function(t){
@@ -6895,17 +7100,14 @@ document.addEventListener('pointerdown',function(e){
   var t=e.target.closest('.gtab'); if(!t||t.textContent.trim()!=='🎒 Mochila')return;
   var list=window.backpackGifts();
   document.getElementById('gifts').innerHTML=list.length?list.map(function(g){
-    return '<div class="gift" onclick="selectGift(this,'+diamondJsArg(g[0])+',0,'+diamondJsArg(g[1])+',false)"><span class="gi" style="position:relative">'+(g[3]?'<img src="'+esc(g[3])+'">':emojiImg(g[0]))+'<span style="position:absolute;top:2px;right:2px;background:#ffd21f;color:#111;font-size:10px;font-weight:1000;padding:2px 7px;border-radius:99px">x'+(g[4]||1)+'</span></span><span class="gift-name">'+esc(g[1])+'</span><span class="gift-price">🎒 Na mochila</span><button class="send-btn" onclick="event.stopPropagation();sendSelectedGift()">Enviar</button></div>';
+    return '<div class="gift" onclick="selectGift(this,'+diamondJsArg(g[0])+','+(Number(g[2])||0)+','+diamondJsArg(g[1])+',false,true)"><span class="gi" style="position:relative">'+(g[3]?'<img src="'+esc(g[3])+'">':emojiImg(g[0]))+'<span style="position:absolute;top:2px;right:2px;background:#ffd21f;color:#111;font-size:10px;font-weight:1000;padding:2px 7px;border-radius:99px">x'+(g[4]||1)+'</span></span><span class="gift-name">'+esc(g[1])+'</span><span class="gift-price">🎒 Na mochila</span><button class="send-btn" onclick="event.stopPropagation();sendSelectedGift()">Enviar</button></div>';
   }).join(''):'<div style="grid-column:1/-1;text-align:center;color:#9ca3af;padding:34px 12px">🎒 Sua mochila está vazia.<br>Presentes ganhos em bombas e atividades aparecem aqui automaticamente.</div>';
 },true);
 (function(){
   var original=window.explodeBomb;
   if(original&&!original.backpackWrapped){
     var wrapped=function(cost){
-      var r=original.apply(this,arguments);
-      window.addToBackpack('🎁','Presente da Bomba',cost,'/room-bomb.webp');
-      toast('🎒 Presente guardado na mochila!');
-      return r;
+      return original.apply(this,arguments);
     };
     wrapped.backpackWrapped=true; window.explodeBomb=wrapped;
   }
@@ -7129,8 +7331,8 @@ document.addEventListener('click',function(e){
 <script>
 (function(){
  var levels=[1200000,2400000,4800000,9000000,18000000,36000000,72000000];
- window.bombPowder=function(){return Number(localStorage.getItem('diamondBombPowder')||0)};
- window.bombLevel=function(){var p=bombPowder(),lv=0;levels.forEach(function(m,i){if(p>=m)lv=i+1});return lv};
+ /* bombPowder sincronizado definido no modulo da bomba */
+ /* bombLevel sincronizado */
  function explode(lv){
    toast('💣 BOOM! Bomba LV'+lv+' estourou!');
    if(window.diamondNotifyMe)diamondNotifyMe({type:'reward',title:'Bomba LV'+lv+' estourou!',text:'Parabéns! A bomba LV'+lv+' estourou e seus prêmios (presente Top 1, presente Top 2, entrada e moldura Top 3) foram enviados para a sua Mochila, dá uma conferida~',preview:'Bomba LV'+lv+' estourou! Prêmios na Mochila'});
@@ -7146,25 +7348,14 @@ document.addEventListener('click',function(e){
  if(original&&!original.bombWrapped){
    var wrapped=function(emoji,cost,name){
      var r=original.apply(this,arguments);
-     var lucky=(window.descontoGifts||window.luckyGifts||[]).some(function(g){return g[1]===name});
-     var add=lucky?cost*0.1:cost;
-     var before=bombLevel();
-     localStorage.setItem('diamondBombPowder',bombPowder()+add);
-     var after=bombLevel();
-     if(after>before)explode(after);
-     return r;
+     return r; /* po da bomba: sincronizado no Firestore (diamondBombAdd) */
    };
    wrapped.bombWrapped=true;window.sendGift=wrapped;
  }
  var originalLucky=window.sendLuckyGift;
  if(originalLucky&&!originalLucky.bombWrapped){
    var wrappedLucky=function(emoji,cost,name){
-     var r=originalLucky.apply(this,arguments);
-     var before=bombLevel();
-     localStorage.setItem('diamondBombPowder',bombPowder()+(Number(cost)||0)*0.1);
-     var after=bombLevel();
-     if(after>before)explode(after);
-     return r;
+     return originalLucky.apply(this,arguments); /* po sincronizado */
    };
    wrappedLucky.bombWrapped=true;window.sendLuckyGift=wrappedLucky;
  }
@@ -7173,7 +7364,7 @@ document.addEventListener('click',function(e){
    var rows=levels.map(function(m,i){return '<tr><td style="padding:10px;border:1px solid rgba(255,255,255,.35)">Lv.'+(i+1)+'</td><td style="padding:10px;border:1px solid rgba(255,255,255,.35)">'+m+'</td></tr>'}).join('');
    var rewards='';
    for(var lv=1;lv<=7;lv++)rewards+='<div style="background:rgba(124,45,18,.55);border:1px solid #fbbf24;border-radius:16px;padding:14px;margin:14px 0"><b>LV'+lv+'</b><div style="display:grid;grid-template-columns:repeat(4,1fr);gap:12px;text-align:center;margin-top:12px"><div>👑<br>Top 1<br>presente mais caro</div><div>🎁<br>Top 2<br>presente mediano</div><div>🚪<br>Top 3<br>entrada</div><div>🖼️<br>Top 3<br>moldura</div></div></div>';
-   d.innerHTML='<button onclick="this.parentElement.remove()" style="border:none;background:rgba(0,0,0,.35);color:#fff;width:36px;height:36px;border-radius:50%">‹</button><h2 style="text-align:center;color:#fde68a">Regras da Bomba</h2><p>1. Enviar presentes na sala acumula pó para a sala. Quando o pó atingir o requisito, a bomba explode e libera os prêmios.</p><p>2. Contagem regressiva para pegar presentes: clique em Pegar presentes dentro de 5 minutos após a explosão.</p><p>3. As bombas são divididas nos níveis 1-7. Quanto maior o pó acumulado, maior o nível e melhores os prêmios.</p><table style="width:100%;border-collapse:collapse;text-align:center"><tr><th style="padding:10px;border:1px solid rgba(255,255,255,.35)">Nível</th><th style="padding:10px;border:1px solid rgba(255,255,255,.35)">Pó</th></tr>'+rows+'</table><p>4. Presentes normais: 1 moeda = 1 pó. Presentes da sorte: 1 moeda = 0,1 pó.</p><p>5. O pó da sala é atualizado às 0:00 todos os dias.</p><p>Pó atual: <b>'+bombPowder().toLocaleString('pt-BR')+'</b></p><h2 style="text-align:center;color:#fde68a">Recompensas de Bomba</h2>'+rewards;
+   d.innerHTML='<button onclick="this.parentElement.remove()" style="border:none;background:rgba(0,0,0,.35);color:#fff;width:36px;height:36px;border-radius:50%">‹</button><h2 style="text-align:center;color:#fde68a">Regras da Bomba</h2><p>1. Enviar presentes na sala acumula pó para a sala. Quando o pó atingir o requisito, a bomba explode e libera os prêmios.</p><p>2. Contagem regressiva para pegar presentes: clique em Pegar presentes dentro de 5 minutos após a explosão.</p><p>3. As bombas são divididas nos níveis 1-7. Quanto maior o pó acumulado, maior o nível e melhores os prêmios.</p><table style="width:100%;border-collapse:collapse;text-align:center"><tr><th style="padding:10px;border:1px solid rgba(255,255,255,.35)">Nível</th><th style="padding:10px;border:1px solid rgba(255,255,255,.35)">Pó</th></tr>'+rows+'</table><p>4. Presentes normais: 1 moeda = 1 pó. Presentes da sorte: 1 moeda = 0,1 pó.</p><p>5. O pó da sala é atualizado às 0:00 todos os dias.</p><p>Pó atual da sala (todos veem o mesmo): <b>'+bombPowder().toLocaleString('pt-BR')+'</b></p><h2 style="text-align:center;color:#fde68a">Recompensas de Bomba</h2>'+rewards;
    document.body.appendChild(d);
  };
  var oldOpen=window.openBomb;

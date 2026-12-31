@@ -54,6 +54,7 @@ service cloud.firestore {
         && request.resource.data.get('level', -1) == 0
         && request.resource.data.get('xp', -1) == 0
         && request.resource.data.get('vipLevel', -1) == 0
+        && request.resource.data.get('vipUntil', 0) == 0
         && request.resource.data.get('appId', '') is string
         && request.resource.data.get('appId', '').size() == 6
         && request.resource.data.get('appId', '') != '000001';
@@ -74,7 +75,19 @@ service cloud.firestore {
             (
               request.resource.data.get('coins', 0) == resource.data.get('coins', 0)
               && request.resource.data.get('diamonds', 0) == resource.data.get('diamonds', 0)
-              && request.resource.data.get('vipLevel', 0) == resource.data.get('vipLevel', 0)
+              && (
+                (
+                  request.resource.data.get('vipLevel', 0) == resource.data.get('vipLevel', 0)
+                  && request.resource.data.get('vipUntil', 0) == resource.data.get('vipUntil', 0)
+                )
+                || (
+                  // VIP vencido: so pode cair para 0, nunca subir de graca.
+                  request.resource.data.get('vipLevel', 0) == 0
+                  && request.resource.data.get('vipUntil', 0) == 0
+                  && resource.data.get('vipUntil', 0) > 0
+                  && resource.data.get('vipUntil', 0) <= request.time.toMillis()
+                )
+              )
             )
             || (
               request.resource.data.get('lastLedgerId', '') is string
@@ -84,8 +97,15 @@ service cloud.firestore {
               && math.abs(getAfter(/databases/$(database)/documents/users/$(userId)/ledger/$(request.resource.data.lastLedgerId)).data.diamondsDelta
                    - (request.resource.data.get('diamonds', 0) - resource.data.get('diamonds', 0))) < 1
               && (
-                request.resource.data.get('vipLevel', 0) == resource.data.get('vipLevel', 0)
-                || getAfter(/databases/$(database)/documents/users/$(userId)/ledger/$(request.resource.data.lastLedgerId)).data.type == 'vip'
+                (
+                  request.resource.data.get('vipLevel', 0) == resource.data.get('vipLevel', 0)
+                  && request.resource.data.get('vipUntil', 0) == resource.data.get('vipUntil', 0)
+                )
+                || (
+                  getAfter(/databases/$(database)/documents/users/$(userId)/ledger/$(request.resource.data.lastLedgerId)).data.type == 'vip'
+                  && request.resource.data.get('vipUntil', 0) > request.time.toMillis()
+                  && request.resource.data.get('vipUntil', 0) <= request.time.toMillis() + 400 * 24 * 60 * 60 * 1000
+                )
               )
             )
           )
@@ -93,7 +113,7 @@ service cloud.firestore {
         || (
           isOwner()
           && request.resource.data.diff(resource.data).affectedKeys()
-            .hasOnly(['coins', 'diamonds', 'level', 'xp', 'vipLevel', 'role', 'appId', 'updatedAt'])
+            .hasOnly(['coins', 'diamonds', 'level', 'xp', 'vipLevel', 'vipUntil', 'role', 'appId', 'updatedAt'])
           && request.resource.data.get('coins', 0) >= 0
           && request.resource.data.get('diamonds', 0) >= 0
         )
@@ -114,12 +134,20 @@ service cloud.firestore {
       match /ledger/{txId} {
         allow read: if signedIn() && (request.auth.uid == userId || isOwner());
         allow create: if notBanned() && (request.auth.uid == userId || isOwner())
-          && request.resource.data.keys().hasOnly(['type', 'coinsDelta', 'diamondsDelta', 'coinsAfter', 'diamondsAfter', 'targetUid', 'orderId', 'createdAt'])
+          && request.resource.data.keys().hasOnly(['type', 'coinsDelta', 'diamondsDelta', 'coinsAfter', 'diamondsAfter', 'targetUid', 'orderId', 'vipLevel', 'vipUntil', 'createdAt'])
           && request.resource.data.type is string
           && request.resource.data.coinsDelta is int
           && request.resource.data.diamondsDelta is int
-          && request.resource.data.coinsDelta >= -10000000
+          && request.resource.data.coinsDelta >= (request.resource.data.type == 'vip' ? -250000000 : -10000000)
           && request.resource.data.coinsDelta <= 10000000
+          && (request.resource.data.type != 'vip' || (
+            request.resource.data.vipLevel is int
+            && request.resource.data.vipLevel >= 1
+            && request.resource.data.vipLevel <= 12
+            && request.resource.data.coinsDelta == -[190000, 500000, 3000000, 8000000, 15000000, 25000000, 40000000, 60000000, 90000000, 130000000, 180000000, 250000000][request.resource.data.vipLevel - 1]
+            && request.resource.data.vipUntil is int
+            && request.resource.data.vipUntil > request.time.toMillis()
+          ))
           && request.resource.data.diamondsDelta >= -2000000
           && request.resource.data.diamondsDelta <= 2000000;
         allow update, delete: if false;
@@ -303,8 +331,37 @@ service cloud.firestore {
     match /roomGifts/{giftId} {
       allow read: if signedIn();
       allow create: if notBanned() && request.resource.data.senderUid == request.auth.uid
-        && request.resource.data.keys().hasOnly(['room', 'senderUid', 'senderName', 'senderPhoto', 'receiverName', 'coins', 'createdAt']);
+        && request.resource.data.keys().hasOnly(['room', 'senderUid', 'senderName', 'senderPhoto', 'receiverName', 'coins', 'points', 'cost', 'lucky', 'txId', 'createdAt'])
+        && request.resource.data.coins is int
+        && request.resource.data.coins >= 0
+        && request.resource.data.coins <= 2000000;
       allow update, delete: if false;
+    }
+
+    // Bomba da sala sincronizada: po por sala/dia, contribuidores e
+    // explosoes com Top1/2/3. Po so sobe, com teto por escrita.
+    match /bombRooms/{bombId} {
+      allow read: if signedIn();
+      allow create: if notBanned()
+        && request.resource.data.keys().hasOnly(['room', 'day', 'powder', 'contributors', 'explosions', 'updatedAt'])
+        && request.resource.data.powder is number
+        && request.resource.data.powder >= 0
+        && request.resource.data.powder <= 2000000
+        && request.resource.data.contributors is map
+        && request.resource.data.explosions is list
+        && request.resource.data.explosions.size() <= 7;
+      allow update: if notBanned()
+        && request.resource.data.keys().hasOnly(['room', 'day', 'powder', 'contributors', 'explosions', 'updatedAt'])
+        && request.resource.data.room == resource.data.room
+        && request.resource.data.day == resource.data.day
+        && request.resource.data.powder is number
+        && request.resource.data.powder >= resource.data.powder
+        && request.resource.data.powder <= resource.data.powder + 2000000
+        && request.resource.data.contributors is map
+        && request.resource.data.explosions is list
+        && request.resource.data.explosions.size() >= resource.data.explosions.size()
+        && request.resource.data.explosions.size() <= 7;
+      allow delete: if isOwner();
     }
 
     match /announcements/{announcementId} {
