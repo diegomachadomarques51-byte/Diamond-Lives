@@ -195,7 +195,10 @@ io.on('connection', (socket) => {
     io.to(room).emit('receive-gift', { name: me.name, emoji, to, uid: socket.user.uid });
     if (Number.isFinite(cost) && cost >= 1 && cost <= 2000000) creditGift(room, socket.id, me.name, to, cost, false);
   });
-  const LUCKY_TABLE = [[0,687679],[1,180000],[2,75000],[5,38000],[10,16000],[50,2500],[100,600],[250,150],[500,55],[1000,16]];
+const LUCKY_TABLE = [
+[0, 757465], [1, 130000], [2, 60000], [5, 28000], [10, 14000],
+[25, 4500], [50, 2200], [100, 3500], [250, 250], [500, 70], [1000, 15],
+];
   socket.on('lucky-roll', (payload = {}, ack) => {
     const reply = typeof ack === 'function' ? ack : () => {};
     const me = users[socket.id]; const room = cleanText(payload.room, 80); const emoji = cleanText(payload.emoji, 16); const to = cleanText(payload.to, 40); const cost = Math.floor(Number(payload.cost));

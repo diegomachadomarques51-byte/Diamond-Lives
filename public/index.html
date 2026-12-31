@@ -2015,28 +2015,37 @@ if(c.querySelector('small')?.textContent===name)found=c;
 });
 return found;
 }
-let diamondFlyActive=0;
+let diamondFlyActive=0,diamondFlyNext=0,diamondChain={};
 function flyGift(from,to,emoji){
 let targets=to==='Todos'?[...document.querySelectorAll('.chair.occupied')].slice(0,6):[chairOf(to)].filter(Boolean);
 if(!targets.length)targets=[document.querySelector('.chair')].filter(Boolean);
+// Contador combo xN da cadeia (mesmo remetente + presente, janela de 3s)
+let key=from+'|'+emoji,now=Date.now();
+if(!diamondChain[key]||now-diamondChain[key].t>3000)diamondChain[key]={n:0,t:now};
+diamondChain[key].n++;diamondChain[key].t=now;
+let comboN2=diamondChain[key].n;
 targets.forEach((t,ti)=>{
-  if(diamondFlyActive>=6)return;
+  if(diamondFlyActive>=12)return;
   diamondFlyActive++;
+  // Espaça os lançamentos para formar a cadeia diagonal um atrás do outro
+  let launchAt=Math.max(now,diamondFlyNext);diamondFlyNext=launchAt+90;
   setTimeout(()=>{
     let r=t.getBoundingClientRect();
-    let sx=innerWidth/2, sy=innerHeight-70;
+    // Sai da caixa de presentes (canto inferior direito) em diagonal até a cadeira
+    let sx=innerWidth-64, sy=innerHeight-118;
     let dx=(r.left+r.width/2)-sx, dy=(r.top+r.height/2)-sy;
     let el=document.createElement('div');
-    el.innerHTML=emojiImg(emoji);
-    let img=el.querySelector('img'); if(img)img.style.cssText='width:88px;height:88px;object-fit:contain';
+    el.innerHTML=emojiImg(emoji)+(comboN2>1?'<div style="text-align:center;font-size:17px;font-weight:900;color:#ffe082;text-shadow:0 2px 6px #000">x'+comboN2+'</div>':'');
+    let img=el.querySelector('img'); if(img)img.style.cssText='width:96px;height:96px;object-fit:contain;display:block';
     el.style.cssText='position:fixed;left:'+sx+'px;top:'+sy+'px;z-index:9999;pointer-events:none;will-change:transform,opacity';
     document.body.appendChild(el);
     el.animate([
-      {transform:'translate(-50%,-50%) scale(.8)',opacity:1},
-      {transform:'translate(calc(-50% + '+(dx*.5)+'px),calc(-50% + '+(dy*.5)+'px)) scale(1.1)',opacity:1,offset:.55},
-      {transform:'translate(calc(-50% + '+dx+'px),calc(-50% + '+dy+'px)) scale(.65)',opacity:1}
-    ],{duration:750,easing:'linear'}).onfinish=()=>{el.remove();diamondFlyActive=Math.max(0,diamondFlyActive-1);};
-  },ti*50);
+      {transform:'translate(-50%,-50%) scale(.75)',opacity:1},
+      {transform:'translate(calc(-50% + '+(dx*.33)+'px),calc(-50% + '+(dy*.33-26)+'px)) scale(1.05)',opacity:1,offset:.33},
+      {transform:'translate(calc(-50% + '+(dx*.66)+'px),calc(-50% + '+(dy*.66-18)+'px)) scale(1)',opacity:1,offset:.66},
+      {transform:'translate(calc(-50% + '+dx+'px),calc(-50% + '+dy+'px)) scale(.6)',opacity:1}
+    ],{duration:950,easing:'linear'}).onfinish=()=>{el.remove();diamondFlyActive=Math.max(0,diamondFlyActive-1);};
+  },Math.max(0,launchAt-now)+ti*60);
 });
 }
 function sendGift(emoji,cost,name){
