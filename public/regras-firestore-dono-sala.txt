@@ -451,5 +451,30 @@ service cloud.firestore {
       allow read: if signedIn();
       allow create, update, delete: if isOwner();
     }
+
+    match /gifts/{giftId} {
+      // Estúdio de Presentes: logados leem, só o dono cadastra/edita/exclui.
+      allow read: if signedIn();
+      allow create, update: if isOwner()
+        && request.resource.data.keys().hasOnly(['name', 'price', 'category', 'effectType', 'effectUrl', 'imageUrl', 'soundUrl', 'authorUid', 'updatedAt'])
+        && request.resource.data.authorUid == request.auth.uid
+        && request.resource.data.name is string
+        && request.resource.data.name.size() >= 1
+        && request.resource.data.name.size() <= 60
+        && request.resource.data.price is int
+        && request.resource.data.price >= 1
+        && request.resource.data.price <= 2000000
+        && request.resource.data.category in ['classico', 'luxo', 'sorte', 'vip']
+        && (request.resource.data.category != 'sorte'
+            || (request.resource.data.price >= 20 && request.resource.data.price <= 10000))
+        && request.resource.data.effectType in ['webm', 'lottie', 'particles']
+        && request.resource.data.effectUrl is string
+        && request.resource.data.effectUrl.size() <= 500
+        && request.resource.data.imageUrl is string
+        && request.resource.data.imageUrl.size() <= 500
+        && request.resource.data.soundUrl is string
+        && request.resource.data.soundUrl.size() <= 500;
+      allow delete: if isOwner();
+    }
   }
 }

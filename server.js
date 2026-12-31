@@ -338,6 +338,24 @@ function creditGift(room, senderId, senderName, to, cost, lucky, txId) {
   return credit;
 }
 
+function cleanGiftUrl(value) {
+  const u = String(value ?? '').trim().slice(0, 500);
+  if (u.startsWith('https://') && !u.includes(' ') && !u.includes('<') && !u.includes('>')) return u;
+  if (u.startsWith('/') && !u.includes(' ') && !u.includes('..')) return u;
+  return '';
+}
+function cleanGiftEffect(raw) {
+  if (!raw || typeof raw !== 'object') return null;
+  const type = ['webm', 'lottie', 'particles'].includes(raw.effectType) ? raw.effectType : 'particles';
+  const cat = ['classico', 'luxo', 'sorte', 'vip'].includes(raw.category) ? raw.category : 'classico';
+  const name = cleanText(raw.name, 60);
+  if (!name) return null;
+  return {
+    giftId: cleanText(raw.giftId, 80), name, category: cat, effectType: type,
+    effectUrl: cleanGiftUrl(raw.effectUrl), imageUrl: cleanGiftUrl(raw.imageUrl),
+    soundUrl: cleanGiftUrl(raw.soundUrl),
+  };
+}
 function cleanText(value, max = 80) {
   return String(value ?? '').split('<').join('').split('>').join('').trim().slice(0, max);
 }
@@ -711,7 +729,7 @@ io.on('connection', (socket) => {
     if (!me || me.room !== room || !emoji || !txId) return reply({ error: 'Presente inválido' });
     if (!Number.isFinite(cost) || cost < 1 || cost > 2000000) return reply({ error: 'Valor de presente inválido' });
     if (!giftRecipients(room, socket.id, to).length) return reply({ error: 'Destinatário inválido' });
-    io.to(room).emit('receive-gift', { name: me.name, emoji, to, uid: socket.user.uid, txId });
+    io.to(room).emit('receive-gift', { name: me.name, emoji, to, uid: socket.user.uid, txId, giftName: cleanText(payload.giftName, 60), giftEffect: cleanGiftEffect(payload.giftEffect) });
     creditGift(room, socket.id, me.name, to, cost, false, txId);
     reply({ ok: true, txId });
   });
@@ -736,7 +754,7 @@ io.on('connection', (socket) => {
       roll -= weight;
     }
     const payout = cost * multiplier;
-    io.to(room).emit('receive-gift', { name: me.name, emoji, to, uid: socket.user.uid });
+    io.to(room).emit('receive-gift', { name: me.name, emoji, to, uid: socket.user.uid, giftName: cleanText(payload.giftName, 60), giftEffect: cleanGiftEffect(payload.giftEffect) });
     creditGift(room, socket.id, me.name, to, cost, true, txId);
     // Ganho aparece para TODOS da sala (cartão no chat + faixa voando).
     // 0x nunca é anunciado; diamantes creditados não vão neste evento.
