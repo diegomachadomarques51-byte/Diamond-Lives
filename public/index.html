@@ -3,6 +3,179 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<script>
+/* PERF6 item6 performance: agendador unico de timers (dedupe + espalha + pausa
+   com app oculto + pula varredura cuja tela esta escondida), videos de moldura
+   lazy/pausados fora da tela, imagens lazy e limite de render em listas. */
+(function(){
+  if(window.__diamondPerf6)return; window.__diamondPerf6=true;
+  var nativeSet=window.setInterval.bind(window), nativeClear=window.clearInterval.bind(window);
+  var timers=new Map(), byKey=new Map(), nextId=1;
+  function effDelay(fn,delay){
+    var d=Math.max(50,Number(delay)||0), src='';
+    try{src=String(fn);}catch(e){}
+    if(d<1000)d=1600; else if(d<2000)d=3000;
+    if(src.indexOf("querySelectorAll('*')")>=0||src.indexOf('querySelectorAll("*")')>=0)d=Math.max(d,3000);
+    return {d:d,src:src};
+  }
+  function targetIds(src){
+    var ids=[],m,re=/(?:getElementById\(['"]|querySelector(?:All)?\(['"]#)([\w-]+)/g;
+    while((m=re.exec(src))&&ids.length<6){if(ids.indexOf(m[1])<0)ids.push(m[1]);}
+    return ids;
+  }
+  function allTargetsHidden(ids){
+    if(!ids.length||!document.body)return false;
+    for(var i=0;i<ids.length;i++){
+      var el=document.getElementById(ids[i]);
+      if(!el)return false; /* ausente: pode ser criacao/auto-limpeza, roda */
+      if(el.getClientRects().length)return false;
+    }
+    return true;
+  }
+  window.setInterval=function(fn,delay){
+    if(typeof fn!=='function')return nativeSet(fn,delay);
+    var info=effDelay(fn,delay), key=info.src+'|'+(Number(delay)||0);
+    if(byKey.has(key))return byKey.get(key); /* duplicado exato: um so */
+    var id=nextId++;
+    var args=Array.prototype.slice.call(arguments,2);
+    timers.set(id,{fn:fn,delay:info.d,args:args,ids:targetIds(info.src),
+      next:Date.now()+info.d+(id%10)*37});
+    byKey.set(key,id);
+    return id;
+  };
+  window.clearInterval=function(id){
+    if(timers.has(id)){
+      var t=timers.get(id); timers.delete(id);
+      byKey.forEach(function(v,k){if(v===id)byKey.delete(k);});
+      return;
+    }
+    nativeClear(id);
+  };
+  window.diamondPerf6Timers=function(){return timers.size;};
+  nativeSet(function(){
+    if(document.hidden||!timers.size)return;
+    var now=Date.now(), due=[];
+    timers.forEach(function(t,id){if(t.next<=now)due.push([t.next,id,t]);});
+    due.sort(function(a,b){return a[0]-b[0];});
+    var ran=0;
+    for(var i=0;i<due.length&&ran<4;i++){
+      var id=due[i][1], t=due[i][2];
+      if(!timers.has(id))continue;
+      t.next=now+t.delay+(id%7)*23; /* reagenda antes: sem rajada nem reentrada */
+      if(allTargetsHidden(t.ids))continue;
+      ran++;
+      try{t.fn.apply(window,t.args);}catch(e){console.error(e);}
+    }
+  },200);
+  document.addEventListener('visibilitychange',function(){
+    if(document.hidden){pauseAllVideos();return;}
+    var now=Date.now(),i=0;
+    timers.forEach(function(t){if(t.next<now)t.next=now+(i++%8)*60;});
+    playVisibleVideos();
+  });
+
+  /* ---- Videos de moldura: lazy + pausa fora da tela/pagina ---- */
+  var visibleVideos=new Set(), MAX_PLAYING=10;
+  function playVideo(v){
+    if(document.hidden)return;
+    var playing=0;
+    visibleVideos.forEach(function(x){if(x!==v&&!x.paused)playing++;});
+    if(playing>=MAX_PLAYING)return;
+    if(!v.getAttribute('src')&&v.dataset.perfSrc)v.setAttribute('src',v.dataset.perfSrc);
+    v.dataset.perfPlayed='1';
+    var pr=v.play&&v.play(); if(pr&&pr.catch)pr.catch(function(){});
+  }
+  function pauseAllVideos(){document.querySelectorAll('video').forEach(function(v){try{v.pause();}catch(e){}});}
+  function playVisibleVideos(){visibleVideos.forEach(function(v){if(v.isConnected)playVideo(v);});}
+  var io=('IntersectionObserver' in window)?new IntersectionObserver(function(entries){
+    entries.forEach(function(en){
+      var v=en.target;
+      if(en.isIntersecting&&en.intersectionRatio>0){visibleVideos.add(v);playVideo(v);}
+      else{
+        visibleVideos.delete(v);
+        try{v.pause();}catch(e){}
+        /* nunca exibido: solta o src p/ nao baixar video fora da tela */
+        if(!v.dataset.perfPlayed&&v.getAttribute('src')){
+          v.dataset.perfSrc=v.getAttribute('src');
+          v.removeAttribute('src'); try{v.load();}catch(e){}
+        }
+      }
+    });
+  },{threshold:[0,0.05]}):null;
+  function registerVideo(v){
+    if(v.dataset.perf6)return; v.dataset.perf6='1';
+    v.preload='none'; v.playsInline=true; v.muted=true;
+    if(v.getAttribute('src'))v.dataset.perfSrc=v.getAttribute('src');
+    if(io)io.observe(v); else playVideo(v);
+  }
+  function registerImg(img){
+    if(img.dataset.perf6)return; img.dataset.perf6='1';
+    img.decoding='async';
+    if(!img.closest('#diamondSplash,.avatar,.op-photo,#roomOwnerPhoto'))img.loading='lazy';
+  }
+  function processNode(node){
+    if(!node||node.nodeType!==1)return;
+    if(node.tagName==='VIDEO')registerVideo(node);
+    if(node.tagName==='IMG')registerImg(node);
+    if(node.querySelectorAll){
+      node.querySelectorAll('video').forEach(registerVideo);
+      node.querySelectorAll('img').forEach(registerImg);
+    }
+  }
+
+  /* ---- Listas: limite de render com "Mostrar mais" ---- */
+  var CAPS=[['gifts',48],['roomList',40],['shopGrid',36]];
+  function capList(id,limit){
+    var box=document.getElementById(id); if(!box)return;
+    var kids=Array.prototype.filter.call(box.children,function(k){return !k.dataset.perfMore;});
+    if(kids.length<=limit)return;
+    if(box._perfFirst!==kids[0]){box._perfFirst=kids[0];box.dataset.perfShown=String(limit);}
+    var shown=Math.min(kids.length,Math.max(limit,parseInt(box.dataset.perfShown||limit,10)||limit));
+    kids.forEach(function(k,i){
+      if(i<shown){if(k.dataset.perfHidden){k.style.display='';delete k.dataset.perfHidden;}}
+      else if(!k.dataset.perfHidden){k.dataset.perfHidden='1';k.style.display='none';}
+    });
+    var btn=box.querySelector('[data-perf-more]');
+    if(shown>=kids.length){if(btn)btn.remove();return;}
+    var label='Mostrar mais ('+(kids.length-shown)+')';
+    if(!btn){
+      btn=document.createElement('button');
+      btn.dataset.perfMore='1'; btn.type='button';
+      btn.style.cssText='grid-column:1/-1;width:100%;padding:13px;border:none;border-radius:14px;background:#7c3aed;color:#fff;font-weight:900;cursor:pointer;margin-top:6px';
+      btn.onclick=function(){
+        box.dataset.perfShown=String((parseInt(box.dataset.perfShown||limit,10)||limit)+limit);
+        capList(id,limit);
+      };
+      box.appendChild(btn);
+    }
+    if(btn.textContent!==label)btn.textContent=label;
+    if(box.lastElementChild!==btn)box.appendChild(btn);
+  }
+  function capAll(){CAPS.forEach(function(c){capList(c[0],c[1]);});}
+
+  var scanQueued=false;
+  function queueScan(){
+    if(scanQueued)return; scanQueued=true;
+    setTimeout(function(){scanQueued=false;capAll();},120);
+  }
+  function start(){
+    processNode(document.body); capAll();
+    new MutationObserver(function(records){
+      records.forEach(function(r){
+        r.addedNodes.forEach(processNode);
+        r.removedNodes.forEach(function(n){
+          if(n&&n.nodeType===1&&n.tagName==='VIDEO')visibleVideos.delete(n);
+        });
+      });
+      queueScan();
+    }).observe(document.body,{childList:true,subtree:true});
+  }
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start);
+  else start();
+})();
+</script>
+<style>/* PERF6 */.room-grid-card{content-visibility:auto;contain-intrinsic-size:auto 170px}.shopCard{content-visibility:auto;contain-intrinsic-size:auto 190px}.gift{content-visibility:auto;contain-intrinsic-size:auto 118px}</style>
+
 <title>Black Diamond Lives</title>
 <link rel="manifest" href="/manifest.webmanifest">
 <meta name="theme-color" content="#171733">
@@ -518,7 +691,7 @@ input,select{width:100%;padding:13px;border:none;border-radius:12px;margin:8px 0
 <button class="iconbtn" onclick="toggleRoomMenu()">🗂️</button>
 </div>
 <div id="roomMenu" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:99" onclick="toggleRoomMenu()"><div style="background:#1b1b2e;position:absolute;left:0;right:0;bottom:0;max-width:480px;margin:auto;border-radius:20px 20px 0 0;padding:18px" onclick="event.stopPropagation()"><div style="display:flex;gap:18px;margin-bottom:16px"><b>Sala</b><span style="opacity:.6">Interação</span><span style="opacity:.6">Efeitos</span></div><div style="display:grid;grid-template-columns:repeat(4,1fr);gap:12px;text-align:center;font-size:26px"><div onclick="openRoomConfig()">⚙️<br><small style="font-size:12px">Config. da sala</small></div><div onclick="toggleRoomMenu();openBlocks()">🚫<br><small style="font-size:12px">Lista de bloqueio</small></div><div onclick="document.getElementById('roomMsgs').innerHTML='';toggleRoomMenu()">🧹<br><small style="font-size:12px">Limpar tela</small></div><div onclick="deleteMyRoom()">🗑️<br><small style="font-size:12px">Excluir sala</small></div></div></div></div>
-<div id="roomConfig" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:100" onclick="closeRoomConfig()"><div style="background:#1b1b2e;position:absolute;left:0;right:0;bottom:0;max-width:480px;margin:auto;border-radius:20px 20px 0 0;padding:20px" onclick="event.stopPropagation()"><h3 style="margin:0 0 16px">⚙️ Config. da sala</h3><label><small>Nome da sala</small></label><input id="cfgRoomName" style="width:100%;box-sizing:border-box;padding:12px;margin:6px 0 14px;border-radius:12px;border:none;background:#2a2a44;color:#fff"><label><small>Senha (vazio = pública)</small></label><input id="cfgRoomPass" type="password" placeholder="Sem senha" style="width:100%;box-sizing:border-box;padding:12px;margin:6px 0 14px;border-radius:12px;border:none;background:#2a2a44;color:#fff"><label><small>Quantidade de cadeiras</small></label><select id="cfgRoomLimit" style="width:100%;box-sizing:border-box;padding:12px;margin:6px 0 18px;border-radius:12px;border:none;background:#2a2a44;color:#fff"><option>8</option><option>10</option><option>15</option><option selected>15</option></select><div style="display:flex;gap:12px"><button onclick="closeRoomConfig()" style="flex:1;padding:13px;border-radius:14px;border:none;background:#2a2a44;color:#fff">Cancelar</button><button onclick="saveRoomConfig()" style="flex:1;padding:13px;border-radius:14px;border:none;background:#7c3aed;color:#fff;font-weight:bold">Salvar</button></div></div></div>
+<div id="roomConfig" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:100" onclick="closeRoomConfig()"><div style="background:#1b1b2e;position:absolute;left:0;right:0;bottom:0;max-width:480px;margin:auto;border-radius:20px 20px 0 0;padding:20px" onclick="event.stopPropagation()"><h3 style="margin:0 0 16px">⚙️ Config. da sala</h3><label><small>Nome da sala</small></label><input id="cfgRoomName" style="width:100%;box-sizing:border-box;padding:12px;margin:6px 0 14px;border-radius:12px;border:none;background:#2a2a44;color:#fff"><label><small>Senha da sala (vazio = manter a atual)</small></label><input id="cfgRoomPass" type="password" placeholder="Sem senha" style="width:100%;box-sizing:border-box;padding:12px;margin:6px 0 14px;border-radius:12px;border:none;background:#2a2a44;color:#fff"><label><small>Quantidade de cadeiras</small></label><select id="cfgRoomLimit" style="width:100%;box-sizing:border-box;padding:12px;margin:6px 0 18px;border-radius:12px;border:none;background:#2a2a44;color:#fff"><option>8</option><option>12</option><option>15</option><option selected>20</option><option>30</option></select><label style="display:flex;gap:8px;align-items:center;margin:0 0 14px"><input id="cfgRoomPassRemove" type="checkbox"> <small>Remover a senha (sala pública)</small></label><div style="display:flex;gap:12px"><button onclick="closeRoomConfig()" style="flex:1;padding:13px;border-radius:14px;border:none;background:#2a2a44;color:#fff">Cancelar</button><button onclick="saveRoomConfig()" style="flex:1;padding:13px;border-radius:14px;border:none;background:#7c3aed;color:#fff;font-weight:bold">Salvar</button></div></div></div>
 </div></div>
 <div id="toast"></div>
 <div id="audios"></div>
@@ -544,7 +717,8 @@ const peers = {};
 
 const FAKE_ROOM_KEYS = new Set(['resenha e música|ana clara','sala do brasil|pedro h.','gamers br|lucas','encontros|maria','madrugada calma|joão','karaokê ao vivo|bia']);
 const rooms = (JSON.parse(localStorage.getItem('diamondRooms')||'[]') || [])
-  .filter(r => Array.isArray(r) && !FAKE_ROOM_KEYS.has((String(r[1]||'')+'|'+String(r[2]||'')).toLowerCase()));
+  .filter(r => Array.isArray(r) && r[7] && r[7] !== r[1]
+    && !FAKE_ROOM_KEYS.has((String(r[1]||'')+'|'+String(r[2]||'')).toLowerCase()));
 localStorage.setItem('diamondRooms', JSON.stringify(rooms));
 
 function renderRooms(list){
@@ -552,11 +726,11 @@ function renderRooms(list){
     document.getElementById('roomList').innerHTML = '<div style="grid-column:1/-1;text-align:center;padding:34px 18px;line-height:1.6"><div style="font-size:44px">💎</div><b>Nenhuma sala ao vivo ainda</b><br><span style="opacity:.75">Seja o primeiro: toque em Criar e abra a sua sala.</span></div>';
     return;
   }
-  document.getElementById('roomList').innerHTML = list.map(r => {
-    const cover = r[6] || localStorage.getItem('roomCover_' + r[1]) || 'banner-home.webp';
-    return `<div class="room-grid-card" onclick="openRoom(${diamondJsArg(r[1])},${diamondJsArg(r[7] || r[1])})">
-    <div class="cover" style="background:#171733"><img src="${esc(diamondSafeUrl(cover)||'banner-home.webp')}"></div>
-    <span class="tagchip">${esc(r[3])}</span><span class="online" data-room-count="${esc(r[7] || r[1])}">● ${esc(r[4])}</span>
+  document.getElementById('roomList').innerHTML = list.slice(0,60).map(r => { /* PERF6 limite */
+    const cover = r[6] || localStorage.getItem('roomCover_' + r[7]) || 'banner-home.webp';
+    return `<div class="room-grid-card" onclick="openRoom(${diamondJsArg(r[1])},${diamondJsArg(r[7])})">
+    <div class="cover" style="background:#171733"><img loading="lazy" decoding="async" src="${esc(diamondSafeUrl(cover)||'banner-home.webp')}"></div>
+    <span class="tagchip">${r[10] ? '🔒 ' : ''}${esc(r[3])}</span><span class="online" data-room-count="${esc(r[7])}">● ${esc(r[4])}</span>
     <div class="info"><h3>${esc(r[1])}</h3><p>👑 ${esc(r[2])}</p></div></div>`;
   }).join('');
 }
@@ -588,19 +762,22 @@ function renderBanners(images){
 renderBanners([]);
 window.applyRealRooms = function(realRooms) {
   if (!Array.isArray(realRooms)) return;
-  const sorted = [...realRooms].sort((a,b)=>((b[2]!=='Usuário')-(a[2]!=='Usuário'))||((b[7]||'').length-(a[7]||'').length));
+  // Uma sala por usuario: dedupe pelo UID do dono (nunca por titulo/capa,
+  // que escondia salas homonimas legitimas). Canonica (chave = UID) e
+  // mais recente vencem as copias antigas do mesmo dono.
+  const sorted = [...realRooms].filter(r => r[7]).sort((a, b) =>
+    ((b[7] === b[8]) - (a[7] === a[8])) || ((b[9] || 0) - (a[9] || 0)));
   const seen = new Set();
   const merged = [];
   for (const r of sorted) {
-    const title = r[1].trim().toLowerCase();
-    const coverKey = r[6] ? title+'|capa:'+r[6].slice(-60) : null;
-    const ownerKey = title+'|'+r[2].trim().toLowerCase();
-    if (seen.has(ownerKey) || (coverKey && seen.has(coverKey))) continue;
-    seen.add(ownerKey); if (coverKey) seen.add(coverKey);
+    const ownerKey = r[8] || r[7];
+    if (seen.has(ownerKey)) continue;
+    seen.add(ownerKey);
     merged.push(r);
   }
   rooms.length = 0; rooms.push(...merged);
-  localStorage.setItem('diamondRooms', JSON.stringify(rooms.map(r => [...r.slice(0, 6), '', r[7] || '', r[8] || ''])));
+  localStorage.setItem('diamondRooms', JSON.stringify(rooms.map(r =>
+    [...r.slice(0, 6), '', r[7] || '', r[8] || '', r[9] || 0, r[10] ? 1 : 0, r[11] || 20, r[12] || ''])));
   renderRooms(rooms);
   if (typeof socket !== 'undefined' && socket.connected) socket.emit('get-room-counts');
 };
@@ -616,15 +793,37 @@ let roomMuted=false;function toggleVolume(){roomMuted=!roomMuted;document.queryS
 function toast(t){const el=document.getElementById('toast');el.textContent=t;el.style.display='block';
   setTimeout(()=>el.style.display='none',2200);}
 function toggleRoomMenu(){const el=document.getElementById('roomMenu');el.style.display=el.style.display=='block'?'none':'block';}function openMsgsFromRoom(){document.getElementById('roomPage').style.display='none';showPage('messages');let b=document.getElementById('backRoomBtn');if(!b){b=document.createElement('button');b.id='backRoomBtn';b.textContent='← Voltar pra sala';b.style.cssText='position:fixed;left:50%;transform:translateX(-50%);bottom:90px;z-index:99;background:#7c3aed;color:#fff;border:none;padding:12px 20px;border-radius:30px;font-size:15px;cursor:pointer;box-shadow:0 4px 16px rgba(0,0,0,.5)';b.onclick=backToRoom;document.body.appendChild(b);}b.style.display='block';}function backToRoom(){document.getElementById('backRoomBtn').style.display='none';document.getElementById('roomPage').style.display='block';}
-function openRoomConfig(){document.getElementById('roomMenu').style.display='none';document.getElementById('cfgRoomName').value=document.getElementById('roomTitle').textContent;document.getElementById('roomConfig').style.display='block';}function closeRoomConfig(){document.getElementById('roomConfig').style.display='none';}function saveRoomConfig(){const n=document.getElementById('cfgRoomName').value.trim();if(!n){toast('⚠️ Dá um nome pra sala');return;}document.getElementById('roomTitle').textContent=n;currentRoom=n;const p=document.getElementById('cfgRoomPass').value;const q=+document.getElementById('cfgRoomLimit').value;localStorage.setItem('cfg_'+n,JSON.stringify({pass:p,limit:q}));buildChairs(q);closeRoomConfig();toast(p?'🔒 Sala salva com senha':'✅ Config. da sala salva');}
+function openRoomConfig(){
+  document.getElementById('roomMenu').style.display='none';
+  document.getElementById('cfgRoomName').value=document.getElementById('roomTitle').textContent;
+  const meta=window.currentRoomMeta||{};
+  const pass=document.getElementById('cfgRoomPass');
+  pass.value=''; pass.placeholder=meta.isPrivate?'🔒 Senha definida — digite uma nova para trocar':'Sem senha (sala pública)';
+  document.getElementById('cfgRoomPassRemove').checked=false;
+  document.getElementById('cfgRoomLimit').value=String(meta.seatCount||20);
+  document.getElementById('roomConfig').style.display='block';
+}
+function closeRoomConfig(){document.getElementById('roomConfig').style.display='none';}
+async function saveRoomConfig(){
+  const n=document.getElementById('cfgRoomName').value.trim();
+  if(!n){toast('⚠️ Dá um nome pra sala');return;}
+  if(!window.diamondUpdateRoomConfig){toast('⏳ Aguardando login para salvar a sala');return;}
+  const remove=document.getElementById('cfgRoomPassRemove').checked;
+  const p=document.getElementById('cfgRoomPass').value;
+  const q=+document.getElementById('cfgRoomLimit').value;
+  const ok=await diamondUpdateRoomConfig({title:n,seatCount:q,
+    password:remove?'':(p||undefined)});
+  if(ok){closeRoomConfig();toast(remove||!p&&!(window.currentRoomMeta||{}).isPrivate?'✅ Config. da sala salva':'🔒 Sala salva com senha');}
+}
 function updateCoins(){localStorage.setItem('coins',coins);document.querySelectorAll('.coinVal').forEach(e=>e.textContent=coins);}updateCoins();function buyCoins(n){coins+=n;updateCoins();toast('✅ +'+n+' moedas');}
 let level=+(localStorage.getItem('level')??0),xp=+(localStorage.getItem('xp')??0);function updateXP(){while(xp>=1000){xp-=1000;level++;toast('⭐ Nível '+level+'!');}localStorage.setItem('level',level);localStorage.setItem('xp',xp);document.querySelectorAll('.lvlVal').forEach(e=>e.textContent=level);document.querySelectorAll('.lvlNext').forEach(e=>e.textContent=level+1);document.querySelectorAll('.xpLeft').forEach(e=>e.textContent=1000-xp);document.querySelectorAll('.xpBar').forEach(e=>e.style.width=(xp/10)+'%');}function gainXP(n){xp+=n;updateXP();toast('⭐ +'+n+' XP');}updateXP();
 let diamonds=getPoints();updateDiamonds();function updateDiamonds(){document.querySelectorAll('.diamVal').forEach(e=>e.textContent=diamonds);}function enviarSaldo(tipo,qtd){let destino=document.getElementById('destinoEnvio').value;if(destino=='eu'){tipo=='moedas'?buyCoins(qtd):buyDiamonds(qtd);}else{let chave='saldo_'+destino+'_'+tipo;let atual=+(localStorage.getItem(chave)??0);localStorage.setItem(chave,atual+qtd);toast((tipo=='moedas'?'🪙 +':'💎 +')+qtd+' para @'+destino+' (total '+(atual+qtd)+')');}}
-let usuariosBD=JSON.parse(localStorage.getItem('usuariosBD')||'[]');function carregarUsuarios(){let s=document.getElementById('destinoEnvio');let atual=s.value;s.innerHTML='<option value="eu">👤 Eu mesmo</option>';['usuario1','usuario2','usuario3'].concat(usuariosBD.map(u=>u.user)).forEach(u=>{let o=document.createElement('option');o.value=u;o.textContent='👤 @'+u;s.appendChild(o);});s.value=atual||'eu';}function cadastrarReseller(){let nome=document.getElementById('novoReseller').value.trim().replace('@','').replaceAll(' ','_').toLowerCase();if(!nome){toast('⚠️ Digita o @ do reseller');return;}if(usuariosBD.some(u=>u.user==nome)){toast('⚠️ @'+nome+' já existe');return;}usuariosBD.push({user:nome,cargo:'Reseller'});localStorage.setItem('usuariosBD',JSON.stringify(usuariosBD));document.getElementById('novoReseller').value='';carregarUsuarios();document.getElementById('destinoEnvio').value=nome;toast('👥 Reseller @'+nome+' cadastrado!');}carregarUsuarios();
-function promoverUsuario(){let destino=document.getElementById('destinoEnvio').value;let cargo=document.getElementById('cargoNovo').value;if(destino=='eu'){toast('⚠️ Escolhe um usuário na listinha de cima');return;}let u=usuariosBD.find(x=>x.user==destino);if(!u){u={user:destino,cargo:'Reseller'};usuariosBD.push(u);}u.cargo=cargo;localStorage.setItem('usuariosBD',JSON.stringify(usuariosBD));carregarUsuarios();let s=document.getElementById('destinoEnvio');s.value=destino;s.options[s.selectedIndex].textContent='👤 @'+destino+' • '+cargo;toast('👑 @'+destino+' agora é '+cargo+'!');}
-function tagCargo(c){return c=='Super Admin'?'👑 [SUPER ADMIN]':c=='Admin'?'🔴 [ADMIN]':c=='Gerente'?'🟢 [GERENTE]':'🔵 [RESELLER]';}function carregarUsuarios(){let s=document.getElementById('destinoEnvio');let atual=s.value;s.innerHTML='<option value="eu">👤 Eu mesmo</option><option value="usuario1">🔵 [RESELLER] @usuario1</option><option value="usuario2">🔵 [RESELLER] @usuario2</option><option value="usuario3">🔵 [RESELLER] @usuario3</option>'+usuariosBD.map(u=>'<option value="'+esc(u.user)+'">'+tagCargo(u.cargo)+' @'+esc(u.user)+'</option>').join('');s.value=atual||'eu';}function promoverUsuario(){let destino=document.getElementById('destinoEnvio').value;let cargo=document.getElementById('cargoNovo').value;if(destino=='eu'){toast('⚠️ Escolhe um usuário na listinha de cima');return;}let u=usuariosBD.find(x=>x.user==destino);if(!u){u={user:destino,cargo:'Reseller'};usuariosBD.push(u);}u.cargo=cargo;localStorage.setItem('usuariosBD',JSON.stringify(usuariosBD));carregarUsuarios();document.getElementById('destinoEnvio').value=destino;toast(tagCargo(cargo)+' @'+destino+' promovido!');}carregarUsuarios();
-function tagCargoTexto(c){return c=='Super Admin'?'👑 [SUPER ADMIN]':c=='Admin'?'🔴 [ADMIN]':c=='Gerente'?'🟢 [GERENTE]':'🔵 [RESELLER]';}function carregarUsuarios(){let s=document.getElementById('destinoEnvio');let atual=s.value;s.innerHTML='<option value="eu">👤 Eu mesmo</option><option value="usuario1">🔵 [RESELLER] @usuario1</option><option value="usuario2">🔵 [RESELLER] @usuario2</option><option value="usuario3">🔵 [RESELLER] @usuario3</option>'+usuariosBD.map(u=>'<option value="'+esc(u.user)+'">'+tagCargoTexto(u.cargo)+' @'+esc(u.user)+'</option>').join('');s.value=atual||'eu';}function promoverUsuario(){let destino=document.getElementById('destinoEnvio').value;let cargo=document.getElementById('cargoNovo').value;if(destino=='eu'){toast('⚠️ Escolhe um usuário na listinha de cima');return;}let u=usuariosBD.find(x=>x.user==destino);if(!u){u={user:destino,cargo:'Reseller'};usuariosBD.push(u);}u.cargo=cargo;localStorage.setItem('usuariosBD',JSON.stringify(usuariosBD));carregarUsuarios();document.getElementById('destinoEnvio').value=destino;toast(tagCargoTexto(cargo)+' @'+destino+' promovido!');}carregarUsuarios();
-function carregarUsuarios(){let s=document.getElementById('destinoEnvio');let atual=s.value;let fixos=['usuario1','usuario2','usuario3'].filter(u=>!usuariosBD.find(x=>x.user==u));s.innerHTML='<option value="eu">👤 Eu mesmo</option>'+fixos.map(u=>'<option value="'+esc(u)+'">🔵 [RESELLER] @'+esc(u)+'</option>').join('')+usuariosBD.map(u=>'<option value="'+esc(u.user)+'">'+tagCargoTexto(u.cargo)+' @'+esc(u.user)+'</option>').join('');s.value=atual||'eu';}carregarUsuarios();
+let usuariosBD=JSON.parse(localStorage.getItem('usuariosBD')||'[]');
+function tagCargo(c){return c=='Super Admin'?'👑 [SUPER ADMIN]':c=='Admin'?'🔴 [ADMIN]':c=='Gerente'?'🟢 [GERENTE]':'🔵 [RESELLER]';}
+function carregarUsuarios(){let s=document.getElementById('destinoEnvio');if(!s)return;let atual=s.value;s.innerHTML='<option value="eu">👤 Eu mesmo</option>'+usuariosBD.map(u=>'<option value="'+esc(u.user)+'">'+tagCargo(u.cargo)+' @'+esc(u.user)+'</option>').join('');s.value=atual||'eu';}
+function cadastrarReseller(){let nome=document.getElementById('novoReseller').value.trim().replace('@','').replaceAll(' ','_').toLowerCase();if(!nome){toast('⚠️ Digita o @ do reseller');return;}if(usuariosBD.some(u=>u.user==nome)){toast('⚠️ @'+nome+' já existe');return;}usuariosBD.push({user:nome,cargo:'Reseller'});localStorage.setItem('usuariosBD',JSON.stringify(usuariosBD));document.getElementById('novoReseller').value='';carregarUsuarios();document.getElementById('destinoEnvio').value=nome;toast('👥 Reseller @'+nome+' cadastrado!');}
+function promoverUsuario(){let destino=document.getElementById('destinoEnvio').value;let cargo=document.getElementById('cargoNovo').value;if(destino=='eu'){toast('⚠️ Escolhe um usuário na listinha de cima');return;}let u=usuariosBD.find(x=>x.user==destino);if(!u){u={user:destino,cargo:'Reseller'};usuariosBD.push(u);}u.cargo=cargo;localStorage.setItem('usuariosBD',JSON.stringify(usuariosBD));carregarUsuarios();document.getElementById('destinoEnvio').value=destino;toast(tagCargo(cargo)+' @'+destino+' promovido!');}
+carregarUsuarios();
 function buyDiamonds(n){diamonds=getPoints()+n;setPoints(diamonds);updateDiamonds();toast('✅ +'+esc(n)+' diamantes');}function buyItem(name,cost){if(coins<cost)return toast('❌ Moedas insuficientes: você tem '+coins.toLocaleString('pt-BR')+' e o presente custa '+cost.toLocaleString('pt-BR'));
   coins-=cost;updateCoins();toast('✅ Você comprou: '+name);}
 function showPanel(id){['wallet','shop'].forEach(x=>document.getElementById(x).style.display=x===id?'block':'none');}
@@ -687,6 +886,7 @@ localStorage.setItem('diamondGender',document.getElementById('epGender').value);
 localStorage.setItem('diamondBirth',document.getElementById('epBirth').value);
 localStorage.setItem('diamondCountry',document.getElementById('epCountry').value);
 localStorage.setItem('diamondBio',document.getElementById('epBio').value);
+if(window.diamondSaveSettings)diamondSaveSettings({profile:{gender:document.getElementById('epGender').value,birth:document.getElementById('epBirth').value,country:document.getElementById('epCountry').value,bio:document.getElementById('epBio').value}});
 p.remove();toast('✅ Perfil salvo');};
 } 
 function openWallet(){
@@ -1599,21 +1799,21 @@ if(oc&&/entrar|sala|room/i.test(oc)){setTimeout(vipEntryBanner,2500);return;}
 el=el.parentElement;
 }
 },true);
-startFloat();
 startFloat(); savedName=localStorage.getItem('diamondName');if(savedName){myName=savedName;const h=document.querySelector('#profile h2');if(h)h.childNodes[0].textContent=savedName+' ';}
 const savedPhoto=localStorage.getItem('diamondPhoto');if(savedPhoto){const a=document.querySelector('#profile .avatar');if(a){a.style.overflow='hidden';a.style.padding='0';a.innerHTML='<img src="'+esc(savedPhoto)+'" style="width:100%;height:100%;object-fit:cover;border-radius:50%">';}}
-async function createRoom(){const name=document.getElementById('newName').value.trim()||'Minha Sala';
+async function createRoom(){
+  const name=document.getElementById('newName').value.trim()||'Minha Sala';
   const theme=document.getElementById('newTheme').value;
-  const cover=localStorage.getItem('roomCover_'+name)||'';
-  const existing=rooms.findIndex(r=>r[1]===name&&r[2]===myName);
-  if(existing>=0)rooms.splice(existing,1);
-  rooms.unshift(["🎉",name,myName,theme,1,"#00acc1",cover,"",window.diamondUid||""]);
-  localStorage.setItem('diamondRooms',JSON.stringify(rooms.map(r=>[...r.slice(0,6),'',r[7]||'',r[8]||''])));
-  renderRooms(rooms);openRoom(name);
-  const saved=window.diamondSaveRoom?await diamondSaveRoom(name,theme,cover):false;
-  toast(saved?'✅ Sala criada e salva na conta':'⚠️ Sala aberta, mas não salvou na conta. Confira as regras do Firestore.');
-  if(saved&&window.diamondLoadRooms)diamondLoadRooms();}
-
+  if(!window.diamondUid||!window.diamondSaveRoom){toast('⏳ Faça login para criar sua sala');return;}
+  const mine=window.diamondFindMyRoom?await diamondFindMyRoom():null;
+  if(mine){toast('🏠 Você já tem uma sala: '+mine[1]+'. Entrando nela...');openRoom(mine[1],mine[7]);return;}
+  const cover=localStorage.getItem('roomCover_'+window.diamondUid)||'';
+  const key=await diamondSaveRoom(name,theme,cover);
+  if(!key){toast('⚠️ Não consegui salvar a sala na conta. Confira as regras do Firestore.');return;}
+  toast('✅ Sala criada e salva na conta');
+  if(window.diamondLoadRooms)diamondLoadRooms();
+  openRoom(name,key);
+}
 document.getElementById('chatList').innerHTML='<div style="text-align:center;color:#aaa;padding:18px">Carregando conversas...</div>';
 function openChat(){if(window.diamondLoadChats)diamondLoadChats();}
 
@@ -1621,7 +1821,7 @@ function seatHTML(i,locked){
   return (i===1?'<span class="crown">👑</span>':'')+
     '<div class="seat-inner"><img class="seat-art" src="/'+(locked?'chair-locked.webp':'chair-open.webp')+'" alt=""></div><span class="mic-badge"><img src="/'+(locked?'mic-off.webp':'mic-on.webp')+'" alt=""></span>';
 }
-function buildChairs(n){n=Math.min(n||20,20);document.getElementById('chairs').style.gridTemplateColumns='repeat('+(n==8?4:(n>=24?6:5))+',1fr)';loadLocks();let h='';for(let i=1;i<=(n||16);i++){
+function buildChairs(n){n=[8,12,15,20,30].includes(+n)?+n:20;window.diamondSeatCount=n;document.getElementById('chairs').style.gridTemplateColumns='repeat('+(n==30?6:(n==8||n==12?4:5))+',1fr)';loadLocks();let h='';for(let i=1;i<=n;i++){
   const locked=lockedSeats.includes(i);
   h+=`<div class="chair${locked?' locked':''}" data-seat="${i}" onclick="openSlotMenu(this,${locked})">
   <div class="seat">${seatHTML(i,locked)}</div>
@@ -1649,7 +1849,12 @@ function resetSeat(el){
   el.querySelector('.seat').innerHTML=seatHTML(+el.dataset.seat,locked);
   el.querySelector('small').textContent=el.dataset.seat;
 }
-function openCreate(btn){const mine=rooms.find(r=>window.diamondUid&&r[8]===window.diamondUid)||rooms.find(r=>r[2]===myName)||(window.diamondIsOwner?rooms.find(r=>r[1]==='Black Diamond'):null);if(mine){openRoom(mine[1],mine[7]||'');}else if(window.diamondFindMyRoom){diamondFindMyRoom().then(m=>{if(m)openRoom(m[1],m[7]||'');else if(localStorage.getItem('diamondRoomName'))openRoom(localStorage.getItem('diamondRoomName'));else showPage('create',btn);});}else if(localStorage.getItem('diamondRoomName')){openRoom(localStorage.getItem('diamondRoomName'));}else{showPage('create',btn);}}
+async function openCreate(btn){
+  const mine=(window.diamondUid&&rooms.find(r=>r[8]===window.diamondUid&&r[7]))
+    ||(window.diamondFindMyRoom?await diamondFindMyRoom():null);
+  if(mine&&mine[7]){openRoom(mine[1],mine[7]);return;}
+  showPage('create',btn);
+}
 function filterRoomChat(el,mode){
   document.querySelectorAll('.chat-tabs span').forEach(t=>t.classList.remove('sel'));
   el.classList.add('sel');
@@ -1739,6 +1944,7 @@ function applyRoomCover(dataUrl){
   }
 }
 function openRoomCoverEditor(){
+  if(!window.diamondUid||window.currentRoomOwnerUid!==window.diamondUid){toast('🚫 Só o dono da sala muda a capa');return;}
   document.getElementById('roomCoverInput').click();
 }
 function handleRoomCoverFile(input){
@@ -1754,9 +1960,9 @@ function handleRoomCoverFile(input){
       canvas.width=Math.round(img.width*scale);canvas.height=Math.round(img.height*scale);
       canvas.getContext('2d').drawImage(img,0,0,canvas.width,canvas.height);
       const dataUrl=canvas.toDataURL('image/jpeg',0.82);
-      try{localStorage.setItem('roomCover_'+currentRoom,dataUrl);}catch(e){}
+      try{localStorage.setItem('roomCover_'+currentRoomKey,dataUrl);}catch(e){}
       applyRoomCover(dataUrl);
-      rooms.forEach(r=>{if(r[1]===currentRoom)r[6]=dataUrl;});renderRooms(rooms);
+      rooms.forEach(r=>{if(r[7]===currentRoomKey)r[6]=dataUrl;});renderRooms(rooms);
       toast('🖼️ Capa da sala atualizada!');
       if(window.diamondSaveRoomCover){
         const ok=await diamondSaveRoomCover(currentRoom,dataUrl);
@@ -1768,26 +1974,44 @@ function handleRoomCoverFile(input){
   reader.readAsDataURL(file);
 }
 async function removeRoomCover(){
-  localStorage.removeItem('roomCover_'+currentRoom);
-  rooms.forEach(r=>{if(r[1]===currentRoom)r[6]='';});renderRooms(rooms);
+  if(!window.diamondUid||window.currentRoomOwnerUid!==window.diamondUid){toast('🚫 Só o dono da sala muda a capa');return;}
+  localStorage.removeItem('roomCover_'+currentRoomKey);
+  rooms.forEach(r=>{if(r[7]===currentRoomKey)r[6]='';});renderRooms(rooms);
   applyRoomCover('');
   if(window.diamondSaveRoomCover)await diamondSaveRoomCover(currentRoom,'');
   toast('🐯 Capa removida, voltou o tigre');
 }
-function openRoom(title,key){currentRoom=title;
-  const _byKey=key?rooms.find(r=>r[7]===key):null;
-  const _byTitle=rooms.filter(r=>r[1]===title);
-  const _r=_byKey||_byTitle.find(r=>window.diamondUid&&r[8]===window.diamondUid)||_byTitle.find(r=>r[2]===myName)||(_byTitle.length===1?_byTitle[0]:null);
-  currentRoomKey=(_r&&_r[7])||key||title;
-  currentRoomOwnerUid=(_r&&_r[8])||((_r&&_r[2]===myName&&window.diamondUid)?window.diamondUid:'');
-  if(!currentRoomOwnerUid&&title==='Black Diamond'&&window.diamondUid&&window.diamondIsOwner)currentRoomOwnerUid=window.diamondUid;
-  window.currentRoomOwnerUid=currentRoomOwnerUid;window.currentRoomKey=currentRoomKey;window.currentRoom=title;
-  if(window.diamondResolveRoomOwner)diamondResolveRoomOwner(title,currentRoomKey);
-  const _ph=document.getElementById('roomOwnerPhoto');if(_ph){delete _ph.dataset.ownerUid;delete _ph.dataset.loadedUid;}if(window.diamondIsOwner)setTimeout(()=>showOfficialEntrance(myName,myPhoto()),450);else if(+localStorage.getItem('vipLevel')>0)setTimeout(()=>showVipEntrance(myName,myPhoto(),+localStorage.getItem('vipLevel')),450);if(socket.connected)socket.emit('join-room',{room:currentRoomKey,roomTitle:title,name:myName,seat:0,photo:myPhoto(),blocked:getBlocked().map(b=>b.uid)});
+async function openRoom(title,key){
+  // Sala abre pela CHAVE (UID do dono), nunca pelo titulo.
+  if(!key||key===title){
+    const mine=window.diamondUid&&rooms.find(r=>r[8]===window.diamondUid&&r[7]);
+    if(mine&&(mine[1]===title||!title)){key=mine[7];title=mine[1];}
+    else{toast('🏠 Sala não encontrada. Atualizando a lista...');if(window.diamondLoadRooms)diamondLoadRooms();return false;}
+  }
+  if(!window.diamondRoomGate){toast('⏳ Aguardando login para entrar na sala');return false;}
+  const gate=await diamondRoomGate(title,key);
+  if(!gate||!gate.ok)return false;
+  const meta=gate.meta||{};
+  title=meta.title||title;
+  currentRoom=title;currentRoomKey=key;
+  currentRoomOwnerUid=meta.ownerUid||'';
+  window.currentRoom=title;window.currentRoomKey=key;window.currentRoomOwnerUid=currentRoomOwnerUid;
+  window.currentRoomMeta=meta;
+  const _ph=document.getElementById('roomOwnerPhoto');if(_ph){delete _ph.dataset.ownerUid;delete _ph.dataset.loadedUid;}
   document.getElementById('roomTitle').textContent=title;
   document.getElementById('roomPage').style.display='block';
   document.getElementById('roomMsgs').innerHTML='<div class="msg">📢 Bem-vindo à sala. Clique numa cadeira livre pra subir e falar.</div>';
-  seated=false;const cfg=JSON.parse(localStorage.getItem('cfg_'+title)||'{}');buildChairs(20);document.getElementById('cfgRoomLimit').value=20;refreshRoomHeader();applyRoomCover(localStorage.getItem('roomCover_'+title)||'');if(window.diamondLoadRoomCover)diamondLoadRoomCover(currentRoomKey).then(c=>{if(c!==null&&currentRoom===title){applyRoomCover(c);try{c?localStorage.setItem('roomCover_'+title,c):localStorage.removeItem('roomCover_'+title);}catch(e){}}});}
+  seated=false;
+  buildChairs(meta.seatCount||20);
+  document.getElementById('cfgRoomLimit').value=String(meta.seatCount||20);
+  refreshRoomHeader();
+  applyRoomCover(meta.cover||localStorage.getItem('roomCover_'+key)||'');
+  if(socket.connected)socket.emit('join-room',{room:key,roomTitle:title,name:myName,seat:0,photo:myPhoto(),
+    roomPassword:gate.password||'',blocked:getBlocked().map(b=>b.uid)});
+  if(window.diamondIsOwner&&currentRoomOwnerUid===window.diamondUid)setTimeout(()=>showOfficialEntrance(myName,myPhoto()),450);
+  else if(+localStorage.getItem('vipLevel')>0)setTimeout(()=>showVipEntrance(myName,myPhoto(),+localStorage.getItem('vipLevel')),450);
+  return true;
+}
 function closeRoom(){
   socket.emit('leave-room');
   Object.values(peers).forEach(pc=>pc.close());
@@ -1797,7 +2021,7 @@ function closeRoom(){
   document.getElementById('roomPage').style.display='none';if(window.clearRoomOverlays)clearRoomOverlays();}
 
 let slotEl=null,slotLocked=false,lockedSeats=[];
-function loadLocks(){lockedSeats=JSON.parse(localStorage.getItem('locks_'+currentRoom)||'[7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30]');}
+function loadLocks(){try{lockedSeats=JSON.parse(localStorage.getItem('locks_'+(currentRoomKey||''))||'null')||Array.from({length:Math.max(0,(window.diamondSeatCount||20)-6)},(_,i)=>i+7);}catch(e){lockedSeats=[];}}
 function closeSlotMenu(){const m=document.getElementById('slotMenu');if(m)m.remove();}
 function getBlocked(){try{return JSON.parse(localStorage.getItem('bloqueadosV2')||'[]')}catch(e){return[]}}
 function isBlocked(uid){return getBlocked().some(b=>b.uid===uid)}
@@ -1833,7 +2057,7 @@ function openSlotMenu(el,locked){
   html+='<button style="'+b+';background:#17102b" onclick="closeSlotMenu()">Cancelar</button>';
   m.innerHTML=html;document.body.appendChild(m);
 }
-function toggleLock(){loadLocks();const s=+slotEl.dataset.seat;lockedSeats=lockedSeats.includes(s)?lockedSeats.filter(x=>x!==s):[...lockedSeats,s];localStorage.setItem('locks_'+currentRoom,JSON.stringify(lockedSeats));closeSlotMenu();const cfg=JSON.parse(localStorage.getItem('cfg_'+currentRoom)||'{}');buildChairs(cfg.limit||20);toast(lockedSeats.includes(s)?'🔒 Slot '+s+' trancado':'🔓 Slot '+s+' destrancado');}
+function toggleLock(){loadLocks();const s=+slotEl.dataset.seat;lockedSeats=lockedSeats.includes(s)?lockedSeats.filter(x=>x!==s):[...lockedSeats,s];localStorage.setItem('locks_'+currentRoomKey,JSON.stringify(lockedSeats));closeSlotMenu();buildChairs(window.diamondSeatCount||20);toast(lockedSeats.includes(s)?'🔒 Slot '+s+' trancado':'🔓 Slot '+s+' destrancado');}
 async function sit(el,locked){if(window.diamondTaskProgress)diamondTaskProgress('room',1);
   if(locked)return toast('🔒 Essa cadeira tá trancada');
   if(el.classList.contains('occupied'))return toast('Essa cadeira tá ocupada');
@@ -1845,7 +2069,7 @@ async function sit(el,locked){if(window.diamondTaskProgress)diamondTaskProgress(
   document.getElementById('micBtn').textContent='🎤';
   el.classList.add('occupied');
 showSeatPhoto(el,myName,myPhoto());refreshRoomHeader();
-  socket.emit('join-room',{room:currentRoomKey||currentRoom,name:myName,seat:Number(el.dataset.seat),photo:myPhoto(),blocked:getBlocked().map(b=>b.uid)});
+  socket.emit('join-room',{room:currentRoomKey,name:myName,seat:Number(el.dataset.seat),photo:myPhoto(),roomPassword:(window._diamondRoomPass||{})[currentRoomKey]||'',blocked:getBlocked().map(b=>b.uid)});
   toast('🎤 Você subiu na cadeira');
 }
 function placeUser(id,name,seat,photo,uid){
@@ -1967,7 +2191,7 @@ document.body.appendChild(d);
 }
 function pickEmoji(e){let i=document.getElementById('roomInput')||document.querySelector('#room input');if(i){i.value+=e;i.focus();}let d=document.getElementById('emojiPicker');if(d)d.remove();}
 function sendRoomMsg(){const i=document.getElementById('roomInput');if(!i.value.trim())return;
-  if(window.diamondTaskProgress)diamondTaskProgress('msg',1);socket.emit('room-message',{room:currentRoomKey||currentRoom,name:myName,text:i.value});i.value='';}
+  if(window.diamondTaskProgress)diamondTaskProgress('msg',1);socket.emit('room-message',{room:currentRoomKey,name:myName,text:i.value});i.value='';}
 
 const giftList=[["🎄","Feliz Natal",5999],["🎄","Árvore de Natal",9999],["🎅","Votos de Natal",16999],["⛄","Boneco de Neve",23999],["🎂","Feliz Aniversário",32999],["🎉","Aniversário",89999],["🗡️","Magic Dagger",1300],["👠","Heels",3150],["🥂","Champagne",3800],["⚔️","Curved Blade",4600],["🎁","Music Box",7360],["🍰","Dessert Table",8800],["👑","Golden Crown",9880],["🪄","Magic Carpet",10500],["🥩","Truffle Steak",12600],["🕌","Mosque",15000],["👑","Royal Crown",19800],["🧿","Amulet",22500],["🥮","Baklava",25500],["🍯","Honey Crisp",25500],["☕","Teacup",31600],["⌚","Luxury Watch",33000],["🌙","Starry Bloom",42500],["🌯","Shawarma",48000],["🐉","Gold Dragon",53000],["🏎️","Golden Sports",63000],["💰","Treasure Chest",75000],["🤴","Big Spender",79000],["🏖️","Seaside Noble",83500],["🗝️","Secret Key",92000],["🦁","Golden Lion",126000],["👸","Golden Lady",155000],["🐎","Steed",162000],["⛵","Treasure Boat",228000],["👗","Dream Dress",268885],["🦁","Lion Prestige",300000],["🏰","Diamond Castle",325000],["🐆","Leopard Lady",536885],["🏜️","Desert Princess",755000],["👑","Commander",1228000]];
 document.getElementById('gifts').innerHTML=giftList.map(g=>`<div class="gift" onclick="sendGift(${diamondJsArg(g[0])},${Number(g[2])||0})">${esc(g[0])}<br>${esc(g[1])}<br><small>🪙${Number(g[2])||0}</small></div>`).join('');document.head.insertAdjacentHTML('beforeend','<style>#giftPanel{background:#151515!important}.gifts{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;max-height:55vh;overflow:auto}.gift{background:#222;border-radius:12px;padding:10px 2px;text-align:center;color:#fff;font-size:13px;cursor:pointer}.gift .gi{font-size:44px;display:block;line-height:1.2}.gift small{color:#f5c542;font-size:12px}</style>');
@@ -2101,7 +2325,7 @@ async function sendGift(emoji,cost,name,backpackName){
   }
   const res=await new Promise(resolve=>{
     let done=false;const fin=v=>{if(!done){done=true;resolve(v);}};
-    socket.emit('send-gift',{room:currentRoomKey||currentRoom,name:myName,emoji,to:giftTo,cost,txId},fin);
+    socket.emit('send-gift',{room:currentRoomKey,name:myName,emoji,to:giftTo,cost,txId},fin);
     setTimeout(()=>fin({error:'Sem resposta da sala'}),8000);
   });
   if(!res||res.error){
@@ -2187,7 +2411,7 @@ async function sendLuckyGift(emoji,cost,name){
   try{await window.diamondTxBalance({coinsDelta:-cost,txId:txId,type:'lucky'});}
   catch(e){return toast(e&&e.message==='moedas-insuficientes'?'❌ Moedas insuficientes na conta':'❌ Não consegui debitar o presente. Confira a conexão.');}
   if(window.diamondTaskProgress)diamondTaskProgress('lucky',1);showBatida(emoji,cost,name,true);
-  socket.emit('lucky-roll',{room:currentRoomKey||currentRoom,emoji,cost,to:giftTo,giftName:name||'',txId,level:+localStorage.getItem('diamondLevel')||0,vip:+localStorage.getItem('vipLevel')||0},async(res)=>{
+  socket.emit('lucky-roll',{room:currentRoomKey,emoji,cost,to:giftTo,giftName:name||'',txId,level:+localStorage.getItem('diamondLevel')||0,vip:+localStorage.getItem('vipLevel')||0},async(res)=>{
     if(!res||res.error){
       try{await window.diamondTxBalance({coinsDelta:cost,txId:txId+'_refund',type:'lucky-refund'});}catch(e){}
       if(window.diamondAdjustWealthXP)diamondAdjustWealthXP(-cost*0.091); /* ranking nao contou: sem ack */
@@ -2202,7 +2426,7 @@ async function sendLuckyGift(emoji,cost,name){
   });
 }
 socket.on('trophy-update',({room,trophy})=>{
-  if(room!==(currentRoomKey||currentRoom))return;
+  if(room!==(currentRoomKey))return;
   const el=document.getElementById('roomTrophy');
   if(el)el.textContent=Number(trophy||0).toLocaleString('pt-BR',{minimumFractionDigits:1,maximumFractionDigits:1});
 });
@@ -2798,6 +3022,299 @@ let confirmationResult = null;
 let recaptchaVerifier = null;
 
 const $ = id => document.getElementById(id);
+
+// ===== Sessão: isolamento entre contas + token do socket sempre renovado =====
+// Preferências globais do aparelho que sobrevivem ao logout/troca de conta:
+// idioma, tema, avisos de mensagem e a capacidade de vídeo do aparelho.
+const DIAMOND_GLOBAL_PREFS = ['idioma', 'cfg_tema', 'cfg_notif', 'cfg_notifTopo',
+  'cfg_notifDetalhe', 'cfg_notifAudio', 'cfg_notifVibrar', 'diamondNoVideoAlpha'];
+// Tudo que é da conta: saldo, foto, álbum, itens, VIP, nível, histórico, sala...
+const DIAMOND_ACCOUNT_KEYS = ['bloqueadosV2', 'coins', 'diamondAgencyCelebGifts',
+  'diamondAgencyLevel', 'diamondAlbum', 'diamondAlbumThumbsCache',
+  'diamondAnnouncementSeen', 'diamondAssistantReadAt', 'diamondBackpackGifts',
+  'diamondBio', 'diamondBirth', 'diamondBombPowder', 'diamondCelebGifts',
+  'diamondCharmCurveV2', 'diamondCharmXP', 'diamondClearedChats', 'diamondCountry',
+  'diamondCpPoints', 'diamondCustomName', 'diamondDmPrivacy', 'diamondGender',
+  'diamondGifts', 'diamondHostSession', 'diamondHostWeek', 'diamondLevel',
+  'diamondName', 'diamondOfficialReadAt', 'diamondOwned', 'diamondPhoto',
+  'diamondPhotoAt', 'diamondPhotoURL', 'diamondPoints', 'diamondPrettyIdStyle',
+  'diamondPrettyIdUsed', 'diamondRecentGifts', 'diamondRecharges', 'diamondRoomName',
+  'diamondRoomPass', 'diamondRoomTheme', 'diamondRooms', 'diamondSeatCount',
+  'diamondUid', 'diamondWealthCurveV2', 'diamondWealthXP', 'diamondWithdraws',
+  'familyTasks', 'hostLevel', 'level', 'medalSlots', 'missionClaimed', 'myEquip',
+  'myItems', 'usuariosBD', 'vipFrameEquipped', 'vipItemsGranted', 'vipLevel',
+  'vipUntil', 'xp'];
+// cfg_ cobre privacidade e config/senha das salas (cfg_tema/cfg_notif* ficam,
+// pois estão na lista global acima, conferida primeiro).
+const DIAMOND_ACCOUNT_PREFIXES = ['cfg_', 'roomCover_', 'locks_', 'saldo_',
+  'diamondCheckin_', 'diamondCheckinDismissed_', 'diamondLocalNotifs_',
+  'diamondBombClaimed_', 'diamondKitNew_', 'diamondHourRankNotif_',
+  'hostMinutesWeek_', 'hostSecondsWeek_', 'kitLoboAviso'];
+// Chaves transitórias da própria sessão (mensagem pós-reload, trava anti-loop
+// e nome de conta recém-criada): não são dados da conta anterior.
+const DIAMOND_SESSION_KEYS = ['diamondAuthFlash', 'diamondSessionReset', 'diamondPendingName'];
+
+function diamondClearAccountStorage() {
+  for (const store of [localStorage, sessionStorage]) {
+    try {
+      const keys = [];
+      for (let i = 0; i < store.length; i++) keys.push(store.key(i));
+      for (const key of keys) {
+        if (!key || DIAMOND_GLOBAL_PREFS.includes(key) || DIAMOND_SESSION_KEYS.includes(key)) continue;
+        if (DIAMOND_ACCOUNT_KEYS.includes(key) ||
+            DIAMOND_ACCOUNT_PREFIXES.some(prefix => key.startsWith(prefix))) {
+          store.removeItem(key);
+        }
+      }
+    } catch (e) {}
+  }
+}
+
+// Zera também o que já estava na memória/DOM (saldo, nome, foto, salas, caches),
+// pra conta nova nunca enxergar resíduo da anterior nem por um instante.
+function diamondResetAccountMemory() {
+  try { coins = 0; diamonds = 0; level = 0; xp = 0; } catch (e) {}
+  try { if (typeof updateCoins === 'function') updateCoins(); } catch (e) {}
+  try { if (typeof updateDiamonds === 'function') updateDiamonds(); } catch (e) {}
+  try { if (typeof updateXP === 'function') updateXP(); } catch (e) {}
+  // updateCoins/updateXP regravam os valores zerados: apaga as chaves de vez.
+  try { for (const key of ['coins', 'diamondPoints', 'level', 'xp']) localStorage.removeItem(key); } catch (e) {}
+  try { myName = 'Você'; } catch (e) {}
+  const profileName = $('profileName');
+  if (profileName) profileName.textContent = 'Você';
+  document.querySelectorAll('#profile .avatar img:not(#reiFrame):not(#roleFrameImg):not(#oficialFrame)')
+    .forEach(img => img.remove());
+  try { rooms.length = 0; if (typeof renderRooms === 'function') renderRooms(rooms); } catch (e) {}
+  try { usuariosBD = []; if (typeof carregarUsuarios === 'function') carregarUsuarios(); } catch (e) {}
+  for (const key of ['diamondUid', 'diamondMyProfile', 'diamondMyAppId', 'diamondPhotoURL',
+      'diamondAccountInfo', 'diamondAccountCreatedAt', 'diamondKitNewRemote', 'diamondToken',
+      'diamondAssistantCache', 'diamondOfficialCache', 'diamondChatIdsCache', 'diamondBombState',
+      'diamondHostState', 'diamondAgencyName', 'diamondAvatarPhoto', 'diamondBackpackStock',
+      'diamondFamilyXP', 'diamondGiftReceived', 'diamondPrettyIdUsedIds',
+      'diamondEventoBannerData', 'diamondEventoBannerFile']) {
+    try { delete window[key]; } catch (e) {}
+  }
+  window.diamondIsOwner = false;
+  window.diamondRole = '';
+  window.__diamondInRoom = false;
+  if (window.diamondSeatState) { window.diamondSeatState.mySeat = 0; window.diamondSeatState.room = ''; }
+  for (const id of ['ownerTag', 'ownerPanelBtn', 'painelOficial']) {
+    const el = $(id);
+    if (el) el.style.display = 'none';
+  }
+}
+
+function diamondHandleBanned() {
+  try { sessionStorage.setItem('diamondAuthFlash', '🚫 Sua conta foi banida pela administração.'); } catch (e) {}
+  diamondStopSocketSession();
+  signOut(auth).catch(() => location.reload());
+}
+
+// Token do Firebase dura ~1h. Antes ele era pego uma vez no login e o socket
+// morria em silêncio ao expirar. Agora: renova 5 min antes de expirar (sem
+// derrubar a cadeira, via evento auth-refresh no servidor), todo handshake/
+// reconexão busca token fresco (socket.auth como função) e, se o servidor
+// derrubar por expiração, renova e reconecta voltando pra sala/cadeira.
+let diamondTokenTimer = null;
+let diamondSocketRetryTimer = null;
+let diamondSocketRetryDelay = 2000;
+let diamondWantSocket = false;
+let diamondRefreshingToken = false;
+
+function diamondTokenExpMs(token) {
+  try {
+    const part = String(token || '').split('.')[1];
+    if (!part) return 0;
+    const base64 = part.split('-').join('+').split('_').join('/');
+    const padded = base64.padEnd(Math.ceil(base64.length / 4) * 4, '=');
+    return (JSON.parse(atob(padded)).exp || 0) * 1000;
+  } catch (e) { return 0; }
+}
+
+function diamondScheduleTokenRefresh(user, token) {
+  if (diamondTokenTimer) clearTimeout(diamondTokenTimer);
+  const exp = diamondTokenExpMs(token);
+  if (!exp) return;
+  // 5 min antes de expirar; mínimo de 30s pra não martelar se o relógio
+  // do aparelho estiver adiantado em relação ao servidor.
+  const delay = Math.max(30000, exp - Date.now() - 5 * 60 * 1000);
+  diamondTokenTimer = setTimeout(() => { diamondRefreshSocketToken(user, true); }, delay);
+}
+
+async function diamondRefreshSocketToken(user, force) {
+  if (!user || auth.currentUser?.uid !== user.uid) return null;
+  if (diamondRefreshingToken) return window.diamondToken || null;
+  diamondRefreshingToken = true;
+  try {
+    let token = await user.getIdToken(!!force);
+    if (!force && diamondTokenExpMs(token) - Date.now() < 5 * 60 * 1000) {
+      token = await user.getIdToken(true);
+    }
+    if (auth.currentUser?.uid !== user.uid) return null;
+    window.diamondToken = token;
+    diamondScheduleTokenRefresh(user, token);
+    if (typeof socket !== 'undefined' && diamondWantSocket) {
+      if (socket.connected) {
+        const ack = await new Promise(resolve => {
+          const timer = setTimeout(() => resolve(null), 5000);
+          socket.emit('auth-refresh', { token }, res => { clearTimeout(timer); resolve(res); });
+        });
+        if (ack && ack.code === 'banned') { diamondHandleBanned(); return token; }
+        if (!ack || ack.error) {
+          // Servidor não aceitou a renovação nesta conexão: reconecta limpo,
+          // o handshake pega o token novo via socket.auth.
+          socket.disconnect();
+          socket.connect();
+        }
+      } else {
+        socket.connect();
+      }
+    }
+    return token;
+  } catch (e) {
+    console.warn('Falha ao renovar o token do socket:', e);
+    if (diamondWantSocket && auth.currentUser?.uid === user.uid) {
+      if (diamondTokenTimer) clearTimeout(diamondTokenTimer);
+      diamondTokenTimer = setTimeout(() => { diamondRefreshSocketToken(user, true); }, 60000);
+    }
+    return null;
+  } finally {
+    diamondRefreshingToken = false;
+  }
+}
+
+function diamondStartSocketSession(user) {
+  diamondWantSocket = true;
+  if (typeof socket === 'undefined') return;
+  // Toda (re)conexão pede o token na hora: nunca reconecta com token vencido.
+  socket.auth = cb => {
+    const current = auth.currentUser;
+    if (!current || current.uid !== user.uid) { cb({ token: '' }); return; }
+    const cached = window.diamondToken || '';
+    if (cached && diamondTokenExpMs(cached) - Date.now() > 2 * 60 * 1000) {
+      cb({ token: cached });
+      return;
+    }
+    current.getIdToken(true).then(token => {
+      if (auth.currentUser?.uid === user.uid) {
+        window.diamondToken = token;
+        diamondScheduleTokenRefresh(user, token);
+      }
+      cb({ token });
+    }).catch(() => cb({ token: cached }));
+  };
+  diamondRefreshSocketToken(user, false);
+}
+
+function diamondStopSocketSession() {
+  diamondWantSocket = false;
+  if (diamondTokenTimer) { clearTimeout(diamondTokenTimer); diamondTokenTimer = null; }
+  if (diamondSocketRetryTimer) { clearTimeout(diamondSocketRetryTimer); diamondSocketRetryTimer = null; }
+  try { delete window.diamondToken; } catch (e) {}
+  try { if (typeof socket !== 'undefined') socket.disconnect(); } catch (e) {}
+}
+
+// Troca de conta (com ou sem logout no meio): se o storage ou a página ainda
+// têm outra conta, limpa tudo e recarrega uma vez, pra memória/DOM nascerem
+// limpos. A trava em sessionStorage evita loop se o storage falhar.
+function diamondEnsureCleanSession(user) {
+  let storedUid = '';
+  try { storedUid = localStorage.getItem('diamondUid') || ''; } catch (e) {}
+  const activeUid = window.__diamondSessionUid || '';
+  if ((!storedUid || storedUid === user.uid) && (!activeUid || activeUid === user.uid)) return true;
+  diamondStopSocketSession();
+  diamondClearAccountStorage();
+  diamondResetAccountMemory();
+  let guard = '';
+  try { guard = sessionStorage.getItem('diamondSessionReset') || ''; } catch (e) { return true; }
+  if (guard === 'switch:' + user.uid) return true;
+  try { sessionStorage.setItem('diamondSessionReset', 'switch:' + user.uid); } catch (e) { return true; }
+  location.reload();
+  return false;
+}
+
+if (typeof socket !== 'undefined' && !window.__diamondSocketSessionHandlers) {
+  window.__diamondSocketSessionHandlers = true;
+  socket.on('connect', () => {
+    diamondSocketRetryDelay = 2000;
+    // Reconectou (rede ou token): volta pra sala e pra cadeira onde estava.
+    if (!diamondWantSocket || !window.__diamondInRoom || !window.currentRoomKey) return;
+    try {
+      Object.values(peers).forEach(pc => { try { pc.close(); } catch (e) {} });
+      for (const key in peers) delete peers[key];
+    } catch (e) {}
+    socket.emit('join-room', {
+      room: window.currentRoomKey,
+      roomTitle: window.currentRoom || window.currentRoomKey,
+      name: typeof myName !== 'undefined' ? myName : '',
+      seat: (window.diamondSeatState && window.diamondSeatState.mySeat) || 0,
+      photo: window.myPhoto ? myPhoto() : '',
+      blocked: window.getBlocked ? getBlocked().map(b => b.uid) : []
+    });
+  });
+  socket.on('connect_error', err => {
+    const message = String((err && err.message) || '');
+    if (message.includes('banida')) { diamondHandleBanned(); return; }
+    if (!diamondWantSocket || !auth.currentUser || diamondSocketRetryTimer) return;
+    // Handshake recusado (token vencido etc.): renova e tenta de novo com
+    // espera crescente. O socket.io também tenta sozinho, e o socket.auth
+    // garante token fresco em cada tentativa.
+    diamondSocketRetryTimer = setTimeout(() => {
+      diamondSocketRetryTimer = null;
+      if (diamondWantSocket && !socket.connected && auth.currentUser) {
+        diamondRefreshSocketToken(auth.currentUser, true);
+      }
+    }, diamondSocketRetryDelay);
+    diamondSocketRetryDelay = Math.min(30000, diamondSocketRetryDelay * 2);
+  });
+  socket.on('disconnect', reason => {
+    // Derrubado pelo servidor (token expirado): o socket.io não reconecta
+    // sozinho nesse caso, então renova o token e reconecta na mão.
+    if (diamondWantSocket && reason === 'io server disconnect' && auth.currentUser) {
+      diamondRefreshSocketToken(auth.currentUser, true);
+    }
+  });
+  socket.on('auth-expired', () => {
+    if (diamondWantSocket && auth.currentUser) diamondRefreshSocketToken(auth.currentUser, true);
+  });
+  socket.on('banned', () => diamondHandleBanned());
+}
+
+// Sabe se o usuário está dentro de uma sala pra poder voltar nela ao reconectar.
+if (typeof window.openRoom === 'function' && !window.__diamondRoomTrackWrapped) {
+  const rawOpenRoom = window.openRoom;
+  const rawCloseRoom = window.closeRoom;
+  window.openRoom = function() {
+    const result = rawOpenRoom.apply(this, arguments);
+    Promise.resolve(result).then(ok => { window.__diamondInRoom = ok !== false; });
+    return result;
+  };
+  if (typeof rawCloseRoom === 'function') {
+    window.closeRoom = function() {
+      window.__diamondInRoom = false;
+      return rawCloseRoom.apply(this, arguments);
+    };
+  }
+  window.__diamondRoomTrackWrapped = true;
+}
+
+// Timer de renovação pode atrasar com o app em segundo plano no celular:
+// ao voltar pra tela (ou a internet voltar), confere e renova na hora.
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState !== 'visible' || !diamondWantSocket || !auth.currentUser) return;
+  const exp = diamondTokenExpMs(window.diamondToken || '');
+  if (!exp || exp - Date.now() < 5 * 60 * 1000 ||
+      (typeof socket !== 'undefined' && !socket.connected)) {
+    diamondRefreshSocketToken(auth.currentUser, true);
+  }
+});
+window.addEventListener('online', () => {
+  if (diamondWantSocket && auth.currentUser &&
+      typeof socket !== 'undefined' && !socket.connected) {
+    diamondRefreshSocketToken(auth.currentUser, true);
+  }
+});
+
 function authMsg(text) {
   const el = $('authMsg');
   el.textContent = text || '';
@@ -2927,7 +3444,7 @@ async function saveProfile(user) {
         role: existing.role || 'user',
         vipLevel: (typeof existing.vipLevel === 'number' ? existing.vipLevel : localNumber('vipLevel', 0)),
         agencyId: existing.agencyId || '',
-        country: localStorage.getItem('diamondCountry') || '🇧🇷 Brazil'
+        country: (existing.settings && existing.settings.profile && existing.settings.profile.country) || localStorage.getItem('diamondCountry') || '🇧🇷 Brazil'
       }, { merge: true });
     } catch(e) {
       // Regras atuais só permitem name/appId/photo/giftSent/giftReceived/updatedAt:
@@ -3317,52 +3834,167 @@ window.diamondLancarEvento=async function(){
   diamondEventoBusy=false;
 };
 
-function roomDocId(title, uid) {
-  const slug = String(title || 'sala').toLowerCase().normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'sala';
-  return uid ? slug + '-' + String(uid).slice(0, 8).toLowerCase() : slug;
+/* ===== Sala: uma por usuario, chave = UID do dono (rooms/{uid}) =====
+   Renomear nao cria outra sala e homonimas nao se misturam: tudo abre
+   pela chave. Salas antigas (slug-uid) sao migradas para a canonica e
+   as copias apagadas quando o dono entra. Senha: so o hash PBKDF2 fica
+   no Firestore; o servidor valida no join-room. Gerentes e lista negra
+   sao listas de UID neste documento, sincronizadas para todo mundo. */
+const DIAMOND_SEAT_COUNTS = [8, 12, 15, 20, 30];
+window._diamondRoomPass = window._diamondRoomPass || {};
+
+function diamondRoomMeta(id, data) {
+  const d = data || {};
+  return {
+    id, title: d.title || 'Sala', theme: d.theme || 'Conversa',
+    cover: d.cover || '', ownerUid: d.ownerUid || '',
+    ownerName: d.ownerName || 'Usuário', ownerAppId: d.ownerAppId || '',
+    ownerPhoto: d.ownerPhoto || '',
+    isPrivate: !!d.isPrivate, passwordHash: d.passwordHash || '',
+    seatCount: DIAMOND_SEAT_COUNTS.includes(+d.seatCount) ? +d.seatCount : 20,
+    managers: Array.isArray(d.managers) ? d.managers.filter(x => typeof x === 'string') : [],
+    blacklist: Array.isArray(d.blacklist) ? d.blacklist.filter(x => typeof x === 'string') : [],
+    updatedAtMs: d.updatedAt && d.updatedAt.toMillis ? d.updatedAt.toMillis() : 0,
+  };
 }
-window.diamondSaveRoomCover = async function(title, dataUrl) {
-  const user = auth.currentUser;
-  if (!user) return false;
-  const ownerName = localStorage.getItem('diamondCustomName') || localStorage.getItem('diamondName') || user.displayName || 'Usuário';
-  const ref = doc(db, 'rooms', roomDocId(title, user.uid));
-  try {
-    await setDoc(ref, {
-      title, cover: dataUrl, ownerUid: user.uid, ownerName,
-      ownerAppId: window.diamondMyAppId || '', ownerPhoto: (window.myPhoto ? myPhoto() : ''),
-      updatedAt: serverTimestamp()
-    }, { merge: true });
-    return true;
-  } catch (e) {
-    // Regras antigas de rooms nao permitem ownerAppId/ownerPhoto: salva sem eles.
-    try {
-      await setDoc(ref, { title, cover: dataUrl, ownerUid: user.uid, ownerName, updatedAt: serverTimestamp() }, { merge: true });
-      return true;
-    } catch (e2) {
-      console.warn('Não foi possível salvar a capa:', e2);
-      if (window.diamondSaveError) diamondSaveError('capa da sala');
-      return false;
-    }
-  }
+function diamondRoomTuple(meta) {
+  return ['🎉', meta.title, meta.ownerName, meta.theme, 1, '#00acc1', meta.cover,
+    meta.id, meta.ownerUid, meta.updatedAtMs, meta.isPrivate ? 1 : 0,
+    meta.seatCount, meta.ownerAppId];
+}
+function diamondRoomOwnerName(user) {
+  return localStorage.getItem('diamondCustomName') || localStorage.getItem('diamondName')
+    || user.displayName || 'Usuário';
+}
+window.diamondCanManageRoom = function(meta) {
+  const m = meta || window.currentRoomMeta || {};
+  const role = window.diamondRole || '';
+  if (window.diamondIsOwner || role === 'owner' || role === 'super_admin' || role === 'admin') return true;
+  if (!window.diamondUid) return false;
+  return m.ownerUid === window.diamondUid || (m.managers || []).includes(window.diamondUid);
 };
-window.diamondSaveRoom = async function(title, theme, cover) {
+
+/* Senha da sala: PBKDF2-SHA256, sal ligado a chave da sala. O formato
+   pbkdf2$iteracoes$sal$hash e o mesmo que o servidor confere. */
+async function diamondHashRoomPassword(password, roomKey) {
+  const enc = new TextEncoder();
+  const salt = 'blackdiamond:' + roomKey;
+  const iterations = 120000;
+  const key = await crypto.subtle.importKey('raw', enc.encode(String(password)), 'PBKDF2', false, ['deriveBits']);
+  const bits = await crypto.subtle.deriveBits(
+    { name: 'PBKDF2', salt: enc.encode(salt), iterations, hash: 'SHA-256' }, key, 256);
+  let bin = '';
+  new Uint8Array(bits).forEach(b => { bin += String.fromCharCode(b); });
+  return 'pbkdf2$' + iterations + '$' + salt + '$' + btoa(bin);
+}
+async function diamondVerifyRoomPassword(password, stored) {
+  const parts = String(stored || '').split('$');
+  if (parts.length !== 4 || parts[0] !== 'pbkdf2') return false;
+  const enc = new TextEncoder();
+  const iterations = Math.floor(Number(parts[1]));
+  if (!Number.isFinite(iterations) || iterations < 10000 || iterations > 600000) return false;
+  try {
+    const key = await crypto.subtle.importKey('raw', enc.encode(String(password)), 'PBKDF2', false, ['deriveBits']);
+    const bits = await crypto.subtle.deriveBits(
+      { name: 'PBKDF2', salt: enc.encode(parts[2]), iterations, hash: 'SHA-256' }, key, 256);
+    let bin = '';
+    new Uint8Array(bits).forEach(b => { bin += String.fromCharCode(b); });
+    return btoa(bin) === parts[3];
+  } catch (e) { return false; }
+}
+
+window.diamondFetchRoom = async function(key) {
+  if (!auth.currentUser || !key) return null;
+  const snap = await getDoc(doc(db, 'rooms', key));
+  return snap.exists() ? diamondRoomMeta(snap.id, snap.data()) : null;
+};
+
+/* Migra as salas do dono para rooms/{uid} e apaga as copias antigas.
+   Devolve a meta canonica (ou null se ele ainda nao tem sala). */
+let diamondMyRoomPromise = null;
+window.diamondFindMyRoomRemote = function() {
+  if (diamondMyRoomPromise) return diamondMyRoomPromise;
+  diamondMyRoomPromise = (async () => {
+    const user = auth.currentUser;
+    if (!user) return null;
+    const snap = await getDocs(query(collection(db, 'rooms'), where('ownerUid', '==', user.uid)));
+    const list = snap.docs.map(d => diamondRoomMeta(d.id, d.data())).filter(r => r.title);
+    if (!list.length) return null;
+    list.sort((a, b) => ((b.id === user.uid) - (a.id === user.uid))
+      || ((b.title === 'Black Diamond') - (a.title === 'Black Diamond'))
+      || (b.updatedAtMs - a.updatedAtMs));
+    let meta = list[0];
+    const legacy = list.filter(r => r.id !== user.uid);
+    if (meta.id !== user.uid || legacy.length) {
+      const base = list.find(r => r.id === user.uid) || meta;
+      const merged = { ...meta, ...base, id: user.uid, ownerUid: user.uid,
+        cover: base.cover || meta.cover, ownerName: diamondRoomOwnerName(user) };
+      try {
+        await setDoc(doc(db, 'rooms', user.uid), {
+          title: merged.title, theme: merged.theme, cover: merged.cover,
+          ownerUid: user.uid, ownerName: merged.ownerName,
+          ownerAppId: window.diamondMyAppId || merged.ownerAppId || '',
+          ownerPhoto: (window.myPhoto ? myPhoto() : '') || merged.ownerPhoto || '',
+          isPrivate: merged.isPrivate, passwordHash: merged.passwordHash,
+          seatCount: merged.seatCount, managers: merged.managers,
+          blacklist: merged.blacklist, updatedAt: serverTimestamp(),
+        }, { merge: true });
+        meta = merged;
+        for (const old of legacy) {
+          try { await deleteDoc(doc(db, 'rooms', old.id)); } catch (e) {}
+        }
+      } catch (e) {
+        // Regras novas ainda nao publicadas: usa a sala que ja existe
+        // sem apagar nada; a migracao tenta de novo na proxima entrada.
+        console.warn('Migração da sala aguardando regras:', e);
+      }
+    }
+    return diamondRoomTuple(meta);
+  })().finally(() => { diamondMyRoomPromise = null; });
+  return diamondMyRoomPromise;
+};
+
+window.diamondSaveRoom = async function(title, theme, cover, extra) {
   const user = auth.currentUser;
   if (!user) return false;
-  const ownerName = localStorage.getItem('diamondCustomName') || localStorage.getItem('diamondName') || user.displayName || 'Usuário';
-  const ref = doc(db, 'rooms', roomDocId(title, user.uid));
-  try {
-    await setDoc(ref, {
-      title, theme: theme || 'Conversa', cover: cover || '',
-      ownerUid: user.uid, ownerName, ownerAppId: window.diamondMyAppId || '', ownerPhoto: (window.myPhoto ? myPhoto() : ''),
-      updatedAt: serverTimestamp()
-    }, { merge: true });
-    return true;
-  } catch (e) {
-    // Regras antigas de rooms nao permitem ownerAppId/ownerPhoto: salva sem eles.
+  const ref = doc(db, 'rooms', user.uid);
+  let current = null;
+  try { current = await diamondFetchRoom(user.uid); } catch (e) {}
+  if (!current) {
+    // Pode ter sala antiga: migra primeiro para nao perder capa/config.
     try {
-      await setDoc(ref, { title, theme: theme || 'Conversa', cover: cover || '', ownerUid: user.uid, ownerName, updatedAt: serverTimestamp() }, { merge: true });
-      return true;
+      const mine = await diamondFindMyRoomRemote();
+      if (mine) current = await diamondFetchRoom(user.uid);
+    } catch (e) {}
+  }
+  const data = {
+    title: String(title || (current && current.title) || 'Minha Sala').slice(0, 40),
+    theme: theme || (current && current.theme) || 'Conversa',
+    cover: cover !== undefined && cover !== null ? cover : ((current && current.cover) || ''),
+    ownerUid: user.uid, ownerName: diamondRoomOwnerName(user),
+    ownerAppId: window.diamondMyAppId || (current && current.ownerAppId) || '',
+    ownerPhoto: (window.myPhoto ? myPhoto() : '') || (current && current.ownerPhoto) || '',
+    isPrivate: current ? current.isPrivate : false,
+    passwordHash: current ? current.passwordHash : '',
+    seatCount: current ? current.seatCount : 20,
+    managers: current ? current.managers : [],
+    blacklist: current ? current.blacklist : [],
+    updatedAt: serverTimestamp(),
+    ...(extra || {}),
+  };
+  try {
+    await setDoc(ref, data, { merge: true });
+    return user.uid;
+  } catch (e) {
+    // Regras antigas nao aceitam os campos novos: salva o basico na
+    // chave canonica (uma sala so) e avisa que config/senha nao entrou.
+    try {
+      await setDoc(ref, {
+        title: data.title, theme: data.theme, cover: data.cover,
+        ownerUid: user.uid, ownerName: data.ownerName, updatedAt: serverTimestamp(),
+      }, { merge: true });
+      if (window.diamondSaveError) diamondSaveError('configuração da sala (publique as regras novas)');
+      return user.uid;
     } catch (e2) {
       console.warn('Não foi possível salvar a sala:', e2);
       if (window.diamondSaveError) diamondSaveError('sala');
@@ -3370,96 +4002,276 @@ window.diamondSaveRoom = async function(title, theme, cover) {
     }
   }
 };
-/* Resolve o dono da sala no Firestore: doc pela chave, senao salas com o
-   titulo (prefere a do proprio usuario; se houver uma so, e ela). Nunca
-   chuta dono entre salas homonimas de outras pessoas. */
-window.diamondResolveRoomOwner = async function(title, key) {
+
+window.diamondSaveRoomCover = async function(title, dataUrl) {
   const user = auth.currentUser;
-  if (!user) return window.currentRoomOwnerUid || '';
+  if (!user) return false;
+  // So o dono salva capa, e sempre na sala dele (visitante nao cria sala).
+  if (window.currentRoomOwnerUid && window.currentRoomOwnerUid !== user.uid) return false;
+  const key = await diamondSaveRoom(
+    title || window.currentRoom || 'Minha Sala',
+    (window.currentRoomMeta || {}).theme, dataUrl);
+  return !!key;
+};
+
+/* Config da sala (nome/senha/modo) gravada no Firestore.
+   password: undefined = manter; '' = remover (publica); texto = nova. */
+window.diamondUpdateRoomConfig = async function(opts) {
+  const user = auth.currentUser;
+  const key = window.currentRoomKey;
+  const meta = window.currentRoomMeta || {};
+  if (!user || !key) { toast('⏳ Entre na sala primeiro'); return false; }
+  const isRoomOwner = meta.ownerUid === user.uid || key === user.uid;
+  if (!isRoomOwner && !diamondCanManageRoom(meta)) {
+    toast('🚫 Só o dono ou gerente da sala muda a configuração'); return false;
+  }
+  const patch = { updatedAt: serverTimestamp() };
+  if (opts.title !== undefined) {
+    if (!isRoomOwner) { toast('🚫 Só o dono muda o nome da sala'); return false; }
+    patch.title = String(opts.title).trim().slice(0, 40);
+    if (!patch.title) { toast('⚠️ Dá um nome pra sala'); return false; }
+  }
+  if (opts.seatCount !== undefined) {
+    if (!DIAMOND_SEAT_COUNTS.includes(+opts.seatCount)) { toast('⚠️ Modo inválido'); return false; }
+    patch.seatCount = +opts.seatCount;
+  }
+  if (opts.password !== undefined) {
+    if (!isRoomOwner) { toast('🚫 Só o dono muda a senha da sala'); return false; }
+    if (opts.password) {
+      patch.isPrivate = true;
+      patch.passwordHash = await diamondHashRoomPassword(String(opts.password).slice(0, 64), key);
+    } else {
+      patch.isPrivate = false;
+      patch.passwordHash = '';
+    }
+  }
   try {
-    let found = null;
-    if (key && key !== title) {
-      const snap = await getDoc(doc(db, 'rooms', key));
-      if (snap.exists()) found = { id: snap.id, ...snap.data() };
+    await updateDoc(doc(db, 'rooms', key), patch);
+  } catch (e) {
+    // Sala ainda nao migrada/sem doc canonico: cria/atualiza pelo dono.
+    if (isRoomOwner && key === user.uid) {
+      const extra = { ...patch };
+      const saved = await diamondSaveRoom(patch.title || meta.title, meta.theme, meta.cover, extra);
+      if (!saved) { toast('⚠️ Não consegui salvar. Confira as regras do Firestore.'); return false; }
+    } else {
+      console.warn('Config da sala:', e);
+      toast('⚠️ Não consegui salvar. Confira as regras do Firestore.');
+      return false;
     }
-    if (!found || !found.ownerUid) {
-      const snap = await getDocs(query(collection(db, 'rooms'), where('title', '==', title)));
-      const list = snap.docs.map(d => ({ id: d.id, ...d.data() })).filter(r => r.ownerUid);
-      found = list.find(r => r.ownerUid === user.uid) || (list.length === 1 ? list[0] : found);
+  }
+  const fresh = await diamondFetchRoom(key).catch(() => null);
+  if (fresh) {
+    window.currentRoomMeta = fresh;
+    window.currentRoom = fresh.title;
+    try { currentRoom = fresh.title; } catch (e) {}
+    const titleEl = document.getElementById('roomTitle');
+    if (titleEl) titleEl.textContent = fresh.title;
+    if (typeof buildChairs === 'function') buildChairs(fresh.seatCount);
+    if (typeof rooms !== 'undefined' && Array.isArray(rooms)) {
+      const i = rooms.findIndex(r => r[7] === key);
+      if (i >= 0) rooms[i] = diamondRoomTuple(fresh);
+      if (typeof renderRooms === 'function') renderRooms(rooms);
     }
-    if (found && found.ownerUid && (window.currentRoom || title) === title) {
-      window.currentRoomOwnerUid = found.ownerUid;
-      try { currentRoomOwnerUid = found.ownerUid; } catch (e) {}
-      if (found.id && (!key || key === title)) {
-        window.currentRoomKey = found.id;
-        try { currentRoomKey = found.id; } catch (e) {}
-        // Entrou pelo titulo: muda o socket para a chave real da sala,
-        // mantendo a cadeira, para nao ficar numa sala separada dos outros.
-        try {
-          const page = document.getElementById('roomPage');
-          if (typeof socket !== 'undefined' && socket.connected && page && page.style.display !== 'none') {
-            let seat = 0;
-            document.querySelectorAll('.chair.occupied').forEach(el => {
-              const label = el.querySelector('small');
-              if (label && typeof myName !== 'undefined' && label.textContent === myName) seat = Number(el.dataset.seat) || 0;
-            });
-            socket.emit('join-room', { room: found.id, roomTitle: title, name: typeof myName !== 'undefined' ? myName : '', seat,
-              photo: window.myPhoto ? myPhoto() : '',
-              vip: +localStorage.getItem('vipLevel') || 0,
-              blocked: window.getBlocked ? getBlocked().map(b => b.uid) : [] });
-          }
-        } catch (e) {}
+  }
+  if (typeof socket !== 'undefined' && socket.connected) {
+    socket.emit('room-meta-refresh', { room: key });
+    if (patch.seatCount) socket.emit('room-mode', { room: key, seatCount: patch.seatCount });
+  }
+  return true;
+};
+
+/* Gerentes/lista negra: listas de UID no doc da sala. */
+window.diamondUpdateRoomList = async function(kind, targetUid, add) {
+  const user = auth.currentUser;
+  const key = window.currentRoomKey;
+  const meta = window.currentRoomMeta || {};
+  if (!user || !key || !targetUid) return false;
+  if (kind === 'managers' && meta.ownerUid !== user.uid && !window.diamondIsOwner) {
+    toast('🚫 Só o dono da sala escolhe os gerentes'); return false;
+  }
+  if (!diamondCanManageRoom(meta)) { toast('🚫 Só o dono ou gerente da sala'); return false; }
+  if (targetUid === meta.ownerUid) { toast('👑 O dono da sala não entra nessa lista'); return false; }
+  const fresh = await diamondFetchRoom(key).catch(() => null) || meta;
+  let list = (fresh[kind] || []).slice();
+  list = add ? [...new Set([...list, targetUid])] : list.filter(u => u !== targetUid);
+  const cap = kind === 'managers' ? 20 : 100;
+  if (list.length > cap) { toast('⚠️ Lista cheia (máx. ' + cap + ')'); return false; }
+  try {
+    await updateDoc(doc(db, 'rooms', key), { [kind]: list, updatedAt: serverTimestamp() });
+  } catch (e) {
+    console.warn('Lista da sala:', e);
+    toast('⚠️ Não consegui salvar. Confira as regras do Firestore.');
+    return false;
+  }
+  window.currentRoomMeta = { ...fresh, [kind]: list };
+  if (typeof socket !== 'undefined' && socket.connected) {
+    socket.emit('room-meta-refresh', { room: key });
+    if (kind === 'blacklist' && add) socket.emit('room-kick', { room: key, targetUid });
+  }
+  return true;
+};
+
+window.diamondKickFromRoom = function(targetUid, blacklistToo) {
+  const key = window.currentRoomKey;
+  if (!key || !targetUid) return;
+  if (blacklistToo) { diamondUpdateRoomList('blacklist', targetUid, true); return; }
+  if (typeof socket !== 'undefined' && socket.connected) {
+    socket.emit('room-kick', { room: key, targetUid }, res => {
+      toast(res && res.ok ? '🚪 Usuário expulso da sala' : '🚫 ' + ((res && res.error) || 'Não consegui expulsar'));
+    });
+  }
+};
+
+/* Porta da sala: confere lista negra e senha antes de mostrar a sala.
+   O servidor confere de novo no join-room (esta e so a experiencia). */
+window.diamondRoomGate = async function(title, key) {
+  const user = auth.currentUser;
+  if (!user) { toast('⏳ Faça login para entrar na sala'); return { ok: false }; }
+  let meta = null;
+  try { meta = await diamondFetchRoom(key); } catch (e) { console.warn('Abrir sala:', e); }
+  if (!meta) {
+    if (key === user.uid) {
+      meta = diamondRoomMeta(key, { title: title || 'Minha Sala', ownerUid: user.uid,
+        ownerName: diamondRoomOwnerName(user) });
+    } else {
+      toast('🏠 Sala não encontrada. Atualizando a lista...');
+      if (window.diamondLoadRooms) diamondLoadRooms();
+      return { ok: false };
+    }
+  }
+  const isRoomOwner = meta.ownerUid === user.uid;
+  if (meta.blacklist.includes(user.uid) && !isRoomOwner && !window.diamondIsOwner) {
+    toast('🚫 Você está na lista negra desta sala');
+    return { ok: false, reason: 'blacklist' };
+  }
+  let password = window._diamondRoomPass[key] || '';
+  if (meta.isPrivate && !diamondCanManageRoom(meta)) {
+    if (!password || !(await diamondVerifyRoomPassword(password, meta.passwordHash))) {
+      const typed = prompt('🔒 Essa sala é privada. Digite a senha da sala:');
+      if (typed === null) return { ok: false, reason: 'password' };
+      password = typed.slice(0, 64);
+      if (!(await diamondVerifyRoomPassword(password, meta.passwordHash))) {
+        toast('❌ Senha da sala incorreta');
+        return { ok: false, reason: 'password' };
       }
-      const ph = document.getElementById('roomOwnerPhoto');
-      if (ph) { delete ph.dataset.ownerUid; delete ph.dataset.loadedUid; }
-      if (typeof refreshRoomHeader === 'function') refreshRoomHeader();
-      return found.ownerUid;
+      window._diamondRoomPass[key] = password;
     }
-  } catch (e) { console.warn('Resolver dono da sala:', e); }
+  }
+  return { ok: true, meta, password };
+};
+
+/* Meta/dono da sala atual, sempre pela chave. */
+window.diamondResolveRoomOwner = async function(title, key) {
+  if (!key || key === title) return window.currentRoomOwnerUid || '';
+  try {
+    const meta = await diamondFetchRoom(key);
+    if (!meta) return window.currentRoomOwnerUid || '';
+    window.currentRoomMeta = meta;
+    window.currentRoomOwnerUid = meta.ownerUid;
+    try { currentRoomOwnerUid = meta.ownerUid; } catch (e) {}
+    const page = document.getElementById('roomPage');
+    if (page && page.style.display !== 'none' && typeof buildChairs === 'function'
+        && window.diamondSeatCount !== meta.seatCount) buildChairs(meta.seatCount);
+    const ph = document.getElementById('roomOwnerPhoto');
+    if (ph) { delete ph.dataset.ownerUid; delete ph.dataset.loadedUid; }
+    if (typeof refreshRoomHeader === 'function') refreshRoomHeader();
+    return meta.ownerUid;
+  } catch (e) { console.warn('Meta da sala:', e); }
   return window.currentRoomOwnerUid || '';
 };
+
 window.diamondLoadRooms = async function() {
   if (!auth.currentUser) return;
   try {
     const snap = await getDocs(collection(db, 'rooms'));
-    const list = snap.docs.map(d => {
-      const r = d.data();
-      return ['🎉', r.title || 'Sala', r.ownerName || 'Usuário', r.theme || 'Conversa', 1, '#00acc1', r.cover || '', d.id, r.ownerUid || ''];
-    }).filter(r => r[1]);
+    const list = snap.docs.map(d => diamondRoomTuple(diamondRoomMeta(d.id, d.data())))
+      .filter(r => r[1] && r[7]);
     if (window.applyRealRooms) applyRealRooms(list);
+    // Tenho copia antiga da minha sala? Migra e recarrega uma vez.
+    const uid = auth.currentUser.uid;
+    if (!window._diamondRoomMigrated && list.some(r => r[8] === uid && r[7] !== uid)) {
+      window._diamondRoomMigrated = true;
+      diamondFindMyRoomRemote().then(mine => { if (mine) diamondLoadRooms(); }).catch(() => {});
+    }
   } catch (e) { console.warn('Não foi possível carregar as salas:', e); if (window.diamondSaveError) diamondSaveError('lista de salas'); }
 };
-/* Erro de salvamento visivel (no maximo 1 aviso a cada 5 min por item):
-   nada mais falha em silencio achando que salvou. */
-window.diamondSaveError = function(what) {
-  const now = Date.now();
-  window._diamondSaveErrAt = window._diamondSaveErrAt || {};
-  if (now - (window._diamondSaveErrAt[what] || 0) < 300000) return;
-  window._diamondSaveErrAt[what] = now;
-  if (typeof toast === 'function') toast('⚠️ Não consegui salvar ' + what + ' na conta. Confira as regras do Firestore.');
-};
-window.diamondFindMyRoomRemote = async function() {
-  const user = auth.currentUser;
-  if (!user) return null;
-  const snap = await getDocs(query(collection(db, 'rooms'), where('ownerUid', '==', user.uid)));
-  const list = snap.docs.map(d => ({ id: d.id, ...d.data() })).filter(r => r.title);
-  if (!list.length) return null;
-  list.sort((a, b) => {
-    const off = (b.title === 'Black Diamond') - (a.title === 'Black Diamond');
-    if (off) return off;
-    const ta = a.updatedAt && a.updatedAt.toMillis ? a.updatedAt.toMillis() : 0;
-    const tb = b.updatedAt && b.updatedAt.toMillis ? b.updatedAt.toMillis() : 0;
-    return tb - ta;
-  });
-  const r = list[0];
-  return ['🎉', r.title, r.ownerName || 'Usuário', r.theme || 'Conversa', 1, '#00acc1', r.cover || '', r.id, r.ownerUid || user.uid];
-};
+
 window.diamondLoadRoomCover = async function(key) {
-  if (!auth.currentUser) return null;
+  if (!auth.currentUser || !key) return null;
   try {
-    const snap = await getDoc(doc(db, 'rooms', key));
-    return snap.exists() ? (snap.data().cover || '') : null;
+    const meta = await diamondFetchRoom(key);
+    return meta ? (meta.cover || '') : null;
   } catch (e) { return null; }
+};
+
+/* Painel real de gerentes / lista negra da sala (sincronizado). */
+window.openRoomAdmin = async function(kind) {
+  kind = kind === 'blacklist' ? 'blacklist' : 'managers';
+  const meta = window.currentRoomMeta || {};
+  const title = kind === 'blacklist' ? '🚫 Lista negra da sala' : '👤 Gerentes da sala';
+  let old = document.getElementById('roomAdminPanel'); if (old) old.remove();
+  const p = document.createElement('div');
+  p.id = 'roomAdminPanel';
+  p.style.cssText = 'position:fixed;inset:0;z-index:10008;background:#f6f6f8;color:#1e1b4b;overflow-y:auto;padding:18px';
+  p.innerHTML = '<div style="max-width:480px;margin:auto">'
+    + '<div style="display:flex;align-items:center;gap:14px"><button id="raBack" style="border:none;background:none;font-size:26px;cursor:pointer">‹</button><b style="font-size:19px">' + title + '</b></div>'
+    + '<p style="color:#6b7280;line-height:1.5">' + (kind === 'blacklist'
+      ? 'Quem está aqui não entra nesta sala, em nenhum aparelho. Vale na hora.'
+      : 'Gerente desta sala pode bloquear cadeiras, mudar o modo, expulsar e cuidar da lista negra.') + '</p>'
+    + '<div style="display:flex;gap:8px;margin:14px 0"><input id="raAppId" inputmode="numeric" placeholder="ID do usuário (ex.: 746748)" style="flex:1;padding:14px;border:1px solid #e5e7eb;border-radius:14px;font-size:16px">'
+    + '<button id="raAdd" style="padding:14px 18px;border:none;border-radius:14px;background:#7c3aed;color:#fff;font-weight:900;cursor:pointer">Adicionar</button></div>'
+    + '<div id="raList" style="text-align:center;color:#9ca3af;padding:20px 0">Carregando...</div></div>';
+  document.body.appendChild(p);
+  p.querySelector('#raBack').onclick = () => p.remove();
+  async function render() {
+    const fresh = await diamondFetchRoom(window.currentRoomKey).catch(() => null);
+    if (fresh) window.currentRoomMeta = fresh;
+    const list = ((window.currentRoomMeta || {})[kind] || []).slice();
+    const box = p.querySelector('#raList');
+    if (!list.length) { box.textContent = 'Nenhum usuário nesta lista ainda.'; return; }
+    const people = await Promise.all(list.map(async uid => {
+      try {
+        const snap = await getDoc(doc(db, 'publicProfiles', uid));
+        const d = snap.exists() ? snap.data() : {};
+        return { uid, name: d.name || 'Usuário', appId: d.appId || '', photo: d.photo || '' };
+      } catch (e) { return { uid, name: 'Usuário', appId: '', photo: '' }; }
+    }));
+    box.style.textAlign = 'left';
+    box.innerHTML = people.map(person =>
+      '<div style="display:flex;align-items:center;gap:12px;background:#fff;border-radius:16px;padding:14px;margin:10px 0">'
+      + (person.photo ? '<img src="' + esc(person.photo) + '" referrerpolicy="no-referrer" style="width:46px;height:46px;border-radius:50%;object-fit:cover">'
+        : '<span style="font-size:34px">👤</span>')
+      + '<div style="flex:1;min-width:0"><b>' + esc(person.name) + '</b>'
+      + (person.appId ? '<br><small style="color:#9ca3af">ID ' + esc(person.appId) + '</small>' : '') + '</div>'
+      + '<button data-ra-remove="' + esc(person.uid) + '" style="padding:10px 14px;border:none;border-radius:99px;background:#fee2e2;color:#b91c1c;font-weight:900;cursor:pointer">Remover</button></div>'
+    ).join('');
+    box.querySelectorAll('[data-ra-remove]').forEach(btn => {
+      btn.onclick = async () => {
+        btn.disabled = true;
+        if (await diamondUpdateRoomList(kind, btn.dataset.raRemove, false)) {
+          toast('✅ Removido da lista'); render();
+        } else btn.disabled = false;
+      };
+    });
+  }
+  p.querySelector('#raAdd').onclick = async () => {
+    const input = p.querySelector('#raAppId');
+    const appId = input.value.trim();
+    if (!appId) { toast('⚠️ Digita o ID do usuário'); return; }
+    const btn = p.querySelector('#raAdd');
+    btn.disabled = true; btn.textContent = 'Buscando...';
+    try {
+      const snap = await getDocs(query(collection(db, 'publicProfiles'), where('appId', '==', appId), limit(1)));
+      if (snap.empty) { toast('❌ Usuário não encontrado com esse ID'); return; }
+      const targetUid = snap.docs[0].id;
+      if (await diamondUpdateRoomList(kind, targetUid, true)) {
+        toast(kind === 'blacklist' ? '🚫 Usuário na lista negra da sala' : '👤 Gerente adicionado');
+        input.value = ''; render();
+      }
+    } catch (e) { console.error(e); toast('❌ Não consegui buscar agora. Tente de novo.'); }
+    finally { btn.disabled = false; btn.textContent = 'Adicionar'; }
+  };
+  render();
 };
 
 
@@ -4327,20 +5139,10 @@ window.openUserSearch = function(prefill){
         try{snap=await getDocs(query(collection(db,'rooms'),where('ownerUid','==',achado.uid)));}
         catch(e){snap=await getDocs(collection(db,'rooms'));}
         const lista=snap.docs.map(d=>({id:d.id,...d.data()})).filter(r=>r.ownerUid===achado.uid&&r.title);
-        lista.sort((a,b)=>((b.updatedAt&&b.updatedAt.seconds)||0)-((a.updatedAt&&a.updatedAt.seconds)||0));
+        lista.sort((a,b)=>((b.id===achado.uid)-(a.id===achado.uid))
+          ||(((b.updatedAt&&b.updatedAt.seconds)||0)-((a.updatedAt&&a.updatedAt.seconds)||0)));
         const sala=lista[0];
         if(!sala){toast('🏠 Esse usuário ainda não tem sala');btn.disabled=false;btn.textContent='🏠 Sala';return;}
-        const senhaSala=sala.password||sala.pass||sala.roomPassword||'';
-        if(senhaSala&&!souEu){
-          const digitada=prompt('🔒 Essa sala é privada. Digite a senha da sala:');
-          if(digitada===null){btn.disabled=false;btn.textContent='🏠 Sala';return;}
-          if(digitada!==senhaSala){toast('❌ Senha da sala incorreta');btn.disabled=false;btn.textContent='🏠 Sala';return;}
-        }else if(sala.private&&!souEu){
-          toast('🔒 Essa sala é privada');btn.disabled=false;btn.textContent='🏠 Sala';return;
-        }
-        if(typeof rooms!=='undefined'&&Array.isArray(rooms)&&!rooms.some(r=>r[7]===sala.id)){
-          rooms.push(['🎉',sala.title,sala.ownerName||achado.name||'Usuário',sala.theme||'Conversa',1,'#00acc1',sala.cover||'',sala.id,achado.uid]);
-        }
         p.remove();
         openRoom(sala.title,sala.id);
       }catch(e){console.error(e);toast('❌ Não consegui abrir a sala agora. Tente de novo.');btn.disabled=false;btn.textContent='🏠 Sala';}
@@ -4362,13 +5164,20 @@ window.reportUser = async function(uid, name){
 
 window.deleteMyRoom = async function(){
   toggleRoomMenu();
+  const key=window.currentRoomKey;
+  if(!key){toast('Sala não encontrada no servidor');return;}
   if(!confirm('Excluir a sala "'+currentRoom+'" para sempre? Ela some da página inicial de todo mundo.'))return;
   try{
-    const ref=doc(db,'rooms',currentRoomKey||currentRoom);
-    const snap=await getDoc(ref);
+    const snap=await getDoc(doc(db,'rooms',key));
     if(!snap.exists()){toast('Sala não encontrada no servidor');return;}
-    if(snap.data().ownerUid!==auth.currentUser.uid && !window.diamondIsOwner){toast('🚫 Só o dono pode excluir esta sala');return;}
-    await deleteDoc(ref);
+    const ownerUid=snap.data().ownerUid;
+    if(ownerUid!==auth.currentUser.uid && !window.diamondIsOwner){toast('🚫 Só o dono pode excluir esta sala');return;}
+    await deleteDoc(doc(db,'rooms',key));
+    if(ownerUid===auth.currentUser.uid){
+      // Limpa copias antigas do mesmo dono (uma sala por usuario).
+      const mine=await getDocs(query(collection(db,'rooms'),where('ownerUid','==',auth.currentUser.uid)));
+      for(const d of mine.docs){ try{ await deleteDoc(doc(db,'rooms',d.id)); }catch(e){} }
+    }
     toast('🗑️ Sala excluída');
     if(window.diamondLoadRooms)diamondLoadRooms();
     if(typeof closeRoom==='function')closeRoom();
@@ -4427,7 +5236,7 @@ window.openNotifications = async function(){
     const ws=await getDocs(query(collection(db,'withdrawOrders'),where('uid','==',user.uid)));
     ws.forEach(d=>{const o=d.data(); if(o.status==='paid')items.push({icon:'💎',text:'Saque concluído: <b>'+Number(o.diamonds||0).toLocaleString('pt-BR')+' diamantes enviados</b>'}); if(o.status==='rejected')items.push({icon:'💎',text:'Saque recusado: diamantes devolvidos'});});
   }catch(e){}
-  body.innerHTML=items.length?items.reverse().map(i=>'<div style="background:rgba(255,255,255,.07);border:1px solid rgba(255,215,0,.3);border-radius:14px;padding:14px;margin:10px 0;text-align:left">'+i.icon+' '+i.text+'</div>').join(''):'Nenhuma notificação ainda. 🔕';
+  body.innerHTML=items.length?items.slice(-60).reverse().map(i=> /* PERF6 limite */'<div style="background:rgba(255,255,255,.07);border:1px solid rgba(255,215,0,.3);border-radius:14px;padding:14px;margin:10px 0;text-align:left">'+i.icon+' '+i.text+'</div>').join(''):'Nenhuma notificação ainda. 🔕';
 };
 window.openMissions = function(){
   let old=document.getElementById('missionsPanel'); if(old)old.remove();
@@ -4711,7 +5520,7 @@ window.openInvoices=async function(){
   let gifts=[]; try{gifts=JSON.parse(localStorage.getItem('diamondGifts')||'[]');}catch(e){}
   const row=(name,right,date)=>'<div style="background:#fff;border-radius:12px;padding:14px;margin-top:10px;display:flex;justify-content:space-between"><span>'+esc(name)+'</span><span style="text-align:right"><b>'+right+'</b><div style="color:#999;font-size:12px">'+esc(date||'')+'</div></span></div>';
   const showGifts=()=>{tg.style.background='#fff';tg.style.fontWeight='bold';tr.style.background='transparent';tr.style.fontWeight='normal';
-    il.innerHTML=gifts.length?gifts.map(x=>row(x.name||'Presente','🪙 '+(Number(x.coins)||0).toLocaleString('pt-BR'),x.date)).join(''):'<p style="text-align:center;color:#999;margin-top:40px">Nenhum registro ainda</p>';};
+    il.innerHTML=gifts.length?gifts.slice(0,60).map(x=>row( /* PERF6 limite */x.name||'Presente','🪙 '+(Number(x.coins)||0).toLocaleString('pt-BR'),x.date)).join(''):'<p style="text-align:center;color:#999;margin-top:40px">Nenhum registro ainda</p>';};
   const showRecs=async()=>{tr.style.background='#fff';tr.style.fontWeight='bold';tg.style.background='transparent';tg.style.fontWeight='normal';
     il.innerHTML='<p style="text-align:center;color:#999;margin-top:40px">Carregando...</p>';
     const user=auth.currentUser; let rows=[];
@@ -4721,9 +5530,9 @@ window.openInvoices=async function(){
       rows.sort((a,b)=>((b.createdAt&&b.createdAt.toMillis?b.createdAt.toMillis():0)-(a.createdAt&&a.createdAt.toMillis?a.createdAt.toMillis():0)));
     }catch(e){}}
     if(!rows.length){let local=[];try{local=JSON.parse(localStorage.getItem('diamondRecharges')||'[]');}catch(e){}
-      il.innerHTML=local.length?local.map(x=>row('Recarga de moedas','🪙 '+(Number(x.coins)||0).toLocaleString('pt-BR'),x.date)).join(''):'<p style="text-align:center;color:#999;margin-top:40px">Nenhum registro ainda</p>';return;}
+      il.innerHTML=local.length?local.slice(0,60).map(x=>row( /* PERF6 limite */'Recarga de moedas','🪙 '+(Number(x.coins)||0).toLocaleString('pt-BR'),x.date)).join(''):'<p style="text-align:center;color:#999;margin-top:40px">Nenhum registro ainda</p>';return;}
     const st={pending:'⏳ Em análise',confirmed:'✅ Confirmada',rejected:'❌ Recusada'};
-    il.innerHTML=rows.map(o=>row('Recarga · '+(st[o.status]||o.status||''),'🪙 '+(Number(o.coins)||0).toLocaleString('pt-BR')+' · '+esc(o.price||''),o.createdAt&&o.createdAt.toDate?o.createdAt.toDate().toLocaleString('pt-BR'):'' )).join('');};
+    il.innerHTML=rows.slice(0,60).map(o=>row( /* PERF6 limite */'Recarga · '+(st[o.status]||o.status||''),'🪙 '+(Number(o.coins)||0).toLocaleString('pt-BR')+' · '+esc(o.price||''),o.createdAt&&o.createdAt.toDate?o.createdAt.toDate().toLocaleString('pt-BR'):'' )).join('');};
   tg.onclick=showGifts; tr.onclick=showRecs; showGifts();
 };
 window.openRanking = async function(tab){
@@ -5044,22 +5853,31 @@ function diamondOfficialCard(x){
     +'<div style="display:flex;gap:10px;align-items:flex-start"><img src="/logo-black-diamond.webp" alt="Black Diamond" style="width:52px;height:52px;border-radius:50%;object-fit:cover;border:2px solid #f59e0b;flex:none">'
     +'<div style="flex:1;min-width:0;background:#fff;border-radius:6px 26px 26px 26px;padding:20px;box-shadow:0 4px 18px rgba(30,10,60,.06)">'+inner+'</div></div>';
 }
-window.diamondOfficialAction=function(action,roomTitle,roomKey,seat){
+window.diamondOfficialAction=async function(action,roomTitle,roomKey,seat){
   const p=document.getElementById('systemMessagePanel'); if(p)p.remove();
   if(action==='seatInvite'&&window.openRoom){
-    openRoom(roomTitle||'Black Diamond',roomKey||'');
+    if(!roomKey){toast('🏠 Convite sem a chave da sala');return;}
+    const ok=await openRoom(roomTitle||'Sala',roomKey);
     const n=Number(seat)||0;
-    if(n)setTimeout(function(){const el=document.querySelector('.chair[data-seat="'+n+'"]');if(el&&window.openSlotMenu)openSlotMenu(el,el.classList.contains('locked'));},900);
+    if(ok&&n)setTimeout(function(){const el=document.querySelector('.chair[data-seat="'+n+'"]');if(el&&window.openSlotMenu)openSlotMenu(el,el.classList.contains('locked'));},900);
   }
   else if(action==='hourRank'&&window.openHourlyRanking)openHourlyRanking();
   else if(action==='wallet'&&window.openWallet)openWallet();
   else if(action==='shop'&&window.openShop)openShop();
-  else if(action==='room'&&window.openRoom)openRoom('Black Diamond','');
+  else if(action==='room'&&window.openRoom){
+    let official=(typeof rooms!=='undefined'?rooms:[]).find(r=>r[12]==='000001'&&r[7]);
+    if(!official&&window.diamondLoadRooms){
+      await diamondLoadRooms();
+      official=(typeof rooms!=='undefined'?rooms:[]).find(r=>r[12]==='000001'&&r[7]);
+    }
+    if(official)openRoom(official[1],official[7]);
+    else toast('🏠 Sala oficial não encontrada agora');
+  }
   else if(typeof showPage==='function')showPage('home');
 };
 function diamondRenderOfficialChannel(body){
   const items=window.diamondOfficialCache;
-  body.innerHTML=items.length?items.map(diamondOfficialCard).join('')
+  body.innerHTML=items.length?items.slice(0,60).map(diamondOfficialCard).join('') /* PERF6 limite */
     :diamondOfficialCard({type:'info',title:'Bem-vindo à Black Diamond!',text:'Aqui você recebe avisos de recargas, novos seguidores, rankings, eventos e todas as recompensas que ganhar na plataforma.',at:Date.now()});
 }
 window.diamondOpenOfficialChannel=function(){
@@ -5112,7 +5930,7 @@ function diamondAssistantCard(x){ if(x&&x.type==='withdraw'){x=Object.assign({},
 }
 function diamondRenderAssistantChannel(body){
   const items=window.diamondAssistantCache;
-  body.innerHTML=items.length?items.map(diamondAssistantCard).join('')
+  body.innerHTML=items.length?items.slice(0,60).map(diamondAssistantCard).join('') /* PERF6 limite */
     :diamondAssistantCard({type:'info',title:'Olá! Eu sou o Assistant.',text:'Aqui ficam registrados os seus saques de diamantes e as trocas de diamantes por moedas. Quando você sacar ou trocar, o registro aparece neste canal.',at:Date.now()});
 }
 window.diamondOpenAssistantChannel=function(){
@@ -5416,7 +6234,7 @@ window.diamondOpenChat = function(id, otherUid, otherName, otherPhoto, otherAppI
     const data = snap.exists() ? snap.data() : {};
     const msgs = data.messages || [];
     const user = auth.currentUser;
-    box.innerHTML = msgs.length ? msgs.map(m => {
+    box.innerHTML = msgs.length ? msgs.slice(-80).map(m => { /* PERF6 limite */
       const mine = user && m.from === user.uid;
       return '<div style="max-width:78%;padding:11px 15px;border-radius:18px;line-height:1.4;word-break:break-word;'
         + (mine ? 'align-self:flex-end;background:linear-gradient(90deg,#7c3aed,#db2777);color:#fff;border-bottom-right-radius:6px'
@@ -5979,15 +6797,44 @@ function applyAccountSettings(settings) {
   for (const [key, value] of Object.entries(settings.notifications || {})) {
     localStorage.setItem('cfg_' + key, value ? '1' : '0');
   }
+  // Perfil e XP de riqueza/charme voltam da conta depois do logout/troca de
+  // aparelho (o storage local é limpo no logout). XP nunca regride: vale o
+  // maior entre o aparelho e a conta.
+  if (settings.profile && typeof settings.profile === 'object') {
+    if (settings.profile.gender) localStorage.setItem('diamondGender', settings.profile.gender);
+    if (settings.profile.birth) localStorage.setItem('diamondBirth', settings.profile.birth);
+    if (settings.profile.country) localStorage.setItem('diamondCountry', settings.profile.country);
+    if (typeof settings.profile.bio === 'string') localStorage.setItem('diamondBio', settings.profile.bio);
+  }
+  if (typeof settings.wealthXP === 'number') {
+    localStorage.setItem('diamondWealthXP',
+      String(Math.max(Number(localStorage.getItem('diamondWealthXP')) || 0, settings.wealthXP)));
+  }
+  if (typeof settings.charmXP === 'number') {
+    localStorage.setItem('diamondCharmXP',
+      String(Math.max(Number(localStorage.getItem('diamondCharmXP')) || 0, settings.charmXP)));
+  }
+  try {
+    if (window.diamondWealthLevel) {
+      localStorage.setItem('diamondLevel',
+        String(Math.max(Number(localStorage.getItem('diamondLevel')) || 0, diamondWealthLevel())));
+    }
+  } catch (e) {}
 }
 
 window.diamondAuthAction = async function(action) {
   authMsg('Aguarde...');
+  if (action !== 'registerEmail') {
+    try { sessionStorage.removeItem('diamondPendingName'); } catch (e) {}
+  }
   try {
     if (action === 'google') {
       await signInWithPopup(auth, new GoogleAuthProvider());
     } else if (action === 'registerEmail') {
       const name = $('authName').value.trim();
+      if (name) {
+        try { sessionStorage.setItem('diamondPendingName', JSON.stringify({ name, at: Date.now() })); } catch (e) {}
+      }
       const cred = await createUserWithEmailAndPassword(auth, $('authEmail').value.trim(), $('authPass').value);
       if (name) {
         await updateProfile(cred.user, { displayName: name });
@@ -6052,7 +6899,8 @@ window.diamondSecurityAction = async function(action) {
       } else if (provider === 'google.com') {
         await reauthenticateWithPopup(user, new GoogleAuthProvider());
       }
-      try { if (typeof socket !== 'undefined') socket.disconnect(); } catch (e) {}
+      diamondStopSocketSession();
+      try { sessionStorage.setItem('diamondAuthFlash', 'Conta excluída. Sentiremos sua falta 💎'); } catch (e) {}
       await deleteDoc(doc(db, 'users', user.uid)).catch(() => {});
       await deleteUser(user);
       toast('Conta excluída. Sentiremos sua falta 💎');
@@ -6064,23 +6912,82 @@ window.diamondSecurityAction = async function(action) {
 };
 
 window.diamondLogout = async function() {
-  try { if (typeof socket !== 'undefined') socket.disconnect(); } catch (e) {}
-  await signOut(auth);
+  if (window.__diamondLoggingOut) return;
+  window.__diamondLoggingOut = true;
+  diamondStopSocketSession();
+  try {
+    await signOut(auth);
+    // O listener de auth (usuário nulo) também limpa e recarrega; aqui é a
+    // garantia caso ele não dispare. Preferências globais ficam (idioma,
+    // tema, avisos, capacidade de vídeo do aparelho).
+    diamondClearAccountStorage();
+    diamondResetAccountMemory();
+    try { sessionStorage.setItem('diamondSessionReset', 'logged-out'); } catch (e) {}
+    location.reload();
+  } catch (e) {
+    window.__diamondLoggingOut = false;
+    console.error(e);
+    if (typeof toast === 'function') toast('❌ Não consegui sair. Tenta de novo.');
+    if (auth.currentUser) diamondStartSocketSession(auth.currentUser);
+  }
 };
 
 onAuthStateChanged(auth, async user => {
   const splash = document.getElementById('diamondSplash'); if (splash) setTimeout(()=>{splash.style.transition='opacity .45s';splash.style.opacity='0';setTimeout(()=>splash.remove(),480);},4300);
   const screen = $('authScreen');
   if (!user) {
+    diamondStopSocketSession();
+    if (balanceSyncTimer) { clearInterval(balanceSyncTimer); balanceSyncTimer = null; }
+    if (window.diamondProfileUnsub) { window.diamondProfileUnsub(); window.diamondProfileUnsub = null; }
+    if (window.diamondAnnouncementUnsub) { window.diamondAnnouncementUnsub(); window.diamondAnnouncementUnsub = null; }
+    const hadAccount = window.__diamondSessionUid || localStorage.getItem('diamondUid');
+    window.__diamondSessionUid = null;
+    if (hadAccount) {
+      // Saiu da conta (logout, banimento, exclusão ou sessão vencida):
+      // nada da conta fica no aparelho pra próxima pessoa que entrar.
+      diamondClearAccountStorage();
+      diamondResetAccountMemory();
+      let guard = '';
+      try { guard = sessionStorage.getItem('diamondSessionReset') || ''; } catch (e) {}
+      if (guard !== 'logged-out') {
+        try { sessionStorage.setItem('diamondSessionReset', 'logged-out'); } catch (e) {}
+        location.reload();
+        return;
+      }
+    }
     screen.style.display = 'flex';
-    authMsg('');
+    let flash = '';
+    try {
+      flash = sessionStorage.getItem('diamondAuthFlash') || '';
+      sessionStorage.removeItem('diamondAuthFlash');
+    } catch (e) {}
+    authMsg(flash);
     return;
   }
+  if (!diamondEnsureCleanSession(user)) return; // troca de conta: limpou e está recarregando
+  window.__diamondSessionUid = user.uid;
+  try {
+    localStorage.setItem('diamondUid', user.uid);
+    sessionStorage.removeItem('diamondSessionReset');
+  } catch (e) {}
+  // Conta recém-criada neste aparelho: aplica o nome digitado no cadastro,
+  // mesmo se a troca de conta tiver limpado/recarregado no meio.
+  try {
+    const pending = JSON.parse(sessionStorage.getItem('diamondPendingName') || 'null');
+    const createdAt = user.metadata && user.metadata.creationTime
+      ? Date.parse(user.metadata.creationTime) : 0;
+    if (pending && pending.name && Date.now() - pending.at < 10 * 60 * 1000 &&
+        createdAt && Date.now() - createdAt < 10 * 60 * 1000 && !user.displayName) {
+      await updateProfile(user, { displayName: pending.name }).catch(() => {});
+      localStorage.setItem('diamondName', pending.name);
+    }
+    sessionStorage.removeItem('diamondPendingName');
+  } catch (e) {}
 
   let profile = {};
   try { profile = await saveProfile(user); }
   catch (e) { console.warn('Não foi possível salvar o perfil no Firestore:', e); }
-  if (profile.role === 'banned') { screen.style.display='flex'; authMsg('🚫 Sua conta foi banida pela administração.'); await signOut(auth); return; }
+  if (profile.role === 'banned') { screen.style.display='flex'; authMsg('🚫 Sua conta foi banida pela administração.'); diamondHandleBanned(); return; }
 
   window.diamondAccountCreatedAt = (user.metadata && user.metadata.creationTime) ? Date.parse(user.metadata.creationTime) : (profile.createdAt && profile.createdAt.toMillis ? profile.createdAt.toMillis() : 0);
   window.diamondKitNewRemote = (profile.settings && profile.settings.kitNew) || null;
@@ -6093,6 +7000,17 @@ onAuthStateChanged(auth, async user => {
   };
   if (profile.customName) localStorage.setItem('diamondCustomName', profile.customName);
   applyAccountSettings(profile.settings);
+  if (!(profile.settings && profile.settings.profile) && window.diamondSaveSettings) {
+    const localProfile = {
+      gender: localStorage.getItem('diamondGender') || '',
+      birth: localStorage.getItem('diamondBirth') || '',
+      country: localStorage.getItem('diamondCountry') || '',
+      bio: localStorage.getItem('diamondBio') || ''
+    };
+    if (localProfile.gender || localProfile.birth || localProfile.country || localProfile.bio) {
+      diamondSaveSettings({ profile: localProfile });
+    }
+  }
   try {
     const _albumLocal = JSON.parse(localStorage.getItem('diamondAlbum') || '[]');
     if (window.diamondPublishAlbumThumbs) diamondPublishAlbumThumbs(Array.isArray(_albumLocal) ? _albumLocal : []);
@@ -6122,7 +7040,7 @@ onAuthStateChanged(auth, async user => {
     applyAccountSettings(data.settings);
     if (data.settings && data.settings.kitNew) window.diamondKitNewRemote = data.settings.kitNew;
     if (typeof applyIdBadge === 'function') applyIdBadge(data.appId);
-    if (data.role === 'banned') { signOut(auth); location.reload(); return; }
+    if (data.role === 'banned') { diamondHandleBanned(); return; }
     const ownerNow = data.role === 'owner';
     window.diamondIsOwner = ownerNow; window.diamondRole=data.role||'';
     window.diamondMyProfile={uid:user.uid,appId:data.appId||'',role:data.role||'',agencyId:data.agencyId||'',vipLevel:(typeof data.vipLevel==='number'?data.vipLevel:null),country:localStorage.getItem('diamondCountry')||'🇧🇷 Brazil'};
@@ -6165,6 +7083,7 @@ onAuthStateChanged(auth, async user => {
     window.diamondPhotoURL = cloudPhoto || profile.photo || user.photoURL || profile.photoURL || '';
   }
   if (window.diamondPhotoURL) localStorage.setItem('diamondPhotoURL', window.diamondPhotoURL);
+  else localStorage.removeItem('diamondPhotoURL');
   if (cloudPhoto) localStorage.setItem('diamondPhoto', cloudPhoto);
   else if (!(localCustom && localCustom.startsWith('data:'))) {
     const localPhoto = localStorage.getItem('diamondPhoto');
@@ -6184,6 +7103,10 @@ onAuthStateChanged(auth, async user => {
   const profileName = $('profileName');
   if (profileName) profileName.textContent = name;
 
+  if (!window.diamondPhotoURL) {
+    document.querySelectorAll('#profile .avatar img:not(#reiFrame):not(#roleFrameImg):not(#oficialFrame)')
+      .forEach(img => img.remove());
+  }
   if (window.diamondPhotoURL) {
     const avatar = document.querySelector('#profile .avatar');
     if (avatar) {
@@ -6202,16 +7125,7 @@ onAuthStateChanged(auth, async user => {
   screen.style.display = 'none';
   authMsg('');
 
-  try {
-    const token = await user.getIdToken();
-    window.diamondToken = token;
-    if (typeof socket !== 'undefined') {
-      socket.auth = { token };
-      if (!socket.connected) socket.connect();
-    }
-  } catch (e) {
-    console.warn('Não foi possível conectar o Socket.IO com o token:', e);
-  }
+  diamondStartSocketSession(user);
 
   if (typeof toast === 'function') toast('✅ Bem-vindo, ' + name + '!');
 });
@@ -6474,31 +7388,16 @@ window.setBackpackCat=function(cat){window.backpackCat=cat;openBackpack();};
 html,body{overscroll-behavior-y:none!important}
 #profile{overflow-y:auto!important;max-height:calc(100dvh - 130px)!important;padding-bottom:110px!important}
 </style>
-<script>
-</script>
 
 <script>
 window.diamondFindMyRoom=async function(){
   if(!window.diamondUid)return null;
-  var local=(typeof rooms!=='undefined'?rooms:[]).find(function(r){return r[8]===window.diamondUid;})
-    ||(typeof rooms!=='undefined'?rooms:[]).find(function(r){return r[7]&&r[7].indexOf(window.diamondUid.slice(0,8).toLowerCase())>-1;});
   if(window.diamondFindMyRoomRemote){
     try{var remote=await diamondFindMyRoomRemote();if(remote)return remote;}catch(e){}
   }
+  var local=(typeof rooms!=='undefined'?rooms:[]).find(function(r){return r[8]===window.diamondUid&&r[7];});
   return local||null;
 };
-(function(){
-  var origCreate=window.createRoom;
-  window.createRoom=async function(){
-    var mine=await diamondFindMyRoom();
-    if(mine){
-      toast('Você já tem uma sala salva: '+mine[1]+'. Entrando nela...');
-      if(window.openRoom)openRoom(mine[1],mine[7]);
-      return;
-    }
-    if(origCreate)return origCreate();
-  };
-})();
 </script>
 
 <script>
@@ -6638,7 +7537,7 @@ window.showWinnerBanner=function(name,text,emoji){
 .owner-pill{background:rgba(15,23,42,.62)!important;backdrop-filter:blur(8px);border-radius:99px!important;padding:6px 16px 6px 6px!important}
 </style>
 <script>
-setTimeout(function(){if(window.buildChairs)buildChairs(20);},2500);
+setTimeout(function(){if(window.buildChairs)buildChairs((window.currentRoomMeta||{}).seatCount||window.diamondSeatCount||20);},2500);
 </script>
 
 <style>
@@ -6922,7 +7821,7 @@ document.addEventListener('click',function(e){
       document.querySelectorAll('.gtab').forEach(function(x){x.style.borderBottom='3px solid transparent'});
       t.style.borderBottom='3px solid #fff';
       document.getElementById('gifts').innerHTML=window.descontoGifts.map(function(g){
-        return '<div class="gift" onclick="selectGift(this,'+diamondJsArg(g[0])+','+(Number(g[2])||0)+','+diamondJsArg(g[1])+',true)"><span class="gi" style="position:relative"><img src="'+g[3]+'" loading="eager">'+((idx===1||idx===2)?'<span style="position:absolute;top:2px;right:2px;background:linear-gradient(90deg,#7c3aed,#db2777);color:#fff;font-size:9px;font-weight:1000;padding:2px 7px;border-radius:99px">Diamond</span>':'')+'</span><span class="gift-name">'+esc(g[1])+'</span><span class="gift-price">🪙 '+g[2].toLocaleString('pt-BR')+'</span><button class="send-btn" onclick="event.stopPropagation();sendSelectedGift()">Enviar</button></div>';
+        return '<div class="gift" onclick="selectGift(this,'+diamondJsArg(g[0])+','+(Number(g[2])||0)+','+diamondJsArg(g[1])+',true)"><span class="gi" style="position:relative"><img src="'+g[3]+'" loading="lazy" decoding="async">'+((idx===1||idx===2)?'<span style="position:absolute;top:2px;right:2px;background:linear-gradient(90deg,#7c3aed,#db2777);color:#fff;font-size:9px;font-weight:1000;padding:2px 7px;border-radius:99px">Diamond</span>':'')+'</span><span class="gift-name">'+esc(g[1])+'</span><span class="gift-price">🪙 '+g[2].toLocaleString('pt-BR')+'</span><button class="send-btn" onclick="event.stopPropagation();sendSelectedGift()">Enviar</button></div>';
       }).join('');
     }
   }
@@ -7243,7 +8142,7 @@ window.toggleRoomChat=function(){
  +'<h3 style="margin:0 0 14px">Ferramentas de entretenimento</h3><div style="display:grid;grid-template-columns:repeat(4,1fr);gap:16px;text-align:center;font-size:12px">'
  +tool('🏠','Modo de sala','openModeControl()')+tool('🎵','jogar música','openMusicPlayer()')+tool('🖼️','foto','openPhotoChat()')
  +'</div><h3 style="margin:22px 0 14px">Ferramentas básicas</h3><div style="display:grid;grid-template-columns:repeat(4,1fr);gap:16px;text-align:center;font-size:12px">'
- +tool('⚙️','Configuração dos quartos','openRoomConfig()')+tool('👤','gerente de quarto',"toast('👤 Gerente de quarto')")+tool('🚫','Lista negra de sala','openBlocks()')+tool('💬','Feedback',"toast('💬 Feedback enviado')")
+ +tool('⚙️','Configuração dos quartos','openRoomConfigNew()')+tool('👤','gerente de quarto',"openRoomAdmin('managers')")+tool('🚫','Lista negra de sala',"openRoomAdmin('blacklist')")+tool('💬','Feedback',"toast('💬 Feedback enviado')")
  +tool('🎁','Registro de presente',"toast('🎁 Registro de presentes')")+tool('🔗','Partilhar','shareRoom()')+tool('🧹','Limpeza Anômala',"toast('🧹 Limpeza feita')")+tool('📱','Limpar tela',"document.getElementById('roomMsgs').innerHTML=''")
  +'</div></div>';
  function tool(icon,label,fn){return '<div onclick="closeFolha();'+fn+'" style="cursor:pointer"><div style="width:58px;height:58px;margin:auto;border:1px solid #e5e7eb;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:26px;color:#2e1065">'+icon+'</div><div style="margin-top:6px;color:#4b5563">'+esc(label)+'</div></div>'}
@@ -7255,14 +8154,15 @@ window.toggleRoomChat=function(){
  if(btns.length)btns[btns.length-1].setAttribute('onclick','openFolha()');
  window.shareRoom=function(){if(navigator.share)navigator.share({title:currentRoom,text:'Entre na minha sala Black Diamond Lives',url:location.href});else toast('🔗 Link da sala copiado')};
  window.openModeControl=function(){
-   var counts=[8,12,15,20,30],cur=Number(localStorage.getItem('diamondSeatCount')||20);
+   if(window.diamondCanManageRoom&&!diamondCanManageRoom()){toast('🚫 Só o dono ou gerente muda o modo da sala');return;}
+   var counts=[8,12,15,20,30],cur=Number((window.currentRoomMeta||{}).seatCount||window.diamondSeatCount||20);
    var box=document.createElement('div');box.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:130;display:flex;align-items:flex-end';
    box.innerHTML='<div style="background:#fff;color:#1e1b4b;width:100%;max-width:480px;margin:auto;border-radius:24px 24px 0 0;padding:20px;text-align:center"><h3>Controle de modo</h3><div id="modePreview" style="background:linear-gradient(180deg,#7c3aed,#3b0764);border-radius:18px;padding:18px;margin:14px auto;max-width:280px;color:#fff"></div><div style="display:flex;gap:8px;overflow-x:auto;justify-content:center">'+counts.map(function(c){return '<button onclick="previewMode('+c+',this)" style="padding:10px 14px;border-radius:99px;border:none;background:'+(c===cur?'#e9d5ff':'#f3f4f6')+';font-weight:700">'+c+' pessoas</button>'}).join('')+'</div><button id="modeUse" style="width:100%;padding:15px;border:none;border-radius:99px;background:linear-gradient(90deg,#7c3aed,#ec4899);color:#fff;font-weight:1000;margin-top:16px">Uso</button></div>';
    document.body.appendChild(box);
    var chosen=cur;
    window.previewMode=function(c,el){chosen=c;document.getElementById('modePreview').innerHTML=Array.from({length:c},function(_,i){return '<span style="display:inline-flex;width:34px;height:34px;margin:4px;border-radius:50%;background:rgba(255,255,255,.25);align-items:center;justify-content:center">🪑</span>'}).join('')};
    previewMode(cur);
-   box.querySelector('#modeUse').onclick=function(){localStorage.setItem('diamondSeatCount',chosen);box.remove();toast('🪑 Sala com '+chosen+' cadeiras');if(window.buildChairs)buildChairs()};
+   box.querySelector('#modeUse').onclick=async function(){box.remove();if(window.diamondUpdateRoomConfig&&await diamondUpdateRoomConfig({seatCount:chosen}))toast('🪑 Sala com '+chosen+' cadeiras');};
    box.onclick=function(e){if(e.target===box)box.remove()};
  };
  window.openMusicPlayer=function(){
@@ -7293,7 +8193,8 @@ window.toggleRoomChat=function(){
  function toggle(label,desc,on){return '<div style="display:flex;justify-content:space-between;gap:14px;background:#fff;padding:18px;margin:0 14px;border-bottom:1px solid #eee"><div><b>'+esc(label)+'</b>'+(desc?'<div style="color:#9ca3af;font-size:13px;margin-top:5px">'+esc(desc)+'</div>':'')+'</div><input type="checkbox" '+(on?'checked':'')+' style="width:52px;height:30px;accent-color:#7c3aed"></div>'}
  window.openRoomConfigNew=function(){
   page('Configuração dos quartos',
-   '<div style="background:#fff;margin:14px;border-radius:18px;overflow:hidden"><div style="display:flex;justify-content:space-between;padding:18px"><b>Nome do quarto</b><input id="cfgNameNew" value="'+esc(window.currentRoom||'Minha Sala')+'" style="border:none;text-align:right;font-size:16px;outline:none;width:150px"></div><div style="display:flex;justify-content:space-between;padding:18px;border-top:1px solid #eee"><b>Senha</b><input id="cfgPassNew" type="password" placeholder="Sem senha" style="border:none;text-align:right;font-size:16px;outline:none;width:150px"></div></div>'
+   '<div style="background:#fff;margin:14px;border-radius:18px;overflow:hidden"><div style="display:flex;justify-content:space-between;padding:18px"><b>Nome do quarto</b><input id="cfgNameNew" value="'+esc(window.currentRoom||'Minha Sala')+'" style="border:none;text-align:right;font-size:16px;outline:none;width:150px"></div><div style="display:flex;justify-content:space-between;padding:18px;border-top:1px solid #eee"><b>Senha</b><input id="cfgPassNew" type="password" placeholder="'+((window.currentRoomMeta||{}).isPrivate?'🔒 Definida — nova p/ trocar':'Sem senha')+'" style="border:none;text-align:right;font-size:16px;outline:none;width:190px"></div>'
+   +'<label style="display:flex;gap:8px;align-items:center;padding:14px 18px;border-top:1px solid #eee"><input id="cfgPassRemoveNew" type="checkbox"> Remover a senha (sala pública)</label></div>'
    +row('Tema','','openThemes()')+row('Cobertura do quarto','','openPhotoChat()')+row('Modo de sala','Modo clássico','openModeControl()')
    +toggle('Informações do quarto','Incluindo barragem de entrada na sala, banner de entrada na sala e efeitos especiais de veículos.',true)
    +toggle('Efeitos especiais para pequenos presentes','',true)
@@ -7310,21 +8211,20 @@ window.toggleRoomChat=function(){
  window.openRoomTopic=function(){
   page('Definir o tópico da sala','<div style="background:#fff;margin:14px;border-radius:18px;padding:18px"><b>Tema</b><input id="topicTitle" placeholder="Digite um assunto" style="width:100%;box-sizing:border-box;padding:14px;margin:10px 0;border:1px solid #eee;border-radius:12px"><b>Conteúdo</b><textarea id="topicBody" placeholder="Insira o conteúdo" style="width:100%;box-sizing:border-box;padding:14px;margin:10px 0;border:1px solid #eee;border-radius:12px;min-height:120px"></textarea><button onclick="localStorage.setItem(\'diamondRoomTopic\',document.getElementById(\'topicBody\').value);toast(\'📌 Tópico guardado\')" style="width:100%;padding:15px;border:none;border-radius:99px;background:#7c3aed;color:#fff;font-weight:1000">Guardar</button></div>');
  };
- window.openRoomAdmin=function(title){
-  page(title,'<div style="padding:30px;text-align:center;color:#9ca3af">Nenhum usuário nesta lista ainda.</div>');
- };
- var sheet=document.getElementById('folhaSheet');
- if(sheet)sheet.innerHTML=sheet.innerHTML.replace('openRoomConfig()','openRoomConfigNew()').replace("toast('👤 Gerente de quarto')","openRoomAdmin('administração do quarto')").replace('openBlocks()',"openRoomAdmin('Lista negra')");
 })();
 </script>
 
 <script>
-document.addEventListener('click',function(e){
+document.addEventListener('click',async function(e){
  if(e.target.textContent.trim()!=='Guardar')return;
  var n=document.getElementById('cfgNameNew'),pw=document.getElementById('cfgPassNew');
- if(n&&n.value.trim()){window.currentRoom=n.value.trim();localStorage.setItem('diamondRoomName',window.currentRoom);var t=document.querySelector('#roomPage .room-title,#roomTitle');if(t)t.textContent=window.currentRoom}
- if(pw)localStorage.setItem('diamondRoomPass',pw.value);
- if(n||pw)toast(pw&&pw.value?'🔒 Sala privada, nome e senha guardados':'✅ Nome da sala guardado');
+ if(!n&&!pw)return;
+ var remove=document.getElementById('cfgPassRemoveNew');
+ if(!window.diamondUpdateRoomConfig){toast('⏳ Aguardando login para salvar a sala');return;}
+ var ok=await diamondUpdateRoomConfig({
+   title:n&&n.value.trim()?n.value.trim():undefined,
+   password:remove&&remove.checked?'':(pw&&pw.value?pw.value:undefined)});
+ if(ok)toast(pw&&pw.value?'🔒 Sala privada, nome e senha guardados':'✅ Configuração da sala guardada');
 },true);
 </script>
 
@@ -7542,7 +8442,7 @@ setInterval(function(){var av=document.querySelector('#profile .avatar');if(av)a
 <script>
 window.openMyRoomOrCreate=async function(el){
  var mine=window.diamondFindMyRoom?await diamondFindMyRoom():null;
- if(mine&&window.openRoom){openRoom(mine[1],mine[7]);return} var saved=localStorage.getItem('diamondRoomName')||'Black Diamond'; if(window.openRoom){openRoom(saved,'');return}
+ if(mine&&mine[7]&&window.openRoom){openRoom(mine[1],mine[7]);return}
  if(window.openCreate)openCreate(el);
 };
 </script>
@@ -7800,7 +8700,7 @@ setInterval(function(){
  function wrapRoom(){
   if(wrapped||typeof window.openRoom!=='function')return;
   var orig=window.openRoom; wrapped=true;
-  window.openRoom=function(){var r=orig.apply(this,arguments);setTimeout(window.showLoboEntrance,900);return r};
+  window.openRoom=function(){var r=orig.apply(this,arguments);Promise.resolve(r).then(function(ok){if(ok!==false)setTimeout(window.showLoboEntrance,900);});return r};
  }
  grant(); wrapRoom();
  setInterval(function(){grant();showBrasao();wrapRoom()},2500);
@@ -7906,7 +8806,7 @@ setInterval(function(){
  function wrapRoom(){
   if(wrapped||typeof window.openRoom!=='function')return;
   var orig=window.openRoom; wrapped=true;
-  window.openRoom=function(){var r=orig.apply(this,arguments);setTimeout(window.showNewEntrance,900);return r};
+  window.openRoom=function(){var r=orig.apply(this,arguments);Promise.resolve(r).then(function(ok){if(ok!==false)setTimeout(window.showNewEntrance,900);});return r};
  }
  check(); wrapRoom();
  setInterval(function(){check();decorateBalloon();wrapRoom()},2000);
@@ -8176,7 +9076,7 @@ setInterval(function(){
  function wrapRoom(){
   if(wrapped||typeof window.openRoom!=='function')return;
   var orig=window.openRoom; wrapped=true;
-  window.openRoom=function(){var r=orig.apply(this,arguments);setTimeout(window.showVip1Entrance,950);return r};
+  window.openRoom=function(){var r=orig.apply(this,arguments);Promise.resolve(r).then(function(ok){if(ok!==false)setTimeout(window.showVip1Entrance,950);});return r};
  }
  // Balao VIP1: arte atras das proprias mensagens na sala
  function decorateBalloon(){
@@ -8555,24 +9455,27 @@ window.diamondPrettyChoose=async function(id,modelIdx){
 (function(){
   var state={locked:null,mySeat:0,muted:false,room:''};
   var sock=(typeof socket!=='undefined'?socket:sock);
-  function roomTitle(){return (typeof currentRoom!=='undefined'&&currentRoom)||roomTitle()||'';}
-  function myNameVal(){return (typeof myName!=='undefined'&&myName)||myNameVal()||'Usuário';}
+  function roomTitle(){return (typeof currentRoom!=='undefined'&&currentRoom)||window.currentRoom||'';}
+  function myNameVal(){return (typeof myName!=='undefined'&&myName)||'Usuário';}
   window.diamondSeatState=state;
   function esc(t){return String(t==null?'':t).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
   function role(){return window.diamondRole||(window.diamondMyProfile&&window.diamondMyProfile.role)||'';}
   function canManage(){
+    // Equipe, dono da sala ou gerente DESTA sala (cargo global de
+    // gerente nao gerencia sala dos outros).
+    if(window.diamondCanManageRoom)return diamondCanManageRoom();
     if(window.diamondIsOwner)return true;
     var r=role();
-    if(r==='owner'||r==='super_admin'||r==='admin'||r==='manager')return true;
+    if(r==='owner'||r==='super_admin'||r==='admin')return true;
     return !!(window.currentRoomOwnerUid&&window.diamondUid&&window.currentRoomOwnerUid===window.diamondUid);
   }
   window.diamondCanManageSeats=canManage;
-  function roomKey(){return (typeof currentRoomKey!=='undefined'&&currentRoomKey)||window.currentRoomKey||roomTitle();}
+  function roomKey(){return (typeof currentRoomKey!=='undefined'&&currentRoomKey)||window.currentRoomKey||'';}
   function applyLocks(locked){
     if(!Array.isArray(locked))return;
     state.locked=locked.map(Number).filter(function(n){return n>=1&&n<=30;});
     try{lockedSeats=state.locked.slice();}catch(e){}
-    try{localStorage.setItem('locks_'+roomTitle(),JSON.stringify(state.locked));}catch(e){}
+    try{localStorage.setItem('locks_'+roomKey(),JSON.stringify(state.locked));}catch(e){}
     document.querySelectorAll('.chair').forEach(function(el){
       var n=Number(el.dataset.seat), isLocked=state.locked.indexOf(n)>=0;
       el.classList.toggle('locked',isLocked);
@@ -8617,6 +9520,7 @@ window.diamondPrettyChoose=async function(id,modelIdx){
     if(!data)return;
     if(data.room&&roomKey()&&data.room!==roomKey())return;
     state.room=data.room||roomKey();
+    if(data.seatCount&&window.buildChairs&&window.diamondSeatCount!==data.seatCount)buildChairs(data.seatCount);
     if(Array.isArray(data.locked))applyLocks(data.locked);
     if(Array.isArray(data.seats)){
       var seen={};
@@ -8632,15 +9536,15 @@ window.diamondPrettyChoose=async function(id,modelIdx){
   }
   window.diamondApplySeatState=applySeatState;
 
-  /* Enriquece join-room com dono/cargo para o servidor autorizar bloqueios */
+  /* join-room leva a senha digitada (memoria) p/ o servidor validar,
+     inclusive na reconexao. Dono/cargo o servidor le do Firestore. */
   if(sock&&sock.emit&&!sock.__diamondSeatWrapped){
     var rawEmit=sock.emit.bind(socket);
     sock.emit=function(ev,payload){
       if(ev==='join-room'&&payload&&typeof payload==='object'){
         payload=Object.assign({},payload,{
-          roomTitle:roomTitle()||payload.room||'',
-          roomOwnerUid:window.currentRoomOwnerUid||'',
-          role:role()
+          roomTitle:roomTitle()||'',
+          roomPassword:payload.roomPassword||(window._diamondRoomPass||{})[payload.room]||''
         });
       }
       return rawEmit.apply(null,[ev,payload].concat(Array.prototype.slice.call(arguments,2)));
@@ -8660,6 +9564,43 @@ window.diamondPrettyChoose=async function(id,modelIdx){
     });
     sock.on('seat-denied',function(d){
       if(window.toast)toast(d&&d.locked?'🔒 Essa cadeira tá bloqueada':'Essa cadeira tá ocupada');
+    });
+    sock.on('room-mode',function(d){
+      if(!d||(d.room&&d.room!==roomKey()))return;
+      if(window.currentRoomMeta)window.currentRoomMeta.seatCount=d.seatCount;
+      if(window.buildChairs&&window.diamondSeatCount!==d.seatCount)buildChairs(d.seatCount);
+    });
+    sock.on('room-meta',function(d){
+      if(!d||(d.room&&d.room!==roomKey()))return;
+      if(window.currentRoomMeta){
+        window.currentRoomMeta.seatCount=d.seatCount;
+        window.currentRoomMeta.isPrivate=!!d.isPrivate;
+        if(d.ownerUid)window.currentRoomMeta.ownerUid=d.ownerUid;
+      }
+      if(d.ownerUid)window.currentRoomOwnerUid=d.ownerUid;
+      if(window.buildChairs&&window.diamondSeatCount!==d.seatCount)buildChairs(d.seatCount);
+    });
+    function leaveDenied(msg){
+      state.mySeat=0; state.locked=null;
+      try{seated=false;}catch(e){}
+      window.__diamondInRoom=false;
+      if(window.closeRoom)closeRoom();
+      if(window.toast)toast(msg);
+    }
+    sock.on('room-denied',function(d){
+      if(d&&d.room&&roomKey()&&d.room!==roomKey())return;
+      var msg=d&&d.reason==='blacklist'?'🚫 Você está na lista negra desta sala'
+        :d&&d.reason==='password'?'❌ Senha da sala incorreta'
+        :d&&d.reason==='not-found'?'🏠 Sala não encontrada'
+        :'⚠️ Não consegui entrar na sala agora. Tente de novo.';
+      if(d&&d.reason==='password'&&window._diamondRoomPass)delete window._diamondRoomPass[d.room];
+      leaveDenied(msg);
+    });
+    sock.on('room-kicked',function(d){
+      if(d&&d.room&&roomKey()&&d.room!==roomKey())return;
+      leaveDenied(d&&d.reason==='blacklist'
+        ?'🚫 Você foi colocado na lista negra desta sala'
+        :'🚪 Você foi expulso desta sala');
     });
   }
 
@@ -8736,7 +9677,7 @@ window.diamondPrettyChoose=async function(id,modelIdx){
     }
     /* Servidor antigo/sem resposta: mantém local para o dono não ficar travado */
     var cur=(state.locked||[]).slice();
-    if(all)cur=locked?Array.from({length:20},function(_,i){return i+1;}):[];
+    if(all)cur=locked?Array.from({length:window.diamondSeatCount||20},function(_,i){return i+1;}):[];
     else if(locked){if(cur.indexOf(Number(seat))<0)cur.push(Number(seat));}
     else cur=cur.filter(function(n){return n!==Number(seat);});
     applyLocks(cur);
@@ -8906,6 +9847,10 @@ window.diamondPrettyChoose=async function(id,modelIdx){
         items.push({label:'💬 Enviar mensagem',fn:function(){closeSlotMenu();if(window.diamondStartChat)diamondStartChat(occUid,occName);}});
         items.push({label:(window.isBlocked&&isBlocked(occUid)?'✅ Desbloquear ':'🚫 Bloquear ')+occName,danger:true,fn:function(){if(window.toggleBlockUser)toggleBlockUser(occUid,occName);}});
         items.push({label:'⚠️ Denunciar '+occName,fn:function(){closeSlotMenu();if(window.reportUser)reportUser(occUid,occName);}});
+        if(manage&&occUid!==(window.currentRoomMeta||{}).ownerUid){
+          items.push({label:'🚪 Expulsar da sala',danger:true,fn:function(){closeSlotMenu();if(window.diamondKickFromRoom)diamondKickFromRoom(occUid,false);}});
+          items.push({label:'🚫 Lista negra da sala',danger:true,fn:function(){closeSlotMenu();if(window.diamondKickFromRoom)diamondKickFromRoom(occUid,true);}});
+        }
       }else{
         items.push({label:occName||('Cadeira '+seat),disabled:true});
       }
@@ -8949,11 +9894,15 @@ window.diamondPrettyChoose=async function(id,modelIdx){
   if(window.openRoom&&!window.__diamondOpenRoomSeatWrapped){
     var rawOpen=window.openRoom;
     window.openRoom=function(title,key){
-      state.mySeat=0; state.locked=null; state.room=key||title||'';
+      state.mySeat=0; state.locked=null; state.room=key||'';
       var out=rawOpen.apply(this,arguments);
-      setTimeout(function(){
-        if(sock&&sock.connected)sock.emit('get-seat-state',{room:roomKey()});
-      },350);
+      Promise.resolve(out).then(function(ok){
+        if(ok===false)return;
+        state.room=roomKey();
+        setTimeout(function(){
+          if(sock&&sock.connected)sock.emit('get-seat-state',{room:roomKey()});
+        },350);
+      });
       return out;
     };
     window.__diamondOpenRoomSeatWrapped=true;

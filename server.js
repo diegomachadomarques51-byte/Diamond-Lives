@@ -30,6 +30,17 @@ app.get('/.well-known/assetlinks.json', (req, res) => {
   ]);
 });
 
+app.disable('x-powered-by');
+// Arquivos internos nunca sao servidos, mesmo se cairem em public/ por engano
+// (o server.js antigo ja ficou publico assim). O pacote de atualizacao do
+// public/ leva SO index.html + imagens; server.js vai solto na raiz do projeto.
+app.use((req, res, next) => {
+  const base = req.path.split('/').pop();
+  if (['server.js', 'package.json', 'package-lock.json', '.env', 'firestore.rules'].includes(base)) {
+    return res.status(404).send('Not found');
+  }
+  next();
+});
 app.use(express.static(path.join(__dirname, 'public')));
 
 // ---------------------------------------------------------------------------
@@ -103,21 +114,38 @@ async function verifyFirebaseToken(token) {
     email: payload.email || '',
     phone: payload.phone_number || '',
     picture: payload.picture || '',
+    exp: payload.exp * 1000,
   };
 }
 
 async function firestoreGet(path, token) {
-  const res = await fetch(
-    'https://firestore.googleapis.com/v1/projects/' + FIREBASE_PROJECT_ID +
-    '/databases/(default)/documents/' + path,
-    { headers: { Authorization: 'Bearer ' + token } }
-  );
-  if (!res.ok) return null;
-  return res.json();
+  const r = await firestoreGetStatus(path, token);
+  return r.doc;
+}
+async function firestoreGetStatus(path, token) {
+  try {
+    const res = await fetch(
+      'https://firestore.googleapis.com/v1/projects/' + FIREBASE_PROJECT_ID +
+      '/databases/(default)/documents/' + path,
+      { headers: { Authorization: 'Bearer ' + token } }
+    );
+    if (res.status === 404) return { doc: null, missing: true };
+    if (!res.ok) return { doc: null, missing: false };
+    return { doc: await res.json(), missing: false };
+  } catch (e) { return { doc: null, missing: false }; }
 }
 function fieldString(doc, name) {
   const f = doc && doc.fields && doc.fields[name];
   return f && typeof f.stringValue === 'string' ? f.stringValue : '';
+}
+function fieldBool(doc, name) {
+  const f = doc && doc.fields && doc.fields[name];
+  return !!(f && f.booleanValue === true);
+}
+function fieldStringArray(doc, name) {
+  const f = doc && doc.fields && doc.fields[name];
+  const values = f && f.arrayValue && Array.isArray(f.arrayValue.values) ? f.arrayValue.values : [];
+  return values.map(v => (v && typeof v.stringValue === 'string' ? v.stringValue : '')).filter(Boolean).slice(0, 200);
 }
 function fieldInt(doc, name) {
   const f = doc && doc.fields && doc.fields[name];
@@ -130,6 +158,7 @@ function fieldInt(doc, name) {
 async function loadUserIdentity(uid, token) {
   try {
     const doc = await firestoreGet('users/' + encodeURIComponent(uid), token);
+    if (!doc) return null;
     const vipUntil = fieldInt(doc, 'vipUntil');
     const vipRaw = Math.min(12, Math.max(0, fieldInt(doc, 'vipLevel')));
     return {
@@ -139,7 +168,7 @@ async function loadUserIdentity(uid, token) {
       appId: fieldString(doc, 'appId'),
       name: fieldString(doc, 'name'),
     };
-  } catch (e) { return { role: '', vip: 0, appId: '', name: '' }; }
+  } catch (e) { return null; }
 }
 
 // Só aceita conexão Socket.IO de usuário logado no Firebase.
@@ -148,7 +177,8 @@ io.use(async (socket, next) => {
     const token = socket.handshake.auth?.token;
     socket.user = await verifyFirebaseToken(token);
     socket.user.token = token;
-    const identity = await loadUserIdentity(socket.user.uid, token);
+    const identity = (await loadUserIdentity(socket.user.uid, token)) ||
+      { role: '', vip: 0, appId: '', name: '' };
     if (identity.role === 'banned') throw new Error('Conta banida.');
     socket.user.role = identity.role;
     socket.user.vip = identity.vip;
@@ -163,12 +193,82 @@ io.use(async (socket, next) => {
 const users = {};
 const roomTrophy = {}; // troféu da sala: total de presentes recebidos
 const roomLocks = {}; // cadeiras bloqueadas por sala (memória do servidor)
-const DEFAULT_LOCKED_SEATS = [7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20];
-const roomOwnerCache = {}; // roomKey+uid -> {ok, expiresAt}
+const roomSeatCounts = {}; // modo da sala (8/12/15/20/30) vindo do Firestore
+const SEAT_COUNTS = [8, 12, 15, 20, 30];
+const STAFF_ROLES = ['owner', 'super_admin', 'admin'];
 
+function seatCountFor(room) {
+  return SEAT_COUNTS.includes(roomSeatCounts[room]) ? roomSeatCounts[room] : 20;
+}
 function lockedSeatsFor(room) {
-  if (!roomLocks[room]) roomLocks[room] = DEFAULT_LOCKED_SEATS.slice();
+  if (!roomLocks[room]) {
+    // Padrao: cadeiras 1-6 abertas, o resto bloqueado (vale p/ modo 30 tambem).
+    roomLocks[room] = [];
+    for (let i = 7; i <= seatCountFor(room); i++) roomLocks[room].push(i);
+  }
   return roomLocks[room];
+}
+function setSeatCount(room, count) {
+  if (!SEAT_COUNTS.includes(count)) return seatCountFor(room);
+  const before = seatCountFor(room);
+  roomSeatCounts[room] = count;
+  if (count > before && roomLocks[room]) {
+    // Cadeiras novas nascem bloqueadas, igual ao padrao da sala.
+    for (let i = Math.max(7, before + 1); i <= count; i++) {
+      if (!roomLocks[room].includes(i)) roomLocks[room].push(i);
+    }
+    roomLocks[room].sort((a, b) => a - b);
+  }
+  return count;
+}
+
+// Meta da sala lida do Firestore (rooms/{chave}, chave = UID do dono).
+// Cache curto: senha/lista negra/gerente mudam e valem quase na hora;
+// room-meta-refresh invalida na hora quando o dono/gerente salva.
+const roomMetaCache = {}; // room -> {meta, expiresAt}
+async function loadRoomMeta(room, token, fresh) {
+  const cached = roomMetaCache[room];
+  if (!fresh && cached && Date.now() < cached.expiresAt) return cached.meta;
+  const r = await firestoreGetStatus('rooms/' + encodeURIComponent(room), token);
+  let meta;
+  if (r.doc) {
+    const seatCount = fieldInt(r.doc, 'seatCount');
+    meta = {
+      exists: true, error: false,
+      ownerUid: fieldString(r.doc, 'ownerUid'),
+      title: fieldString(r.doc, 'title'),
+      isPrivate: fieldBool(r.doc, 'isPrivate'),
+      passwordHash: fieldString(r.doc, 'passwordHash'),
+      managers: fieldStringArray(r.doc, 'managers'),
+      blacklist: fieldStringArray(r.doc, 'blacklist'),
+      seatCount: SEAT_COUNTS.includes(seatCount) ? seatCount : 20,
+    };
+    setSeatCount(room, meta.seatCount);
+  } else {
+    meta = { exists: false, error: !r.missing, ownerUid: '', title: '',
+      isPrivate: false, passwordHash: '', managers: [], blacklist: [], seatCount: seatCountFor(room) };
+  }
+  roomMetaCache[room] = { meta, expiresAt: Date.now() + 10000 };
+  return meta;
+}
+function isStaff(socket) { return STAFF_ROLES.includes(socket.user.role || ''); }
+function canManageMeta(socket, meta) {
+  const uid = socket.user.uid;
+  return isStaff(socket) || meta.ownerUid === uid || meta.managers.includes(uid);
+}
+// Senha da sala: so o hash PBKDF2 fica no Firestore (rooms.passwordHash),
+// formato pbkdf2$iteracoes$sal$hashBase64. A senha em si nunca e gravada.
+function verifyRoomPassword(password, stored) {
+  const parts = String(stored || '').split('$');
+  if (parts.length !== 4 || parts[0] !== 'pbkdf2') return false;
+  const iterations = Math.floor(Number(parts[1]));
+  if (!Number.isFinite(iterations) || iterations < 10000 || iterations > 600000) return false;
+  try {
+    const expected = Buffer.from(parts[3], 'base64');
+    if (expected.length !== 32) return false;
+    const got = crypto.pbkdf2Sync(String(password || ''), parts[2], iterations, 32, 'sha256');
+    return crypto.timingSafeEqual(got, expected);
+  } catch (e) { return false; }
 }
 function publicSeatUser(id, u) {
   return { id, name: u.name, seat: u.seat, uid: u.uid, photo: u.photo || '', official: !!u.official, vip: u.vip || 0, muted: !!u.muted };
@@ -176,58 +276,20 @@ function publicSeatUser(id, u) {
 function seatState(room) {
   return {
     room,
+    seatCount: seatCountFor(room),
     locked: lockedSeatsFor(room).slice(),
     seats: Object.entries(users)
       .filter(([, u]) => u.room === room && u.seat)
       .map(([id, u]) => publicSeatUser(id, u)),
   };
 }
-async function isRoomOwner(socket, room, roomTitle) {
-  const uid = socket.user.uid;
-  const cacheKey = room + '|' + uid;
-  const cached = roomOwnerCache[cacheKey];
-  if (cached && Date.now() < cached.expiresAt) return cached.ok;
-  let ok = false;
-  try {
-    const doc = await firestoreGet('rooms/' + encodeURIComponent(room), socket.user.token);
-    ok = fieldString(doc, 'ownerUid') === uid;
-    if (!ok && roomTitle) {
-      const res = await fetch(
-        'https://firestore.googleapis.com/v1/projects/' + FIREBASE_PROJECT_ID +
-        '/databases/(default)/documents:runQuery',
-        {
-          method: 'POST',
-          headers: { Authorization: 'Bearer ' + socket.user.token, 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            structuredQuery: {
-              from: [{ collectionId: 'rooms' }],
-              where: {
-                compositeFilter: {
-                  op: 'AND',
-                  filters: [
-                    { fieldFilter: { field: { fieldPath: 'ownerUid' }, op: 'EQUAL', value: { stringValue: uid } } },
-                    { fieldFilter: { field: { fieldPath: 'title' }, op: 'EQUAL', value: { stringValue: roomTitle } } },
-                  ],
-                },
-              },
-              limit: 1,
-            },
-          }),
-        }
-      );
-      if (res.ok) {
-        const rows = await res.json();
-        ok = Array.isArray(rows) && rows.some(r => r && r.document);
-      }
-    }
-  } catch (e) { ok = false; }
-  roomOwnerCache[cacheKey] = { ok, expiresAt: Date.now() + 60000 };
-  return ok;
-}
-async function canManageSeats(socket, room, roomTitle) {
-  const role = socket.user.role || '';
-  if (role === 'owner' || role === 'super_admin' || role === 'admin' || role === 'manager') return true;
-  return isRoomOwner(socket, room, roomTitle);
+async function canManageSeats(socket, room) {
+  // Cargo global de gerente NAO gerencia sala dos outros: so equipe
+  // (dono/super admin/admin), o dono da sala ou gerente DESTA sala.
+  if (isStaff(socket)) return true;
+  if (room === socket.user.uid) return true; // sala propria (chave = UID)
+  const meta = await loadRoomMeta(room, socket.user.token);
+  return canManageMeta(socket, meta);
 }
 
 const seenGiftTx = new Map();
@@ -311,7 +373,81 @@ function cleanPhoto(value, fallback = '') {
   return isHttps || isSmallDataImage ? photo : fallback;
 }
 
+// Presentes da Sorte: voltas fortes aprovadas pelo Diego.
+// Retorno médio em moedas (RTP) de 121,5% do valor enviado, com 100x
+// frequente (0,35%, cerca de 1 a cada 286 envios). A casa continua
+// ganhando porque só 20% do presente vira diamante de quem recebe;
+// os outros 80% ficam para a casa (creditGift usa 0.2 no lucky).
+const LUCKY_TABLE = [
+  [0, 757465], [1, 130000], [2, 60000], [5, 28000], [10, 14000],
+  [25, 4500], [50, 2200], [100, 3500], [250, 250], [500, 70], [1000, 15],
+]; // pesos em milionésimos (soma = 1.000.000)
+
+function scheduleSocketAuthExpiry(socket) {
+  if (socket.authExpiryTimer) clearTimeout(socket.authExpiryTimer);
+  const exp = socket.user && socket.user.exp ? socket.user.exp : 0;
+  if (!exp) return;
+  const delay = Math.max(0, exp + 60000 - Date.now());
+  socket.authExpiryTimer = setTimeout(() => {
+    socket.emit('auth-expired');
+    socket.disconnect(true);
+  }, Math.min(delay, 2147483647));
+  if (socket.authExpiryTimer.unref) socket.authExpiryTimer.unref();
+}
+
 io.on('connection', (socket) => {
+  scheduleSocketAuthExpiry(socket);
+
+  // Renovacao do token sem derrubar a conexao: a cadeira, a sala e a voz
+  // continuam; so troca o token guardado e recarrega cargo/VIP/banimento.
+  let lastAuthRefreshAt = 0;
+  socket.on('auth-refresh', async (payload = {}, ack) => {
+    const reply = typeof ack === 'function' ? ack : () => {};
+    const now = Date.now();
+    if (now - lastAuthRefreshAt < 2000 && payload && payload.token === socket.user.token) {
+      return reply({ ok: true, exp: socket.user.exp || 0 });
+    }
+    lastAuthRefreshAt = now;
+    try {
+      const token = payload && payload.token;
+      const verified = await verifyFirebaseToken(token);
+      if (verified.uid !== socket.user.uid) {
+        // Token de outra conta nesta conexao: derruba pra reconectar limpo.
+        reply({ error: 'Conta diferente. Reconecte.' });
+        socket.disconnect(true);
+        return;
+      }
+      socket.user.token = token;
+      socket.user.exp = verified.exp;
+      socket.user.name = verified.name || socket.user.name;
+      socket.user.email = verified.email || socket.user.email;
+      socket.user.phone = verified.phone || socket.user.phone;
+      socket.user.picture = verified.picture || socket.user.picture;
+      const identity = await loadUserIdentity(socket.user.uid, token);
+      if (identity && identity.role === 'banned') {
+        reply({ error: 'Conta banida.', code: 'banned' });
+        socket.emit('banned');
+        socket.disconnect(true);
+        return;
+      }
+      if (identity) {
+        socket.user.role = identity.role;
+        socket.user.vip = identity.vip;
+        socket.user.appId = identity.appId;
+        socket.user.profileName = identity.name;
+        const me = users[socket.id];
+        if (me) {
+          me.official = socket.user.role === 'owner';
+          me.vip = socket.user.vip || 0;
+        }
+      }
+      scheduleSocketAuthExpiry(socket);
+      reply({ ok: true, exp: socket.user.exp });
+    } catch (err) {
+      reply({ error: 'Não autenticado: ' + err.message });
+    }
+  });
+
   const authName =
     socket.user.name ||
     (socket.user.email ? socket.user.email.split('@')[0] : '') ||
@@ -323,26 +459,43 @@ io.on('connection', (socket) => {
     Object.values(users).forEach(u => { counts[u.room] = (counts[u.room] || 0) + 1; });
     io.emit('room-counts', counts);
   }
-  socket.on('get-room-counts', () => {
-    const counts = {};
-    Object.values(users).forEach(u => { counts[u.room] = (counts[u.room] || 0) + 1; });
-    socket.emit('room-counts', counts);
-  });
+  socket.on('get-room-counts', broadcastCounts);
 
   socket.on('join-room', async (payload = {}) => {
     // Recarrega identidade: banimento/VIP/cargo valem na hora,
     // sem confiar em official/vip vindos do cliente.
     const identity = await loadUserIdentity(socket.user.uid, socket.user.token);
-    if (identity.role === 'banned') { socket.emit('banned'); socket.disconnect(true); return; }
-    socket.user.role = identity.role;
-    socket.user.vip = identity.vip;
-    socket.user.appId = identity.appId;
+    if (identity && identity.role === 'banned') { socket.emit('banned'); socket.disconnect(true); return; }
+    if (identity) {
+      socket.user.role = identity.role;
+      socket.user.vip = identity.vip;
+      socket.user.appId = identity.appId;
+    }
     const room = cleanText(payload.room, 80);
     if (!room) return;
-    const roomTitle = cleanText(payload.roomTitle, 80) || room;
+    // Sala abre pela CHAVE (rooms/{uid do dono}), nunca pelo titulo:
+    // homonimas nao se misturam e renomear nao cria outra sala.
+    const meta = await loadRoomMeta(room, socket.user.token);
+    const ownRoom = room === socket.user.uid || meta.ownerUid === socket.user.uid;
+    if (!meta.exists && !ownRoom) {
+      socket.emit('room-denied', { room, reason: meta.error ? 'retry' : 'not-found' });
+      return;
+    }
+    if (meta.exists && meta.blacklist.includes(socket.user.uid) && !ownRoom && !isStaff(socket)) {
+      socket.emit('room-denied', { room, reason: 'blacklist' });
+      return;
+    }
+    if (meta.exists && meta.isPrivate && !canManageMeta(socket, meta)) {
+      const password = String(payload.roomPassword || '').slice(0, 64);
+      if (!verifyRoomPassword(password, meta.passwordHash)) {
+        socket.emit('room-denied', { room, reason: 'password' });
+        return;
+      }
+    }
+    const roomTitle = meta.title || cleanText(payload.roomTitle, 80) || room;
     const name = cleanText(payload.name, 40) || authName;
     let seat = Math.floor(Number(payload.seat)) || 0;
-    if (seat < 0 || seat > 30) seat = 0;
+    if (seat < 0 || seat > seatCountFor(room)) seat = 0;
     const photo = cleanPhoto(payload.photo, socket.user.picture || '');
     const previous = users[socket.id];
     const sameRoom = previous && previous.room === room;
@@ -353,7 +506,7 @@ io.on('connection', (socket) => {
       const locked = lockedSeatsFor(room).includes(seat);
       const occupied = Object.entries(users).some(([id, u]) =>
         id !== socket.id && u.room === room && u.seat === seat);
-      if (occupied || (locked && !(await canManageSeats(socket, room, roomTitle)))) {
+      if (occupied || (locked && !(await canManageSeats(socket, room)))) {
         socket.emit('seat-denied', { room, seat, locked, occupied });
         seat = sameRoom && previous.seat && previous.seat !== seat ? previous.seat : 0;
       }
@@ -364,6 +517,7 @@ io.on('connection', (socket) => {
     const moved = sameRoom && previous.seat !== seat;
     users[socket.id] = {
       room, roomTitle, name, seat, uid: socket.user.uid, photo, blocked,
+      roomOwnerUid: meta.ownerUid || (ownRoom ? socket.user.uid : ''),
       official: socket.user.role === 'owner',
       vip: socket.user.vip || 0,
       muted: sameRoom ? !!previous.muted : false,
@@ -372,6 +526,8 @@ io.on('connection', (socket) => {
     const others = Object.entries(users)
       .filter(([id, u]) => id !== socket.id && u.room === room)
       .map(([id, u]) => publicSeatUser(id, u));
+    socket.emit('room-meta', { room, seatCount: seatCountFor(room), isPrivate: !!meta.isPrivate,
+      ownerUid: users[socket.id].roomOwnerUid, canManage: canManageMeta(socket, meta) || ownRoom });
     socket.emit('room-users', others);
     socket.emit('seat-state', seatState(room));
     socket.emit('trophy-update', { room, trophy: roomTrophy[room] || 0 });
@@ -393,16 +549,15 @@ io.on('connection', (socket) => {
     const reply = typeof ack === 'function' ? ack : () => {};
     const me = users[socket.id];
     const room = cleanText(payload.room, 80);
-    const roomTitle = cleanText(payload.roomTitle, 80) || (me && me.roomTitle) || room;
     let seat = Math.floor(Number(payload.seat));
     if (!me || me.room !== room) return reply({ error: 'Entre na sala primeiro' });
-    if (!Number.isFinite(seat) || seat < 0 || seat > 30) return reply({ error: 'Cadeira inválida' });
+    if (!Number.isFinite(seat) || seat < 0 || seat > seatCountFor(room)) return reply({ error: 'Cadeira inválida' });
     if (seat > 0) {
       const occupied = Object.entries(users).some(([id, u]) =>
         id !== socket.id && u.room === room && u.seat === seat);
       if (occupied) return reply({ error: 'Cadeira ocupada', occupied: true });
       if (lockedSeatsFor(room).includes(seat)) {
-        if (!(await canManageSeats(socket, room, roomTitle))) {
+        if (!(await canManageSeats(socket, room))) {
           return reply({ error: 'Cadeira bloqueada', locked: true });
         }
         roomLocks[room] = lockedSeatsFor(room).filter(n => n !== seat);
@@ -420,23 +575,92 @@ io.on('connection', (socket) => {
     const reply = typeof ack === 'function' ? ack : () => {};
     const me = users[socket.id];
     const room = cleanText(payload.room, 80);
-    const roomTitle = cleanText(payload.roomTitle, 80) || (me && me.roomTitle) || room;
     if (!me || me.room !== room) return reply({ error: 'Entre na sala primeiro' });
-    if (!(await canManageSeats(socket, room, roomTitle))) {
+    if (!(await canManageSeats(socket, room))) {
       return reply({ error: 'Só o dono da sala ou gerente pode desbloquear cadeiras' });
     }
     if (payload.all === true) {
       roomLocks[room] = payload.locked === true
-        ? Array.from({ length: 20 }, (_, i) => i + 1) : [];
+        ? Array.from({ length: seatCountFor(room) }, (_, i) => i + 1) : [];
     } else {
       const seat = Math.floor(Number(payload.seat));
-      if (!Number.isFinite(seat) || seat < 1 || seat > 30) return reply({ error: 'Cadeira inválida' });
+      if (!Number.isFinite(seat) || seat < 1 || seat > seatCountFor(room)) return reply({ error: 'Cadeira inválida' });
       const cur = lockedSeatsFor(room).filter(n => n !== seat);
       if (payload.locked === true) cur.push(seat);
       roomLocks[room] = cur.sort((a, b) => a - b);
     }
     io.to(room).emit('seat-locks', { room, locked: roomLocks[room].slice() });
     reply({ ok: true, lockedSeats: roomLocks[room].slice() });
+  });
+
+  socket.on('room-mode', async (payload = {}, ack) => {
+    const reply = typeof ack === 'function' ? ack : () => {};
+    const me = users[socket.id];
+    const room = cleanText(payload.room, 80);
+    const count = Math.floor(Number(payload.seatCount));
+    if (!me || me.room !== room) return reply({ error: 'Entre na sala primeiro' });
+    if (!SEAT_COUNTS.includes(count)) return reply({ error: 'Modo inválido' });
+    if (!(await canManageSeats(socket, room))) return reply({ error: 'Só o dono ou gerente muda o modo da sala' });
+    setSeatCount(room, count);
+    delete roomMetaCache[room];
+    io.to(room).emit('room-mode', { room, seatCount: count });
+    io.to(room).emit('seat-state', seatState(room));
+    reply({ ok: true, seatCount: count });
+  });
+
+  function kickFromRoom(targetId, reason) {
+    const target = users[targetId];
+    if (!target) return false;
+    const room = target.room;
+    delete users[targetId];
+    const targetSocket = io.sockets.sockets.get(targetId);
+    if (targetSocket) {
+      targetSocket.leave(room);
+      targetSocket.emit('room-kicked', { room, reason: reason || 'kicked' });
+    }
+    io.to(room).emit('user-left', targetId);
+    io.to(room).emit('seat-state', seatState(room));
+    broadcastCounts();
+    return true;
+  }
+
+  socket.on('room-kick', async (payload = {}, ack) => {
+    const reply = typeof ack === 'function' ? ack : () => {};
+    const me = users[socket.id];
+    const room = cleanText(payload.room, 80);
+    const targetUid = cleanText(payload.targetUid, 80);
+    if (!me || me.room !== room || !targetUid) return reply({ error: 'Entre na sala primeiro' });
+    if (targetUid === socket.user.uid) return reply({ error: 'Você não pode se expulsar' });
+    if (!(await canManageSeats(socket, room))) return reply({ error: 'Só o dono ou gerente expulsa da sala' });
+    const meta = await loadRoomMeta(room, socket.user.token);
+    if (targetUid === meta.ownerUid && socket.user.role !== 'owner') {
+      return reply({ error: 'O dono da sala não pode ser expulso' });
+    }
+    let kicked = 0;
+    for (const [id, u] of Object.entries(users)) {
+      if (u.room === room && u.uid === targetUid && kickFromRoom(id, 'kicked')) kicked++;
+    }
+    reply({ ok: true, kicked });
+  });
+
+  // Dono/gerente salvou config, gerente ou lista negra no Firestore:
+  // recarrega a meta e tira na hora quem entrou na lista negra.
+  socket.on('room-meta-refresh', async (payload = {}, ack) => {
+    const reply = typeof ack === 'function' ? ack : () => {};
+    const me = users[socket.id];
+    const room = cleanText(payload.room, 80);
+    if (!me || me.room !== room) return reply({ error: 'Entre na sala primeiro' });
+    if (!(await canManageSeats(socket, room))) return reply({ error: 'Só o dono ou gerente' });
+    const meta = await loadRoomMeta(room, socket.user.token, true);
+    setSeatCount(room, meta.seatCount);
+    for (const [id, u] of Object.entries(users)) {
+      if (u.room === room && meta.blacklist.includes(u.uid) && u.uid !== meta.ownerUid) {
+        kickFromRoom(id, 'blacklist');
+      }
+    }
+    io.to(room).emit('room-mode', { room, seatCount: seatCountFor(room) });
+    io.to(room).emit('seat-state', seatState(room));
+    reply({ ok: true, seatCount: seatCountFor(room) });
   });
 
   socket.on('mic-state', (payload = {}) => {
@@ -492,15 +716,6 @@ io.on('connection', (socket) => {
     reply({ ok: true, txId });
   });
 
-  // Presentes da Sorte: voltas fortes aprovadas pelo Diego.
-  // Retorno médio em moedas (RTP) de 121,5% do valor enviado, com 100x
-  // frequente (0,35%, cerca de 1 a cada 286 envios). A casa continua
-  // ganhando porque só 20% do presente vira diamante de quem recebe;
-  // os outros 80% ficam para a casa (creditGift usa 0.2 no lucky).
-  const LUCKY_TABLE = [
-    [0, 757465], [1, 130000], [2, 60000], [5, 28000], [10, 14000],
-    [25, 4500], [50, 2200], [100, 3500], [250, 250], [500, 70], [1000, 15],
-  ]; // pesos em milionésimos (soma = 1.000.000)
   socket.on('lucky-roll', (payload = {}, ack) => {
     const reply = typeof ack === 'function' ? ack : () => {};
     const me = users[socket.id];
@@ -547,6 +762,7 @@ io.on('connection', (socket) => {
   });
 
   socket.on('disconnect', () => {
+    if (socket.authExpiryTimer) clearTimeout(socket.authExpiryTimer);
     const u = users[socket.id];
     if (u) {
       socket.to(u.room).emit('user-left', socket.id);

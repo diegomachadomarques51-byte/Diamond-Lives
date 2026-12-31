@@ -183,26 +183,88 @@ service cloud.firestore {
       allow update: if false;
     }
 
+    // Uma sala por usuario, garantida pela chave: a sala mora em
+    // rooms/{uid do dono}. Renomear nao cria outra; homonimas nao se
+    // misturam. Salas antigas (slug-uid) so podem ser apagadas pelo
+    // dono na migracao, nunca criadas/atualizadas de novo.
+    // Senha: so o hash PBKDF2 (passwordHash) fica aqui; quem valida a
+    // entrada e o servidor no join-room. Gerentes/lista negra sao
+    // listas de UID sincronizadas neste documento.
     match /rooms/{roomId} {
       allow read: if signedIn();
       allow create: if notBanned()
+        && roomId == request.auth.uid
         && request.resource.data.ownerUid == request.auth.uid
-        && request.resource.data.keys().hasOnly(['title', 'theme', 'cover', 'ownerUid', 'ownerName', 'ownerAppId', 'ownerPhoto', 'updatedAt'])
+        && request.resource.data.keys().hasOnly(['title', 'theme', 'cover', 'ownerUid', 'ownerName', 'ownerAppId', 'ownerPhoto', 'isPrivate', 'passwordHash', 'seatCount', 'managers', 'blacklist', 'updatedAt'])
+        && request.resource.data.title is string
+        && request.resource.data.title.size() >= 1
+        && request.resource.data.title.size() <= 40
         && request.resource.data.cover is string
         && request.resource.data.cover.size() <= 400000
         && request.resource.data.get('ownerPhoto', '') is string
         && request.resource.data.get('ownerPhoto', '').size() <= 400000
+        && request.resource.data.get('isPrivate', false) is bool
+        && request.resource.data.get('passwordHash', '') is string
+        && request.resource.data.get('passwordHash', '').size() <= 200
+        && request.resource.data.get('seatCount', 20) in [8, 12, 15, 20, 30]
+        && request.resource.data.get('managers', []) is list
+        && request.resource.data.get('managers', []).size() <= 20
+        && request.resource.data.get('blacklist', []) is list
+        && request.resource.data.get('blacklist', []).size() <= 100
+        && !(request.auth.uid in request.resource.data.get('blacklist', []))
         && (request.resource.data.get('ownerAppId', '') == ''
           || request.resource.data.get('ownerAppId', '') == get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('appId', ''));
       allow update: if notBanned()
-        && resource.data.ownerUid == request.auth.uid
         && request.resource.data.ownerUid == resource.data.ownerUid
-        && request.resource.data.diff(resource.data).affectedKeys()
-          .hasOnly(['title', 'theme', 'cover', 'ownerName', 'ownerAppId', 'ownerPhoto', 'updatedAt'])
-        && request.resource.data.cover is string
-        && request.resource.data.cover.size() <= 400000
-        && request.resource.data.get('ownerPhoto', '') is string
-        && request.resource.data.get('ownerPhoto', '').size() <= 400000;
+        && (
+          (
+            // Dono, somente na sala canonica dele.
+            roomId == request.auth.uid
+            && resource.data.ownerUid == request.auth.uid
+            && request.resource.data.diff(resource.data).affectedKeys()
+              .hasOnly(['title', 'theme', 'cover', 'ownerName', 'ownerAppId', 'ownerPhoto', 'isPrivate', 'passwordHash', 'seatCount', 'managers', 'blacklist', 'updatedAt'])
+            && request.resource.data.title is string
+            && request.resource.data.title.size() >= 1
+            && request.resource.data.title.size() <= 40
+            && request.resource.data.cover is string
+            && request.resource.data.cover.size() <= 400000
+            && request.resource.data.get('ownerPhoto', '') is string
+            && request.resource.data.get('ownerPhoto', '').size() <= 400000
+            && request.resource.data.get('isPrivate', false) is bool
+            && request.resource.data.get('passwordHash', '') is string
+            && request.resource.data.get('passwordHash', '').size() <= 200
+            && request.resource.data.get('seatCount', 20) in [8, 12, 15, 20, 30]
+            && request.resource.data.get('managers', []) is list
+            && request.resource.data.get('managers', []).size() <= 20
+            && request.resource.data.get('blacklist', []) is list
+            && request.resource.data.get('blacklist', []).size() <= 100
+            && !(resource.data.ownerUid in request.resource.data.get('blacklist', []))
+          )
+          || (
+            // Gerente DESTA sala: so lista negra e modo (cadeiras).
+            request.auth.uid in resource.data.get('managers', [])
+            && request.resource.data.diff(resource.data).affectedKeys()
+              .hasOnly(['blacklist', 'seatCount', 'updatedAt'])
+            && request.resource.data.get('seatCount', 20) in [8, 12, 15, 20, 30]
+            && request.resource.data.get('blacklist', []) is list
+            && request.resource.data.get('blacklist', []).size() <= 100
+            && !(resource.data.ownerUid in request.resource.data.get('blacklist', []))
+            && !(request.auth.uid in request.resource.data.get('blacklist', []))
+          )
+          || (
+            // Dono do app (moderacao): config/gerentes/lista negra de
+            // qualquer sala, sem trocar o dono dela.
+            isOwner()
+            && request.resource.data.diff(resource.data).affectedKeys()
+              .hasOnly(['title', 'theme', 'cover', 'ownerName', 'ownerAppId', 'ownerPhoto', 'isPrivate', 'passwordHash', 'seatCount', 'managers', 'blacklist', 'updatedAt'])
+            && request.resource.data.get('seatCount', 20) in [8, 12, 15, 20, 30]
+            && request.resource.data.get('managers', []) is list
+            && request.resource.data.get('managers', []).size() <= 20
+            && request.resource.data.get('blacklist', []) is list
+            && request.resource.data.get('blacklist', []).size() <= 100
+          )
+        );
+      // Apagar: dono (inclusive salas antigas dele na migracao) ou dono do app.
       allow delete: if signedIn() && (resource.data.ownerUid == request.auth.uid || isOwner());
     }
 
