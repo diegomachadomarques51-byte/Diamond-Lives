@@ -7339,7 +7339,7 @@ window.previewFloat=function(img,name){
 window.backpackCat='frame';
 window.openBackpack=function(){
   var old=document.getElementById('backpackScreen'); if(old)old.remove();
-  var cats=[['frame','Moldura de perfil'],['vehicle','Veículo virtual'],['voice','Efeito de falando'],['balloon','Balão de chat'],['float','Efeito flutuante na tela'],['brasao','Brasão de nível'],['entrada','Entrada'],['medal','Medalha']];
+  var cats=[['frame','Moldura de perfil'],['vehicle','Veículo virtual'],['voice','Efeito de falando'],['balloon','Balão de chat'],['float','Efeito flutuante na tela'],['brasao','Brasão'],['entrada','Entrada'],['medal','Medalha']];
   var owned=[]; try{owned=JSON.parse(localStorage.getItem('diamondOwned')||'[]');}catch(e){}
   var equip={}; try{equip=JSON.parse(localStorage.getItem('myEquip')||'{}');}catch(e){}
   var cat=window.backpackCat||'frame';
@@ -7348,11 +7348,11 @@ window.openBackpack=function(){
   }).join('');
   var mine=owned.filter(function(o){return (o.cat===cat||(cat==='entrada'&&o.cat==='entrance'))&&(!o.until||o.until>Date.now());});
   var cards=mine.length?mine.map(function(o){
-    var days=o.until?Math.max(1,Math.ceil((o.until-Date.now())/86400000)):30;
+    var days=o.until?Math.max(1,Math.ceil((o.until-Date.now())/86400000))+'Dia':'Permanente';
     var on=equip[cat]===o.name;
     var img=window.backpackArt?backpackArt(o,cat):null;
     return '<div onclick="toggleEquip('+diamondJsArg(cat)+','+diamondJsArg(o.name.replace(/'/g,"\\'"))+')" style="background:linear-gradient(180deg,#6d28d9,#4c1d95);border:2px solid '+(on?'#fbbf24':'#a855f7')+';border-radius:14px;padding:8px 4px;text-align:center;cursor:pointer;position:relative">'
-      +'<div style="display:flex;justify-content:space-between;font-size:11px;color:#e9d5ff"><span>◷ '+days+'Dia</span><span style="background:#f59e0b;color:#451a03;border-radius:6px;padding:1px 6px;font-weight:800">Atividade</span></div>'
+      +'<div style="display:flex;justify-content:space-between;font-size:11px;color:#e9d5ff"><span>◷ '+days+'</span><span style="background:#f59e0b;color:#451a03;border-radius:6px;padding:1px 6px;font-weight:800">Atividade</span></div>'
       +'<div style="height:96px;display:flex;align-items:center;justify-content:center;position:relative">'+(img?(img.slice(-5)==='.webm'&&!(window.diamondNoVideoAlpha&&window.diamondNoVideoAlpha())?'<video src="'+esc(img)+'" autoplay loop muted playsinline style="width:96px;height:96px;object-fit:contain;border-radius:10px"></video>':'<img src="'+esc(window.diamondWebpFallback?window.diamondWebpFallback(img):img)+'" style="width:96px;height:96px;object-fit:contain;border-radius:10px">'):'<span style="font-size:54px">'+esc(o.icon||'🎒')+'</span>')
       +((cat==='vehicle'||cat==='float')&&img?'<span onclick="event.stopPropagation();'+(cat==='vehicle'?'previewVehicle':'previewFloat')+'('+diamondJsArg(img)+','+diamondJsArg(o.name.replace(/'/g,"\\'"))+')" style="position:absolute;right:6px;bottom:2px;background:#0008;border:1px solid #fbbf24;color:#fbbf24;border-radius:50%;width:30px;height:30px;display:flex;align-items:center;justify-content:center">▶</span>':'')+'</div>'
       +'<div style="font-weight:800;font-size:13px;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+esc(o.name)+'</div>'
@@ -7429,7 +7429,7 @@ setInterval(function(){
   var av=document.querySelector('#profile .avatar');
   if(!av)return;
   var role=window.diamondRole||'';
-  var map={admin:'/role-admin.webp',super_admin:'/role-super-admin.webp',manager:'/role-bd-admin.webp',reseller:'/role-seller.webp'};
+  var map={reseller:'/role-seller.webp'};
   var img=map[role];
   var old=document.getElementById('roleFrameImg');
   if(!img){if(old)old.remove();return;}
@@ -8326,10 +8326,10 @@ window.openMyProfileDetail=function(){
    _av.style.border='none';_av.style.width='68px';_av.style.height='68px';var _wrap2=d.querySelector('#myDetailAvatarWrap');if(_wrap2){_wrap2.style.width='128px';_wrap2.style.height='128px';}
    var _noA2=window.diamondNoVideoAlpha&&window.diamondNoVideoAlpha();
    var _ov=document.createElement(_noA2?'img':'video');
-   _ov.src=_noA2?'/moldura-oficial-asas-v2.webp':'/moldura-oficial-asas-v2.webm';_ov.autoplay=true;_ov.loop=true;_ov.muted=true;_ov.playsInline=true;
+   _ov.src=_noA2?'/cargo-official-moldura.webp':'/cargo-official-moldura.webm';_ov.autoplay=true;_ov.loop=true;_ov.muted=true;_ov.playsInline=true;
    _av.appendChild(_ov);
    if(window.diamondFitFrame)diamondFitFrame(_av,'__oficial',_ov,80,180);
-   if(window.diamondWatchVideoAlpha)window.diamondWatchVideoAlpha(_ov,function(){var im=document.createElement('img');im.src='/moldura-oficial-asas-v2.webp';_ov.replaceWith(im);if(window.diamondFitFrame)diamondFitFrame(_av,'__oficial',im,80,180);});
+   if(window.diamondWatchVideoAlpha)window.diamondWatchVideoAlpha(_ov,function(){var im=document.createElement('img');im.src='/cargo-official-moldura.webp';_ov.replaceWith(im);if(window.diamondFitFrame)diamondFitFrame(_av,'__oficial',im,80,180);});
   }
  }catch(e){}
  try{
@@ -8459,13 +8459,13 @@ window.diamondFrameFitData={
  'Moldura Flores Roxas':[49,46],'Moldura Lua Dourada':[38,52],'Moldura Cristal Rosa':[57,47],
  'Moldura Asas Douradas':[54,49],'Moldura Lobo Lv.1':[30,46],'Moldura Lobo Lv.10':[30,46],
  'Moldura Lobo Lv.20':[30,46],'Moldura Lobo Lv.30':[30,46],'Moldura Lobo Lv.40':[30,46],
- 'Moldura NEW':[38,52],'Moldura VIP1':[38,52],'__oficial':[46,47]
+ 'Moldura NEW':[38,52],'Moldura VIP1':[38,52],'MolduraOFFICIAL':[51,45],'MolduraSUPERADMIN':[50,47],'MolduraADMIN':[51,46],'MolduraMANAGER':[49,48],'MolduraAGENCY':[53,49],'MolduraBD':[49,48],'MolduraSUPERADMINTESTE':[44,47],'MolduraADMINTESTE':[48,46],'__oficial':[51,45]
 };
-window.diamondFrameFiles={'Moldura do Rei':'/moldura-rei.webm','Moldura King':'/moldura-king.webm','Moldura Cavaleiro Roxo':'/moldura-cavaleiro.webm','Moldura Fênix Dourada':'/moldura-fenix.webm','Moldura Manager':'/moldura-manager.webm','Moldura Coroa Dourada':'/moldura-luxo-01.webm','Moldura Coração Rosa':'/moldura-luxo-02.webm','Moldura Louros Dourados':'/moldura-luxo-03.webm','Moldura Rosa e Azul':'/moldura-luxo-04.webm','Moldura Flores Roxas':'/moldura-luxo-05.webm','Moldura Lua Dourada':'/moldura-luxo-06.webm','Moldura Cristal Rosa':'/moldura-luxo-07.webm','Moldura Asas Douradas':'/moldura-luxo-08.webm','Moldura Lobo Lv.1':'/nivel-lobo-1-moldura.webm','Moldura Lobo Lv.10':'/nivel-lobo-10-moldura.webm','Moldura Lobo Lv.20':'/nivel-lobo-20-moldura.webm','Moldura Lobo Lv.30':'/nivel-lobo-30-moldura.webm','Moldura Lobo Lv.40':'/nivel-lobo-40-moldura.webm','Moldura NEW':'/moldura-new.webp','Moldura VIP1':'/vip1-moldura.webm'};
+window.diamondFrameFiles={'Moldura do Rei':'/moldura-rei.webm','Moldura King':'/moldura-king.webm','Moldura Cavaleiro Roxo':'/moldura-cavaleiro.webm','Moldura Fênix Dourada':'/moldura-fenix.webm','Moldura Manager':'/moldura-manager.webm','Moldura Coroa Dourada':'/moldura-luxo-01.webm','Moldura Coração Rosa':'/moldura-luxo-02.webm','Moldura Louros Dourados':'/moldura-luxo-03.webm','Moldura Rosa e Azul':'/moldura-luxo-04.webm','Moldura Flores Roxas':'/moldura-luxo-05.webm','Moldura Lua Dourada':'/moldura-luxo-06.webm','Moldura Cristal Rosa':'/moldura-luxo-07.webm','Moldura Asas Douradas':'/moldura-luxo-08.webm','Moldura Lobo Lv.1':'/nivel-lobo-1-moldura.webm','Moldura Lobo Lv.10':'/nivel-lobo-10-moldura.webm','Moldura Lobo Lv.20':'/nivel-lobo-20-moldura.webm','Moldura Lobo Lv.30':'/nivel-lobo-30-moldura.webm','Moldura Lobo Lv.40':'/nivel-lobo-40-moldura.webm','Moldura NEW':'/moldura-new.webp','Moldura VIP1':'/vip1-moldura.webm','Moldura OFFICIAL':'/cargo-official-moldura.webm','Moldura SUPER ADMIN':'/cargo-super-admin-moldura.webm','Moldura ADMIN':'/cargo-admin-moldura.webm','Moldura MANAGER':'/cargo-manager-moldura.webm','Moldura AGENCY':'/cargo-agency-moldura.webm','Moldura BD':'/cargo-bd-moldura.webm','Moldura SUPER ADMIN TESTE':'/cargo-super-admin-teste-moldura.webm','Moldura ADMIN TESTE':'/cargo-admin-teste-moldura.webm'};
 /* Fallback sem preto: aparelhos/WebView que nao renderizam transparencia
    de video VP9 mostram quadrado preto. Cada moldura animada tem WebP
    transparente (frame do video com alpha) com brilho CSS. */
-window.diamondFrameFallbacks={'Moldura do Rei':'/moldura-rei.webp','Moldura King':'/moldura-king.webp','Moldura Cavaleiro Roxo':'/moldura-cavaleiro.webp','Moldura Fênix Dourada':'/moldura-fenix.webp','Moldura Manager':'/moldura-manager.webp','Moldura Coroa Dourada':'/moldura-luxo-01.webp','Moldura Coração Rosa':'/moldura-luxo-02.webp','Moldura Louros Dourados':'/moldura-luxo-03.webp','Moldura Rosa e Azul':'/moldura-luxo-04.webp','Moldura Flores Roxas':'/moldura-luxo-05.webp','Moldura Lua Dourada':'/moldura-luxo-06.webp','Moldura Cristal Rosa':'/moldura-luxo-07.webp','Moldura Asas Douradas':'/moldura-luxo-08.webp','Moldura Lobo Lv.1':'/nivel-lobo-1-moldura.webp','Moldura Lobo Lv.10':'/nivel-lobo-10-moldura.webp','Moldura Lobo Lv.20':'/nivel-lobo-20-moldura.webp','Moldura Lobo Lv.30':'/nivel-lobo-30-moldura.webp','Moldura Lobo Lv.40':'/nivel-lobo-40-moldura.webp','Moldura NEW':'/moldura-new.webp','Moldura VIP1':'/vip1-moldura.webp','__oficial':'/moldura-oficial-asas-v2.webp'};
+window.diamondFrameFallbacks={'Moldura do Rei':'/moldura-rei.webp','Moldura King':'/moldura-king.webp','Moldura Cavaleiro Roxo':'/moldura-cavaleiro.webp','Moldura Fênix Dourada':'/moldura-fenix.webp','Moldura Manager':'/moldura-manager.webp','Moldura Coroa Dourada':'/moldura-luxo-01.webp','Moldura Coração Rosa':'/moldura-luxo-02.webp','Moldura Louros Dourados':'/moldura-luxo-03.webp','Moldura Rosa e Azul':'/moldura-luxo-04.webp','Moldura Flores Roxas':'/moldura-luxo-05.webp','Moldura Lua Dourada':'/moldura-luxo-06.webp','Moldura Cristal Rosa':'/moldura-luxo-07.webp','Moldura Asas Douradas':'/moldura-luxo-08.webp','Moldura Lobo Lv.1':'/nivel-lobo-1-moldura.webp','Moldura Lobo Lv.10':'/nivel-lobo-10-moldura.webp','Moldura Lobo Lv.20':'/nivel-lobo-20-moldura.webp','Moldura Lobo Lv.30':'/nivel-lobo-30-moldura.webp','Moldura Lobo Lv.40':'/nivel-lobo-40-moldura.webp','Moldura NEW':'/moldura-new.webp','Moldura VIP1':'/vip1-moldura.webp','Moldura OFFICIAL':'/cargo-official-moldura.webp','Moldura SUPER ADMIN':'/cargo-super-admin-moldura.webp','Moldura ADMIN':'/cargo-admin-moldura.webp','Moldura MANAGER':'/cargo-manager-moldura.webp','Moldura AGENCY':'/cargo-agency-moldura.webp','Moldura BD':'/cargo-bd-moldura.webp','Moldura SUPER ADMIN TESTE':'/cargo-super-admin-teste-moldura.webp','Moldura ADMIN TESTE':'/cargo-admin-teste-moldura.webp','__oficial':'/cargo-official-moldura.webp'};
 window.diamondNoVideoAlpha=function(){
  try{if(localStorage.getItem('diamondNoVideoAlpha')==='1')return true;}catch(e){}
  /* WebView de reserva do APK (UA com "; wv)"): nao compoe alpha de video */
@@ -8500,7 +8500,7 @@ window.diamondWatchVideoAlpha=function(video,onBad){
 };
 
 /* Ornamento superior pesado: foto menor e descida p/ rosto ficar visível abaixo dele [queda% do avatar, fator da foto] */
-window.diamondFrameDrop={'Moldura Cavaleiro Roxo':[4.5,.89],'Moldura do Rei':[4,.93],'Moldura King':[4,.93],'Moldura Fênix Dourada':[4.5,.91],'Moldura Manager':[3.5,.94],'Moldura Coroa Dourada':[4.5,.91],'Moldura VIP1':[4.5,.91],'Moldura NEW':[4.5,.91],'__oficial':[3.5,.94],'Moldura Lobo Lv.1':[3,.95],'Moldura Lobo Lv.10':[3,.95],'Moldura Lobo Lv.20':[3,.95],'Moldura Lobo Lv.30':[3,.95],'Moldura Lobo Lv.40':[3,.95],'Moldura Lua Dourada':[3,.95],'Moldura Rosa e Azul':[3,.95]};
+window.diamondFrameDrop={'Moldura Cavaleiro Roxo':[4.5,.89],'Moldura do Rei':[4,.93],'Moldura King':[4,.93],'Moldura Fênix Dourada':[4.5,.91],'Moldura Manager':[3.5,.94],'Moldura Coroa Dourada':[4.5,.91],'Moldura VIP1':[4.5,.91],'Moldura NEW':[4.5,.91],'__oficial':[4,.92],'Moldura OFFICIAL':[4,.92],'Moldura SUPER ADMIN':[4,.92],'Moldura ADMIN':[4,.92],'Moldura MANAGER':[4,.92],'Moldura AGENCY':[4,.92],'Moldura BD':[4,.92],'Moldura SUPER ADMIN TESTE':[4,.92],'Moldura ADMIN TESTE':[4,.92],'Moldura Lobo Lv.1':[3,.95],'Moldura Lobo Lv.10':[3,.95],'Moldura Lobo Lv.20':[3,.95],'Moldura Lobo Lv.30':[3,.95],'Moldura Lobo Lv.40':[3,.95],'Moldura Lua Dourada':[3,.95],'Moldura Rosa e Azul':[3,.95]};
 window.diamondAvatarPhoto=function(av){
  if(!av)return null;
  var imgs=Array.from(av.querySelectorAll('img:not(#reiFrame):not(#roleFrameImg):not(#oficialFrame)'));
@@ -8570,7 +8570,7 @@ window.diamondUnfitFrame=function(av){
 setInterval(function(){
  var av=document.querySelector('#profile .avatar');
  var eq={}; try{eq=JSON.parse(localStorage.getItem('myEquip')||'{}');}catch(e){}
- var animadas=['Moldura do Rei','Moldura King','Moldura Cavaleiro Roxo','Moldura Fênix Dourada','Moldura Manager','Moldura Coroa Dourada','Moldura Coração Rosa','Moldura Louros Dourados','Moldura Rosa e Azul','Moldura Flores Roxas','Moldura Lua Dourada','Moldura Cristal Rosa','Moldura Asas Douradas','Moldura Lobo Lv.1','Moldura Lobo Lv.10','Moldura Lobo Lv.20','Moldura Lobo Lv.30','Moldura Lobo Lv.40','Moldura NEW','Moldura VIP1'];
+ var animadas=['Moldura do Rei','Moldura King','Moldura Cavaleiro Roxo','Moldura Fênix Dourada','Moldura Manager','Moldura Coroa Dourada','Moldura Coração Rosa','Moldura Louros Dourados','Moldura Rosa e Azul','Moldura Flores Roxas','Moldura Lua Dourada','Moldura Cristal Rosa','Moldura Asas Douradas','Moldura Lobo Lv.1','Moldura Lobo Lv.10','Moldura Lobo Lv.20','Moldura Lobo Lv.30','Moldura Lobo Lv.40','Moldura NEW','Moldura VIP1','Moldura OFFICIAL','Moldura SUPER ADMIN','Moldura ADMIN','Moldura MANAGER','Moldura AGENCY','Moldura BD','Moldura SUPER ADMIN TESTE','Moldura ADMIN TESTE'];
  if(animadas.indexOf(eq.frame)>=0){document.querySelectorAll('#oficialFrame').forEach(function(el){el.remove()});return;}
  var _of=document.getElementById('oficialFrame');
  if(_of&&window.diamondNoVideoAlpha&&window.diamondNoVideoAlpha()&&_of.tagName==='VIDEO'){_of.remove();_of=null;}
@@ -8579,7 +8579,7 @@ setInterval(function(){
   av.style.position='relative';av.style.overflow='visible';
   var _noA=window.diamondNoVideoAlpha&&window.diamondNoVideoAlpha();
   var v=document.createElement(_noA?'img':'video');
-  v.id='oficialFrame';v.src=_noA?'/moldura-oficial-asas-v2.webp':'/moldura-oficial-asas-v2.webm';v.autoplay=true;v.loop=true;v.muted=true;v.playsInline=true;
+  v.id='oficialFrame';v.src=_noA?'/cargo-official-moldura.webp':'/cargo-official-moldura.webm';v.autoplay=true;v.loop=true;v.muted=true;v.playsInline=true;
   av.appendChild(v);window.diamondFitFrame(av,'__oficial',v);
   if(window.diamondWatchVideoAlpha)window.diamondWatchVideoAlpha(v,function(){v.remove();});
  }
@@ -8611,7 +8611,7 @@ setInterval(function(){
   var av=document.querySelector('#profile .avatar');
   var rei=document.getElementById('reiFrame');
   var oficial=document.getElementById('oficialFrame');
-  var frameFiles={'Moldura do Rei':'/moldura-rei.webm','Moldura King':'/moldura-king.webm','Moldura Cavaleiro Roxo':'/moldura-cavaleiro.webm','Moldura Fênix Dourada':'/moldura-fenix.webm','Moldura Manager':'/moldura-manager.webm','Moldura Coroa Dourada':'/moldura-luxo-01.webm','Moldura Coração Rosa':'/moldura-luxo-02.webm','Moldura Louros Dourados':'/moldura-luxo-03.webm','Moldura Rosa e Azul':'/moldura-luxo-04.webm','Moldura Flores Roxas':'/moldura-luxo-05.webm','Moldura Lua Dourada':'/moldura-luxo-06.webm','Moldura Cristal Rosa':'/moldura-luxo-07.webm','Moldura Asas Douradas':'/moldura-luxo-08.webm','Moldura Lobo Lv.1':'/nivel-lobo-1-moldura.webm','Moldura Lobo Lv.10':'/nivel-lobo-10-moldura.webm','Moldura Lobo Lv.20':'/nivel-lobo-20-moldura.webm','Moldura Lobo Lv.30':'/nivel-lobo-30-moldura.webm','Moldura Lobo Lv.40':'/nivel-lobo-40-moldura.webm','Moldura NEW':'/moldura-new.webp','Moldura VIP1':'/vip1-moldura.webm'};
+  var frameFiles={'Moldura do Rei':'/moldura-rei.webm','Moldura King':'/moldura-king.webm','Moldura Cavaleiro Roxo':'/moldura-cavaleiro.webm','Moldura Fênix Dourada':'/moldura-fenix.webm','Moldura Manager':'/moldura-manager.webm','Moldura Coroa Dourada':'/moldura-luxo-01.webm','Moldura Coração Rosa':'/moldura-luxo-02.webm','Moldura Louros Dourados':'/moldura-luxo-03.webm','Moldura Rosa e Azul':'/moldura-luxo-04.webm','Moldura Flores Roxas':'/moldura-luxo-05.webm','Moldura Lua Dourada':'/moldura-luxo-06.webm','Moldura Cristal Rosa':'/moldura-luxo-07.webm','Moldura Asas Douradas':'/moldura-luxo-08.webm','Moldura Lobo Lv.1':'/nivel-lobo-1-moldura.webm','Moldura Lobo Lv.10':'/nivel-lobo-10-moldura.webm','Moldura Lobo Lv.20':'/nivel-lobo-20-moldura.webm','Moldura Lobo Lv.30':'/nivel-lobo-30-moldura.webm','Moldura Lobo Lv.40':'/nivel-lobo-40-moldura.webm','Moldura NEW':'/moldura-new.webp','Moldura VIP1':'/vip1-moldura.webm','Moldura OFFICIAL':'/cargo-official-moldura.webm','Moldura SUPER ADMIN':'/cargo-super-admin-moldura.webm','Moldura ADMIN':'/cargo-admin-moldura.webm','Moldura MANAGER':'/cargo-manager-moldura.webm','Moldura AGENCY':'/cargo-agency-moldura.webm','Moldura BD':'/cargo-bd-moldura.webm','Moldura SUPER ADMIN TESTE':'/cargo-super-admin-teste-moldura.webm','Moldura ADMIN TESTE':'/cargo-admin-teste-moldura.webm'};
   if(frameFiles[equip.frame]&&av){
    document.querySelectorAll('#oficialFrame').forEach(function(el){el.remove()});
    var frameFallbacks=window.diamondFrameFallbacks||{};
@@ -10239,5 +10239,75 @@ function renderStudioList(){
 })();
 </script>
 
+<script>
+/* ===== Molduras e brasoes de cargo (aprovados 2027-01-01) =====
+   Arte grande original, fundo/centro transparentes, WebM leve com
+   varredura de brilho (moldura parada, sem tilt/zoom) + WebP transparente
+   de reserva p/ aparelho sem alpha de video. */
+(function(){
+ var SETS={
+  owner:['OFFICIAL','official'],super_admin:['SUPER ADMIN','super-admin'],
+  admin:['ADMIN','admin'],manager:['MANAGER','manager']};
+ var ALL=[['OFFICIAL','official'],['SUPER ADMIN','super-admin'],['ADMIN','admin'],
+  ['MANAGER','manager'],['AGENCY','agency'],['BD','bd'],
+  ['SUPER ADMIN TESTE','super-admin-teste'],['ADMIN TESTE','admin-teste']];
+ var BRASAO={}; ALL.forEach(function(a){BRASAO['Brasão '+a[0]]='/cargo-'+a[1]+'-brasao.webm';});
+ window.diamondCargoBrasaoFiles=BRASAO;
+ function owned(){try{return JSON.parse(localStorage.getItem('diamondOwned')||'[]')}catch(e){return[]}}
+ function equip(){try{return JSON.parse(localStorage.getItem('myEquip')||'{}')}catch(e){return{}}}
+ function grant(){
+  var uid=window.diamondUid, role=window.diamondRole||'';
+  if(!uid||!SETS[role])return;
+  var mine=role==='owner'?ALL:[SETS[role]];
+  var list=owned(), eq=equip(), changed=false;
+  mine.forEach(function(a){
+   [['frame','Moldura '+a[0],'/cargo-'+a[1]+'-moldura.webp'],
+    ['brasao','Brasão '+a[0],'/cargo-'+a[1]+'-brasao.webp']].forEach(function(it){
+    var found=list.find(function(o){return o.cat===it[0]&&o.name===it[1]});
+    if(!found){list.unshift({cat:it[0],name:it[1],icon:it[2],until:null,date:new Date().toLocaleString('pt-BR')});changed=true;}
+    else if(found.icon!==it[2]||found.until){found.icon=it[2];found.until=null;changed=true;}
+   });
+  });
+  /* quem perdeu o cargo nao continua exibindo moldura/brasao de cargo alheio */
+  if(role!=='owner'){
+   var ownFrame='Moldura '+SETS[role][0], ownBrasao='Brasão '+SETS[role][0];
+   if(eq.frame&&ALL.some(function(a){return eq.frame==='Moldura '+a[0]})&&eq.frame!==ownFrame){delete eq.frame;changed=true;}
+   if(eq.brasao&&BRASAO[eq.brasao]&&eq.brasao!==ownBrasao){delete eq.brasao;changed=true;}
+  }
+  /* equipa o do cargo uma vez (se nada equipado); depois Diego troca na Mochila */
+  var flag='diamondCargoKit_'+uid+'_'+role;
+  if(!localStorage.getItem(flag)){
+   if(!eq.frame)eq.frame='Moldura '+SETS[role][0];
+   if(!eq.brasao)eq.brasao='Brasão '+SETS[role][0];
+   localStorage.setItem(flag,'1');changed=true;
+  }
+  if(changed){
+   localStorage.setItem('diamondOwned',JSON.stringify(list));
+   localStorage.setItem('myEquip',JSON.stringify(eq));
+   if(typeof myEquip!=='undefined'){Object.keys(myEquip).forEach(function(k){delete myEquip[k]});Object.assign(myEquip,eq);}
+   if(window.diamondSaveSettings)window.diamondSaveSettings({shopOwned:list,myEquip:eq});
+  }
+ }
+ function showBrasao(){
+  var eq=equip(), nameEl=document.getElementById('profileName');
+  var box=document.getElementById('cargoBrasao');
+  var file=eq.brasao&&BRASAO[eq.brasao];
+  if(!file){if(box)box.remove();return;}
+  if(!nameEl)return;
+  if(!box){box=document.createElement('div');box.id='cargoBrasao';box.style.cssText='text-align:center;margin:2px 0 6px';nameEl.after(box);}
+  var src=window.diamondWebpFallback?window.diamondWebpFallback(file):file;
+  if(box.dataset.src!==src){
+   box.dataset.src=src;
+   box.innerHTML=src.slice(-5)==='.webp'
+    ?'<img loading="lazy" src="'+src+'" alt="'+eq.brasao+'" style="width:112px;height:112px;object-fit:contain;pointer-events:none;animation:frameGlow 2.4s ease-in-out infinite">'
+    :'<video src="'+src+'" autoplay loop muted playsinline preload="metadata" style="width:112px;height:112px;object-fit:contain;pointer-events:none"></video>';
+   var v=box.querySelector('video');
+   if(v&&window.diamondWatchVideoAlpha)diamondWatchVideoAlpha(v,function(){box.dataset.src='';showBrasao();});
+  }
+ }
+ function tick(){grant();showBrasao();}
+ setTimeout(tick,900); setInterval(tick,3000);
+})();
+</script>
 </body>
 </html>
