@@ -166,6 +166,29 @@ function fieldBool(doc, name) {
   const f = doc && doc.fields && doc.fields[name];
   return !!(f && f.booleanValue === true);
 }
+async function firestorePatch(path, token, fields) {
+  // Grava SO os campos indicados (updateMask), com o token de quem
+  // pediu: as regras do Firestore decidem se ele pode (dono/gerente
+  // da sala). Usado p/ assentos abertos/fechados sobreviverem a
+  // restart do servidor (rooms.lockedSeats).
+  try {
+    const mask = Object.keys(fields).map(k => 'updateMask.fieldPaths=' + encodeURIComponent(k)).join('&');
+    const res = await fetch(
+      'https://firestore.googleapis.com/v1/projects/' + FIREBASE_PROJECT_ID +
+      '/databases/(default)/documents/' + path + '?' + mask,
+      { method: 'PATCH', headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ fields }) }
+    );
+    return res.ok;
+  } catch (e) { return false; }
+}
+function fieldIntArray(doc, name) {
+  const f = doc && doc.fields && doc.fields[name];
+  if (!f || !f.arrayValue || !Array.isArray(f.arrayValue.values)) return null;
+  return f.arrayValue.values
+    .map(v => Math.floor(Number((v && (v.integerValue ?? v.doubleValue)) ?? NaN)))
+    .filter(n => Number.isFinite(n) && n >= 1 && n <= 30);
+}
 function fieldStringArray(doc, name) {
   const f = doc && doc.fields && doc.fields[name];
   const values = f && f.arrayValue && Array.isArray(f.arrayValue.values) ? f.arrayValue.values : [];
@@ -273,6 +296,32 @@ const roomTrophy = {}; // troféu da sala: total de presentes recebidos
 const roomLocks = {}; // cadeiras bloqueadas por sala (memória do servidor)
 const roomSeatCounts = {}; // modo da sala (8/12/15/20/30) vindo do Firestore
 const roomAdmins = {}; // administradores da sala (rooms.managers no Firestore)
+const roomAdminMuted = new Set(); // 'sala|uid' mutado pela administracao: so desmuta/desce libera
+const roomHeat = {}; // calor real da hora: pontos de presente (sorte 20%, geral 100%)
+function adminMuteKey(room, uid) { return room + '|' + uid; }
+function heatFor(room) {
+  const hour = Math.floor(Date.now() / 3600000);
+  const h = roomHeat[room];
+  return h && h.hour === hour ? h.points : 0;
+}
+function addHeat(room, points) {
+  const hour = Math.floor(Date.now() / 3600000);
+  if (!roomHeat[room] || roomHeat[room].hour !== hour) roomHeat[room] = { hour, points: 0 };
+  roomHeat[room].points += Math.max(0, Math.floor(points) || 0);
+}
+function presenceFor(room) {
+  // Online real, deduplicado por conta (reconexao/aba repetida nao soma).
+  const online = new Set(), seated = new Set();
+  for (const u of Object.values(users)) {
+    if (u.room !== room || !u.uid) continue;
+    online.add(u.uid);
+    if (u.seat) seated.add(u.uid);
+  }
+  return { room, online: online.size, seated: seated.size, heat: heatFor(room) };
+}
+function broadcastPresence(room) {
+  if (room) io.to(room).emit('room-presence', presenceFor(room));
+}
 const SEAT_COUNTS = [8, 12, 15, 20, 30];
 const STAFF_ROLES = ['owner', 'super_admin', 'admin'];
 
@@ -321,11 +370,15 @@ async function loadRoomMeta(room, token, fresh) {
       managers: fieldStringArray(r.doc, 'managers'),
       blacklist: fieldStringArray(r.doc, 'blacklist'),
       seatCount: SEAT_COUNTS.includes(seatCount) ? seatCount : 20,
+      lockedSeats: fieldIntArray(r.doc, 'lockedSeats'),
     };
     setSeatCount(room, meta.seatCount);
+    // Assentos abertos/fechados moram no Firestore: restart do
+    // servidor nao reabre o que o dono fechou (nem fecha o aberto).
+    if (meta.lockedSeats) roomLocks[room] = meta.lockedSeats.slice().sort((a, b) => a - b);
   } else {
     meta = { exists: false, error: !r.missing, ownerUid: '', title: '',
-      isPrivate: false, passwordHash: '', managers: [], blacklist: [], seatCount: seatCountFor(room) };
+      isPrivate: false, passwordHash: '', managers: [], blacklist: [], seatCount: seatCountFor(room), lockedSeats: null };
   }
   roomMetaCache[room] = { meta, expiresAt: Date.now() + 10000 };
   if (meta.exists) roomAdmins[room] = meta.managers.slice();
@@ -352,7 +405,7 @@ function verifyRoomPassword(password, stored) {
 }
 function publicSeatUser(id, u) {
   const admins = roomAdmins[u.room] || [];
-  return { id, name: u.name, seat: u.seat, uid: u.uid, photo: u.photo || '', official: !!u.official, vip: u.vip || 0, vipFx: u.vipFx || null, muted: !!u.muted, charm: Math.max(0, Math.floor(Number(u.charm) || 0)), roomAdmin: admins.includes(u.uid) };
+  return { id, name: u.name, seat: u.seat, uid: u.uid, photo: u.photo || '', official: !!u.official, vip: u.vip || 0, vipFx: u.vipFx || null, muted: !!u.muted, adminMuted: roomAdminMuted.has(adminMuteKey(u.room, u.uid)), charm: Math.max(0, Math.floor(Number(u.charm) || 0)), roomAdmin: admins.includes(u.uid) };
 }
 function roomOwnerUidFor(room, meta) {
   return (meta && meta.ownerUid) || room;
@@ -403,8 +456,11 @@ function announceReleasedSeats(room, released) {
 }
 function seatState(room) {
   releaseDuplicateSeats(room, null);
+  const presence = presenceFor(room);
   return {
     room,
+    online: presence.online,
+    heat: presence.heat,
     seatCount: seatCountFor(room),
     ownerUid: room,
     admins: (roomAdmins[room] || []).slice(),
@@ -423,6 +479,27 @@ async function canManageSeats(socket, room) {
   return canManageMeta(socket, meta);
 }
 
+async function persistSeatLocks(socket, room) {
+  return firestorePatch('rooms/' + encodeURIComponent(room), socket.user.token, {
+    lockedSeats: { arrayValue: { values: lockedSeatsFor(room).map(n => ({ integerValue: String(n) })) } },
+    updatedAt: { timestampValue: new Date().toISOString() },
+  });
+}
+// Reduzir o modo desce quem ficou acima do limite (sem fantasma
+// sentado fora da grade) e avisa cada um p/ desligar o microfone.
+function unseatAboveLimit(room, count) {
+  const removed = [];
+  for (const [id, u] of Object.entries(users)) {
+    if (u.room !== room || !u.seat || u.seat <= count) continue;
+    u.seat = 0; u.charm = 0; u.seatedAt = 0; u.muted = false;
+    roomAdminMuted.delete(adminMuteKey(room, u.uid));
+    const ts = io.sockets.sockets.get(id);
+    if (ts) ts.emit('room-unseated', { room, reason: 'mode' });
+    io.to(room).emit('user-moved', publicSeatUser(id, u));
+    removed.push(id);
+  }
+  return removed;
+}
 const seenGiftTx = new Map();
 function validGiftTx(socket, txId) {
   const id = cleanText(txId, 120);
@@ -455,18 +532,22 @@ function giftRecipients(room, senderId, to) {
   const seatedAll = ordered.filter(([, u]) => {
     if (!u.seat) return false;
     if (u.uid !== senderUid && (u.blocked || []).includes(senderUid)) return false;
+    if (u.uid !== senderUid && ((users[senderId] && users[senderId].blocked) || []).includes(u.uid)) return false;
     if (seen.has(u.uid)) return false;
     seen.add(u.uid);
     return true;
   });
-  if (to === 'Todos') return seatedAll.length ? seatedAll : [[senderId, users[senderId]]];
-  const others = seatedAll.filter(([, u]) => u.uid !== senderUid);
-  const target = others.find(([, u]) => u.name === to || u.uid === to);
-  if (target) return [target];
-  // Sozinho na sala conta para si (regra do Diego). Com outras pessoas,
-  // presente para si mesmo nao credita: evita auto-farm.
-  if (!others.length) return [[senderId, users[senderId]]];
-  return [];
+  if (to === 'Todos') return seatedAll;
+  // 'So pra mim' (o cliente manda o proprio UID): credita o remetente
+  // de proposito, sentado ou nao, sem erro.
+  const sender = users[senderId];
+  if (sender && (to === senderUid || to === sender.name)) return [[senderId, sender]];
+  const senderBlocked = (sender && sender.blocked) || [];
+  const target = seatedAll.find(([, u]) =>
+    u.uid !== senderUid && (u.name === to || u.uid === to) && !senderBlocked.includes(u.uid));
+  // Alvo invalido, bloqueado (nos dois sentidos) ou que ja desceu:
+  // ninguem recebe e o remetente NAO e creditado no lugar dele.
+  return target ? [target] : [];
 }
 function giftPlan(room, senderId, to, cost, payload) {
   // Lista SEMPRE atual no momento do envio: quem acabou de sentar
@@ -495,7 +576,9 @@ function creditGift(room, senderId, senderName, to, cost, lucky, txId, targets) 
   const credit = Math.floor(cost * (lucky ? 0.2 : 1));
   targets = targets || giftRecipients(room, senderId, to);
   roomTrophy[room] = (roomTrophy[room] || 0) + credit * targets.length;
+  addHeat(room, credit * targets.length);
   io.to(room).emit('trophy-update', { room, trophy: roomTrophy[room] });
+  broadcastPresence(room);
   const charmSeats = [];
   for (const [id, u] of targets) {
     // Marcador de carisma da cadeira: soma o valor contabilizado
@@ -650,8 +733,14 @@ io.on('connection', (socket) => {
     'Usuário';
 
   function broadcastCounts(){
+    const byRoom = {};
+    Object.values(users).forEach(u => {
+      if (!u.room || !u.uid) return;
+      if (!byRoom[u.room]) byRoom[u.room] = new Set();
+      byRoom[u.room].add(u.uid);
+    });
     const counts = {};
-    Object.values(users).forEach(u => { counts[u.room] = (counts[u.room] || 0) + 1; });
+    Object.keys(byRoom).forEach(room => { counts[room] = byRoom[room].size; });
     io.emit('room-counts', counts);
   }
   socket.on('get-room-counts', broadcastCounts);
@@ -713,8 +802,8 @@ io.on('connection', (socket) => {
       const occupied = Object.entries(users).some(([id, u]) =>
         id !== socket.id && u.uid !== socket.user.uid && u.room === room && u.seat === seat);
       if (occupied || (locked && !(await canManageSeats(socket, room)))) {
-        socket.emit('seat-denied', { room, seat, locked, occupied });
         seat = sameRoom && previous.seat && previous.seat !== seat ? previous.seat : 0;
+        socket.emit('seat-denied', { room, seat: Math.floor(Number(payload.seat)) || 0, locked, occupied, currentSeat: seat });
       }
     }
     if (previous && previous.room !== room) socket.leave(previous.room);
@@ -727,7 +816,7 @@ io.on('connection', (socket) => {
       official: socket.user.role === 'owner',
       vip: socket.user.vip || 0,
       vipFx: socket.user.vipFx || { entrada: false, veiculo: false, balao: false, medalha: false },
-      muted: sameRoom ? !!previous.muted : false,
+      muted: roomAdminMuted.has(adminMuteKey(room, socket.user.uid)) || (sameRoom ? !!previous.muted : false),
       // Carisma da cadeira: mantem so na mesma sala e mesma cadeira
       // (reconexao); descer, trocar de cadeira ou mudar de sala zera.
       charm: (sameRoom && seat > 0 && previous.seat === seat)
@@ -749,6 +838,8 @@ io.on('connection', (socket) => {
     announceReleasedSeats(room, releasedOnJoin);
     io.to(room).emit('seat-state', seatState(room));
     socket.emit('trophy-update', { room, trophy: roomTrophy[room] || 0 });
+    broadcastPresence(room);
+    if (previous && previous.room !== room) broadcastPresence(previous.room);
     if (moved) {
       io.to(room).emit('user-moved', publicSeatUser(socket.id, users[socket.id]));
     } else if (!sameRoom) {
@@ -790,10 +881,20 @@ io.on('connection', (socket) => {
           return reply({ error: 'Cadeira bloqueada', locked: true });
         }
         roomLocks[room] = lockedSeatsFor(room).filter(n => n !== seat);
+        if (!(await persistSeatLocks(socket, room))) {
+          roomLocks[room] = lockedSeatsFor(room).concat(seat).sort((a, b) => a - b);
+          return reply({ error: 'Não consegui salvar o assento aberto. Confira as regras do Firestore.', locked: true });
+        }
         io.to(room).emit('seat-locks', { room, locked: roomLocks[room].slice() });
       }
     }
     if (seat !== me.seat) me.charm = 0; // descer ou trocar de cadeira zera o carisma
+    if (seat === 0) { // desceu: mute da administracao cai junto
+      roomAdminMuted.delete(adminMuteKey(room, me.uid));
+      me.muted = false;
+    } else if (roomAdminMuted.has(adminMuteKey(room, me.uid))) {
+      me.muted = true; // trocar de cadeira nao escapa do mute
+    }
     me.seat = seat;
     me.seatedAt = seat > 0 ? Date.now() : 0;
     const releasedOnMove = releaseDuplicateSeats(room, socket.id);
@@ -801,7 +902,8 @@ io.on('connection', (socket) => {
     announceReleasedSeats(room, releasedOnMove);
     io.to(room).emit('seat-state', seatState(room));
     broadcastCounts();
-    reply({ ok: true, seat });
+    broadcastPresence(room);
+    reply({ ok: true, seat, adminMuted: roomAdminMuted.has(adminMuteKey(room, me.uid)) });
   });
 
   socket.on('seat-lock-update', async (payload = {}, ack) => {
@@ -812,6 +914,7 @@ io.on('connection', (socket) => {
     if (!(await canManageSeats(socket, room))) {
       return reply({ error: 'Só o dono ou administrador da sala pode abrir/fechar assentos' });
     }
+    const before = lockedSeatsFor(room).slice();
     if (payload.all === true) {
       roomLocks[room] = payload.locked === true
         ? Array.from({ length: seatCountFor(room) }, (_, i) => i + 1) : [];
@@ -822,7 +925,23 @@ io.on('connection', (socket) => {
       if (payload.locked === true) cur.push(seat);
       roomLocks[room] = cur.sort((a, b) => a - b);
     }
+    if (!(await persistSeatLocks(socket, room))) {
+      roomLocks[room] = before; // sem gravar no Firestore, nao finge que salvou
+      return reply({ error: 'Não consegui salvar os assentos. Confira as regras do Firestore.' });
+    }
+    // Fechar assento ocupado desce quem esta nele (menos quem fechou).
+    for (const [id, u] of Object.entries(users)) {
+      if (u.room !== room || !u.seat || id === socket.id) continue;
+      if (!roomLocks[room].includes(u.seat)) continue;
+      u.seat = 0; u.charm = 0; u.seatedAt = 0; u.muted = false;
+      roomAdminMuted.delete(adminMuteKey(room, u.uid));
+      const ts = io.sockets.sockets.get(id);
+      if (ts) ts.emit('room-unseated', { room, reason: 'locked' });
+      io.to(room).emit('user-moved', publicSeatUser(id, u));
+    }
     io.to(room).emit('seat-locks', { room, locked: roomLocks[room].slice() });
+    io.to(room).emit('seat-state', seatState(room));
+    broadcastPresence(room);
     reply({ ok: true, lockedSeats: roomLocks[room].slice() });
   });
 
@@ -834,10 +953,17 @@ io.on('connection', (socket) => {
     if (!me || me.room !== room) return reply({ error: 'Entre na sala primeiro' });
     if (!SEAT_COUNTS.includes(count)) return reply({ error: 'Modo inválido' });
     if (!(await canManageSeats(socket, room))) return reply({ error: 'Só o dono ou administrador da sala muda o modo da sala' });
+    const savedMode = await firestorePatch('rooms/' + encodeURIComponent(room), socket.user.token, {
+      seatCount: { integerValue: String(count) },
+      updatedAt: { timestampValue: new Date().toISOString() },
+    });
+    if (!savedMode) return reply({ error: 'Não consegui salvar o modo da sala. Confira as regras do Firestore.' });
     setSeatCount(room, count);
     delete roomMetaCache[room];
+    unseatAboveLimit(room, count);
     io.to(room).emit('room-mode', { room, seatCount: count });
     io.to(room).emit('seat-state', seatState(room));
+    broadcastPresence(room);
     reply({ ok: true, seatCount: count });
   });
 
@@ -854,6 +980,7 @@ io.on('connection', (socket) => {
     io.to(room).emit('user-left', targetId);
     io.to(room).emit('seat-state', seatState(room));
     broadcastCounts();
+    broadcastPresence(room);
     return true;
   }
 
@@ -889,6 +1016,7 @@ io.on('connection', (socket) => {
     if (!(await canManageSeats(socket, room))) return reply({ error: 'Só o dono ou administrador da sala' });
     const meta = await loadRoomMeta(room, socket.user.token, true);
     setSeatCount(room, meta.seatCount);
+    unseatAboveLimit(room, seatCountFor(room));
     for (const [id, u] of Object.entries(users)) {
       if (u.room === room && meta.blacklist.includes(u.uid) && u.uid !== meta.ownerUid) {
         kickFromRoom(id, 'blacklist');
@@ -929,7 +1057,7 @@ io.on('connection', (socket) => {
     const targetUid = cleanText(payload.targetUid, 80);
     const action = cleanText(payload.action, 20);
     if (!me || me.room !== room || !targetUid) return reply({ error: 'Entre na sala primeiro' });
-    if (action !== 'mute' && action !== 'unseat') return reply({ error: 'Ação inválida' });
+    if (action !== 'mute' && action !== 'unmute' && action !== 'unseat') return reply({ error: 'Ação inválida' });
     if (targetUid === socket.user.uid) return reply({ error: 'Você não pode moderar a si mesmo' });
     if (!(await canManageSeats(socket, room))) {
       return reply({ error: 'Só o dono ou administrador da sala modera a sala' });
@@ -947,13 +1075,21 @@ io.on('connection', (socket) => {
       if (u.room !== room || u.uid !== targetUid) continue;
       const targetSocket = io.sockets.sockets.get(id);
       if (action === 'mute') {
+        roomAdminMuted.add(adminMuteKey(room, u.uid));
         u.muted = true;
         if (targetSocket) targetSocket.emit('room-force-mute', { room });
-        io.to(room).emit('user-mic', { id, uid: u.uid, seat: u.seat, muted: true });
+        io.to(room).emit('user-mic', { id, uid: u.uid, seat: u.seat, muted: true, adminMuted: true });
+      } else if (action === 'unmute') {
+        roomAdminMuted.delete(adminMuteKey(room, u.uid));
+        u.muted = false;
+        if (targetSocket) targetSocket.emit('room-force-unmute', { room });
+        io.to(room).emit('user-mic', { id, uid: u.uid, seat: u.seat, muted: false, adminMuted: false });
       } else {
         u.seat = 0;
         u.charm = 0;
         u.seatedAt = 0;
+        u.muted = false;
+        roomAdminMuted.delete(adminMuteKey(room, u.uid));
         if (targetSocket) targetSocket.emit('room-unseated', { room });
         io.to(room).emit('user-moved', publicSeatUser(id, u));
       }
@@ -968,8 +1104,14 @@ io.on('connection', (socket) => {
     const me = users[socket.id];
     const room = cleanText(payload.room, 80);
     if (!me || me.room !== room) return;
-    me.muted = payload.muted === true;
-    io.to(room).emit('user-mic', { id: socket.id, uid: me.uid, seat: me.seat, muted: me.muted });
+    if (roomAdminMuted.has(adminMuteKey(room, me.uid))) {
+      me.muted = true; // mute da administracao so cai desmutando ou descendo
+      socket.emit('room-force-mute', { room });
+    } else {
+      me.muted = payload.muted === true;
+    }
+    io.to(room).emit('user-mic', { id: socket.id, uid: me.uid, seat: me.seat, muted: me.muted,
+      adminMuted: roomAdminMuted.has(adminMuteKey(room, me.uid)) });
   });
 
   socket.on('update-blocked', (payload = {}) => {
@@ -983,8 +1125,13 @@ io.on('connection', (socket) => {
     const to = cleanText(payload.to, 80);
     const me = users[socket.id];
     const target = users[to];
-    // Só permite sinalização de voz/vídeo entre pessoas da mesma sala.
+    // Só permite sinalização de voz entre pessoas da mesma sala, com
+    // pelo menos um dos dois sentado (plateia ouve quem esta na
+    // cadeira). Quem desceu nao abre peer novo, e mutado pela
+    // administracao nao renegocia audio.
     if (!me || !target || me.room !== target.room) return;
+    if (!me.seat && !target.seat) return;
+    if (me.seat && roomAdminMuted.has(adminMuteKey(me.room, me.uid))) return;
     io.to(to).emit('signal', { from: socket.id, data: payload.data });
   });
 
@@ -1087,7 +1234,7 @@ io.on('connection', (socket) => {
     const cost = Math.floor(Number(payload.cost));
     const txId = validGiftTx(socket, payload.txId);
     if (!me || me.room !== room || !emoji || !txId) return reply({ error: 'Presente inválido' });
-    if (!Number.isFinite(cost) || cost < 1 || cost > 2000000) return reply({ error: 'Valor de presente inválido' });
+    if (!Number.isFinite(cost) || cost < 1 || cost > 3000000) return reply({ error: 'Valor de presente inválido' }); // Lord of the Knights VIP10 = 2.999.999
     const plan = giftPlan(room, socket.id, to, cost, payload);
     if (!plan || !plan.count) return reply({ error: 'Destinatário não está mais na cadeira' });
     io.to(room).emit('receive-gift', {
@@ -1109,7 +1256,7 @@ io.on('connection', (socket) => {
     const cost = Math.floor(Number(payload.cost));
     const txId = validGiftTx(socket, payload.txId);
     if (!me || me.room !== room) return reply({ error: 'Entre numa cadeira da sala primeiro' });
-    if (!emoji || !txId || !Number.isFinite(cost) || cost < 20 || cost > 10000) {
+    if (!emoji || !txId || !Number.isFinite(cost) || cost < 1 || cost > 10000) { // Pumpkin Latte = 15
       return reply({ error: 'Valor de presente inválido' });
     }
     const plan = giftPlan(room, socket.id, to, cost, payload);
@@ -1151,6 +1298,7 @@ io.on('connection', (socket) => {
       delete users[socket.id];
       io.to(room).emit('seat-state', seatState(room));
       broadcastCounts();
+      broadcastPresence(room);
     }
   });
 
@@ -1163,6 +1311,7 @@ io.on('connection', (socket) => {
       delete users[socket.id];
       io.to(room).emit('seat-state', seatState(room));
       broadcastCounts();
+      broadcastPresence(room);
     }
   });
 });
