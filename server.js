@@ -839,11 +839,19 @@ io.on('connection', (socket) => {
     reply({ ok: true, vip: socket.user.vip || 0, vipFx: socket.user.vipFx || null });
   });
 
-  socket.on('room-message', async (payload = {}) => {
+  const recentRoomMsgIds = new Set();
+  socket.on('room-message', async (payload = {}, ack) => {
+    const reply = typeof ack === 'function' ? ack : () => {};
     const me = users[socket.id];
     const room = cleanText(payload.room, 80);
     const text = cleanText(payload.text, 500);
-    if (!me || me.room !== room || !text) return;
+    const clientMsgId = cleanText(payload.clientMsgId, 80);
+    if (!text) return reply({ error: 'Digite uma mensagem primeiro', code: 'empty' });
+    if (socket.user.role === 'banned') return reply({ error: 'Conta banida', code: 'banned' });
+    if (!me || me.room !== room) {
+      return reply({ error: 'Voce nao esta registrado nesta sala. Tentando entrar de novo...', code: 'not-in-room' });
+    }
+    if (clientMsgId && recentRoomMsgIds.has(clientMsgId)) return reply({ ok: true, duplicate: true });
     // O cliente so avisa que o equipado pode ter mudado (fxHint); quem
     // decide o balao e o Firestore, nunca o nivel/item vindo do aparelho.
     const fx = me.vipFx || {};
@@ -852,7 +860,9 @@ io.on('connection', (socket) => {
       await refreshIdentity();
     }
     const cur = users[socket.id];
-    if (!cur || cur.room !== room) return;
+    if (!cur || cur.room !== room) {
+      return reply({ error: 'Voce nao esta registrado nesta sala. Tentando entrar de novo...', code: 'not-in-room' });
+    }
     const curFx = cur.vipFx || {};
     const msg = {
       name: cur.name, text, uid: socket.user.uid,
@@ -860,11 +870,16 @@ io.on('connection', (socket) => {
       balao: cur.vip >= 1 && curFx.balao ? 'vip1' : '',
       nomeEspecial: cur.vip === 1,
     };
+    if (clientMsgId) {
+      recentRoomMsgIds.add(clientMsgId);
+      if (recentRoomMsgIds.size > 50) recentRoomMsgIds.delete(recentRoomMsgIds.values().next().value);
+    }
     for (const [id, u] of Object.entries(users)) {
       if (u.room === room && !(u.blocked || []).includes(socket.user.uid)) {
         io.to(id).emit('room-message', msg);
       }
     }
+    reply({ ok: true });
   });
 
   socket.on('send-gift', (payload = {}, ack) => {

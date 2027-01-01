@@ -11412,5 +11412,81 @@ function renderStudioList(){
  },1200);
 })();
 </script>
+
+<style>
+/* Botao de enviar da sala de volta: sem ele, no celular so restava o Enter
+   do teclado, que nem todo aparelho dispara. */
+.room-input-row .iconbtn{display:flex!important;align-items:center;justify-content:center;flex:0 0 auto;width:38px;height:38px;border:none;border-radius:50%;background:linear-gradient(135deg,#7c4dff,#db2777);color:#fff;font-size:17px;cursor:pointer}
+.room-input-row .iconbtn:disabled{opacity:.55}
+</style>
+<script>
+(function(){
+  var input=document.getElementById('roomInput');
+  if(!input||typeof socket==='undefined')return;
+  input.setAttribute('enterkeyhint','send');
+  input.setAttribute('autocomplete','off');
+  var btn=document.querySelector('.room-input-row .iconbtn');
+  if(btn){btn.type='button';btn.title='Enviar mensagem';btn.setAttribute('aria-label','Enviar mensagem');}
+  var sending=false;
+  function fxHint(){
+    try{
+      var eq=JSON.parse(localStorage.getItem('myEquip')||'{}');
+      var vip=window.diamondVipAtual?diamondVipAtual():(+localStorage.getItem('vipLevel')||0);
+      return vip+':'+(vip>=1&&eq.balloon==='Balão VIP1'?'1':'0');
+    }catch(e){return '';}
+  }
+  function rejoinRoom(){
+    socket.emit('join-room',{
+      room:window.currentRoomKey||'',
+      roomTitle:window.currentRoom||window.currentRoomKey||'',
+      name:typeof myName!=='undefined'?myName:'',
+      seat:(window.diamondSeatState&&window.diamondSeatState.mySeat)||0,
+      photo:window.myPhoto?myPhoto():'',
+      roomPassword:(window._diamondRoomPass||{})[window.currentRoomKey]||'',
+      blocked:window.getBlocked?getBlocked().map(function(b){return b.uid;}):[]
+    });
+  }
+  function emitMsg(text,id,retried,done){
+    var settled=false;
+    var timer=setTimeout(function(){
+      if(settled)return;settled=true;
+      done({error:'A mensagem nao foi confirmada. Confira a conexao e tente de novo.'});
+    },7000);
+    socket.emit('room-message',{room:window.currentRoomKey||'',name:typeof myName!=='undefined'?myName:'',text:text,fxHint:fxHint(),clientMsgId:id},function(res){
+      if(settled)return;
+      if(res&&res.code==='not-in-room'&&!retried){
+        /* Registro da sala caiu (reconexao/entrada antes do socket):
+           entra de novo e reenvia a mesma mensagem uma vez. */
+        rejoinRoom();
+        setTimeout(function(){emitMsg(text,id,true,done);},900);
+        return;
+      }
+      settled=true;clearTimeout(timer);done(res||{});
+    });
+  }
+  window.sendRoomMsg=function(){
+    var text=input.value.trim();
+    if(!text||sending)return;
+    if(!window.currentRoomKey){toast('Entre numa sala primeiro');return;}
+    if(!socket.connected){toast('Sem conexao com o servidor. Aguarde reconectar e tente de novo.');return;}
+    sending=true;if(btn)btn.disabled=true;
+    var id='m'+Date.now()+'-'+Math.random().toString(36).slice(2,9);
+    emitMsg(text,id,false,function(res){
+      sending=false;if(btn)btn.disabled=false;
+      if(res&&res.ok){
+        if(input.value.trim()===text)input.value='';
+        if(window.diamondTaskProgress)diamondTaskProgress('msg',1);
+        input.focus();
+      }else{
+        toast('⚠️ '+((res&&res.error)||'Nao foi possivel enviar a mensagem. Tente de novo.'));
+      }
+    });
+  };
+  input.addEventListener('keydown',function(ev){
+    if(ev.key==='Enter'||ev.keyCode===13){ev.preventDefault();window.sendRoomMsg();}
+  },true);
+  window.diamondRoomMsgFix=true;
+})();
+</script>
 </body>
 </html>
