@@ -11934,5 +11934,117 @@ function renderStudioList(){
  }
 })();
 </script>
+<style>
+.seat-charm{display:none;margin:3px auto 0;width:max-content;max-width:92%;padding:1px 8px 2px;border-radius:99px;background:linear-gradient(90deg,rgba(131,24,67,.92),rgba(219,39,119,.92) 55%,rgba(124,58,237,.92));border:1px solid rgba(251,191,36,.9);color:#fff7ed;font-size:10.5px;font-weight:900;line-height:1.35;letter-spacing:.2px;white-space:nowrap;box-shadow:0 3px 10px rgba(0,0,0,.5),0 0 10px rgba(219,39,119,.45);text-shadow:0 1px 3px rgba(0,0,0,.7);pointer-events:none}
+.chair.occupied .seat-charm{display:block}
+.seat-charm b{color:#fde68a;font-weight:900}
+</style>
+<script>
+/* ===== Marcador de carisma da cadeira (pedido de Diego 2027-01-01) =====
+   Embaixo de cada assento ocupado: quanto a pessoa recebeu em
+   presentes enquanto sentada (sorte 20%, geral 100%, igual ao
+   trofeu). O servidor manda o valor (seat-state/charm-update);
+   descer, trocar de cadeira ou sair zera no servidor e aqui. */
+(function(){
+  var byUid={}, bySeat={};
+  function fmt(v){
+    v=Math.max(0,Math.floor(Number(v)||0));
+    if(v>=1000000)return (v/1000000).toLocaleString('pt-BR',{maximumFractionDigits:1})+' mi';
+    if(v>=10000)return (v/1000).toLocaleString('pt-BR',{maximumFractionDigits:1})+' mil';
+    return v.toLocaleString('pt-BR');
+  }
+  function ensure(el){
+    var m=el.querySelector('.seat-charm');
+    if(!m){
+      m=document.createElement('span');
+      m.className='seat-charm';
+      var small=el.querySelector('small');
+      if(small&&small.nextSibling)el.insertBefore(m,small.nextSibling);
+      else el.appendChild(m);
+    }
+    return m;
+  }
+  function paint(el){
+    if(!el)return;
+    var m=ensure(el);
+    var uid=el.dataset.uid||'', seat=Number(el.dataset.seat)||0;
+    var v=0;
+    if(uid&&byUid[uid]!=null)v=byUid[uid];
+    else if(seat&&bySeat[seat]!=null)v=bySeat[seat];
+    el.dataset.charm=v;
+    var html='💗 <b>'+fmt(v)+'</b>';
+    if(m.innerHTML!==html)m.innerHTML=html;
+    var title='Carisma recebido nesta cadeira: '+Math.max(0,Math.floor(Number(v)||0)).toLocaleString('pt-BR');
+    if(m.title!==title)m.title=title;
+  }
+  function paintAll(){
+    document.querySelectorAll('#chairs .chair').forEach(paint);
+  }
+  function remember(u){
+    if(!u)return;
+    var v=Math.max(0,Math.floor(Number(u.charm)||0));
+    if(u.uid)byUid[u.uid]=v;
+    if(u.seat)bySeat[Number(u.seat)]=v;
+  }
+  function forgetSeat(seat){
+    if(seat)delete bySeat[Number(seat)];
+  }
+  var sock=(typeof socket!=='undefined'?socket:null);
+  if(sock&&sock.on&&!sock.__diamondCharm){
+    sock.__diamondCharm=true;
+    sock.on('seat-state',function(d){
+      if(!d||!Array.isArray(d.seats))return;
+      bySeat={};
+      var seen={};
+      d.seats.forEach(function(u){remember(u);if(u.uid)seen[u.uid]=1;});
+      Object.keys(byUid).forEach(function(uid){if(!seen[uid])delete byUid[uid];});
+      paintAll();
+    });
+    sock.on('charm-update',function(d){
+      if(!d||!Array.isArray(d.seats))return;
+      d.seats.forEach(remember);
+      paintAll();
+    });
+    sock.on('room-users',function(users){
+      if(Array.isArray(users))users.forEach(remember);
+      paintAll();
+    });
+    sock.on('user-joined',function(u){remember(u);paintAll();});
+    sock.on('user-moved',function(u){
+      if(!u)return;
+      if(u.seat){remember(u);}
+      else{
+        if(u.uid)delete byUid[u.uid];
+        document.querySelectorAll('#chairs .chair').forEach(function(el){
+          if((u.id&&el.dataset.user===u.id)||(u.uid&&el.dataset.uid===u.uid))forgetSeat(el.dataset.seat);
+        });
+      }
+      paintAll();
+    });
+    sock.on('user-left',function(id){
+      document.querySelectorAll('#chairs .chair').forEach(function(el){
+        if(el.dataset.user===id){
+          if(el.dataset.uid)delete byUid[el.dataset.uid];
+          forgetSeat(el.dataset.seat);
+        }
+      });
+      paintAll();
+    });
+  }
+  /* Cadeiras sao recriadas (buildChairs/modo): recoloca o marcador
+     sem timer pesado, so quando a grade muda. */
+  var chairs=document.getElementById('chairs');
+  if(chairs&&window.MutationObserver){
+    var queued=false;
+    var obs=new MutationObserver(function(){
+      if(queued)return;queued=true;
+      requestAnimationFrame(function(){queued=false;paintAll();});
+    });
+    obs.observe(chairs,{childList:true,subtree:true,attributes:true,attributeFilter:['class','data-uid','data-user']});
+  }
+  paintAll();
+  window.diamondPaintSeatCharm=paintAll;
+})();
+</script>
 </body>
 </html>

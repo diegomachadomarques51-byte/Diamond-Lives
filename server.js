@@ -349,7 +349,7 @@ function verifyRoomPassword(password, stored) {
   } catch (e) { return false; }
 }
 function publicSeatUser(id, u) {
-  return { id, name: u.name, seat: u.seat, uid: u.uid, photo: u.photo || '', official: !!u.official, vip: u.vip || 0, vipFx: u.vipFx || null, muted: !!u.muted };
+  return { id, name: u.name, seat: u.seat, uid: u.uid, photo: u.photo || '', official: !!u.official, vip: u.vip || 0, vipFx: u.vipFx || null, muted: !!u.muted, charm: Math.max(0, Math.floor(Number(u.charm) || 0)) };
 }
 // Entrada VIP1: no maximo uma vez a cada 45s por usuario+sala
 // (sair e voltar correndo / reconectar nao repete a animacao).
@@ -420,12 +420,20 @@ function creditGift(room, senderId, senderName, to, cost, lucky, txId) {
   roomTrophy[room] = (roomTrophy[room] || 0) + credit;
   io.to(room).emit('trophy-update', { room, trophy: roomTrophy[room] });
   const targets = giftRecipients(room, senderId, to);
+  const charmSeats = [];
   for (const [id, u] of targets) {
+    // Marcador de carisma da cadeira: soma o valor contabilizado
+    // (sorte 20%, geral 100%) de quem esta sentado recebendo.
+    if (u.seat) {
+      u.charm = Math.max(0, Math.floor(Number(u.charm) || 0)) + credit;
+      charmSeats.push({ id, uid: u.uid, seat: u.seat, charm: u.charm });
+    }
     io.to(id).emit('gift-credit', {
       diamonds: credit, lucky: !!lucky, from: senderName,
       txId: txId + '_' + u.uid, recipientUid: u.uid, senderUid: users[senderId]?.uid
     });
   }
+  if (charmSeats.length) io.to(room).emit('charm-update', { room, seats: charmSeats });
   return credit;
 }
 
@@ -634,6 +642,10 @@ io.on('connection', (socket) => {
       vip: socket.user.vip || 0,
       vipFx: socket.user.vipFx || { entrada: false, veiculo: false, balao: false, medalha: false },
       muted: sameRoom ? !!previous.muted : false,
+      // Carisma da cadeira: mantem so na mesma sala e mesma cadeira
+      // (reconexao); descer, trocar de cadeira ou mudar de sala zera.
+      charm: (sameRoom && seat > 0 && previous.seat === seat)
+        ? Math.max(0, Math.floor(Number(previous.charm) || 0)) : 0,
     };
     broadcastCounts();
     const others = Object.entries(users)
@@ -688,6 +700,7 @@ io.on('connection', (socket) => {
         io.to(room).emit('seat-locks', { room, locked: roomLocks[room].slice() });
       }
     }
+    if (seat !== me.seat) me.charm = 0; // descer ou trocar de cadeira zera o carisma
     me.seat = seat;
     io.to(room).emit('user-moved', publicSeatUser(socket.id, me));
     socket.emit('seat-state', seatState(room));
