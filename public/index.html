@@ -7409,9 +7409,19 @@ window.backpackArt=function(o,cat){
   var vip1Art={'Moldura VIP1':'/vip1-moldura.webp','Entrada VIP1':'/vip1-item-entrada.webp','Balão VIP1':'/vip1-item-balao.webp','Medalha VIP1':'/vip1-item-medalha.webp','Veículo VIP1':'/vip1-item-veiculo.webp'};
   if(vip1Art[o.name])return vip1Art[o.name];
   if(o.name==='Moldura NEW')return '/moldura-new.webp';
-  if(o.icon&&o.icon.charAt(0)==='/')return o.icon;
+  var _lobo=o.name.match(/Entrada Lobo Lv\.(\d+)/);
+  if(_lobo)return '/nivel-lobo-'+_lobo[1]+'-brasao.webp';
+  if(o.name.indexOf('Moldura Top 3 da Bomba')===0)return '/cargo-bd-moldura.webp';
+  if(o.name.indexOf('Entrada Top 3 da Bomba')===0)return '/vip1-item-entrada.webp';
   var m=o.name.match(/VIP(\d+)/);
-  if(m)return '/vip'+m[1]+'.webp';
+  if(m&&+m[1]>1){var _v=+m[1];
+    if(cat==='frame')return '/moldura-luxo-0'+((_v%8)+1)+'.webp';
+    if(cat==='vehicle')return '/vehicle'+_v+'.webp';
+    if(cat==='entrada')return '/vip1-item-entrada.webp';
+    if(cat==='balloon')return '/balloon'+_v+'.webp';
+    if(cat==='medal')return '/cargo-bd-brasao.webp';
+    return '/vip'+_v+'.webp';}
+  if(o.icon&&o.icon.charAt(0)==='/')return o.icon;
   if(typeof SHOP!=='undefined'&&SHOP[cat]){
     var it=SHOP[cat].find(function(i){return i[0]===o.name;});
     if(it&&it[6])return it[6];
@@ -8309,7 +8319,7 @@ window.openMyProfileDetail=function(){
  function esc(t){return String(t==null?'':t).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
  var owned=[];try{owned=JSON.parse(localStorage.getItem('diamondOwned')||'[]')}catch(e){}
  var gifts=[];try{gifts=JSON.parse(localStorage.getItem('diamondBackpackGifts')||'[]')}catch(e){}
- function grid(list,empty){return list.length?'<div style="display:grid;grid-template-columns:repeat(4,1fr);gap:12px;text-align:center">'+list.map(function(o){return '<div><div style="width:64px;height:64px;margin:auto;border-radius:18px;background:linear-gradient(135deg,#ede9fe,#fce7f3);display:flex;align-items:center;justify-content:center;font-size:32px;overflow:hidden">'+(o.icon&&String(o.icon).indexOf('/')===0?'<img src="'+esc(window.diamondWebpFallback?window.diamondWebpFallback(o.icon):o.icon)+'" style="width:100%;height:100%;object-fit:contain">':esc(o.icon||'🎁'))+'</div><div style="font-size:12px;margin-top:6px">'+esc(o.name||o[1]||'')+'</div></div>'}).join('')+'</div>':'<div style="color:#9ca3af">'+empty+'</div>'}
+ function grid(list,empty){return list.length?'<div style="display:grid;grid-template-columns:repeat(4,1fr);gap:12px;text-align:center">'+list.map(function(o){var art=(window.backpackArt?window.backpackArt(o,o.cat):null)||(o.icon&&String(o.icon).indexOf('/')===0?o.icon:null);if(art&&art.slice(-5)==='.webm')art=art.slice(0,-5)+'.webp';return '<div><div style="width:64px;height:64px;margin:auto;border-radius:18px;background:radial-gradient(120% 120% at 50% 0%,#6d28d9,#2a0a3a 75%);border:1.5px solid rgba(255,215,130,.65);box-shadow:0 6px 16px rgba(20,0,40,.35),inset 0 1px 0 rgba(255,255,255,.35);display:flex;align-items:center;justify-content:center;font-size:32px;overflow:hidden">'+(art?'<img src="'+esc(art)+'" onerror="this.onerror=null;this.src=\'/frame1.webp\'" style="width:100%;height:100%;object-fit:contain">':'<img src="/frame1.webp" style="width:100%;height:100%;object-fit:contain">')+'</div><div style="font-size:12px;margin-top:6px;line-height:1.25;min-height:30px">'+esc(o.name||o[1]||'')+'</div></div>'}).join('')+'</div>':'<div style="color:#9ca3af">'+empty+'</div>'}
  function secHead(cls,img,title,sub,count){return '<div class="dsec '+cls+'"><div class="dsecPic"><img src="'+img+'" alt=""></div><div class="dsecTxt"><div class="dsecTitle">'+esc(title)+'</div><div class="dsecSub">'+esc(sub)+'</div></div><div class="dsecCount">'+count+'</div></div>'}
  var _frames=owned.filter(function(o){return o.cat==='frame'});
  var _entradas=owned.filter(function(o){return o.cat==='vehicle'||o.cat==='float'||o.cat==='entrada'});
