@@ -2191,7 +2191,11 @@ socket.on('receive-gift', ({ name, emoji, to, uid, txId, giftName, giftEffect })
     flyGift(name, to, emoji, giftName, giftEffect&&giftEffect.imageUrl, uid);
   }
   diamondRoomAppend(`<div class="msg">🎁 <b>${esc(name)}</b> enviou ${esc(diamondGiftCleanName(giftName)||emoji)} para <b>${esc(to)}</b></div>`);
-  if(giftEffect&&window.diamondGiftEffectQueue)diamondGiftEffectQueue(name,giftEffect);
+  // Efeito nao depende so do remetente: resolve tambem pelo nome recebido.
+  // Assim, mesmo se giftEffect vier vazio/incompleto de uma versao antiga,
+  // os animados do Presente geral e os vinculos do Estudio voltam a tocar.
+  var resolvedEffect=window.diamondResolveGiftEffect?diamondResolveGiftEffect(giftName,giftEffect):giftEffect;
+  if(resolvedEffect&&window.diamondGiftEffectQueue)diamondGiftEffectQueue(name,resolvedEffect,txId);
 });
 function toggleMic(){
   if(!seated||!localStream)return toast('Senta numa cadeira primeiro');
@@ -10687,21 +10691,46 @@ var DEFAULT_GIFT_EFFECTS={
  'surpresa de natal':{name:'Surpresa de Natal',category:'classico',effectType:'webm',effectUrl:'/surpresa-natal.webm',imageUrl:'/surpresa-natal.webp',soundUrl:'/surpresa-natal.mp3'}
 };
 function effectForExisting(name){
- var key=normGiftName(name);
+ var key=normGiftName(String(name||'').replace(/ #\d+$/,''));
  if(key==='santa claus')return null;
  var custom=(window.diamondCustomGifts||[]).find(function(g){return normGiftName(g.name)===key});
  if(custom&&existingGift(custom.name,custom.category)){
    var merged=metaOf(custom),def=DEFAULT_GIFT_EFFECTS[key];
-   if(def){if(!merged.effectUrl)merged.effectUrl=def.effectUrl;if(!merged.imageUrl)merged.imageUrl=def.imageUrl;if(!merged.soundUrl)merged.soundUrl=def.soundUrl;if(!merged.effectType)merged.effectType=def.effectType;}
+   if(def){
+     if(!safeUrl(merged.effectUrl)){merged.effectUrl=def.effectUrl;merged.effectType=def.effectType;}
+     if(!safeUrl(merged.imageUrl))merged.imageUrl=def.imageUrl;
+     if(!safeUrl(merged.soundUrl))merged.soundUrl=def.soundUrl;
+     if(!merged.effectType)merged.effectType=def.effectType;
+   }
    return merged;
  }
  return DEFAULT_GIFT_EFFECTS[key]?metaOf(DEFAULT_GIFT_EFFECTS[key]):null;
 }
+/* Fonte unica do efeito: completa o que veio do remetente/servidor com o
+   vinculo do Estudio e com os animados ja ligados da aba Presente. */
+window.diamondResolveGiftEffect=function(giftName,incoming){
+ var rawName=String(giftName||(incoming&&incoming.name)||'').replace(/ #\d+$/,'');
+ var key=normGiftName(rawName);
+ if(key==='santa claus')return null;
+ var linked=effectForExisting(rawName);
+ if(!incoming||typeof incoming!=='object')return linked;
+ var merged=metaOf(incoming);
+ if(!merged.name)merged.name=rawName;
+ if(linked){
+   if(!safeUrl(merged.effectUrl)){merged.effectUrl=linked.effectUrl||'';if(linked.effectType)merged.effectType=linked.effectType;}
+   if(!safeUrl(merged.imageUrl))merged.imageUrl=linked.imageUrl||'';
+   if(!safeUrl(merged.soundUrl))merged.soundUrl=linked.soundUrl||'';
+   if(!merged.category)merged.category=linked.category||'classico';
+   if(!merged.giftId)merged.giftId=linked.giftId||'';
+ }
+ if(!merged.effectType)merged.effectType=merged.effectUrl?'webm':'particles';
+ return (merged.effectUrl||merged.imageUrl||merged.soundUrl||linked)?merged:null;
+};
 (function(){
  var origGift=window.sendGift;
  if(origGift&&!origGift.effectWrapped){
    var wrappedGift=function(emoji,cost,name,backpackName,giftMeta,img){
-     if(!giftMeta){var fx=effectForExisting(name);if(fx)giftMeta=fx;}
+     giftMeta=window.diamondResolveGiftEffect(name,giftMeta);
      return origGift.call(this,emoji,cost,name,backpackName,giftMeta,img);
    };
    wrappedGift.effectWrapped=true;window.sendGift=wrappedGift;
@@ -10709,7 +10738,7 @@ function effectForExisting(name){
  var origLucky=window.sendLuckyGift;
  if(origLucky&&!origLucky.effectWrapped){
    var wrappedLucky=function(emoji,cost,name,giftMeta,img){
-     if(!giftMeta){var fx=effectForExisting(name);if(fx)giftMeta=fx;}
+     giftMeta=window.diamondResolveGiftEffect(name,giftMeta);
      return origLucky.call(this,emoji,cost,name,giftMeta,img);
    };
    wrappedLucky.effectWrapped=true;window.sendLuckyGift=wrappedLucky;
@@ -10722,22 +10751,37 @@ document.addEventListener('pointerdown',function unlockGiftAudio(){
  document.removeEventListener('pointerdown',unlockGiftAudio);
  try{var u=new Audio('/leao-fogo.mp3');u.volume=0;u.play().then(function(){u.pause();u.currentTime=0;}).catch(function(){});}catch(e){}
 });
-var queue=[],busy=false;
-window.diamondGiftEffectQueue=function(sender,g){if(queue.length<12)queue.push({sender:sender,g:g});next();};
+var queue=[],busy=false,busySince=0,seenEffectTx={};
+window.diamondGiftEffectQueue=function(sender,g,txId){
+ g=window.diamondResolveGiftEffect(g&&g.name,g);
+ if(!g)return;
+ var dedupeKey=txId?String(sender||'')+'|'+String(txId):'';
+ if(dedupeKey&&seenEffectTx[dedupeKey])return;
+ if(dedupeKey){seenEffectTx[dedupeKey]=Date.now();setTimeout(function(){delete seenEffectTx[dedupeKey];},60000);}
+ if(queue.length<12)queue.push({sender:sender,g:g});
+ next();
+};
 function next(){
- if(busy||!queue.length)return; busy=true;
+ // Vigia: se um palco antigo travar, libera a fila em vez de sumir com os proximos.
+ if(busy&&busySince&&Date.now()-busySince>40000){
+   document.querySelectorAll('.diamond-gift-effect-stage').forEach(function(el){el.remove();});
+   busy=false;busySince=0;
+ }
+ if(busy||!queue.length)return; busy=true;busySince=Date.now();
  var item=queue.shift(),g=item.g||{};
  var full=(g.name==='Magic Lion'||g.name==='Papai Noel Bola de Neve'||g.name==='Globo de neve'||g.name==='Fábrica de Presentes'||g.name==='Pacote da Sorte'||g.name==='Festa com DJ'||g.name==='O Ano-Novo'||g.name==='Surpresa de Natal'||String(g.effectUrl||'').indexOf('leao-fogo')>=0||String(g.effectUrl||'').indexOf('papai-noel')>=0||String(g.effectUrl||'').indexOf('globo-neve')>=0||String(g.effectUrl||'').indexOf('fabrica-presentes')>=0||String(g.effectUrl||'').indexOf('pacote-sorte')>=0||String(g.effectUrl||'').indexOf('festa-dj')>=0||String(g.effectUrl||'').indexOf('ano-novo')>=0||String(g.effectUrl||'').indexOf('surpresa-natal')>=0);
  var wrap=document.createElement('div');
- wrap.style.cssText='position:fixed;inset:0;z-index:10004;pointer-events:none;display:flex;flex-direction:column;align-items:center;justify-content:center';
+ wrap.className='diamond-gift-effect-stage';
+ wrap.style.cssText='position:fixed;inset:0;z-index:10130;pointer-events:none;display:flex;flex-direction:column;align-items:center;justify-content:center';
  wrap.innerHTML='<div style="position:relative;'+(full?'width:100vw;height:100dvh':'width:min(86vw,380px);height:'+(g.effectType==='webm'?'min(68vh,560px)':'min(78vw,340px)'))+'"></div>'
   +'<div style="'+(full?'position:absolute;bottom:9dvh;left:50%;transform:translateX(-50%);white-space:nowrap;':'margin-top:8px;')+'padding:9px 22px;border-radius:99px;background:linear-gradient(90deg,#3b0764,#7c3aed,#db2777);color:#fff;font-weight:1000;box-shadow:0 10px 30px rgba(0,0,0,.55)">'+esc2(item.sender)+' enviou '+esc2(g.name||'presente')+'</div>';
  document.body.appendChild(wrap);
  var stage=wrap.firstElementChild;
  var audioEl=null;
- function done(){if(audioEl){try{audioEl.pause();audioEl.currentTime=0;}catch(e){}}wrap.remove();busy=false;next();}
+ var finished=false;
+ function done(){if(finished)return;finished=true;if(audioEl){try{audioEl.pause();audioEl.currentTime=0;}catch(e){}}wrap.remove();busy=false;busySince=0;next();}
  var timer=setTimeout(done,full?33500:(g.effectType==='webm'?8500:3800));
- if(g.soundUrl&&safeUrl(g.soundUrl)){try{audioEl=new Audio(safeUrl(g.soundUrl));audioEl.volume=.9;audioEl.preload='auto';if(!full)audioEl.play().catch(function(){});}catch(e){audioEl=null;}}
+ if(g.soundUrl&&safeUrl(g.soundUrl)){try{audioEl=new Audio(safeUrl(g.soundUrl));audioEl.volume=.9;audioEl.preload='auto';audioEl.play().catch(function(){});}catch(e){audioEl=null;}}
  if(g.effectType==='webm'&&safeUrl(g.effectUrl)){
    if(g.imageUrl&&safeUrl(g.imageUrl)){var poster=document.createElement('img');poster.src=safeUrl(g.imageUrl);poster.alt='';poster.style.cssText='position:absolute;inset:0;width:100%;height:100%;object-fit:'+(full?'cover':'contain');stage.appendChild(poster);}
    var v=document.createElement('video');v.src=safeUrl(g.effectUrl);if(g.imageUrl&&safeUrl(g.imageUrl))v.poster=safeUrl(g.imageUrl);v.autoplay=true;v.muted=true;v.playsInline=true;v.preload='auto';
