@@ -147,6 +147,57 @@ function fieldStringArray(doc, name) {
   const values = f && f.arrayValue && Array.isArray(f.arrayValue.values) ? f.arrayValue.values : [];
   return values.map(v => (v && typeof v.stringValue === 'string' ? v.stringValue : '')).filter(Boolean).slice(0, 200);
 }
+function fieldMapFields(doc, name) {
+  const f = doc && doc.fields && doc.fields[name];
+  return f && f.mapValue && f.mapValue.fields ? f.mapValue.fields : null;
+}
+function mapFieldString(fields, name) {
+  const f = fields && fields[name];
+  return f && typeof f.stringValue === 'string' ? f.stringValue : '';
+}
+function mapFieldInt(fields, name) {
+  const f = fields && fields[name];
+  if (!f) return 0;
+  const n = Number(f.integerValue ?? f.doubleValue ?? 0);
+  return Number.isFinite(n) ? Math.floor(n) : 0;
+}
+// Privilegios VIP1 (Urso): o servidor le do documento users o VIP valido,
+// os itens equipados na Mochila (settings.myEquip) e os itens possuídos
+// (settings.shopOwned). O cliente nao manda nivel nem item: forjar no
+// aparelho nao cria entrada/balao/veiculo/medalha para os outros.
+// Item vencido ou desequipado = efeito desligado.
+const VIP1_ITEMS = {
+  entrada: ['entrada', 'Entrada VIP1'],
+  veiculo: ['vehicle', 'Veículo VIP1'],
+  balao: ['balloon', 'Balão VIP1'],
+  medalha: ['medal', 'Medalha VIP1'],
+};
+function vip1Fx(doc, vip) {
+  const fx = { entrada: false, veiculo: false, balao: false, medalha: false };
+  if (!doc || vip < 1) return fx;
+  const settings = fieldMapFields(doc, 'settings');
+  if (!settings) return fx;
+  const equip = settings.myEquip && settings.myEquip.mapValue
+    ? settings.myEquip.mapValue.fields : null;
+  if (!equip) return fx;
+  const ownedField = settings.shopOwned;
+  const ownedValues = ownedField && ownedField.arrayValue && Array.isArray(ownedField.arrayValue.values)
+    ? ownedField.arrayValue.values : null;
+  const now = Date.now();
+  for (const key of Object.keys(VIP1_ITEMS)) {
+    const cat = VIP1_ITEMS[key][0];
+    const itemName = VIP1_ITEMS[key][1];
+    if (mapFieldString(equip, cat) !== itemName) continue;
+    if (ownedValues === null) { fx[key] = true; continue; } // legado sem lista sincronizada
+    fx[key] = ownedValues.some(v => {
+      const f = v && v.mapValue ? v.mapValue.fields : null;
+      if (!f || mapFieldString(f, 'name') !== itemName) return false;
+      const until = mapFieldInt(f, 'until');
+      return until === 0 || until > now;
+    });
+  }
+  return fx;
+}
 function fieldInt(doc, name) {
   const f = doc && doc.fields && doc.fields[name];
   if (!f) return 0;
@@ -161,10 +212,12 @@ async function loadUserIdentity(uid, token) {
     if (!doc) return null;
     const vipUntil = fieldInt(doc, 'vipUntil');
     const vipRaw = Math.min(12, Math.max(0, fieldInt(doc, 'vipLevel')));
+    // VIP vale 30 dias: vencido (vipUntil no passado) nao entra na sala.
+    const vip = vipUntil > 0 && vipUntil <= Date.now() ? 0 : vipRaw;
     return {
       role: fieldString(doc, 'role'),
-      // VIP vale 30 dias: vencido (vipUntil no passado) nao entra na sala.
-      vip: vipUntil > 0 && vipUntil <= Date.now() ? 0 : vipRaw,
+      vip,
+      vipFx: vip1Fx(doc, vip),
       appId: fieldString(doc, 'appId'),
       name: fieldString(doc, 'name'),
     };
@@ -178,10 +231,11 @@ io.use(async (socket, next) => {
     socket.user = await verifyFirebaseToken(token);
     socket.user.token = token;
     const identity = (await loadUserIdentity(socket.user.uid, token)) ||
-      { role: '', vip: 0, appId: '', name: '' };
+      { role: '', vip: 0, vipFx: null, appId: '', name: '' };
     if (identity.role === 'banned') throw new Error('Conta banida.');
     socket.user.role = identity.role;
     socket.user.vip = identity.vip;
+    socket.user.vipFx = identity.vipFx || { entrada: false, veiculo: false, balao: false, medalha: false };
     socket.user.appId = identity.appId;
     socket.user.profileName = identity.name;
     next();
@@ -271,7 +325,20 @@ function verifyRoomPassword(password, stored) {
   } catch (e) { return false; }
 }
 function publicSeatUser(id, u) {
-  return { id, name: u.name, seat: u.seat, uid: u.uid, photo: u.photo || '', official: !!u.official, vip: u.vip || 0, muted: !!u.muted };
+  return { id, name: u.name, seat: u.seat, uid: u.uid, photo: u.photo || '', official: !!u.official, vip: u.vip || 0, vipFx: u.vipFx || null, muted: !!u.muted };
+}
+// Entrada VIP1: no maximo uma vez a cada 45s por usuario+sala
+// (sair e voltar correndo / reconectar nao repete a animacao).
+const vipEntranceCooldown = new Map();
+function vipEntranceAllowed(uid, room) {
+  const key = uid + '|' + room;
+  const now = Date.now();
+  if (now - (vipEntranceCooldown.get(key) || 0) < 45000) return false;
+  vipEntranceCooldown.set(key, now);
+  if (vipEntranceCooldown.size > 2000) {
+    for (const [k, t] of vipEntranceCooldown) if (now - t > 3600000) vipEntranceCooldown.delete(k);
+  }
+  return true;
 }
 function seatState(room) {
   return {
@@ -451,12 +518,14 @@ io.on('connection', (socket) => {
       if (identity) {
         socket.user.role = identity.role;
         socket.user.vip = identity.vip;
+        socket.user.vipFx = identity.vipFx || socket.user.vipFx;
         socket.user.appId = identity.appId;
         socket.user.profileName = identity.name;
         const me = users[socket.id];
         if (me) {
           me.official = socket.user.role === 'owner';
           me.vip = socket.user.vip || 0;
+          me.vipFx = socket.user.vipFx;
         }
       }
       scheduleSocketAuthExpiry(socket);
@@ -487,6 +556,7 @@ io.on('connection', (socket) => {
     if (identity) {
       socket.user.role = identity.role;
       socket.user.vip = identity.vip;
+      socket.user.vipFx = identity.vipFx || socket.user.vipFx;
       socket.user.appId = identity.appId;
     }
     const room = cleanText(payload.room, 80);
@@ -538,6 +608,7 @@ io.on('connection', (socket) => {
       roomOwnerUid: meta.ownerUid || (ownRoom ? socket.user.uid : ''),
       official: socket.user.role === 'owner',
       vip: socket.user.vip || 0,
+      vipFx: socket.user.vipFx || { entrada: false, veiculo: false, balao: false, medalha: false },
       muted: sameRoom ? !!previous.muted : false,
     };
     broadcastCounts();
@@ -553,6 +624,17 @@ io.on('connection', (socket) => {
       io.to(room).emit('user-moved', publicSeatUser(socket.id, users[socket.id]));
     } else if (!sameRoom) {
       socket.to(room).emit('user-joined', publicSeatUser(socket.id, users[socket.id]));
+      // Entrada + veiculo VIP1 para a sala INTEIRA (quem entrou tambem ve).
+      // So ao entrar na sala: sentar/trocar de cadeira e reconexao nao disparam.
+      const fx = users[socket.id].vipFx || {};
+      if (users[socket.id].vip >= 1 && socket.user.role !== 'owner'
+        && (fx.entrada || fx.veiculo) && payload.reconnect !== true
+        && vipEntranceAllowed(socket.user.uid, room)) {
+        io.to(room).emit('vip-entrance', {
+          uid: socket.user.uid, room, name, photo, vip: users[socket.id].vip,
+          entrada: !!fx.entrada, veiculo: !!fx.veiculo,
+        });
+      }
     }
   });
 
@@ -705,17 +787,60 @@ io.on('connection', (socket) => {
     io.to(to).emit('signal', { from: socket.id, data: payload.data });
   });
 
-  socket.on('room-message', (payload = {}) => {
+  // Equipou/desequipou item na Mochila: recarrega VIP + itens do Firestore
+  // (com trava de 1,5s) para o balao valer ja na proxima mensagem.
+  let lastIdentityRefreshAt = 0;
+  async function refreshIdentity() {
+    const now = Date.now();
+    if (now - lastIdentityRefreshAt < 1500) return false;
+    lastIdentityRefreshAt = now;
+    const identity = await loadUserIdentity(socket.user.uid, socket.user.token);
+    if (!identity) return false;
+    if (identity.role === 'banned') { socket.emit('banned'); socket.disconnect(true); return false; }
+    socket.user.role = identity.role;
+    socket.user.vip = identity.vip;
+    socket.user.vipFx = identity.vipFx || socket.user.vipFx;
+    socket.user.appId = identity.appId;
+    const me = users[socket.id];
+    if (me) {
+      me.official = socket.user.role === 'owner';
+      me.vip = socket.user.vip || 0;
+      me.vipFx = socket.user.vipFx;
+    }
+    return true;
+  }
+  socket.on('refresh-identity', async (payload = {}, ack) => {
+    const reply = typeof ack === 'function' ? ack : () => {};
+    await refreshIdentity();
+    reply({ ok: true, vip: socket.user.vip || 0, vipFx: socket.user.vipFx || null });
+  });
+
+  socket.on('room-message', async (payload = {}) => {
     const me = users[socket.id];
     const room = cleanText(payload.room, 80);
     const text = cleanText(payload.text, 500);
     if (!me || me.room !== room || !text) return;
+    // O cliente so avisa que o equipado pode ter mudado (fxHint); quem
+    // decide o balao e o Firestore, nunca o nivel/item vindo do aparelho.
+    const fx = me.vipFx || {};
+    const cachedHint = (me.vip || 0) + ':' + (fx.balao ? '1' : '0');
+    if (typeof payload.fxHint === 'string' && payload.fxHint && payload.fxHint !== cachedHint) {
+      await refreshIdentity();
+    }
+    const cur = users[socket.id];
+    if (!cur || cur.room !== room) return;
+    const curFx = cur.vipFx || {};
+    const msg = {
+      name: cur.name, text, uid: socket.user.uid,
+      vip: cur.vip || 0,
+      balao: cur.vip >= 1 && curFx.balao ? 'vip1' : '',
+      nomeEspecial: cur.vip === 1,
+    };
     for (const [id, u] of Object.entries(users)) {
       if (u.room === room && !(u.blocked || []).includes(socket.user.uid)) {
-        io.to(id).emit('room-message', { name: me.name, text, uid: socket.user.uid });
+        io.to(id).emit('room-message', msg);
       }
     }
-    socket.emit('room-message', { name: me.name, text, uid: socket.user.uid });
   });
 
   socket.on('send-gift', (payload = {}, ack) => {

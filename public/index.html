@@ -1830,7 +1830,7 @@ function buildChairs(n){n=[8,12,15,20,30].includes(+n)?+n:20;window.diamondSeatC
 function myPhoto(){
   return localStorage.getItem('diamondPhoto') || window.diamondPhotoURL || localStorage.getItem('diamondPhotoURL') || '';
 }
-function showSeatPhoto(el,name,photo){
+function showSeatPhoto(el,name,photo,vip){
   const inner=el.querySelector('.seat-inner');
   inner.innerHTML='';
   if(photo){
@@ -1841,13 +1841,15 @@ function showSeatPhoto(el,name,photo){
   }else{
     inner.textContent=(name||'?').trim().charAt(0).toUpperCase();
   }
-  el.querySelector('small').textContent=name||('Cadeira '+el.dataset.seat);
+  const _sm=el.querySelector('small');
+  _sm.textContent=name||('Cadeira '+el.dataset.seat);
+  _sm.classList.toggle('vip1Name',vip===1);
 }
 function resetSeat(el){
   const locked=el.classList.contains('locked');
   el.classList.remove('occupied');delete el.dataset.user;
   el.querySelector('.seat').innerHTML=seatHTML(+el.dataset.seat,locked);
-  el.querySelector('small').textContent=el.dataset.seat;
+  const _rs=el.querySelector('small');_rs.textContent=el.dataset.seat;_rs.classList.remove('vip1Name');
 }
 async function openCreate(btn){
   const mine=(window.diamondUid&&rooms.find(r=>r[8]===window.diamondUid&&r[7]))
@@ -2009,7 +2011,8 @@ async function openRoom(title,key){
   if(socket.connected)socket.emit('join-room',{room:key,roomTitle:title,name:myName,seat:0,photo:myPhoto(),
     roomPassword:gate.password||'',blocked:getBlocked().map(b=>b.uid)});
   if(window.diamondIsOwner&&currentRoomOwnerUid===window.diamondUid)setTimeout(()=>showOfficialEntrance(myName,myPhoto()),450);
-  else if(+localStorage.getItem('vipLevel')>0)setTimeout(()=>showVipEntrance(myName,myPhoto(),+localStorage.getItem('vipLevel')),450);
+  else if(+localStorage.getItem('vipLevel')>1)setTimeout(()=>showVipEntrance(myName,myPhoto(),+localStorage.getItem('vipLevel')),450);
+  /* VIP1: entrada do urso + veiculo chegam por broadcast (vip-entrance) p/ a sala toda */
   return true;
 }
 function closeRoom(){
@@ -2068,15 +2071,15 @@ async function sit(el,locked){if(window.diamondTaskProgress)diamondTaskProgress(
   seated=true;micOn=true;
   document.getElementById('micBtn').textContent='🎤';
   el.classList.add('occupied');
-showSeatPhoto(el,myName,myPhoto());refreshRoomHeader();
+showSeatPhoto(el,myName,myPhoto(),window.diamondVipAtual?diamondVipAtual():(+localStorage.getItem('vipLevel')||0));refreshRoomHeader();
   socket.emit('join-room',{room:currentRoomKey,name:myName,seat:Number(el.dataset.seat),photo:myPhoto(),roomPassword:(window._diamondRoomPass||{})[currentRoomKey]||'',blocked:getBlocked().map(b=>b.uid)});
   toast('🎤 Você subiu na cadeira');
 }
-function placeUser(id,name,seat,photo,uid){
+function placeUser(id,name,seat,photo,uid,vip){
   const el=document.querySelector(`.chair[data-seat="${seat}"]`);
   if(!el)return;
   el.classList.add('occupied');el.dataset.user=id;if(uid)el.dataset.uid=uid;
-  showSeatPhoto(el,name,photo);refreshRoomHeader();
+  showSeatPhoto(el,name,photo,vip||0);refreshRoomHeader();
 }
 function removeUser(id){
   const el=document.querySelector(`.chair[data-user="${id}"]`);
@@ -2103,7 +2106,7 @@ async function createPeer(id,initiator){
   return pc;
 }
 socket.on('room-users',users=>{
-  users.forEach(u=>{placeUser(u.id,u.name,u.seat,u.photo,u.uid);if(!isBlocked(u.uid))createPeer(u.id,true);});
+  users.forEach(u=>{placeUser(u.id,u.name,u.seat,u.photo,u.uid,u.vip);if(!isBlocked(u.uid))createPeer(u.id,true);});
 });
 
 function showOfficialEntrance(name,photo){
@@ -2131,9 +2134,10 @@ socket.on('room-counts', counts => {
 });
 socket.on('connect', () => socket.emit('get-room-counts'));
 socket.on('user-joined',u=>{
-  if(u.official)showOfficialEntrance(u.name,u.photo);else if(u.vip>0&&window.showVipEntrance)showVipEntrance(u.name,u.photo,u.vip);
-  placeUser(u.id,u.name,u.seat,u.photo,u.uid);
-  document.getElementById('roomMsgs').innerHTML+='<div class="msg">👋 <b>'+esc(u.name)+'</b> subiu na cadeira '+u.seat+'</div>';
+  if(u.official)showOfficialEntrance(u.name,u.photo);else if(u.vip>1&&window.showVipEntrance)showVipEntrance(u.name,u.photo,u.vip);
+  /* VIP1: urso/veiculo chegam no evento vip-entrance (sala inteira) */
+  if(u.seat)placeUser(u.id,u.name,u.seat,u.photo,u.uid,u.vip);
+  diamondRoomAppend('<div class="msg">👋 <b'+(u.vip===1?' class="vip1Name"':'')+'>'+esc(u.name)+'</b> '+(u.seat?'subiu na cadeira '+u.seat:'entrou na sala')+'</div>');
 });
 socket.on('signal',async({from,data})=>{
   let pc=peers[from]||await createPeer(from,false);
@@ -2166,9 +2170,9 @@ function diamondRoomAppend(html){
   while(box.children.length>50)box.removeChild(box.firstChild);
   if(nearBottom)requestAnimationFrame(()=>{box.scrollTop=box.scrollHeight;});
 }
-socket.on('room-message',({name,text})=>{
-  diamondRoomAppend('<div class="msg"><b>'+esc(name)+':</b> '+esc(text)+'</div>');
-  if(name!==myName)notifyNewMessage(name,text);
+socket.on('room-message',({name,text,uid,vip,balao})=>{
+  diamondRoomAppend('<div class="msg'+(balao==='vip1'?' vip1Msg':'')+'"><b'+(vip===1?' class="vip1Name"':'')+'>'+esc(name)+':</b> '+esc(text)+'</div>');
+  if(uid?uid!==window.diamondUid:name!==myName)notifyNewMessage(name,text);
 });
 socket.on('receive-gift', ({ name, emoji, to, uid, giftName, giftEffect }) => {
   if(uid&&isBlocked(uid))return;
@@ -2192,7 +2196,9 @@ document.body.appendChild(d);
 }
 function pickEmoji(e){let i=document.getElementById('roomInput')||document.querySelector('#room input');if(i){i.value+=e;i.focus();}let d=document.getElementById('emojiPicker');if(d)d.remove();}
 function sendRoomMsg(){const i=document.getElementById('roomInput');if(!i.value.trim())return;
-  if(window.diamondTaskProgress)diamondTaskProgress('msg',1);socket.emit('room-message',{room:currentRoomKey,name:myName,text:i.value});i.value='';}
+  if(window.diamondTaskProgress)diamondTaskProgress('msg',1);
+  var _fxHint='';try{var _eq=JSON.parse(localStorage.getItem('myEquip')||'{}');var _vip=window.diamondVipAtual?diamondVipAtual():(+localStorage.getItem('vipLevel')||0);_fxHint=_vip+':'+(_vip>=1&&_eq.balloon==='Balão VIP1'?'1':'0');}catch(e){}
+  socket.emit('room-message',{room:currentRoomKey,name:myName,text:i.value,fxHint:_fxHint});i.value='';}
 
 const giftList=[["🎄","Feliz Natal",5999],["🎄","Árvore de Natal",9999],["🎅","Votos de Natal",16999],["⛄","Boneco de Neve",23999],["🎂","Feliz Aniversário",32999],["🎉","Aniversário",89999],["🗡️","Magic Dagger",1300],["👠","Heels",3150],["🥂","Champagne",3800],["⚔️","Curved Blade",4600],["🎁","Music Box",7360],["🍰","Dessert Table",8800],["👑","Golden Crown",9880],["🪄","Magic Carpet",10500],["🥩","Truffle Steak",12600],["🕌","Mosque",15000],["👑","Royal Crown",19800],["🧿","Amulet",22500],["🥮","Baklava",25500],["🍯","Honey Crisp",25500],["☕","Teacup",31600],["⌚","Luxury Watch",33000],["🌙","Starry Bloom",42500],["🌯","Shawarma",48000],["🐉","Gold Dragon",53000],["🏎️","Golden Sports",63000],["💰","Treasure Chest",75000],["🤴","Big Spender",79000],["🏖️","Seaside Noble",83500],["🗝️","Secret Key",92000],["🦁","Golden Lion",126000],["👸","Golden Lady",155000],["🐎","Steed",162000],["⛵","Treasure Boat",228000],["👗","Dream Dress",268885],["🦁","Lion Prestige",300000],["🏰","Diamond Castle",325000],["🐆","Leopard Lady",536885],["🏜️","Desert Princess",755000],["👑","Commander",1228000]];
 document.getElementById('gifts').innerHTML=giftList.map(g=>`<div class="gift" onclick="sendGift(${diamondJsArg(g[0])},${Number(g[2])||0})">${esc(g[0])}<br>${esc(g[1])}<br><small>🪙${Number(g[2])||0}</small></div>`).join('');document.head.insertAdjacentHTML('beforeend','<style>#giftPanel{background:#151515!important}.gifts{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;max-height:55vh;overflow:auto}.gift{background:#222;border-radius:12px;padding:10px 2px;text-align:center;color:#fff;font-size:13px;cursor:pointer}.gift .gi{font-size:44px;display:block;line-height:1.2}.gift small{color:#f5c542;font-size:12px}</style>');
@@ -3246,6 +3252,7 @@ if (typeof socket !== 'undefined' && !window.__diamondSocketSessionHandlers) {
       for (const key in peers) delete peers[key];
     } catch (e) {}
     socket.emit('join-room', {
+      reconnect: true,
       room: window.currentRoomKey,
       roomTitle: window.currentRoom || window.currentRoomKey,
       name: typeof myName !== 'undefined' ? myName : '',
@@ -5016,9 +5023,10 @@ window.openPublicProfile = async function(uid){
     body.innerHTML=(_album.length
       ?'<div id="pubAlbumHero" style="position:relative;height:300px;border-radius:24px;overflow:hidden;background:linear-gradient(160deg,#3b0764,#111827)"><div style="position:absolute;left:0;right:0;bottom:22px;z-index:4;display:flex;justify-content:center">'+_avatar+'</div></div>'
       :_avatar)
-      +'<h2 style="margin:26px 0 4px">'+esc(u.name||'Usuário')+(u.role==='owner'?' <span style="color:#3b82f6">✔</span>':'')+'</h2>'
+      +'<h2 style="margin:26px 0 4px'+(_vip===1?';background:linear-gradient(90deg,#b45309,#fde68a,#b45309);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 1px 4px rgba(245,158,11,.55))':'')+'">'+esc(u.name||'Usuário')+(u.role==='owner'?' <span style="color:#3b82f6;-webkit-text-fill-color:#3b82f6">✔</span>':'')+'</h2>'
       +'<div style="color:#ffd700;font-weight:900">ID '+esc(u.appId||'—')+(u.country?' • '+esc(u.country):'')+'</div>'
       +(_badges?'<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;justify-content:center;margin:14px 0">'+_badges+'</div>':'')
+      +((_vip>=1&&u.medalEquipped==='Medalha VIP1')?'<div style="text-align:center;margin:2px 0 10px"><img src="/vip1-item-medalha.webp" alt="Medalha VIP1" title="Medalha VIP1" style="width:72px;height:72px;object-fit:cover;border-radius:16px;box-shadow:0 0 22px rgba(245,158,11,.75)"><div style="color:#fde68a;font-weight:900;font-size:13px;margin-top:3px">🏅 Medalha VIP1 · Urso</div></div>':'')
       +'<div id="pubTagsRow" style="display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin:4px 0 14px">'+(window.diamondPlaquesHtml?window.diamondPlaquesHtml({uid:uid,role:u.role,vip:_vip,agencyId:u.agencyId,agencyName:_agencyName}):'')+'</div>'
       +'<div style="display:flex;justify-content:space-around;margin:24px 0 10px;text-align:center;background:rgba(255,255,255,.06);border-radius:18px;padding:16px 6px"><div onclick="diamondShowFollows(\'friends\','+diamondJsArg(uid)+','+diamondJsArg(u.name||'Usuário')+')" style="cursor:pointer;flex:1"><b>'+_friends.length+'</b><br><small style="color:#cbb8e8">Amigos</small></div><div onclick="diamondShowFollows(\'following\','+diamondJsArg(uid)+','+diamondJsArg(u.name||'Usuário')+')" style="cursor:pointer;flex:1"><b>'+_following.length+'</b><br><small style="color:#cbb8e8">Seguir</small></div><div onclick="diamondShowFollows(\'followers\','+diamondJsArg(uid)+','+diamondJsArg(u.name||'Usuário')+')" style="cursor:pointer;flex:1"><b>'+_followers.length+'</b><br><small style="color:#cbb8e8">Fãs</small></div></div>'
       +'<div id="pubFaixas" style="text-align:left;margin:14px 0 4px">'+(window.diamondFaixasHtml?window.diamondFaixasHtml({uid:uid,name:u.name||'Usuário',photo:u.photo||'',agencyId:u.agencyId||'',agencyName:_agencyName,self:!!(me&&me.uid===uid)}):'')+'</div>'
@@ -7205,13 +7213,19 @@ window.grantVipItems=function(vip,untilMs){
     owned.unshift(it);
   });
   localStorage.setItem('diamondOwned',JSON.stringify(owned));
+  var eqSave=null;
   if(vip===1){var eq1={};try{eq1=JSON.parse(localStorage.getItem('myEquip')||'{}')}catch(e){}
     if(!eq1.frame)eq1.frame='Moldura VIP1';
     if(!eq1.entrada)eq1.entrada='Entrada VIP1';
+    if(!eq1.balloon)eq1.balloon='Balão VIP1';
+    if(!eq1.medal)eq1.medal='Medalha VIP1';
+    if(!eq1.vehicle)eq1.vehicle='Veículo VIP1';
+    eqSave=eq1;
     localStorage.setItem('myEquip',JSON.stringify(eq1));
     if(typeof myEquip!=='undefined'){Object.keys(myEquip).forEach(function(k){delete myEquip[k]});Object.assign(myEquip,eq1);}}
   localStorage.setItem('vipFrameEquipped',String(vip));
-  if(window.diamondSaveSettings)diamondSaveSettings({shopOwned:owned,vipFrame:vip});
+  if(window.diamondSaveSettings)diamondSaveSettings(eqSave?{shopOwned:owned,myEquip:eqSave,vipFrame:vip}:{shopOwned:owned,vipFrame:vip});
+  if(window.diamondVip1SyncSoon)setTimeout(window.diamondVip1SyncSoon,600);
   var av=document.querySelector('#profile .avatar');
   if(av)delete av.dataset.vipFrame;
 };
@@ -7380,6 +7394,7 @@ window.toggleEquip=function(cat,name){
   if(typeof myEquip!=='undefined'){Object.keys(myEquip).forEach(function(k){delete myEquip[k];});Object.assign(myEquip,equip);}
   if(window.applyEquip)applyEquip();
   if(window.diamondSaveSettings)diamondSaveSettings({myEquip:equip});
+  if(window.diamondVip1SyncSoon)setTimeout(window.diamondVip1SyncSoon,400);
   openBackpack();
 };
 </script>
@@ -8329,8 +8344,9 @@ window.openMyProfileDetail=function(){
  var d=document.createElement('div');d.style.cssText='position:fixed;inset:0;background:#fff;color:#1e1b4b;z-index:170;overflow-y:auto';
  d.innerHTML='<div id="myDetailCover" style="height:240px;background:url(/tema8.webp) center/cover;position:relative;overflow:hidden"><button onclick="this.closest(\'div[style*=fixed]\').remove()" style="position:absolute;left:16px;top:16px;z-index:4;border:none;background:rgba(0,0,0,.35);color:#fff;width:38px;height:38px;border-radius:50%;font-size:22px;cursor:pointer">‹</button><span style="position:absolute;right:16px;top:20px;z-index:4;color:#fff;font-size:24px;text-shadow:0 2px 8px rgba(0,0,0,.7)">⋮</span></div>'
  +'<div style="padding:0 18px 40px;margin-top:-52px;position:relative"><div id="myDetailAvatarWrap" style="width:104px;height:104px;display:flex;align-items:center;justify-content:center;position:relative;overflow:visible"><div id="myDetailAvatar" style="width:104px;height:104px;box-sizing:border-box;flex:0 0 auto;border-radius:50%;border:5px solid #f59e0b;background:linear-gradient(135deg,#7c3aed,#ec4899);display:flex;align-items:center;justify-content:center;font-size:52px;overflow:hidden;position:relative">'+((window.diamondAvatarPhoto?diamondAvatarPhoto(document.querySelector('#profile .avatar')):document.querySelector('#profile .avatar img'))?'<img src="'+esc((window.diamondAvatarPhoto?diamondAvatarPhoto(document.querySelector('#profile .avatar')):document.querySelector('#profile .avatar img')).src)+'" style="width:100%;height:100%;object-fit:cover;object-position:center 22%;border-radius:50%;display:block">':'💎')+'</div></div>'
- +'<h2 style="margin:10px 0 4px">'+esc(name)+(isOwner?' <span style="color:#3b82f6">✔</span>':'')+'</h2><div style="color:#6b7280">💎 ID '+esc(appId||'—')+' • '+esc(country)+'</div>'
+ +'<h2 style="margin:10px 0 4px'+(vip===1?';background:linear-gradient(90deg,#b45309,#d97706,#b45309);-webkit-background-clip:text;background-clip:text;color:transparent':'')+'">'+esc(name)+(isOwner?' <span style="color:#3b82f6;-webkit-text-fill-color:#3b82f6">✔</span>':'')+'</h2><div style="color:#6b7280">💎 ID '+esc(appId||'—')+' • '+esc(country)+'</div>'
  +'<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:14px 0">'+badges+'</div>'
+ +((vip>=1&&window.diamondVip1MedalEquipped&&diamondVip1MedalEquipped())?'<div style="margin:2px 0 10px"><img src="/vip1-item-medalha.webp" alt="Medalha VIP1" title="Medalha VIP1" style="width:72px;height:72px;object-fit:cover;border-radius:16px;box-shadow:0 0 22px rgba(245,158,11,.65)"><div style="color:#b45309;font-weight:900;font-size:13px;margin-top:3px">🏅 Medalha VIP1 · Urso</div></div>':'')
  +'<div id="detailTagsRow" style="display:flex;flex-wrap:wrap;justify-content:flex-start;gap:8px;margin:4px 0 14px">'+(window.diamondPerfilTagsHtml?window.diamondPerfilTagsHtml():'')+'</div>'
  +'<div style="display:flex;justify-content:space-around;text-align:center;background:#f9fafb;border-radius:18px;padding:16px"><div onclick="diamondShowFollows(\'friends\')" style="cursor:pointer;flex:1"><b id="myDetailCountFriends">'+esc((document.getElementById('countFriends')||{}).textContent||'0')+'</b><div style="color:#9ca3af">Amigos</div></div><div onclick="diamondShowFollows(\'following\')" style="cursor:pointer;flex:1"><b id="myDetailCountFollowing">'+esc((document.getElementById('countFollowing')||{}).textContent||'0')+'</b><div style="color:#9ca3af">Seguir</div></div><div onclick="diamondShowFollows(\'followers\')" style="cursor:pointer;flex:1"><b id="myDetailCountFollowers">'+esc((document.getElementById('countFollowers')||{}).textContent||'0')+'</b><div style="color:#9ca3af">Fãs</div></div></div>'
  +'<div id="detailFaixas" style="margin-top:16px">'+(window.diamondFaixasHtml?window.diamondFaixasHtml({self:true}):'')+'</div>'
@@ -9082,22 +9098,9 @@ setInterval(function(){
  }
  // ENTRADA ANIMADA VIP1: barrinha realista deslizando, brilho pulsante, estrelinhas, nome + entrou na sala
  window.showVip1Entrance=function(){
-  if(equip().entrada!=='Entrada VIP1')return;
-  var cfg=window.VIP_ENTRANCE_ART[1];
-  var old=document.getElementById('vip1Entrada'); if(old)old.remove();
-  var name=(document.getElementById('profileName')||{}).textContent||window.myName||'Usuário';
-  var d=document.createElement('div'); d.id='vip1Entrada';
-  d.style.cssText='position:fixed;top:36px;left:50%;z-index:9998;pointer-events:none;transform:translateX(-50%);animation:vip1Slide .8s cubic-bezier(.2,1.4,.4,1) both';
-  var stars='';
-  for(var i=0;i<14;i++){stars+='<span style="position:absolute;left:'+(4+i*7)+'%;top:'+(i%3*30-8)+'%;font-size:'+(13+(i%3)*6)+'px;animation:vip1Star '+(0.9+(i%4)*0.25)+'s ease-in-out '+(i*0.12)+'s infinite">✨</span>';}
-  d.innerHTML='<style>@keyframes vip1Slide{from{transform:translateX(-170%) scale(.75);opacity:0}60%{transform:translateX(-46%) scale(1.04);opacity:1}to{transform:translateX(-50%) scale(1);opacity:1}}@keyframes vip1Shine{0%,100%{filter:drop-shadow(0 0 8px gold)}50%{filter:drop-shadow(0 0 30px gold)}}@keyframes vip1Star{0%,100%{opacity:.15;transform:translateY(4px) scale(.7)}50%{opacity:1;transform:translateY(-8px) scale(1.2)}}@keyframes vip1Crown{0%,100%{transform:translateY(0) rotate(-4deg)}50%{transform:translateY(-7px) rotate(4deg)}}</style>'
-   +'<div style="position:relative;width:min(88vw,400px);text-align:center;animation:vip1Shine 1.2s ease-in-out infinite">'+stars
-   +'<style>@keyframes vip1Bear{0%{transform:translateX(-70vw) scale(.55) rotate(-3deg);opacity:0}45%{transform:translateX(0) scale(1.08) rotate(1deg);opacity:1}55%{transform:scale(1.03) rotate(-1.2deg)}65%{transform:scale(1.07) rotate(1.2deg)}75%{transform:scale(1.02) rotate(0)}100%{transform:scale(1.05) rotate(0);opacity:1}}@keyframes vip1BearGlow{0%,100%{filter:drop-shadow(0 0 10px rgba(168,85,247,.8)) drop-shadow(0 0 24px rgba(251,191,36,.55))}50%{filter:drop-shadow(0 0 22px rgba(168,85,247,1)) drop-shadow(0 0 44px rgba(251,191,36,.9))}}</style>'
-   +(cfg.animal?'<img src="'+cfg.animal+'" style="height:min(46vh,340px);display:block;margin:0 auto -18px;animation:vip1Bear 1.15s cubic-bezier(.2,1.3,.4,1) both,vip1BearGlow 1.2s ease-in-out 1.15s infinite">':'<div style="font-size:34px;line-height:1;animation:vip1Crown 1.4s ease-in-out infinite">👑</div>')
-   +'<img src="'+cfg.bar+'" style="width:100%;display:block">'
-   +'<div style="margin-top:-6px;display:inline-block;background:linear-gradient(90deg,#2b1055,#7c3aed,#2b1055);border:2px solid #fde68a;color:#fff;border-radius:99px;padding:7px 22px;font-weight:900;font-size:18px;text-shadow:0 2px 6px #000;white-space:nowrap;max-width:92%;overflow:hidden;text-overflow:ellipsis">👑 '+cfg.label+' · '+esc(name)+' entrou na sala ✨</div></div>';
-  document.body.appendChild(d);
-  setTimeout(function(){d.style.transition='opacity .5s,transform .5s';d.style.opacity='0';setTimeout(function(){d.remove()},550)},3500);
+  /* Reserva local: se o broadcast do servidor ja mostrou (ou vai mostrar),
+     o modulo VIP1 deduplica; sem servidor novo, mostra so neste aparelho. */
+  if(window.diamondVip1LocalEntrance)return window.diamondVip1LocalEntrance();
  };
  var wrapped=false;
  function wrapRoom(){
@@ -9107,7 +9110,8 @@ setInterval(function(){
  }
  // Balao VIP1: arte atras das proprias mensagens na sala
  function decorateBalloon(){
-  var on=equip().balloon==='Balão VIP1';
+  var vipOk=(window.diamondVipAtual?diamondVipAtual():(+localStorage.getItem('vipLevel')||0))>=1;
+  var on=vipOk&&equip().balloon==='Balão VIP1';
   var st=document.getElementById('vip1BalloonStyle');
   if(on&&!st){
    st=document.createElement('style');st.id='vip1BalloonStyle';
@@ -9118,12 +9122,15 @@ setInterval(function(){
   document.querySelectorAll('#roomMsgs .msg').forEach(function(m){
    var b=m.querySelector('b');
    var mine=b&&b.textContent.trim()===my;
-   if(on&&mine)m.classList.add('vip1Msg'); else m.classList.remove('vip1Msg');
+   /* so mexe nas proprias (reserva p/ servidor antigo); as dos outros
+      ja chegam com a classe vip1Msg do broadcast */
+   if(mine){if(on)m.classList.add('vip1Msg'); else m.classList.remove('vip1Msg');}
   });
  }
  // Medalha VIP1 equipada: aparece no perfil abaixo do nome
  function showMedal(){
-  var on=equip().medal==='Medalha VIP1';
+  var vipOk=(window.diamondVipAtual?diamondVipAtual():(+localStorage.getItem('vipLevel')||0))>=1;
+  var on=vipOk&&equip().medal==='Medalha VIP1';
   var box=document.getElementById('vip1Medal');
   if(!on){if(box)box.remove();return}
   var nameEl=document.getElementById('profileName'); if(!nameEl)return;
@@ -10604,6 +10611,159 @@ function renderStudioList(){
    window.diamondLoadFaixas(box,{self:true});}
  }
  setTimeout(renderProfileFaixas,900);setInterval(renderProfileFaixas,3000);
+})();
+</script>
+<style>
+/* ===== VIP1 Urso: nome especial + balao (sala inteira) ===== */
+.vip1Name{background:linear-gradient(90deg,#f59e0b,#fde68a,#f59e0b);-webkit-background-clip:text;background-clip:text;color:transparent!important;font-weight:900;filter:drop-shadow(0 1px 3px rgba(0,0,0,.65))}
+#profileName.vip1NameMain{background:linear-gradient(90deg,#b45309,#f59e0b,#b45309);-webkit-background-clip:text;background-clip:text;color:transparent!important}
+#roomMsgs .msg.vip1Msg{background:url(/vip1-balao.webp) center/100% 100% no-repeat!important;border:none!important;color:#fff!important;padding:16px 30px 20px 20px!important;text-shadow:0 1px 3px #000}
+@keyframes vip1VehDrive{0%{transform:translateX(-135%) rotate(-2deg);opacity:0}12%{opacity:1}55%{transform:translateX(38vw) rotate(0)}100%{transform:translateX(108vw) rotate(1deg);opacity:1}}
+@keyframes vip1SlideIn{from{transform:translateX(-170%) scale(.75);opacity:0}60%{transform:translateX(-46%) scale(1.04);opacity:1}to{transform:translateX(-50%) scale(1);opacity:1}}
+@keyframes vip1BearIn{0%{transform:translateX(-70vw) scale(.55) rotate(-3deg);opacity:0}45%{transform:translateX(0) scale(1.08) rotate(1deg);opacity:1}65%{transform:scale(1.03) rotate(-1deg)}100%{transform:scale(1.05) rotate(0);opacity:1}}
+@keyframes vip1GlowPulse{0%,100%{filter:drop-shadow(0 0 10px rgba(168,85,247,.8)) drop-shadow(0 0 24px rgba(251,191,36,.55))}50%{filter:drop-shadow(0 0 22px rgba(168,85,247,1)) drop-shadow(0 0 44px rgba(251,191,36,.9))}}
+</style>
+<script>
+/* ===== Privilegios VIP1 (Urso) vistos pela sala inteira =====
+   Entrada + veiculo: broadcast do servidor (vip-entrance), fila curta.
+   Balao + nome especial: metadado validado pelo servidor na mensagem.
+   Medalha: publicProfiles.medalEquipped (precisa da regra nova).
+   Quem decide e o servidor (VIP valido + item equipado e nao vencido
+   no Firestore); aqui so renderiza e mantem a reserva local. */
+(function(){
+ function esc(t){return String(t==null?'':t).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
+ function vipAtual(){try{return window.diamondVipAtual?diamondVipAtual():(+localStorage.getItem('vipLevel')||0)}catch(e){return 0}}
+ function equip(){try{return JSON.parse(localStorage.getItem('myEquip')||'{}')}catch(e){return{}}}
+ function ownedValid(name){
+  var list=[];try{list=JSON.parse(localStorage.getItem('diamondOwned')||'[]')}catch(e){}
+  if(!list.length)return true; /* legado: lista ainda nao sincronizada */
+  return list.some(function(o){return o&&o.name===name&&(!o.until||Number(o.until)>Date.now())});
+ }
+ function fxLocal(){
+  var eq=equip(),vip=vipAtual();
+  if(vip<1)return{entrada:false,veiculo:false,balao:false,medalha:false};
+  return{
+   entrada:eq.entrada==='Entrada VIP1'&&ownedValid('Entrada VIP1'),
+   veiculo:eq.vehicle==='Veículo VIP1'&&ownedValid('Veículo VIP1'),
+   balao:eq.balloon==='Balão VIP1'&&ownedValid('Balão VIP1'),
+   medalha:eq.medal==='Medalha VIP1'&&ownedValid('Medalha VIP1')
+  };
+ }
+ window.diamondVip1MedalEquipped=function(){return fxLocal().medalha};
+
+ /* ---- fila de entradas (max 3, uma de cada vez, sem travar a sala) ---- */
+ var queue=[],showing=false,lastShown={};
+ function enqueue(item){
+  if(!item||(!item.entrada&&!item.veiculo))return;
+  var key=(item.uid||item.name||'')+'|'+(item.room||'');
+  var now=Date.now();
+  if(now-(lastShown[key]||0)<20000)return; /* broadcast + reserva nao duplicam */
+  lastShown[key]=now;
+  if(queue.length>=3)queue.shift();
+  queue.push(item);
+  pump();
+ }
+ function pump(){
+  if(showing||!queue.length)return;
+  showing=true;
+  show(queue.shift(),function(){showing=false;pump();});
+ }
+ function show(item,done){
+  var old=document.getElementById('vip1Entrada');if(old)old.remove();
+  var d=document.createElement('div');d.id='vip1Entrada';
+  d.style.cssText='position:fixed;inset:0;z-index:9998;pointer-events:none;overflow:hidden';
+  var html='';
+  if(item.entrada){
+   html+='<div style="position:absolute;top:30px;left:50%;transform:translateX(-50%);width:min(88vw,400px);text-align:center;animation:vip1SlideIn .8s cubic-bezier(.2,1.4,.4,1) both">'
+    +'<img src="/vip1-urso.webp" alt="" style="height:min(44vh,330px);display:block;margin:0 auto -18px;animation:vip1BearIn 1.15s cubic-bezier(.2,1.3,.4,1) both,vip1GlowPulse 1.2s ease-in-out 1.15s infinite">'
+    +'<img src="/vip1-entrada.webp" alt="" style="width:100%;display:block">'
+    +'<div style="margin-top:-6px;display:inline-flex;align-items:center;gap:9px;background:linear-gradient(90deg,#2b1055,#7c3aed,#2b1055);border:2px solid #fde68a;color:#fff;border-radius:99px;padding:6px 20px 6px 8px;font-weight:900;font-size:17px;text-shadow:0 2px 6px #000;max-width:94%;box-sizing:border-box">'
+    +(item.photo?'<img src="'+esc(item.photo)+'" referrerpolicy="no-referrer" style="width:34px;height:34px;border-radius:50%;object-fit:cover;border:2px solid #fde68a;flex:none">':'<span>👑</span>')
+    +'<span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">VIP '+(item.vip||1)+' · <span class="vip1Name">'+esc(item.name||'Usuário')+'</span> entrou na sala ✨</span></div></div>';
+  }
+  if(item.veiculo){
+   html+='<div style="position:absolute;left:0;bottom:15%;width:min(60vw,290px);animation:vip1VehDrive 3.5s ease-in-out both">'
+    +'<img src="/vip1-item-veiculo.webp" alt="Veículo VIP1" style="width:100%;display:block;border-radius:22px;border:2px solid #fde68a;box-shadow:0 14px 44px rgba(0,0,0,.65),0 0 34px rgba(245,158,11,.75)">'
+    +'<div style="margin:-14px auto 0;width:fit-content;max-width:96%;background:linear-gradient(90deg,#111,#7c3aed,#111);border:2px solid #fde68a;color:#fff;border-radius:99px;padding:5px 16px;font-weight:900;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;position:relative">🚗 <span class="vip1Name">'+esc(item.name||'Usuário')+'</span> · Veículo VIP1</div></div>';
+  }
+  d.innerHTML=html;
+  document.body.appendChild(d);
+  setTimeout(function(){
+   d.style.transition='opacity .45s';d.style.opacity='0';
+   setTimeout(function(){d.remove();done();},470);
+  },3400);
+ }
+ window.diamondVip1EnqueueEntrance=enqueue;
+
+ /* reserva local (servidor antigo / broadcast atrasado): so o proprio
+    aparelho, respeitando equipado, validade e cooldown de 45s por sala */
+ window.diamondVip1LocalEntrance=function(){
+  var fx=fxLocal();
+  if(!fx.entrada&&!fx.veiculo)return;
+  var room=window.currentRoomKey||'';
+  var store={};try{store=JSON.parse(sessionStorage.getItem('vip1EntranceAt')||'{}')}catch(e){}
+  if(Date.now()-(store[room]||0)<45000)return;
+  store[room]=Date.now();
+  try{sessionStorage.setItem('vip1EntranceAt',JSON.stringify(store))}catch(e){}
+  enqueue({uid:window.diamondUid||'me',room:room,name:(document.getElementById('profileName')||{}).textContent||window.myName||'Usuário',
+   photo:window.myPhoto?myPhoto():'',vip:vipAtual(),entrada:fx.entrada,veiculo:fx.veiculo});
+ };
+
+ /* ---- broadcast do servidor ---- */
+ var bound=false;
+ function bindSocket(){
+  if(bound)return;
+  var sk=null;try{sk=(typeof socket!=='undefined')?socket:null}catch(e){}
+  if(!sk||!sk.on)return;
+  bound=true;
+  sk.on('vip-entrance',function(item){
+   if(!item)return;
+   item.room=item.room||window.currentRoomKey||'';
+   enqueue(item);
+  });
+ }
+
+ /* ---- medalha no perfil publico + identidade no servidor ---- */
+ var lastSig='',lastMedalTry=0,medalOkSig='';
+ function signature(){
+  var eq=equip();
+  return (window.diamondUid||'')+'|'+vipAtual()+'|'+(eq.entrada||'')+'|'+(eq.vehicle||'')+'|'+(eq.balloon||'')+'|'+(eq.medal||'');
+ }
+ function syncMedal(){
+  var uid=window.diamondUid,fs=window.diamondFs;
+  if(!uid||!fs||!window.diamondDb)return;
+  var value=fxLocal().medalha?'Medalha VIP1':'';
+  var sig=uid+'|'+vipAtual()+'|'+value;
+  if(sig===medalOkSig)return;
+  if(Date.now()-lastMedalTry<20000)return;
+  lastMedalTry=Date.now();
+  var ref=fs.doc(window.diamondDb,'publicProfiles',uid);
+  fs.setDoc(ref,{medalEquipped:value,vipLevel:vipAtual(),updatedAt:fs.serverTimestamp()},{merge:true})
+   .then(function(){medalOkSig=sig;})
+   .catch(function(){
+    /* regra nova ainda nao publicada ou vip divergente: tenta so a medalha;
+       se a regra nao permitir o campo, falha em silencio e tenta de novo depois */
+    fs.setDoc(ref,{medalEquipped:value,updatedAt:fs.serverTimestamp()},{merge:true})
+     .then(function(){medalOkSig=sig;})
+     .catch(function(){lastMedalTry=Date.now()+240000;}); /* regra nova pendente: tenta de novo em ~4 min, sem martelar */
+   });
+ }
+ function tick(){
+  bindSocket();
+  var nameEl=document.getElementById('profileName');
+  if(nameEl)nameEl.classList.toggle('vip1NameMain',vipAtual()===1);
+  var sig=signature();
+  if(sig!==lastSig){
+   lastSig=sig;
+   var sk=null;try{sk=(typeof socket!=='undefined')?socket:null}catch(e){}
+   if(sk&&sk.connected)sk.emit('refresh-identity');
+   lastMedalTry=0;
+  }
+  syncMedal();
+ }
+ window.diamondVip1SyncSoon=function(){lastSig='';lastMedalTry=0;tick();};
+ setTimeout(tick,1200);
+ setInterval(tick,2500);
 })();
 </script>
 </body>
