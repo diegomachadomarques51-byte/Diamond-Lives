@@ -10309,5 +10309,77 @@ function renderStudioList(){
  setTimeout(tick,900); setInterval(tick,3000);
 })();
 </script>
+<style>
+/* Plaquinhas horizontais do perfil (formato do video de referencia) */
+#perfilTagsRow{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin:12px 2px 4px;position:relative;z-index:2}
+.perfilTag{position:relative;display:inline-flex;align-items:center;gap:7px;min-height:34px;padding:4px 16px 4px 6px;border-radius:8px 16px 8px 16px;border:2px solid #f6d365;color:#fff;font-weight:900;font-size:13px;letter-spacing:1.2px;text-shadow:0 1px 3px rgba(0,0,0,.65);overflow:hidden;box-shadow:0 4px 14px rgba(0,0,0,.28),inset 0 1px 0 rgba(255,255,255,.65),inset 0 -8px 14px rgba(0,0,0,.35);max-width:100%}
+.perfilTag img{width:30px;height:30px;object-fit:contain;filter:drop-shadow(0 2px 4px rgba(0,0,0,.5))}
+.perfilTag .ptTxt{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.perfilTag:before{content:'';position:absolute;top:-45%;left:-80%;width:42%;height:200%;background:linear-gradient(100deg,transparent,rgba(255,248,200,.8),transparent);transform:rotate(18deg);animation:perfilTagShine 3s ease-in-out infinite;pointer-events:none}
+.perfilTag:after{content:'✦';position:absolute;right:5px;top:1px;font-size:9px;color:rgba(255,240,180,.95);animation:perfilTagSpark 1.8s ease-in-out infinite;pointer-events:none}
+@keyframes perfilTagShine{0%{left:-80%}55%,100%{left:140%}}
+@keyframes perfilTagSpark{0%,100%{opacity:.25;transform:scale(.8)}50%{opacity:1;transform:scale(1.25)}}
+@media(max-width:380px){.perfilTag{font-size:11.5px;padding-right:12px}.perfilTag img{width:26px;height:26px}}
+</style>
+<script>
+/* ===== Plaquinhas de cargo/agencia/host no perfil (fileiras, igual ao video) =====
+   Somente dados reais: cargo (diamondRole), brasao equipado na Mochila,
+   agencia (diamondMyProfile.agencyId), host da semana e VIP. */
+(function(){
+ var ROLE={owner:['OFFICIAL','official','linear-gradient(90deg,#2b2108,#6d28d9 55%,#2b2108)'],
+  super_admin:['SUPER ADMIN','super-admin','linear-gradient(90deg,#450a0a,#dc2626 55%,#450a0a)'],
+  admin:['ADMIN','admin','linear-gradient(90deg,#2e1065,#7c3aed 55%,#2e1065)'],
+  manager:['MANAGER','manager','linear-gradient(90deg,#451a03,#d97706 55%,#451a03)'],
+  reseller:['COIN RESELLER','bd','linear-gradient(90deg,#000,#57534e 55%,#000)']};
+ var EQ={'Brasão AGENCY':['AGENCY','agency','linear-gradient(90deg,#052e16,#16a34a 55%,#052e16)'],
+  'Brasão BD':['BD','bd','linear-gradient(90deg,#172554,#2563eb 55%,#172554)'],
+  'Brasão SUPER ADMIN TESTE':['SUPER ADMIN TESTE','super-admin-teste','linear-gradient(90deg,#450a0a,#2563eb 55%,#450a0a)'],
+  'Brasão ADMIN TESTE':['ADMIN TESTE','admin-teste','linear-gradient(90deg,#2e1065,#2563eb 55%,#2e1065)']};
+ var agencyName='', agencyFor='';
+ function esc(t){return String(t||'').replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
+ function plaque(label,slug,bg){
+  return '<span class="perfilTag" style="background:'+bg+'"><img loading="lazy" src="/cargo-'+slug+'-brasao.webp" alt=""><span class="ptTxt">'+esc(label)+'</span></span>';
+ }
+ function tags(){
+  var out=[], seen={};
+  function add(label,slug,bg){if(seen[label])return;seen[label]=1;out.push(plaque(label,slug,bg));}
+  var role=window.diamondRole||'', me=window.diamondMyProfile||{};
+  if(ROLE[role])add(ROLE[role][0],ROLE[role][1],ROLE[role][2]);
+  var eq={};try{eq=JSON.parse(localStorage.getItem('myEquip')||'{}')}catch(e){}
+  if(eq.brasao&&EQ[eq.brasao])add(EQ[eq.brasao][0],EQ[eq.brasao][1],EQ[eq.brasao][2]);
+  if(me.agencyId){
+   var owner=me.agencyId===me.uid;
+   if(agencyFor!==me.agencyId&&window.diamondAgencyName){agencyFor=me.agencyId;
+    window.diamondAgencyName(me.agencyId).then(function(n){agencyName=n||'';render(true);}).catch(function(){});}
+   add(owner?'AGENCY OWNER':'AGENCY','agency',owner
+    ?'linear-gradient(90deg,#172554,#0284c7 55%,#172554)'
+    :'linear-gradient(90deg,#052e16,#16a34a 55%,#052e16)');
+   if(agencyName&&agencyName.length<=26)add(agencyName,'agency','linear-gradient(90deg,#052e16,#059669 55%,#052e16)');
+  }
+  var hs=window.diamondHostState||null;
+  try{if(!hs)hs=JSON.parse(localStorage.getItem('diamondHostWeek')||'null')}catch(e){}
+  var hostLv=+localStorage.getItem('hostLevel')||0;
+  if(hs&&((hs.points||0)>0||(hs.seconds||0)>0))
+   add('HOST'+(hostLv>0?' LV.'+hostLv:''),'manager','linear-gradient(90deg,#7f1d1d,#ef4444 55%,#7f1d1d)');
+  var vip=(typeof me.vipLevel==='number'?me.vipLevel:+localStorage.getItem('vipLevel')||0);
+  if(vip>0)add('VIP '+vip,'bd','linear-gradient(90deg,#451a03,#f59e0b 55%,#451a03)');
+  return out.join('');
+ }
+ function render(force){
+  var prof=document.getElementById('profile');if(!prof)return;
+  var row=document.getElementById('perfilTagsRow');
+  if(!row){row=document.createElement('div');row.id='perfilTagsRow';
+   var stats=prof.querySelector('.stats');
+   if(stats)stats.parentNode.insertBefore(row,stats);else prof.appendChild(row);}
+  var html=tags();
+  if(force||row.dataset.html!==html){row.innerHTML=html;row.dataset.html=html;
+   row.style.display=html?'flex':'none';}
+  /* formato do video: plaquinhas substituem tag/medalha/brasao grande antigos */
+  ['roleTag','roleMedal','ownerTag','cargoBrasao'].forEach(function(id){
+   var el=document.getElementById(id);if(el)el.style.display='none';});
+ }
+ setTimeout(render,700);setInterval(render,2500);
+})();
+</script>
 </body>
 </html>
