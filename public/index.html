@@ -2148,6 +2148,7 @@ socket.on('user-joined',u=>{
   diamondRoomAppend('<div class="msg">👋 <b'+(u.vip===1?' class="vip1Name"':'')+'>'+esc(u.name)+'</b> '+(u.seat?'subiu na cadeira '+u.seat:'entrou na sala')+'</div>');
 });
 socket.on('signal',async({from,data})=>{
+  if(window.diamondVoiceSignal)return diamondVoiceSignal(from,data);
   let pc=peers[from]||await createPeer(from,false);
   if(data.sdp){
     await pc.setRemoteDescription(data.sdp);
@@ -11180,6 +11181,235 @@ function renderStudioList(){
   btn.removeAttribute('onclick');
   btn.addEventListener('click',function(e){e.preventDefault();e.stopPropagation();window.toggleGifts();});
  }
+})();
+</script>
+
+<style>
+.chair.speaking .seat-inner,.chair.speaking>img{outline:3px solid #22c55e!important;outline-offset:2px;box-shadow:0 0 0 5px rgba(34,197,94,.35),0 0 22px rgba(34,197,94,.9)!important;border-radius:50%}
+</style>
+<script>
+/* Voz da sala v2 (2027-01-01): corrige Diego x Raven nao se ouvirem.
+   Causa: a conexao de voz era criada ao ENTRAR na sala, ainda sem
+   microfone, e ao sentar na cadeira ninguem renegociava - o audio
+   nunca entrava na conexao. Candidatos ICE que chegavam antes da
+   oferta tambem eram descartados. Agora: transceiver de audio desde
+   o inicio, replaceTrack ao sentar, renegociacao com perfect
+   negotiation, fila de candidatos, ICE restart e TURN via servidor. */
+(function(){
+ if(window.__diamondVoiceV2)return; window.__diamondVoiceV2=true;
+ var sock=(typeof socket!=='undefined')?socket:null;
+ var meta={}, known={}, attachedTrackId='', audioCtx=null, analysers={}, speakTimer=null;
+ var FALLBACK_ICE=[{urls:'stun:stun.l.google.com:19302'},{urls:'stun:stun1.l.google.com:19302'},{urls:'stun:stun.cloudflare.com:3478'}];
+ var icePromise=null;
+ function iceServers(){
+  if(!icePromise){
+   icePromise=Promise.race([
+    fetch('/ice-servers',{cache:'no-store'}).then(function(r){return r.ok?r.json():null;}).catch(function(){return null;}),
+    new Promise(function(res){setTimeout(function(){res(null);},2500);})
+   ]).then(function(d){
+    if(d&&Array.isArray(d.iceServers)&&d.iceServers.length)return d.iceServers;
+    return FALLBACK_ICE;
+   });
+  }
+  return icePromise;
+ }
+ function myId(){return sock&&sock.id||'';}
+ function isSeated(){try{return !!seated;}catch(e){return false;}}
+ function localTrack(){
+  try{return (typeof localStream!=='undefined'&&localStream)?localStream.getAudioTracks()[0]||null:null;}catch(e){return null;}
+ }
+ function chairOf(id){return document.querySelector('.chair[data-user="'+id+'"]');}
+ function setSpeaking(id,on){
+  var el=id==='__me'
+   ?document.querySelector('.chair.occupied[data-uid="'+(window.diamondUid||'')+'"]')
+   :chairOf(id);
+  if(el)el.classList.toggle('speaking',!!on);
+ }
+ function watchLevel(key,stream){
+  try{
+   if(!audioCtx)audioCtx=new (window.AudioContext||window.webkitAudioContext)();
+   if(audioCtx.state==='suspended')audioCtx.resume().catch(function(){});
+   if(analysers[key])return;
+   var src=audioCtx.createMediaStreamSource(stream);
+   var an=audioCtx.createAnalyser(); an.fftSize=512;
+   src.connect(an); analysers[key]=an;
+   if(!speakTimer){
+    var buf=new Uint8Array(256);
+    speakTimer=setInterval(function(){
+     Object.keys(analysers).forEach(function(k){
+      var a=analysers[k]; a.getByteTimeDomainData(buf);
+      var sum=0; for(var i=0;i<buf.length;i++){var v=(buf[i]-128)/128;sum+=v*v;}
+      var rms=Math.sqrt(sum/buf.length);
+      var muted=(k==='__me'&&typeof micOn!=='undefined'&&!micOn);
+      setSpeaking(k,!muted&&rms>0.045);
+     });
+    },180);
+   }
+  }catch(e){}
+ }
+ function playAudio(a){
+  if(!a)return;
+  a.muted=(typeof roomMuted!=='undefined')?!!roomMuted:false;
+  var pr=a.play(); if(pr&&pr.catch)pr.catch(function(){
+   var resume=function(){document.querySelectorAll('#audios audio').forEach(function(x){var q=x.play();if(q&&q.catch)q.catch(function(){});});};
+   document.addEventListener('pointerdown',resume,{once:true});
+  });
+ }
+ function metaOf(id){
+  if(!meta[id])meta[id]={makingOffer:false,ignoreOffer:false,pending:[],retries:0,restartTimer:null,
+   polite:myId()>id};
+  return meta[id];
+ }
+ async function negotiate(id){
+  var pc=peers[id],m=metaOf(id);
+  if(!pc||pc.signalingState!=='stable'||m.makingOffer)return;
+  try{
+   m.makingOffer=true;
+   await pc.setLocalDescription();
+   if(sock&&sock.connected)sock.emit('signal',{to:id,data:{sdp:pc.localDescription}});
+  }catch(e){}finally{m.makingOffer=false;}
+ }
+ async function ensurePeer(id,offerNow){
+  if(!id||id===myId())return null;
+  var existing=peers[id];
+  if(existing&&existing.connectionState!=='closed')return existing;
+  var servers=await iceServers();
+  if(peers[id]&&peers[id].connectionState!=='closed')return peers[id];
+  var pc=new RTCPeerConnection({iceServers:servers,iceCandidatePoolSize:4});
+  peers[id]=pc; var m=metaOf(id); m.polite=myId()>id;
+  var track=localTrack();
+  if(track&&isSeated()){
+   track.enabled=(typeof micOn==='undefined')?true:!!micOn;
+   pc.addTrack(track,localStream);
+  }else{
+   /* Reserva o canal de audio: ao sentar, replaceTrack liga o mic
+      sem precisar recriar a conexao. */
+   pc.addTransceiver('audio',{direction:'sendrecv'});
+  }
+  pc.onicecandidate=function(e){
+   if(e.candidate&&sock&&sock.connected)sock.emit('signal',{to:id,data:{candidate:e.candidate}});
+  };
+  pc.onnegotiationneeded=function(){negotiate(id);};
+  pc.ontrack=function(e){
+   var stream=e.streams&&e.streams[0];
+   if(!stream)return;
+   var a=document.getElementById('audio-'+id);
+   if(!a){a=document.createElement('audio');a.id='audio-'+id;a.autoplay=true;a.playsInline=true;
+    var box=document.getElementById('audios'); if(box)box.appendChild(a);}
+   if(a.srcObject!==stream)a.srcObject=stream;
+   playAudio(a); watchLevel(id,stream);
+  };
+  pc.onconnectionstatechange=function(){
+   var st=pc.connectionState;
+   if(st==='connected'){m.retries=0;return;}
+   if(st==='failed'||st==='disconnected'){
+    clearTimeout(m.restartTimer);
+    m.restartTimer=setTimeout(function(){
+     if(peers[id]!==pc)return;
+     if(pc.connectionState==='connected')return;
+     if(m.retries>=3){
+      if(window.toast&&isSeated())toast('⚠️ A voz não conectou nesta rede. Tente trocar Wi-Fi/dados móveis.');
+      return;
+     }
+     m.retries++;
+     try{pc.restartIce();}catch(e){}
+     negotiate(id);
+    },st==='failed'?600:3500);
+   }
+  };
+  if(offerNow)negotiate(id);
+  return pc;
+ }
+ window.createPeer=function(id,initiator){
+  /* So um lado inicia (menor id) para nao colidir oferta com oferta;
+     o outro lado cria a conexao ao receber a oferta. */
+  var offerNow=!!initiator&&myId()&&myId()<id;
+  return ensurePeer(id,offerNow);
+ };
+ window.diamondVoiceSignal=async function(from,data){
+  if(!from||!data)return;
+  known[from]=known[from]||{};
+  var pc=await ensurePeer(from,false);
+  if(!pc)return;
+  var m=metaOf(from);
+  try{
+   if(data.sdp){
+    var collision=data.sdp.type==='offer'&&(m.makingOffer||pc.signalingState!=='stable');
+    m.ignoreOffer=!m.polite&&collision;
+    if(m.ignoreOffer)return;
+    if(collision)await pc.setLocalDescription({type:'rollback'});
+    await pc.setRemoteDescription(data.sdp);
+    while(m.pending.length){
+     try{await pc.addIceCandidate(m.pending.shift());}catch(e){}
+    }
+    if(data.sdp.type==='offer'){
+     await pc.setLocalDescription();
+     if(sock&&sock.connected)sock.emit('signal',{to:from,data:{sdp:pc.localDescription}});
+    }
+   }else if(data.candidate){
+    if(pc.remoteDescription){
+     try{await pc.addIceCandidate(data.candidate);}catch(e){if(!m.ignoreOffer)throw e;}
+    }else m.pending.push(data.candidate);
+   }
+  }catch(e){}
+ };
+ async function attachLocal(force){
+  var track=localTrack();
+  if(!track||!isSeated())return;
+  track.enabled=(typeof micOn==='undefined')?true:!!micOn;
+  watchLevel('__me',localStream);
+  var ids=Object.keys(known).filter(function(id){return id!==myId();});
+  for(var i=0;i<ids.length;i++){
+   var id=ids[i];
+   var pc=await ensurePeer(id,false);
+   if(!pc)continue;
+   var sender=pc.getSenders().find(function(s){return !s.track||s.track.kind==='audio';});
+   if(sender){
+    if(sender.track!==track)await sender.replaceTrack(track).catch(function(){});
+   }else{
+    pc.addTrack(track,localStream);
+   }
+   if(force||pc.connectionState==='failed'||pc.connectionState==='disconnected'){
+    try{pc.restartIce();}catch(e){}
+   }
+   negotiate(id);
+  }
+  attachedTrackId=track.id;
+ }
+ window.diamondVoiceAttach=function(){return attachLocal(true);};
+ function remember(u){
+  if(!u||!u.id||u.id===myId())return;
+  known[u.id]=u;
+  if(isSeated()||u.seat)ensurePeer(u.id,myId()<u.id).then(function(){if(isSeated())attachLocal(false);});
+ }
+ if(sock){
+  sock.on('room-users',function(users){(users||[]).forEach(remember);});
+  sock.on('user-joined',remember);
+  sock.on('user-moved',remember);
+  sock.on('seat-state',function(d){if(d&&Array.isArray(d.seats))d.seats.forEach(remember);});
+  sock.on('user-left',function(id){delete known[id];delete meta[id];delete analysers[id];setSpeaking(id,false);});
+ }
+ /* Sentar (qualquer caminho) liga o mic nas conexoes ja existentes */
+ ['diamondMoveToSeat','sit'].forEach(function(name){
+  var raw=window[name];
+  if(typeof raw==='function'&&!raw.__diamondVoiceWrapped){
+   var wrapped=async function(){
+    var out=await raw.apply(this,arguments);
+    if(isSeated()&&localTrack()){
+     await attachLocal(true);
+     if(sock&&sock.connected)sock.emit('mic-state',{room:window.currentRoomKey||'',muted:(typeof micOn!=='undefined'&&!micOn)});
+    }
+    return out;
+   };
+   wrapped.__diamondVoiceWrapped=true; window[name]=wrapped;
+  }
+ });
+ /* Rede de seguranca leve: mic apareceu e ainda nao foi ligado */
+ setInterval(function(){
+  var t=localTrack();
+  if(t&&isSeated()&&t.id!==attachedTrackId)attachLocal(true);
+  if(!isSeated())attachedTrackId='';
+ },1200);
 })();
 </script>
 </body>

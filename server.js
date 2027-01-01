@@ -30,6 +30,30 @@ app.get('/.well-known/assetlinks.json', (req, res) => {
   ]);
 });
 
+
+// Voz da sala (WebRTC): STUN publico sempre; TURN opcional pelas
+// variaveis de ambiente do Render (TURN_URLS separadas por virgula,
+// TURN_USERNAME, TURN_CREDENTIAL). Sem TURN, redes moveis/CGNAT dos
+// dois lados podem nao se ouvir; com TURN, a voz passa pelo relay.
+app.get('/ice-servers', (req, res) => {
+  const iceServers = [
+    { urls: 'stun:stun.l.google.com:19302' },
+    { urls: 'stun:stun1.l.google.com:19302' },
+    { urls: 'stun:stun.cloudflare.com:3478' },
+  ];
+  const turnUrls = String(process.env.TURN_URLS || '')
+    .split(',').map((u) => u.trim()).filter(Boolean);
+  if (turnUrls.length && process.env.TURN_USERNAME && process.env.TURN_CREDENTIAL) {
+    iceServers.push({
+      urls: turnUrls,
+      username: process.env.TURN_USERNAME,
+      credential: process.env.TURN_CREDENTIAL,
+    });
+  }
+  res.set('Cache-Control', 'no-store');
+  res.json({ iceServers, turnConfigured: turnUrls.length > 0 });
+});
+
 app.disable('x-powered-by');
 // Arquivos internos nunca sao servidos, mesmo se cairem em public/ por engano
 // (o server.js antigo ja ficou publico assim). O pacote de atualizacao do
