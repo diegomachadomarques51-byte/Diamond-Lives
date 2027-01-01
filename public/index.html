@@ -330,7 +330,7 @@ input,select{width:100%;padding:13px;border:none;border-radius:12px;margin:8px 0
 #giftQty{background:linear-gradient(90deg,#facc15,#f59e0b);color:#422006;border:none;border-radius:99px;padding:9px 26px;font-weight:900;font-size:15px;cursor:pointer}
 #batidaBtn{position:fixed;right:18px;bottom:150px;z-index:70;width:76px;height:76px;border-radius:50%;border:3px solid rgba(255,255,255,.75);background:radial-gradient(circle at 35% 28%,#fbcfe8,#ec4899 58%,#9d174d);color:#fff;font-weight:900;font-size:16px;box-shadow:0 0 26px rgba(236,72,153,.85);cursor:pointer;display:none}
 #batidaBtn:active{transform:scale(.92)}
-#comboBanner{position:fixed;left:50%;top:46%;transform:translateX(-50%);z-index:69;display:none;align-items:center;gap:10px;max-width:94vw;padding:9px 18px;border-radius:99px;background:linear-gradient(90deg,#78350f,#b45309,#f59e0b,#b45309);border:2px solid #ffe082;color:#fff;font-weight:800;box-shadow:0 10px 30px rgba(0,0,0,.55);white-space:nowrap}
+#comboBanner{position:fixed;left:50%;top:218px;transform:translateX(-50%);z-index:69;display:none;align-items:center;gap:10px;max-width:94vw;padding:9px 18px;border-radius:99px;background:linear-gradient(90deg,#78350f,#b45309,#f59e0b,#b45309);border:2px solid #ffe082;color:#fff;font-weight:800;box-shadow:0 10px 30px rgba(0,0,0,.55);white-space:nowrap}
 #comboBanner img{width:44px;height:44px;object-fit:contain;filter:drop-shadow(0 4px 6px rgba(0,0,0,.5))}
 #comboBanner .combo-x{font-size:27px;font-weight:900;color:#fff7cc;text-shadow:0 2px 6px rgba(0,0,0,.6)}
 #winBanner{position:fixed;left:50%;top:64px;transform:translateX(-50%);z-index:71;display:none;max-width:94vw;padding:10px 20px;border-radius:99px;background:linear-gradient(90deg,#7c2d12,#d97706,#facc15,#d97706);border:2px solid #ffe082;color:#fff;font-weight:900;box-shadow:0 10px 30px rgba(0,0,0,.55);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -2185,8 +2185,8 @@ socket.on('room-message',({name,text,uid,vip,balao})=>{
 });
 socket.on('receive-gift', ({ name, emoji, to, uid, giftName, giftEffect }) => {
   if(uid&&isBlocked(uid))return;
-  flyGift(name, to, emoji);
-  diamondRoomAppend(`<div class="msg">🎁 <b>${esc(name)}</b> enviou ${esc(giftName||emoji)} para <b>${esc(to)}</b></div>`);
+  flyGift(name, to, emoji, giftName, giftEffect&&giftEffect.imageUrl);
+  diamondRoomAppend(`<div class="msg">🎁 <b>${esc(name)}</b> enviou ${esc(diamondGiftCleanName(giftName)||emoji)} para <b>${esc(to)}</b></div>`);
   if(giftEffect&&window.diamondGiftEffectQueue)diamondGiftEffectQueue(name,giftEffect);
 });
 function toggleMic(){
@@ -2218,6 +2218,30 @@ function emojiImg(e,cls){
   if(/^[A-Z]{2}$/.test(e))return `<img class="${cls||''}" src="https://flagcdn.com/w160/${e.toLowerCase()}.png" alt="" loading="lazy">`;
   const code=emojiCode(e);
   return `<img class="${cls||''}" src="https://fonts.gstatic.com/s/e/notoemoji/latest/${code}/512.png" alt="" loading="lazy" onerror="this.onerror=null;this.src='https://cdn.jsdelivr.net/npm/emoji-datasource-apple@15.1.2/img/apple/64/${code.replaceAll('_','-')}.png'">`;
+}
+function diamondGiftCleanName(name){return String(name||'').replace(/ #\d+$/,'');}
+function diamondGiftImgSrc(emoji,name,img){
+  if(img)return img;
+  var raw=String(name||''),m=raw.match(/^(.*) #(\d+)$/),clean=m?m[1]:raw,occ=m?+m[2]:1,seen=0;
+  var lists=[window.descontoGifts,window.presenteGifts,window.emojiGifts,window.vipGifts,window.paisGifts,window.cpGifts];
+  for(var i=0;i<lists.length;i++){var list=lists[i];if(!list)continue;
+    for(var j=0;j<list.length;j++){var g=list[j];
+      if(g&&g[1]===clean&&g[3]){seen++;if(seen===occ)return g[3];}
+    }
+    if(seen)return null;
+  }
+  if(emoji&&String(emoji).charAt(0)==='/')return emoji;
+  return null;
+}
+function diamondGiftImgHtml(emoji,name,img){
+  var src=diamondGiftImgSrc(emoji,name,img);
+  return src?'<img src="'+esc(src)+'" alt="">':emojiImg(emoji);
+}
+function diamondGiftWireName(name,img){
+  var list=window.descontoGifts||[],matches=list.filter(function(g){return g[1]===name});
+  if(matches.length<2||!img)return name||'';
+  for(var i=0;i<matches.length;i++){if(String(img).indexOf(matches[i][3])>=0)return name+' #'+(i+1);}
+  return name||'';
 }
 function giftTier(price){
   if(price>=100000)return['lendario','👑 LENDÁRIO'];
@@ -2295,11 +2319,11 @@ if(c.querySelector('small')?.textContent===name)found=c;
 return found;
 }
 let diamondFlyActive=0,diamondFlyNext=0,diamondChain={};
-function flyGift(from,to,emoji){
+function flyGift(from,to,emoji,giftName,img){
 let targets=to==='Todos'?[...document.querySelectorAll('.chair.occupied')].slice(0,6):[chairOf(to)].filter(Boolean);
 if(!targets.length)targets=[document.querySelector('.chair')].filter(Boolean);
 // Contador combo xN da cadeia (mesmo remetente + presente, janela de 3s)
-let key=from+'|'+emoji,now=Date.now();
+let key=from+'|'+(giftName||emoji),now=Date.now();
 if(!diamondChain[key]||now-diamondChain[key].t>3000)diamondChain[key]={n:0,t:now};
 diamondChain[key].n++;diamondChain[key].t=now;
 let comboN2=diamondChain[key].n;
@@ -2314,7 +2338,7 @@ targets.forEach((t,ti)=>{
     let sx=innerWidth-64, sy=innerHeight-118;
     let dx=(r.left+r.width/2)-sx, dy=(r.top+r.height/2)-sy;
     let el=document.createElement('div');
-    el.innerHTML=emojiImg(emoji)+(comboN2>1?'<div style="text-align:center;font-size:17px;font-weight:900;color:#ffe082;text-shadow:0 2px 6px #000">x'+comboN2+'</div>':'');
+    el.innerHTML=diamondGiftImgHtml(emoji,giftName,img)+(comboN2>1?'<div style="text-align:center;font-size:17px;font-weight:900;color:#ffe082;text-shadow:0 2px 6px #000">x'+comboN2+'</div>':'');
     let img=el.querySelector('img'); if(img)img.style.cssText='width:96px;height:96px;object-fit:contain;display:block';
     el.style.cssText='position:fixed;left:'+sx+'px;top:'+sy+'px;z-index:9999;pointer-events:none;will-change:transform,opacity';
     document.body.appendChild(el);
@@ -2327,7 +2351,7 @@ targets.forEach((t,ti)=>{
   },Math.max(0,launchAt-now)+ti*60);
 });
 }
-async function sendGift(emoji,cost,name,backpackName,giftMeta){
+async function sendGift(emoji,cost,name,backpackName,giftMeta,img){
   cost=Math.trunc(Number(cost)||0);
   if(cost<0)return false;
   const fromBackpack=!!backpackName;
@@ -2341,7 +2365,7 @@ async function sendGift(emoji,cost,name,backpackName,giftMeta){
   }
   const res=await new Promise(resolve=>{
     let done=false;const fin=v=>{if(!done){done=true;resolve(v);}};
-    socket.emit('send-gift',{room:currentRoomKey,name:myName,emoji,to:giftTo,cost,txId,giftName:name||'',giftEffect:giftMeta||null},fin);
+    socket.emit('send-gift',{room:currentRoomKey,name:myName,emoji,to:giftTo,cost,txId,giftName:diamondGiftWireName(name,img),giftEffect:giftMeta||null},fin);
     setTimeout(()=>fin({error:'Sem resposta da sala'}),8000);
   });
   if(!res||res.error){
@@ -2352,14 +2376,14 @@ async function sendGift(emoji,cost,name,backpackName,giftMeta){
   if(fromBackpack&&window.diamondConsumeBackpackGift)diamondConsumeBackpackGift(backpackName);
   if(window.diamondFamilyXP)diamondFamilyXP(cost,false,txId);
   if(window.diamondBombAdd)diamondBombAdd(cost,false);
-  if(typeof showBatida==='function')showBatida(emoji,fromBackpack?0:cost,name||'',false,fromBackpack?backpackName:null,cost);
+  if(typeof showBatida==='function')showBatida(emoji,fromBackpack?0:cost,name||'',false,fromBackpack?backpackName:null,cost,img);
   return true;
 }
 let selectedGift=null,giftQty=1,batidaGift=null,batidaCount=0,batidaTimer=null,medalQueue=[],medalBusy=false;
 function selectGift(el,emoji,cost,name,lucky,backpack){
   document.querySelectorAll('.gift.selected').forEach(g=>g.classList.remove('selected'));
   el.classList.add('selected');
-  selectedGift={emoji,cost,name,lucky,backpack:backpack===true};
+  var _im=el.querySelector('.gi img');selectedGift={emoji,cost,name,lucky,backpack:backpack===true,img:_im?_im.getAttribute('src'):''};
 }
 function cycleGiftQty(){
   giftQty=giftQty===1?10:giftQty===10?50:giftQty===50?100:1;
@@ -2375,21 +2399,21 @@ function sendSelectedGift(){
   document.getElementById('giftPanel').style.display='none';
   const step=()=>{
     const batch=Math.min(2,qty-sent);
-    for(let i=0;i<batch;i++){g.lucky?sendLuckyGift(g.emoji,g.cost,g.name):sendGift(g.emoji,g.cost,g.name,g.backpack?g.name:null);sent++;}
+    for(let i=0;i<batch;i++){g.lucky?sendLuckyGift(g.emoji,g.cost,g.name,null,g.img):sendGift(g.emoji,g.cost,g.name,g.backpack?g.name:null,null,g.img);sent++;}
     if(sent<qty)setTimeout(step,110);
   };
   step();
 }
-function showBatida(emoji,cost,name,lucky,backpackName,backpackCost){
+function showBatida(emoji,cost,name,lucky,backpackName,backpackCost,img){
   if(!batidaGift||batidaGift.emoji!==emoji||batidaGift.cost!==cost||batidaGift.backpackName!==(backpackName||null))batidaCount=0;
-  batidaGift={emoji,cost,name,lucky,backpackName:backpackName||null,backpackCost:backpackCost||cost};batidaCount++;if(window.diamondTaskProgress)diamondTaskProgress('batida',1);
+  batidaGift={emoji,cost,name,lucky,backpackName:backpackName||null,backpackCost:backpackCost||cost,img:img||''};batidaCount++;if(window.diamondTaskProgress)diamondTaskProgress('batida',1);
   let btn=document.getElementById('batidaBtn');
   if(!btn){btn=document.createElement('button');btn.id='batidaBtn';btn.textContent='Batida';document.body.appendChild(btn);}
   btn.style.display='block';
-  btn.onclick=()=>{if(batidaGift.backpackName){sendGift(batidaGift.emoji,batidaGift.backpackCost,batidaGift.name,batidaGift.backpackName);}else if(batidaGift.lucky){sendLuckyGift(batidaGift.emoji,batidaGift.cost,batidaGift.name);}else{sendGift(batidaGift.emoji,batidaGift.cost,batidaGift.name);}};
+  btn.onclick=()=>{if(batidaGift.backpackName){sendGift(batidaGift.emoji,batidaGift.backpackCost,batidaGift.name,batidaGift.backpackName,null,batidaGift.img);}else if(batidaGift.lucky){sendLuckyGift(batidaGift.emoji,batidaGift.cost,batidaGift.name,null,batidaGift.img);}else{sendGift(batidaGift.emoji,batidaGift.cost,batidaGift.name,null,null,batidaGift.img);}};
   let banner=document.getElementById('comboBanner');
   if(!banner){banner=document.createElement('div');banner.id='comboBanner';document.body.appendChild(banner);}
-  if(banner.dataset.gift!==emoji){banner.dataset.gift=emoji;banner.innerHTML='<span>👑 '+esc(myName)+'</span>'+emojiImg(emoji)+'<span class="combo-x">x'+batidaCount+'</span>';}else{const cx=banner.querySelector('.combo-x');if(cx)cx.textContent='x'+batidaCount;}
+  var _bk=(name||emoji)+'|'+(img||'');if(banner.dataset.gift!==_bk){banner.dataset.gift=_bk;banner.innerHTML='<span>👑 '+esc(myName)+'</span>'+diamondGiftImgHtml(emoji,name,img)+'<span class="combo-x">x'+batidaCount+'</span>';}else{const cx=banner.querySelector('.combo-x');if(cx)cx.textContent='x'+batidaCount;}
   banner.style.display='flex';
   banner.animate([{transform:'translateX(-50%) scale(.92)'},{transform:'translateX(-50%) scale(1.04)'},{transform:'translateX(-50%) scale(1)'}],{duration:260});
   clearTimeout(batidaTimer);
@@ -2419,15 +2443,15 @@ function luckyMedal(multiplier,payout){
   };
   next();
 }
-async function sendLuckyGift(emoji,cost,name,giftMeta){
+async function sendLuckyGift(emoji,cost,name,giftMeta,img){
   cost=Math.trunc(Number(cost)||0);
   if(coins<cost)return toast('❌ Moedas insuficientes: você tem '+coins.toLocaleString('pt-BR')+' e o presente custa '+cost.toLocaleString('pt-BR'));
   if(!socket.connected)return toast('❌ Sem conexão com a sala');
   const txId=window.diamondTxId?diamondTxId('lucky'):('lucky_'+Date.now());
   try{await window.diamondTxBalance({coinsDelta:-cost,txId:txId,type:'lucky'});}
   catch(e){return toast(e&&e.message==='moedas-insuficientes'?'❌ Moedas insuficientes na conta':'❌ Não consegui debitar o presente. Confira a conexão.');}
-  if(window.diamondTaskProgress)diamondTaskProgress('lucky',1);showBatida(emoji,cost,name,true);
-  socket.emit('lucky-roll',{room:currentRoomKey,emoji,cost,to:giftTo,giftName:name||'',giftEffect:giftMeta||null,txId,level:+localStorage.getItem('diamondLevel')||0,vip:+localStorage.getItem('vipLevel')||0},async(res)=>{
+  if(window.diamondTaskProgress)diamondTaskProgress('lucky',1);showBatida(emoji,cost,name,true,null,cost,img);
+  socket.emit('lucky-roll',{room:currentRoomKey,emoji,cost,to:giftTo,giftName:diamondGiftWireName(name,img),giftEffect:giftMeta||null,txId,level:+localStorage.getItem('diamondLevel')||0,vip:+localStorage.getItem('vipLevel')||0},async(res)=>{
     if(!res||res.error){
       try{await window.diamondTxBalance({coinsDelta:cost,txId:txId+'_refund',type:'lucky-refund'});}catch(e){}
       if(window.diamondAdjustWealthXP)diamondAdjustWealthXP(-cost*0.091); /* ranking nao contou: sem ack */
@@ -2533,6 +2557,7 @@ function diamondFlyingWin(d){
       +(item.vip>0?' <span style="background:linear-gradient(90deg,#f59e0b,#fde047);color:#451a03;border-radius:6px;padding:1px 6px;font-size:11px">VIP'+item.vip+'</span>':'')
       +(item.level>0?' <span style="background:#0891b2;border-radius:6px;padding:1px 6px;font-size:11px">LV.'+item.level+'</span>':'')
       +'</div><div style="font-size:13px;color:#fff7cc">Ganhe 🪙 '+diamondFmt(item.payout)+' ao enviar '+(item.giftName?diamondEsc(item.giftName):'presente da sorte')+'</div></div>'
+      +(item.giftImg?'<img src="'+diamondEsc(item.giftImg)+'" style="width:52px;height:52px;object-fit:contain;flex:none;filter:drop-shadow(0 4px 6px rgba(0,0,0,.5))">':'')
       +'<div style="text-align:right;flex:none"><div style="font-size:28px;font-weight:1000;color:#fde047;text-shadow:0 2px 0 #92400e">x'+item.multiplier+'</div><div style="font-size:12px;font-weight:900">+'+diamondFmt(item.payout)+' 🪙</div></div></div>';
     document.body.appendChild(b);
     b.animate([
@@ -2555,7 +2580,7 @@ function diamondWinChatCard(d){
 }
 socket.on('lucky-result',function(d){
   if(!d||!(+d.multiplier>0)||!(+d.payout>0))return; // nunca mostrar 0x
-  d.multiplier=+d.multiplier; d.payout=+d.payout; d.cost=+d.cost||0; d.vip=+d.vip||0; d.level=+d.level||0;
+  d.multiplier=+d.multiplier; d.payout=+d.payout; d.cost=+d.cost||0; d.vip=+d.vip||0; d.level=+d.level||0; d.giftImg=diamondGiftImgSrc('🎁',d.giftName); d.giftName=diamondGiftCleanName(d.giftName);
   diamondWinChatCard(d);
   diamondFlyingWin(d);
   diamondCoinSound(d.multiplier);
@@ -7934,7 +7959,7 @@ window.showWinnerBanner=function(name,text,emoji){
     if(!item){winnerBusy=false;return;}
     var old=document.getElementById('winnerBanner'); if(old)old.remove();
     var d=document.createElement('div'); d.id='winnerBanner';
-    d.style.cssText='position:fixed;left:8px;right:8px;top:118px;z-index:10003;pointer-events:none;animation:winnerSlide 1.8s ease-in-out forwards';
+    d.style.cssText='position:fixed;left:8px;right:8px;top:156px;z-index:10003;pointer-events:none;animation:winnerSlide 1.8s ease-in-out forwards';
     d.innerHTML='<div style="display:flex;align-items:center;gap:10px;background:linear-gradient(90deg,#7c2d12,#b45309 35%,#f59e0b 65%,#92400e);border:2px solid #fde68a;border-radius:16px;padding:9px 14px;box-shadow:0 10px 30px rgba(0,0,0,.55);color:#fff">'
       +'<span style="font-size:30px">'+esc(item.emoji)+'</span>'
       +'<div style="min-width:0"><div style="font-weight:1000;font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+esc(item.name)+'</div>'
@@ -8141,19 +8166,27 @@ setInterval(function(){
 window.recentGifts=function(){
   try{return JSON.parse(localStorage.getItem('diamondRecentGifts')||'[]')}catch(e){return[]}
 };
-window.saveRecentGift=function(emoji,cost,name){
+window.saveRecentGift=function(emoji,cost,name,img,lucky){
   var list=window.recentGifts().filter(function(g){return !(g[0]===emoji&&g[1]===name)});
-  list.unshift([emoji,name||'Presente',cost]);
+  list.unshift([emoji,name||'Presente',cost,img||diamondGiftImgSrc(emoji,name)||'',lucky?1:0]);
   localStorage.setItem('diamondRecentGifts',JSON.stringify(list.slice(0,40)));
 };
 (function(){
   var original=window.sendGift;
   if(original&&!original.recentWrapped){
     var wrapped=function(emoji,cost,name){
-      window.saveRecentGift(emoji,cost,name);
+      window.saveRecentGift(emoji,cost,name,arguments[5],false);
       return original.apply(this,arguments);
     };
     wrapped.recentWrapped=true; window.sendGift=wrapped;
+  }
+  var originalLucky=window.sendLuckyGift;
+  if(originalLucky&&!originalLucky.recentWrapped){
+    var wrappedLucky=function(emoji,cost,name){
+      window.saveRecentGift(emoji,cost,name,arguments[4],true);
+      return originalLucky.apply(this,arguments);
+    };
+    wrappedLucky.recentWrapped=true; window.sendLuckyGift=wrappedLucky;
   }
 })();
 setInterval(function(){
@@ -8165,7 +8198,7 @@ setInterval(function(){
         t.style.borderBottom='3px solid #fff';
         var list=window.recentGifts();
         document.getElementById('gifts').innerHTML=list.length?list.map(function(g){
-          return '<div class="gift" onclick="selectGift(this,'+diamondJsArg(g[0])+','+(Number(g[2])||0)+','+diamondJsArg(g[1])+',false)"><span class="gi">'+emojiImg(g[0])+'</span><span class="gift-name">'+esc(g[1])+'</span><span class="gift-price">🪙 '+Number(g[2]).toLocaleString('pt-BR')+'</span><button class="send-btn" onclick="event.stopPropagation();sendSelectedGift()">Enviar</button></div>';
+          return '<div class="gift" onclick="selectGift(this,'+diamondJsArg(g[0])+','+(Number(g[2])||0)+','+diamondJsArg(g[1])+','+(g[4]?'true':'false')+')"><span class="gi">'+diamondGiftImgHtml(g[0],g[1],g[3])+'</span><span class="gift-name">'+esc(g[1])+'</span><span class="gift-price">🪙 '+Number(g[2]).toLocaleString('pt-BR')+'</span><button class="send-btn" onclick="event.stopPropagation();sendSelectedGift()">Enviar</button></div>';
         }).join(''):'<div style="grid-column:1/-1;text-align:center;color:#9ca3af;padding:34px 12px">Nenhum presente jogado ainda.<br>Os presentes que você enviar aparecem aqui para jogar de novo.<br><button onclick="window.diamondOpenGiftTab&&diamondOpenGiftTab(\'Presente\')" style="margin-top:14px;padding:11px 22px;border:none;border-radius:12px;background:linear-gradient(90deg,#7c3aed,#db2777);color:#fff;font-weight:900;cursor:pointer">Ver presentes</button></div>';
       };
     }
@@ -10385,17 +10418,17 @@ function effectForExisting(name){
 (function(){
  var origGift=window.sendGift;
  if(origGift&&!origGift.effectWrapped){
-   var wrappedGift=function(emoji,cost,name,backpackName,giftMeta){
+   var wrappedGift=function(emoji,cost,name,backpackName,giftMeta,img){
      if(!giftMeta){var fx=effectForExisting(name);if(fx)giftMeta=fx;}
-     return origGift.call(this,emoji,cost,name,backpackName,giftMeta);
+     return origGift.call(this,emoji,cost,name,backpackName,giftMeta,img);
    };
    wrappedGift.effectWrapped=true;window.sendGift=wrappedGift;
  }
  var origLucky=window.sendLuckyGift;
  if(origLucky&&!origLucky.effectWrapped){
-   var wrappedLucky=function(emoji,cost,name,giftMeta){
+   var wrappedLucky=function(emoji,cost,name,giftMeta,img){
      if(!giftMeta){var fx=effectForExisting(name);if(fx)giftMeta=fx;}
-     return origLucky.call(this,emoji,cost,name,giftMeta);
+     return origLucky.call(this,emoji,cost,name,giftMeta,img);
    };
    wrappedLucky.effectWrapped=true;window.sendLuckyGift=wrappedLucky;
  }
