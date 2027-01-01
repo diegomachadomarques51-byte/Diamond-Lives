@@ -5019,6 +5019,7 @@ window.openPublicProfile = async function(uid){
       +'<h2 style="margin:26px 0 4px">'+esc(u.name||'Usuário')+(u.role==='owner'?' <span style="color:#3b82f6">✔</span>':'')+'</h2>'
       +'<div style="color:#ffd700;font-weight:900">ID '+esc(u.appId||'—')+(u.country?' • '+esc(u.country):'')+'</div>'
       +(_badges?'<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;justify-content:center;margin:14px 0">'+_badges+'</div>':'')
+      +'<div id="pubTagsRow" style="display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin:4px 0 14px">'+(window.diamondPlaquesHtml?window.diamondPlaquesHtml({uid:uid,role:u.role,vip:_vip,agencyId:u.agencyId,agencyName:_agencyName}):'')+'</div>'
       +'<div style="text-align:left;margin:18px 0 4px"><h3>🏢 Agência</h3>'+(_agencyName?'<div style="background:linear-gradient(90deg,#312e81,#7c3aed);color:#fff;border-radius:18px;padding:18px"><b>'+esc(_agencyName)+'</b></div>':'<div style="color:#cbb8e8">Sem agência</div>')+'</div>'
       +'<div style="display:flex;justify-content:space-around;margin:24px 0 10px;text-align:center;background:rgba(255,255,255,.06);border-radius:18px;padding:16px 6px"><div onclick="diamondShowFollows(\'friends\','+diamondJsArg(uid)+','+diamondJsArg(u.name||'Usuário')+')" style="cursor:pointer;flex:1"><b>'+_friends.length+'</b><br><small style="color:#cbb8e8">Amigos</small></div><div onclick="diamondShowFollows(\'following\','+diamondJsArg(uid)+','+diamondJsArg(u.name||'Usuário')+')" style="cursor:pointer;flex:1"><b>'+_following.length+'</b><br><small style="color:#cbb8e8">Seguir</small></div><div onclick="diamondShowFollows(\'followers\','+diamondJsArg(uid)+','+diamondJsArg(u.name||'Usuário')+')" style="cursor:pointer;flex:1"><b>'+_followers.length+'</b><br><small style="color:#cbb8e8">Fãs</small></div></div>'
       +'<div style="display:flex;justify-content:space-around;margin:10px 0 24px;text-align:center"><div><b>'+Number(u.giftSent||0).toLocaleString('pt-BR')+'</b><br><small style="color:#cbb8e8">Moedas enviadas</small></div><div><b>'+Number(u.giftReceived||0).toLocaleString('pt-BR')+'</b><br><small style="color:#cbb8e8">Diamantes recebidos</small></div></div>'
@@ -7449,7 +7450,7 @@ setInterval(function(){
 
 <style>
 @keyframes roleFramePulse{0%,100%{transform:translate(-50%,-54%) scale(1)}50%{transform:translate(-50%,-56%) scale(1.045)}}
-#profile .avatar{margin-top:54px!important;margin-bottom:34px!important}
+#profile .avatar{margin-top:38px!important;margin-bottom:26px!important}
 </style>
 
 <script>
@@ -8302,6 +8303,7 @@ window.openMyProfileDetail=function(){
  +'<div style="padding:0 18px 40px;margin-top:-52px;position:relative"><div id="myDetailAvatarWrap" style="width:104px;height:104px;display:flex;align-items:center;justify-content:center;position:relative;overflow:visible"><div id="myDetailAvatar" style="width:104px;height:104px;box-sizing:border-box;flex:0 0 auto;border-radius:50%;border:5px solid #f59e0b;background:linear-gradient(135deg,#7c3aed,#ec4899);display:flex;align-items:center;justify-content:center;font-size:52px;overflow:hidden;position:relative">'+((window.diamondAvatarPhoto?diamondAvatarPhoto(document.querySelector('#profile .avatar')):document.querySelector('#profile .avatar img'))?'<img src="'+esc((window.diamondAvatarPhoto?diamondAvatarPhoto(document.querySelector('#profile .avatar')):document.querySelector('#profile .avatar img')).src)+'" style="width:100%;height:100%;object-fit:cover;object-position:center 22%;border-radius:50%;display:block">':'💎')+'</div></div>'
  +'<h2 style="margin:10px 0 4px">'+esc(name)+(isOwner?' <span style="color:#3b82f6">✔</span>':'')+'</h2><div style="color:#6b7280">💎 ID '+esc(appId||'—')+' • '+esc(country)+'</div>'
  +'<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:14px 0">'+badges+'</div>'
+ +'<div id="detailTagsRow" style="display:flex;flex-wrap:wrap;justify-content:flex-start;gap:8px;margin:4px 0 14px">'+(window.diamondPerfilTagsHtml?window.diamondPerfilTagsHtml():'')+'</div>'
  +'<div style="display:flex;justify-content:space-around;text-align:center;background:#f9fafb;border-radius:18px;padding:16px"><div onclick="diamondShowFollows(\'friends\')" style="cursor:pointer;flex:1"><b id="myDetailCountFriends">'+esc((document.getElementById('countFriends')||{}).textContent||'0')+'</b><div style="color:#9ca3af">Amigos</div></div><div onclick="diamondShowFollows(\'following\')" style="cursor:pointer;flex:1"><b id="myDetailCountFollowing">'+esc((document.getElementById('countFollowing')||{}).textContent||'0')+'</b><div style="color:#9ca3af">Seguir</div></div><div onclick="diamondShowFollows(\'followers\')" style="cursor:pointer;flex:1"><b id="myDetailCountFollowers">'+esc((document.getElementById('countFollowers')||{}).textContent||'0')+'</b><div style="color:#9ca3af">Fãs</div></div></div>'
  +'<h3>🏢 Agência</h3><div id="myDetailAgency"><div style="color:#9ca3af">'+(me.agencyId?'Carregando...':'Sem agência')+'</div></div>'
  +'<h3>💖 Apoiadores</h3><div style="color:#9ca3af">Seus apoiadores reais aparecem aqui, com foto e moedas enviadas.</div>'
@@ -8527,8 +8529,9 @@ window.diamondFitFrame=function(av,frameName,frameEl,target,maxScale){
     hidden) com o centro em 41% do circulo: rosto maior e mais alto, testa
     abaixo do ornamento, sem o zoom vazar p/ fora da moldura. Conferido
     compondo foto quadrada cabeca no meio/fundo branco + Cavaleiro. */
- var zoom=1.35;
- var key=frameName+'|'+Math.round(scale)+'|'+Math.round(photo)+'|'+dr[0]+'|fill4zoom'+zoom;
+ var cargoFrame=/^Moldura (OFFICIAL|SUPER ADMIN|ADMIN|MANAGER|AGENCY|BD)/.test(frameName)||frameName==='__oficial';
+ var zoom=cargoFrame?1.02:1.35;
+ var key=frameName+'|'+Math.round(scale)+'|'+Math.round(photo)+'|'+dr[0]+'|fill5zoom'+zoom;
  if(frameEl.dataset.fitKey!==key){
   frameEl.dataset.fitKey=key;
   frameEl.style.cssText='position:absolute;left:50%;top:'+top+'%;width:'+scale+'%;height:'+scale+'%;transform:translate(-50%,-50%);object-fit:contain;pointer-events:none;z-index:6;background:transparent;filter:none'+((frameEl.tagName==='IMG'&&frameName!=='__oficial')?';animation:frameGlow 2s ease-in-out infinite':'');
@@ -8550,9 +8553,9 @@ window.diamondFitFrame=function(av,frameName,frameEl,target,maxScale){
   if(img.parentNode!==wrap)wrap.appendChild(img);
   if(wrap.dataset.fitKey!==key||img.dataset.fitKey!==key){
    wrap.dataset.fitKey=key;
-   wrap.style.cssText='position:absolute!important;left:50%!important;top:'+photoTop+'%!important;width:'+photo+'%!important;height:'+photo+'%!important;transform:translate(-50%,-50%);border-radius:50%!important;overflow:hidden!important;display:block!important;z-index:1;background:transparent;pointer-events:none';
+   wrap.style.cssText='position:absolute!important;left:50%!important;top:'+photoTop+'%!important;width:'+photo+'%!important;height:'+photo+'%!important;transform:translate(-50%,-50%);border-radius:50%!important;overflow:hidden!important;display:block!important;z-index:1;background:'+(cargoFrame?'#160a2e':'transparent')+';pointer-events:none';
    img.dataset.fitKey=key;
-   img.style.cssText='position:absolute!important;left:50%!important;top:41%!important;width:'+(zoom*100)+'%!important;height:'+(zoom*100)+'%!important;min-width:0!important;min-height:0!important;max-width:none!important;max-height:none!important;aspect-ratio:1/1;transform:translate(-50%,-50%);object-fit:cover!important;object-position:center 15%;display:block!important;background:transparent';
+   img.style.cssText='position:absolute!important;left:50%!important;top:'+(cargoFrame?50:41)+'%!important;width:'+(zoom*100)+'%!important;height:'+(zoom*100)+'%!important;min-width:0!important;min-height:0!important;max-width:none!important;max-height:none!important;aspect-ratio:1/1;transform:translate(-50%,-50%);object-fit:'+(cargoFrame?'contain':'cover')+'!important;object-position:center '+(cargoFrame?'50%':'15%')+';display:block!important;background:'+(cargoFrame?'#160a2e':'transparent')+'';
   }
  }
 };
@@ -9374,7 +9377,7 @@ window.diamondPrettyChoose=async function(id,modelIdx){
 #perfilRefHero{margin:0 -14px;padding:26px 14px 8px;position:relative;overflow:hidden;text-align:center;background:radial-gradient(120% 90% at 85% 0%,rgba(244,114,182,.55),transparent 55%),radial-gradient(110% 90% at 8% 10%,rgba(125,211,252,.65),transparent 55%),linear-gradient(160deg,#dbeafe 0%,#ede9fe 35%,#fbcfe8 70%,#fff 100%)}
 #perfilRefHero:before{content:'';position:absolute;inset:auto -20% -46% -20%;height:70%;background:radial-gradient(50% 100% at 50% 100%,rgba(255,255,255,.95),rgba(255,255,255,0) 70%);pointer-events:none}
 #perfilRefHero:after{content:'';position:absolute;left:-30%;right:-30%;top:38%;height:120px;border-top:2px solid rgba(255,255,255,.75);border-radius:50%;transform:rotate(-7deg);pointer-events:none}
-#profile .avatar{width:148px!important;height:148px!important;font-size:64px;position:relative;z-index:2;box-shadow:0 14px 34px rgba(124,58,237,.28)}
+#profile .avatar{width:104px!important;height:104px!important;font-size:48px;position:relative;z-index:2;box-shadow:0 14px 34px rgba(124,58,237,.28)}
 #profileName{font-family:Georgia,'Times New Roman',serif;font-style:italic;font-weight:900;font-size:31px;color:#c2187a;text-shadow:0 1px 0 #fff,0 3px 10px rgba(219,39,119,.25);margin:14px 0 4px;position:relative;z-index:2}
 #profileName:before{content:'💎 ';font-size:20px;font-style:normal}
 #profileName:after{content:' 💎';font-size:20px;font-style:normal}
@@ -10365,6 +10368,21 @@ function renderStudioList(){
   if(vip>0)add('VIP '+vip,'bd','linear-gradient(90deg,#451a03,#f59e0b 55%,#451a03)');
   return out.join('');
  }
+ window.diamondPerfilTagsHtml=function(){return tags();};
+ window.diamondPlaquesHtml=function(o){
+  o=o||{};
+  if(o.uid&&window.diamondUid&&o.uid===window.diamondUid)return tags();
+  var out=[],seen={};
+  function add(label,slug,bg){if(seen[label])return;seen[label]=1;out.push(plaque(label,slug,bg));}
+  if(ROLE[o.role])add(ROLE[o.role][0],ROLE[o.role][1],ROLE[o.role][2]);
+  if(o.agencyId){
+   var owner=o.agencyId===o.uid;
+   add(owner?'AGENCY OWNER':'AGENCY','agency',owner?'linear-gradient(90deg,#172554,#0284c7 55%,#172554)':'linear-gradient(90deg,#052e16,#16a34a 55%,#052e16)');
+   if(o.agencyName&&o.agencyName.length<=26)add(o.agencyName,'agency','linear-gradient(90deg,#052e16,#059669 55%,#052e16)');
+  }
+  if(+o.vip>0)add('VIP '+(+o.vip),'bd','linear-gradient(90deg,#451a03,#f59e0b 55%,#451a03)');
+  return out.join('');
+ };
  function render(force){
   var prof=document.getElementById('profile');if(!prof)return;
   var row=document.getElementById('perfilTagsRow');
@@ -10374,6 +10392,8 @@ function renderStudioList(){
   var html=tags();
   if(force||row.dataset.html!==html){row.innerHTML=html;row.dataset.html=html;
    row.style.display=html?'flex':'none';}
+  var drow=document.getElementById('detailTagsRow');
+  if(drow&&drow.dataset.html!==html){drow.innerHTML=html;drow.dataset.html=html;drow.style.display=html?'flex':'none';}
   /* formato do video: plaquinhas substituem tag/medalha/brasao grande antigos */
   ['roleTag','roleMedal','ownerTag','cargoBrasao'].forEach(function(id){
    var el=document.getElementById(id);if(el)el.style.display='none';});
