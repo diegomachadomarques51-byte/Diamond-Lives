@@ -2465,25 +2465,40 @@ function diamondSpawnGiftFlight(o){
   el.style.cssText+=';position:fixed;left:0;top:0;z-index:10120;pointer-events:none;opacity:0;will-change:transform,opacity';
   document.body.appendChild(el);
   diamondFlyEls.push(el);
+  if(o.main){
+    for(let h=0;h<3;h++){
+      let heart=document.createElement('div');
+      heart.className='gift-fly';
+      heart.textContent='💛';
+      heart.style.cssText='position:fixed;left:0;top:0;z-index:10121;pointer-events:none;font-size:'+(16+h*5)+'px;opacity:0;will-change:transform,opacity;filter:drop-shadow(0 2px 5px rgba(0,0,0,.5))';
+      document.body.appendChild(heart);
+      diamondFlyEls.push(heart);
+      let hx=o.from.x+(h-1)*34,hy=o.from.y-10-h*16;
+      try{
+        heart.animate([
+          {transform:'translate3d('+(hx-10)+'px,'+(hy-10)+'px,0) scale(.6)',opacity:0},
+          {transform:'translate3d('+(hx-10+(h-1)*16)+'px,'+(hy-70-h*22)+'px,0) scale(1.15)',opacity:1,offset:.45},
+          {transform:'translate3d('+(hx-10+(h-1)*26)+'px,'+(hy-125-h*30)+'px,0) scale(.85)',opacity:0}
+        ],{duration:o.duration,delay:o.delay+h*70,easing:'ease-out',fill:'forwards'}).onfinish=()=>heart.remove();
+      }catch(e){setTimeout(()=>heart.remove(),o.delay+o.duration);}
+      setTimeout(()=>heart.remove(),o.delay+o.duration+500);
+    }
+  }
 
-  // Arco alto igual a referencia: sai de quem envia, sobe bem no inicio
-  // e depois desce ate a cadeira de quem recebe, sem sair da tela.
-  let dx=o.to.x-o.from.x,dy=o.to.y-o.from.y;
-  let dist=Math.max(1,Math.hypot(dx,dy));
-  let lift=Math.max(152,Math.min(245,dist*.5));
-  let cx=o.from.x+dx*.34,cy=o.from.y+dy*.34-lift;
-  let safeTop=Math.max(88,o.size*.62);
-  cy=Math.max(cy,2*safeTop-(o.from.y+o.to.y)/2);
-  let turn=dx<0?-7:7;
+  // Igual ao video de referencia: o presente nasce GRANDE embaixo das
+  // cadeiras (area do chat), sobe quase reto com leve balanco ate quem
+  // recebe e vai ENCOLHENDO ao chegar na cadeira, sumindo nela.
+  let sway=(o.sway==null?10:o.sway);
   let frames=[];
-  for(let i=0;i<=10;i++){
-    let t=i/10,u=1-t;
-    let x=u*u*o.from.x+2*u*t*cx+t*t*o.to.x;
-    let y=u*u*o.from.y+2*u*t*cy+t*t*o.to.y;
-    let scale=t<.18?.52+(t/.18)*.48:(t<.72?1.08+Math.sin((t-.18)/.54*Math.PI)*.1:1.08-(t-.72)/.28*.5);
+  for(let i=0;i<=12;i++){
+    let t=i/12;
+    let ease=1-Math.pow(1-t,2.2);
+    let x=o.from.x+(o.to.x-o.from.x)*ease+Math.sin(t*Math.PI*1.6)*sway*(1-t);
+    let y=o.from.y+(o.to.y-o.from.y)*ease;
+    let scale=t<.15?.78+(t/.15)*.42:1.2-(t-.15)/.85*.78;
     frames.push({
-      transform:'translate3d('+(x-o.size/2)+'px,'+(y-o.size/2)+'px,0) scale('+scale+') rotate('+(turn*Math.sin(t*Math.PI))+'deg)',
-      opacity:t===1?.92:1,
+      transform:'translate3d('+(x-o.size/2)+'px,'+(y-o.size/2)+'px,0) scale('+scale+') rotate('+(Math.sin(t*Math.PI*2)*4*(1-t))+'deg)',
+      opacity:t===0?0:(t<.08?t/.08:(t>.92?1-(t-.92)/.08*.85:1)),
       offset:t
     });
   }
@@ -2531,39 +2546,35 @@ function flyGift(from,to,emoji,giftName,img,uid){
   let many=targets.length>1;
   // Sem fila visual: eventos que chegam em rajada (rede/lote) nao viram
   // uma fila de voos depois que a pessoa para; so o contador acompanha.
-  if(chain.n>1&&interval<(many?130:85)){
+  if(chain.n>1&&interval<(many?90:55)){
     if(!many){
       let dest0=diamondGiftTargetPoint(targets[0]);
       diamondGiftCounter(key,dest0.x,dest0.y,chain.n);
     }
     return;
   }
-  let origin=diamondGiftOrigin(from,uid);
   let rapid=chain.n>1&&interval<340;
-  let baseSize=Math.max(92,Math.min(132,innerWidth*.29));
-  if(many)baseSize=Math.max(68,Math.min(88,innerWidth*.21));
-  else if(rapid)baseSize=Math.max(88,baseSize*.9);
-  let duration=rapid?720:900;
-  let cap=many?20:14;
+  // Tamanho do video: presente bem grande, cerca de 1/4 da largura da tela.
+  let baseSize=Math.max(104,Math.min(148,innerWidth*.34));
+  if(many)baseSize=Math.max(92,Math.min(128,innerWidth*.3));
+  let duration=rapid?820:980;
+  let cap=many?26:18;
 
   targets.forEach((chair,ti)=>{
     let dest=diamondGiftTargetPoint(chair);
-    let stagger=many?ti*14:0;
+    // Nasce embaixo das cadeiras, na coluna de quem recebe (igual video),
+    // um pouco deslocado a cada envio para formar a cadeia sobreposta.
+    let jitter=((chain.n+ti)%3-1)*22;
+    let origin={
+      x:Math.max(baseSize*.55,Math.min(innerWidth-baseSize*.55,dest.x+jitter)),
+      y:Math.min(innerHeight*.66,Math.max(dest.y+170,innerHeight*.6))
+    };
+    let stagger=many?ti*90:0;
     diamondSpawnGiftFlight({
       from:origin,to:dest,emoji,giftName,img,size:baseSize,
-      delay:stagger,duration,main:true,small:many,cap
+      delay:stagger,duration,main:true,small:many,cap,
+      sway:(ti%2? -12:12)
     });
-    // Envio unico ganha rastro em cadeia; na Batida, os envios seguintes
-    // formam a cadeia sem empilhar elementos e sem travar o celular.
-    if(!many&&!rapid){
-      (interval>700?[80,160]:[80]).forEach((delay,i)=>{
-        diamondSpawnGiftFlight({
-          from:origin,to:dest,emoji,giftName,img,
-          size:Math.round(baseSize*(i?0.54:0.74)),
-          delay,duration,main:false,small:false,cap
-        });
-      });
-    }
     if(!many)diamondGiftCounter(key,dest.x,dest.y,chain.n);
   });
 }
