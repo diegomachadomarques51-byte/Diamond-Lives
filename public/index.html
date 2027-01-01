@@ -2811,6 +2811,11 @@ function diamondLocalGiftFlight(txId,to,emoji,name,img,recipientUids){
   setTimeout(()=>diamondLocalGiftFlights.delete(txId),15000);
   flyGift(myName,to,emoji,name,img,window.diamondUid||'',recipientUids);
 }
+function diamondGiftDebitError(e){
+  if(e&&e.message==='moedas-insuficientes')return '❌ Moedas insuficientes na conta';
+  const code=String(e&&(e.code||e.message)||'').replace(/^firestore\//,'');
+  return '❌ Não consegui debitar o presente. Confira a conexão.'+(code?' ('+code+')':'');
+}
 async function sendGift(emoji,cost,name,backpackName,giftMeta,img){
   cost=Math.trunc(Number(cost)||0);
   if(cost<0)return false;
@@ -2836,7 +2841,7 @@ async function sendGift(emoji,cost,name,backpackName,giftMeta,img){
     try{await diamondGiftDebit(totalCost);}
     catch(e){
       if(fromBackpack)diamondBackpackReserved[backpackName]=Math.max(0,(diamondBackpackReserved[backpackName]||plan.count)-plan.count);
-      return toast(e&&e.message==='moedas-insuficientes'?'❌ Moedas insuficientes na conta':'❌ Não consegui debitar o presente. Confira a conexão.'),false;
+      return toast(diamondGiftDebitError(e)),false;
     }
   }
   const res=await new Promise(resolve=>{
@@ -2960,7 +2965,7 @@ async function sendLuckyGift(emoji,cost,name,giftMeta,img){
   diamondLocalGiftFlight(txId,to,emoji,name,img,plan.recipients.map(r=>r.uid));
   if(window.diamondTaskProgress)diamondTaskProgress('lucky',1);showBatida(emoji,cost,name,true,null,cost,img);
   try{await diamondGiftDebit(totalCost);}
-  catch(e){return toast(e&&e.message==='moedas-insuficientes'?'❌ Moedas insuficientes na conta':'❌ Não consegui debitar o presente. Confira a conexão.'),false;}
+  catch(e){return toast(diamondGiftDebitError(e)),false;}
   return await new Promise(resolve=>{
   socket.emit('lucky-roll',{room:currentRoomKey,emoji,cost,totalCost,recipientCount:plan.count,to,giftName:diamondGiftWireName(name,img),giftEffect:giftMeta||null,txId,level:+localStorage.getItem('diamondLevel')||0,vip:+localStorage.getItem('vipLevel')||0},async(res)=>{
     if(!res||res.error){
@@ -4121,7 +4126,10 @@ window.diamondTxBalance = function(opts) {
   return diamondTxQueue;
 };
 window.diamondTxBalanceOnce = async function(opts) {
-  const user = auth.currentUser;
+  // Sessao restaurando (reabrir app/APK): espera confirmar em vez de
+  // recusar o debito na hora. Vale para presente geral, sorte e lote.
+  let user = auth.currentUser;
+  if (!user && window.diamondWaitAuth) user = await window.diamondWaitAuth(8000);
   if (!user) throw new Error('login-necessario');
   const coinsDelta = Math.trunc(Number(opts && opts.coinsDelta) || 0);
   const diamondsDelta = Math.trunc(Number(opts && opts.diamondsDelta) || 0);
@@ -4162,6 +4170,17 @@ window.diamondTxBalanceOnce = async function(opts) {
    break;
    } catch (e) {
      const code = String(e && (e.code || e.message) || '');
+     // Token vencido/permissão ou perfil ainda nao criado: renova a
+     // sessao / garante o perfil e tenta DE NOVO com o MESMO txId.
+     // O ledger torna a nova tentativa idempotente: nunca debita 2x.
+     if (attempt < 3 && /permission-denied|unauthenticated|conta-nao-encontrada/i.test(code)) {
+       try { await user.getIdToken(true); } catch (_e) {}
+       if (/conta-nao-encontrada/i.test(code)) {
+         try { await saveProfile(user); } catch (_e) {}
+       }
+       await new Promise(r => setTimeout(r, 400 * (attempt + 1)));
+       continue;
+     }
      if (attempt >= 3 || !/aborted|unavailable|deadline|internal|contention/i.test(code)) throw e;
      await new Promise(r => setTimeout(r, 250 * (attempt + 1)));
    }
