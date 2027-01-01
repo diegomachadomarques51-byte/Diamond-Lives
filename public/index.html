@@ -11756,5 +11756,65 @@ function renderStudioList(){
  setInterval(sync,3000);
 })();
 </script>
+<script>
+/* Tela acesa na sala (pedido de Diego 2027-01-01): Wake Lock do
+   navegador enquanto a sala estiver visivel. Ao voltar para o
+   app/aba, reacquire; ao sair da sala (ou ir para outra tela),
+   libera e a tela volta ao normal. Aparelho/navegador sem suporte:
+   nao faz nada, sem erro na tela. */
+(function(){
+ if(window.__diamondWakeLock)return;window.__diamondWakeLock=true;
+ var sentinel=null,acquiring=false,retryDelay=5000,retryTimer=null;
+ function roomVisible(){
+  var r=document.getElementById('roomPage');
+  if(!r)return false;
+  try{return getComputedStyle(r).display!=='none';}catch(e){return r.style.display==='block';}
+ }
+ function wanted(){return roomVisible()&&!document.hidden;}
+ function release(){
+  if(retryTimer){clearTimeout(retryTimer);retryTimer=null;}
+  var s=sentinel;sentinel=null;
+  if(s){try{var p=s.release();if(p&&p.catch)p.catch(function(){});}catch(e){}}
+ }
+ function acquire(){
+  if(sentinel||acquiring||!wanted())return;
+  if(!('wakeLock' in navigator)||!navigator.wakeLock||typeof navigator.wakeLock.request!=='function')return;
+  acquiring=true;
+  navigator.wakeLock.request('screen').then(function(s){
+   acquiring=false;
+   if(!wanted()){try{var p=s.release();if(p&&p.catch)p.catch(function(){});}catch(e){}return;}
+   sentinel=s;retryDelay=5000;
+   s.addEventListener('release',function(){
+    if(sentinel===s)sentinel=null;
+    /* Sistema soltou (aba oculta, bateria...): se ainda estiver
+       na sala visivel, tenta de novo com espera crescente. */
+    if(wanted()&&!retryTimer){
+     retryTimer=setTimeout(function(){retryTimer=null;sync();},retryDelay);
+     retryDelay=Math.min(retryDelay*2,60000);
+    }
+   });
+  }).catch(function(){acquiring=false;/* sem suporte/permissao: silencio */});
+ }
+ function sync(){if(wanted())acquire();else if(!roomVisible())release();}
+ /* Entrar/sair da sala e ir/voltar das mensagens mudam o display
+    do #roomPage: observar isso cobre todos os caminhos. */
+ var room=document.getElementById('roomPage');
+ if(room&&window.MutationObserver){
+  new MutationObserver(sync).observe(room,{attributes:true,attributeFilter:['style','class']});
+ }
+ if(typeof window.openRoom==='function'){
+  var rawOpen=window.openRoom;
+  window.openRoom=function(){var r=rawOpen.apply(this,arguments);Promise.resolve(r).then(sync,sync);return r;};
+ }
+ if(typeof window.closeRoom==='function'){
+  var rawClose=window.closeRoom;
+  window.closeRoom=function(){var r=rawClose.apply(this,arguments);release();return r;};
+ }
+ document.addEventListener('visibilitychange',sync);
+ window.addEventListener('focus',sync);
+ window.addEventListener('pageshow',sync);
+ sync();
+})();
+</script>
 </body>
 </html>
