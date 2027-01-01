@@ -435,7 +435,7 @@ input,select{width:100%;padding:13px;border:none;border-radius:12px;margin:8px 0
 <div class="top"><div class="logo">💎 Diamond</div><div class="coins">🟡 <span class="coinVal">0</span> &nbsp; 💎 <span class="diamVal">0</span></div></div>
 
 <section id="home" class="page active">
-<div class="home-tabs"><span class="sel">Em alta</span><span onclick="showPage('discover')">Descobrir</span><span>País</span><span style="margin-left:auto;cursor:pointer" onclick="if(window.openUserSearch)openUserSearch();else document.getElementById('search').focus()">🔍</span></div>
+<div class="home-tabs"><span class="sel">Em alta</span><span onclick="showPage('discover')">Descobrir</span><span>País</span><button id="homeSearchBtn" type="button" aria-label="Procurar usuário ou sala" style="margin-left:auto;cursor:pointer;background:rgba(255,255,255,.1);border:1px solid rgba(255,215,0,.55);border-radius:50%;width:44px;height:44px;font-size:21px;line-height:1;color:#fff;flex:0 0 auto;position:relative;z-index:6" onclick="try{if(window.openUserSearch){openUserSearch()}else{throw new Error('busca')}}catch(e){var s=document.getElementById('search');if(s){s.scrollIntoView({behavior:'smooth',block:'center'});s.focus()}}">🔍</button></div>
 <div class="banner-carousel"><div class="banner-track" id="bannerTrack"></div><div class="banner-dots" id="bannerDots"></div></div>
 <input id="search" placeholder="🔍 Buscar sala ou usuário" oninput="filterRooms()" onkeydown="if(event.key==='Enter'&&/^\d+$/.test(this.value.trim())&&window.openUserSearch)openUserSearch(this.value.trim())">
 <div class="home-cards">
@@ -5005,21 +5005,22 @@ window.openUserSearch = function(prefill){
   let old=document.getElementById('userSearchPanel'); if(old)old.remove();
   const homeVal=(document.getElementById('search')||{}).value||'';
   const startId=String(prefill||(/^\d+$/.test(homeVal.trim())?homeVal.trim():'')).trim();
+  const esc=t=>String(t||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const p=document.createElement('div'); p.id='userSearchPanel';
   p.style.cssText='position:fixed;inset:0;z-index:10005;background:linear-gradient(170deg,#2a0a3a,#0b0b1e);color:#fff;overflow:auto;padding:18px';
   p.innerHTML='<div style="max-width:480px;margin:auto">'
     +'<span id="usClose" style="font-size:28px;cursor:pointer;float:left">‹</span>'
     +'<h2 style="text-align:center;margin:6px 0 18px">🔍 Procurar</h2>'
     +'<div style="display:flex;gap:8px;margin-bottom:16px">'
-    +'<button id="usTabUser" style="flex:1;padding:12px;border:none;border-radius:99px;font-weight:900;cursor:pointer;background:linear-gradient(90deg,#7c3aed,#db2777);color:#fff">👤 Usuário pelo ID</button>'
+    +'<button id="usTabUser" style="flex:1;padding:12px;border:none;border-radius:99px;font-weight:900;cursor:pointer;background:linear-gradient(90deg,#7c3aed,#db2777);color:#fff">👤 Usuário</button>'
     +'<button id="usTabRoom" style="flex:1;padding:12px;border:none;border-radius:99px;font-weight:900;cursor:pointer;background:rgba(255,255,255,.1);color:#cbb8e8">🏠 Sala</button>'
     +'</div>'
     +'<div id="usUserTab">'
     +'<div style="display:flex;gap:8px">'
-    +'<input id="usIdInput" inputmode="numeric" placeholder="Digite o ID do usuário" value="'+esc(startId)+'" style="flex:1;padding:14px;border-radius:12px;border:2px solid #7c3aed;background:#fff;color:#111;font-size:17px;font-weight:700;outline:none">'
+    +'<input id="usIdInput" placeholder="Digite o ID ou nome do usuário" value="'+esc(startId)+'" style="flex:1;padding:14px;border-radius:12px;border:2px solid #7c3aed;background:#fff;color:#111;font-size:17px;font-weight:700;outline:none">'
     +'<button id="usGo" style="padding:14px 20px;border:none;border-radius:12px;background:linear-gradient(90deg,#b45309,#f59e0b);color:#fff;font-weight:900;cursor:pointer">Procurar</button>'
     +'</div>'
-    +'<div style="color:#cbb8e8;font-size:13px;margin:8px 2px">Exemplo: 157195 ou 000001</div>'
+    +'<div style="color:#cbb8e8;font-size:13px;margin:8px 2px">Exemplo: 483038, 000001 ou o nome da pessoa</div>'
     +'<div id="usResult" style="margin-top:14px"></div>'
     +'</div>'
     +'<div id="usRoomTab" style="display:none">'
@@ -5028,7 +5029,6 @@ window.openUserSearch = function(prefill){
     +'<button id="usRoomGo" style="padding:14px 20px;border:none;border-radius:12px;background:linear-gradient(90deg,#b45309,#f59e0b);color:#fff;font-weight:900;cursor:pointer">Procurar</button>'
     +'</div></div></div>';
   document.body.appendChild(p);
-  const esc=t=>String(t||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const input=p.querySelector('#usIdInput'), result=p.querySelector('#usResult');
   p.querySelector('#usClose').onclick=()=>p.remove();
   const tabUser=p.querySelector('#usTabUser'), tabRoom=p.querySelector('#usTabRoom');
@@ -5055,8 +5055,20 @@ window.openUserSearch = function(prefill){
   p.querySelector('#usRoomInput').addEventListener('keydown',e=>{if(e.key==='Enter')goRoom();});
   async function buscar(){
     const raw=input.value.trim().replace(/\s+/g,'');
-    if(!raw){result.innerHTML='<div style="text-align:center;color:#fde68a;padding:18px">⚠️ Digite o ID do usuário</div>';input.focus();return;}
-    if(!/^\d+$/.test(raw)){result.innerHTML='<div style="text-align:center;color:#fde68a;padding:18px">⚠️ O ID é só números. Confira e tente de novo.</div>';return;}
+    if(!raw){result.innerHTML='<div style="text-align:center;color:#fde68a;padding:18px">⚠️ Digite o ID ou nome do usuário</div>';input.focus();return;}
+    if(!/^\d+$/.test(raw)){
+      result.innerHTML='<div style="text-align:center;color:#cbb8e8;padding:18px">Procurando...</div>';
+      const norm=t=>String(t||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim();
+      const termo=norm(input.value);
+      try{
+        const snap=await getDocs(query(collection(db,'publicProfiles'),limit(500)));
+        let achadoNome=null;
+        snap.forEach(d=>{ if(achadoNome)return; const u=d.data(); if(u.appId&&norm(u.name).indexOf(termo)>=0)achadoNome=u; });
+        if(achadoNome){input.value=String(achadoNome.appId);return buscar();}
+        result.innerHTML='<div style="text-align:center;color:#fde68a;padding:18px;line-height:1.5">❌ Usuário não encontrado com esse nome</div>';
+      }catch(e){console.error(e);result.innerHTML='<div style="text-align:center;color:#fca5a5;padding:18px;line-height:1.5">❌ Não consegui buscar agora.<br>Confira sua conexão e tente de novo.</div>';}
+      return;
+    }
     result.innerHTML='<div style="text-align:center;color:#cbb8e8;padding:18px">Procurando...</div>';
     const semZeros=raw.replace(/^0+(?=\d)/,'');
     const candidatos=[...new Set([raw,semZeros,semZeros.padStart(6,'0')])];
