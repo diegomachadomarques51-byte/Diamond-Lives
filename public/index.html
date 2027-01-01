@@ -2301,17 +2301,18 @@ let giftTo='Todos';window.giftTo=giftTo;
 function pickRecipient(id){giftTo=id;window.giftTo=id;buildRecipients()}
 function buildRecipients(){
 const box=document.getElementById('recipients');
-let seatedOthers=[],seenUid={};
+let seatedOthers=[],seenUid={},selfSeated=false;
 document.querySelectorAll('.chair.occupied').forEach(c=>{
 let n=(c.querySelector('small')?.textContent||'').trim();
 let uid=c.dataset.uid||'';
-if(uid&&window.diamondUid&&uid===window.diamondUid)return;
-if(!uid&&n===myName)return;
+if((uid&&window.diamondUid&&uid===window.diamondUid)||(!uid&&n===myName)){selfSeated=true;return;}
 if(uid&&seenUid[uid])return;
 if(uid)seenUid[uid]=1;
 if(n)seatedOthers.push({id:uid||n,name:n,icon:'👤'});
 });
-let people=[{id:'Todos',name:'Todos'+(seatedOthers.length?' ('+seatedOthers.length+')':''),icon:'👥'},{id:window.diamondUid||myName,name:'Só pra mim',icon:'🙋'}].concat(seatedOthers);
+// Para Todos conta TODOS os sentados, inclusive quem envia.
+let todosCount=seatedOthers.length+(selfSeated?1:0);
+let people=[{id:'Todos',name:'Todos'+(todosCount?' ('+todosCount+')':''),icon:'👥'},{id:window.diamondUid||myName,name:'Só pra mim',icon:'🙋'}].concat(seatedOthers);
 box.innerHTML=people.map(p=>`<div onclick="pickRecipient(${diamondJsArg(p.id)})" style="text-align:center;min-width:58px;cursor:pointer;opacity:${giftTo===p.id?1:.55}"><div style="width:52px;height:52px;margin:auto;border-radius:50%;background:#2a2a3a;display:flex;align-items:center;justify-content:center;font-size:24px;border:2px solid ${giftTo===p.id?'#ff2e88':'transparent'}">${esc(p.icon)}</div><small>${esc(p.name)}</small></div>`).join('');
 }
 let comboN=0,comboLast='',comboTimer;
@@ -2534,15 +2535,15 @@ function flyGift(from,to,emoji,giftName,img,uid,recipientUids){
   let occupied=[...document.querySelectorAll('.chair.occupied')];
   let targets;
   if(to==='Todos'){
-    // Para Todos voa para CADA sentado que recebe. Com a lista de uids
-    // do servidor, voa exatamente para quem foi creditado (sem o
-    // remetente e sem quem bloqueou ele); sozinho, voa para si.
+    // Para Todos voa para CADA sentado que recebe, inclusive quem
+    // envia. Com a lista de uids do servidor, voa exatamente para
+    // quem foi creditado (fora so quem bloqueou o remetente).
     if(Array.isArray(recipientUids)&&recipientUids.length){
       let wanted={};recipientUids.forEach(u=>wanted[u]=1);
       targets=occupied.filter(c=>c.dataset.uid&&wanted[c.dataset.uid]);
     }
     if(!targets||!targets.length){
-      targets=occupied.filter(c=>(!uid||c.dataset.uid!==uid)&&diamondChairName(c)!==String(from||'').trim());
+      targets=occupied.slice();
     }
     let seenSeat={};
     targets=targets.filter(c=>{let k=c.dataset.uid||c.dataset.seat;if(seenSeat[k])return false;seenSeat[k]=1;return true;});
@@ -2643,17 +2644,15 @@ async function diamondFlushGiftDebit(){
 }
 
 /* Para Todos: cota no servidor quantos sentados recebem de verdade
-   (sem o remetente e sem quem bloqueou ele) para debitar o TOTAL
-   uma unica vez e cada um receber o presente. Sem resposta, usa as
-   cadeiras ocupadas da tela. */
+   (todos os sentados, inclusive quem envia; fora so quem bloqueou
+   ele) para debitar o TOTAL uma unica vez e cada um receber o
+   presente. Sem resposta, usa as cadeiras ocupadas da tela. */
 function diamondGiftLocalRecipients(to){
   if(to!=='Todos')return[{uid:to,name:to}];
   let list=[],seen={};
   document.querySelectorAll('.chair.occupied').forEach(c=>{
     let uid=c.dataset.uid||'';
     let name=diamondChairName(c);
-    if(uid&&window.diamondUid&&uid===window.diamondUid)return;
-    if(!uid&&name===myName)return;
     if(uid&&seen[uid])return;
     if(uid)seen[uid]=1;
     list.push({uid:uid||name,name:name});

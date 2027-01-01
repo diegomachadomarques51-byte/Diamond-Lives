@@ -404,18 +404,23 @@ function validGiftTx(socket, txId) {
 function giftRecipients(room, senderId, to) {
   const senderUid = users[senderId]?.uid;
   const inRoom = Object.entries(users).filter(([, u]) => u.room === room);
-  // Para Todos = TODOS os sentados que recebem: exclui o remetente
-  // (por socket E por uid, para duplicado/reconexao nao receber),
-  // exclui quem bloqueou o remetente e nao repete a mesma conta.
+  // Para Todos = TODOS os sentados, INCLUSIVE quem envia (regra do
+  // Diego). So fica fora quem bloqueou o remetente; o proprio
+  // remetente nunca e excluido. A mesma conta nao repete
+  // (duplicado/reconexao), e o socket atual do remetente tem
+  // prioridade para o credito cair na sessao certa.
+  const ordered = inRoom.slice().sort(([a], [b]) =>
+    (a === senderId ? -1 : 0) - (b === senderId ? -1 : 0));
   const seen = new Set();
-  const others = inRoom.filter(([id, u]) => {
-    if (id === senderId || !u.seat || u.uid === senderUid) return false;
-    if ((u.blocked || []).includes(senderUid)) return false;
+  const seatedAll = ordered.filter(([, u]) => {
+    if (!u.seat) return false;
+    if (u.uid !== senderUid && (u.blocked || []).includes(senderUid)) return false;
     if (seen.has(u.uid)) return false;
     seen.add(u.uid);
     return true;
   });
-  if (to === 'Todos') return others.length ? others : [[senderId, users[senderId]]];
+  if (to === 'Todos') return seatedAll.length ? seatedAll : [[senderId, users[senderId]]];
+  const others = seatedAll.filter(([, u]) => u.uid !== senderUid);
   const target = others.find(([, u]) => u.name === to || u.uid === to);
   if (target) return [target];
   // Sozinho na sala conta para si (regra do Diego). Com outras pessoas,
@@ -920,7 +925,8 @@ io.on('connection', (socket) => {
   });
 
   // Cotacao do Para Todos: quantos sentados recebem de verdade
-  // (sem o remetente e sem quem bloqueou ele), para o cliente
+  // (todos os sentados, inclusive o remetente; fora so quem
+  // bloqueou ele), para o cliente
   // debitar o total certo uma unica vez antes de enviar.
   socket.on('gift-quote', (payload = {}, ack) => {
     const reply = typeof ack === 'function' ? ack : () => {};
