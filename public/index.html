@@ -4983,7 +4983,17 @@ window.openPublicProfile = async function(uid){
     const _agencyName=u.agencyId?await diamondAgencyName(u.agencyId):'';
     let _album=Array.isArray(u.albumThumbs)?u.albumThumbs.filter(x=>typeof x==='string'&&(x.indexOf('data:image')===0||x.indexOf('https://')===0)):[];
     if(!_album.length&&me&&me.uid===uid){try{const _local=JSON.parse(localStorage.getItem('diamondAlbum')||'[]');if(Array.isArray(_local))_album=_local;}catch(e){}}
-    const _avatar='<div data-speaking-uid="'+esc(uid)+'" style="position:relative;display:inline-block;line-height:0">'+(u.photo?'<img src="'+esc(u.photo)+'" referrerpolicy="no-referrer" style="width:112px;height:112px;border-radius:50%;object-fit:cover;object-position:center 30%;border:4px solid #ffd700;box-shadow:0 8px 28px rgba(0,0,0,.55)">':'<div style="width:112px;height:112px;margin:0 auto;border-radius:50%;background:linear-gradient(135deg,#7c3aed,#ec4899);display:flex;align-items:center;justify-content:center;font-size:56px;border:4px solid #ffd700;box-shadow:0 8px 28px rgba(0,0,0,.55)">👤</div>')+'</div>';
+    /* Moldura no perfil publico: equipada sincronizada (frameEquipped) ou,
+       se ainda nao sincronizou, a moldura do cargo (role ja vem no
+       publicProfiles). Moldura de cargo alheio nunca aparece. */
+    const _roleFrame={owner:'Moldura OFFICIAL',super_admin:'Moldura SUPER ADMIN',admin:'Moldura ADMIN',manager:'Moldura MANAGER'}[u.role]||'';
+    const _cargoFrames={'Moldura OFFICIAL':'owner','Moldura SUPER ADMIN':'super_admin','Moldura ADMIN':'admin','Moldura MANAGER':'manager','Moldura SUPER ADMIN TESTE':'owner','Moldura ADMIN TESTE':'owner'};
+    let _eqFrame=(typeof u.frameEquipped==='string'&&window.diamondFrameFiles&&window.diamondFrameFiles[u.frameEquipped])?u.frameEquipped:'';
+    if(_eqFrame&&_cargoFrames[_eqFrame]&&u.role!=='owner'&&_cargoFrames[_eqFrame]!==u.role)_eqFrame='';
+    const _frameName=_eqFrame||_roleFrame;
+    const _avatar=_frameName
+      ?'<div data-speaking-uid="'+esc(uid)+'" style="position:relative;width:128px;height:128px;margin:0 auto;display:flex;align-items:center;justify-content:center;line-height:0"><div id="pubAvatar" style="width:68px;height:68px;box-sizing:border-box;flex:0 0 auto;border-radius:50%;background:linear-gradient(135deg,#7c3aed,#ec4899);display:flex;align-items:center;justify-content:center;font-size:34px;overflow:visible;position:relative">'+(u.photo?'<img src="'+esc(u.photo)+'" referrerpolicy="no-referrer" style="width:100%;height:100%;border-radius:50%;object-fit:cover;object-position:center 30%;display:block">':'👤')+'</div></div>'
+      :'<div data-speaking-uid="'+esc(uid)+'" style="position:relative;display:inline-block;line-height:0">'+(u.photo?'<img src="'+esc(u.photo)+'" referrerpolicy="no-referrer" style="width:112px;height:112px;border-radius:50%;object-fit:cover;object-position:center 30%;border:4px solid #ffd700;box-shadow:0 8px 28px rgba(0,0,0,.55)">':'<div style="width:112px;height:112px;margin:0 auto;border-radius:50%;background:linear-gradient(135deg,#7c3aed,#ec4899);display:flex;align-items:center;justify-content:center;font-size:56px;border:4px solid #ffd700;box-shadow:0 8px 28px rgba(0,0,0,.55)">👤</div>')+'</div>';
     body.innerHTML=(_album.length
       ?'<div id="pubAlbumHero" style="position:relative;height:300px;border-radius:24px;overflow:hidden;background:linear-gradient(160deg,#3b0764,#111827)"><div style="position:absolute;left:0;right:0;bottom:22px;z-index:4;display:flex;justify-content:center">'+_avatar+'</div></div>'
       :_avatar)
@@ -4998,6 +5008,17 @@ window.openPublicProfile = async function(uid){
       +(me&&me.uid!==uid?'<div style="display:flex;flex-direction:column;gap:10px"><button onclick="document.getElementById(\'pubProfilePanel\').remove();diamondStartChat('+diamondJsArg(uid)+','+diamondJsArg(u.name||'Usuário')+','+diamondJsArg(u.photo||'')+','+diamondJsArg(u.appId||'')+')" style="width:100%;padding:17px;border:none;border-radius:14px;background:linear-gradient(90deg,#059669,#10b981);color:#fff;font-weight:900;font-size:17px;cursor:pointer;box-shadow:0 8px 24px rgba(16,185,129,.45)">💬 Enviar mensagem</button><button onclick="diamondToggleFollow('+diamondJsArg(uid)+','+diamondJsArg(u.name||'Usuário')+',this)" style="width:100%;padding:14px;border:none;border-radius:12px;background:linear-gradient(90deg,#7c3aed,#db2777);color:#fff;font-weight:900;cursor:pointer">➕ Seguir</button></div>':'');
     const _hero=body.querySelector('#pubAlbumHero');
     if(_hero&&window.diamondAlbumSlideshow)diamondAlbumSlideshow(_hero,_album);
+    try{
+      const _av=body.querySelector('#pubAvatar');
+      const _file=_frameName&&(window.diamondFrameSrc?window.diamondFrameSrc(_frameName):(window.diamondFrameFiles&&window.diamondFrameFiles[_frameName]));
+      if(_av&&_file){
+        const _fr=document.createElement(_file.slice(-5)==='.webp'?'img':'video');
+        _fr.id='pubFrame';_fr.src=_file;_fr.alt=_frameName;_fr.autoplay=true;_fr.loop=true;_fr.muted=true;_fr.playsInline=true;
+        _av.appendChild(_fr);
+        if(window.diamondFitFrame)diamondFitFrame(_av,_frameName,_fr,80,180);
+        if(window.diamondWatchVideoAlpha)diamondWatchVideoAlpha(_fr,function(){const im=document.createElement('img');im.id='pubFrame';im.src=(window.diamondFrameFallbacks||{})[_frameName]||'';im.alt=_frameName;_fr.replaceWith(im);if(window.diamondFitFrame)diamondFitFrame(_av,_frameName,im,80,180);});
+      }
+    }catch(e){}
     if(window.diamondLoadFaixas)diamondLoadFaixas(body.querySelector('#pubFaixas'),{uid:uid,name:u.name||'Usuário',photo:u.photo||'',agencyId:u.agencyId||'',agencyName:_agencyName,self:!!(me&&me.uid===uid)});
   }catch(e){console.error(e);body.textContent='Não consegui carregar o perfil.';}
 };
@@ -8846,7 +8867,7 @@ window.diamondFrameFitData={
  'Moldura Flores Roxas':[49,46],'Moldura Lua Dourada':[38,52],'Moldura Cristal Rosa':[57,47],
  'Moldura Asas Douradas':[54,49],'Moldura Lobo Lv.1':[30,46],'Moldura Lobo Lv.10':[30,46],
  'Moldura Lobo Lv.20':[30,46],'Moldura Lobo Lv.30':[30,46],'Moldura Lobo Lv.40':[30,46],
- 'Moldura NEW':[38,52],'Moldura VIP1':[38,52],'MolduraOFFICIAL':[51,45],'MolduraSUPERADMIN':[50,47],'MolduraADMIN':[51,46],'MolduraMANAGER':[49,48],'MolduraAGENCY':[53,49],'MolduraBD':[49,48],'MolduraSUPERADMINTESTE':[44,47],'MolduraADMINTESTE':[48,46],'__oficial':[51,45]
+ 'Moldura NEW':[38,52],'Moldura VIP1':[38,52],'Moldura OFFICIAL':[51,45],'Moldura SUPER ADMIN':[50,47],'Moldura ADMIN':[51,46],'Moldura MANAGER':[49,48],'Moldura AGENCY':[53,49],'Moldura BD':[49,48],'Moldura SUPER ADMIN TESTE':[44,47],'Moldura ADMIN TESTE':[48,46],'__oficial':[51,45]
 };
 window.diamondFrameFiles={'Moldura do Rei':'/moldura-rei.webm','Moldura King':'/moldura-king.webm','Moldura Cavaleiro Roxo':'/moldura-cavaleiro.webm','Moldura Fênix Dourada':'/moldura-fenix.webm','Moldura Manager':'/moldura-manager.webm','Moldura Coroa Dourada':'/moldura-luxo-01.webm','Moldura Coração Rosa':'/moldura-luxo-02.webm','Moldura Louros Dourados':'/moldura-luxo-03.webm','Moldura Rosa e Azul':'/moldura-luxo-04.webm','Moldura Flores Roxas':'/moldura-luxo-05.webm','Moldura Lua Dourada':'/moldura-luxo-06.webm','Moldura Cristal Rosa':'/moldura-luxo-07.webm','Moldura Asas Douradas':'/moldura-luxo-08.webm','Moldura Lobo Lv.1':'/nivel-lobo-1-moldura.webm','Moldura Lobo Lv.10':'/nivel-lobo-10-moldura.webm','Moldura Lobo Lv.20':'/nivel-lobo-20-moldura.webm','Moldura Lobo Lv.30':'/nivel-lobo-30-moldura.webm','Moldura Lobo Lv.40':'/nivel-lobo-40-moldura.webm','Moldura NEW':'/moldura-new.webp','Moldura VIP1':'/vip1-moldura.webm','Moldura OFFICIAL':'/cargo-official-moldura.webm','Moldura SUPER ADMIN':'/cargo-super-admin-moldura.webm','Moldura ADMIN':'/cargo-admin-moldura.webm','Moldura MANAGER':'/cargo-manager-moldura.webm','Moldura AGENCY':'/cargo-agency-moldura.webm','Moldura BD':'/cargo-bd-moldura.webm','Moldura SUPER ADMIN TESTE':'/cargo-super-admin-teste-moldura.webm','Moldura ADMIN TESTE':'/cargo-admin-teste-moldura.webm'};
 /* Fallback sem preto: aparelhos/WebView que nao renderizam transparencia
@@ -8890,7 +8911,7 @@ window.diamondWatchVideoAlpha=function(video,onBad){
 window.diamondFrameDrop={'Moldura Cavaleiro Roxo':[4.5,.89],'Moldura do Rei':[4,.93],'Moldura King':[4,.93],'Moldura Fênix Dourada':[4.5,.91],'Moldura Manager':[3.5,.94],'Moldura Coroa Dourada':[4.5,.91],'Moldura VIP1':[4.5,.91],'Moldura NEW':[4.5,.91],'__oficial':[4,.92],'Moldura OFFICIAL':[4,.92],'Moldura SUPER ADMIN':[4,.92],'Moldura ADMIN':[4,.92],'Moldura MANAGER':[4,.92],'Moldura AGENCY':[4,.92],'Moldura BD':[4,.92],'Moldura SUPER ADMIN TESTE':[4,.92],'Moldura ADMIN TESTE':[4,.92],'Moldura Lobo Lv.1':[3,.95],'Moldura Lobo Lv.10':[3,.95],'Moldura Lobo Lv.20':[3,.95],'Moldura Lobo Lv.30':[3,.95],'Moldura Lobo Lv.40':[3,.95],'Moldura Lua Dourada':[3,.95],'Moldura Rosa e Azul':[3,.95]};
 window.diamondAvatarPhoto=function(av){
  if(!av)return null;
- var imgs=Array.from(av.querySelectorAll('img:not(#reiFrame):not(#roleFrameImg):not(#oficialFrame)'));
+ var imgs=Array.from(av.querySelectorAll('img:not(#reiFrame):not(#roleFrameImg):not(#oficialFrame):not(#pubFrame)'));
  /* Foto de verdade: data URL ou URL externa. Artes locais (/vip9.webp, anel VIP) nao sao a foto. */
  return imgs.filter(function(i){var s=i.getAttribute('src')||'';return s.indexOf('data:')===0||s.indexOf('http')===0;})[0]||imgs[0]||null;
 };
@@ -8929,7 +8950,7 @@ window.diamondFitFrame=function(av,frameName,frameEl,target,maxScale){
   if(saved){img=document.createElement('img');img.src=saved;av.appendChild(img);}
  }
  /* Esconde artes estranhas no avatar (ex.: anel VIP) p/ nao virarem fundo atras da foto */
- Array.from(av.querySelectorAll('img:not(#reiFrame):not(#roleFrameImg):not(#oficialFrame)')).forEach(function(i){
+ Array.from(av.querySelectorAll('img:not(#reiFrame):not(#roleFrameImg):not(#oficialFrame):not(#pubFrame)')).forEach(function(i){
   if(i!==img)i.style.display='none';
  });
  if(img){
@@ -11538,6 +11559,40 @@ function renderStudioList(){
     if(ev.key==='Enter'||ev.keyCode===13){ev.preventDefault();window.sendRoomMsg();}
   },true);
   window.diamondRoomMsgFix=true;
+})();
+</script>
+<script>
+/* Moldura equipada no perfil publico (Raven 2027-01-01): sincroniza
+   myEquip.frame em publicProfiles.frameEquipped p/ outros verem a
+   moldura ao redor da foto. Sem a regra nova, falha em silencio e
+   tenta de novo depois; o perfil publico tambem usa a moldura do
+   cargo (role) como reserva, entao nao depende so desta gravacao. */
+(function(){
+ var lastTry=0, okSig='';
+ function frameAtual(){
+  var eq={};try{eq=JSON.parse(localStorage.getItem('myEquip')||'{}')}catch(e){}
+  var name=eq.frame||'';
+  if(!name||!(window.diamondFrameFiles&&window.diamondFrameFiles[name]))return '';
+  var list=[];try{list=JSON.parse(localStorage.getItem('diamondOwned')||'[]')}catch(e){}
+  if(list.length&&!list.some(function(o){return o&&o.cat==='frame'&&o.name===name&&(!o.until||Number(o.until)>Date.now())}))return '';
+  return name;
+ }
+ function sync(){
+  var uid=window.diamondUid, fs=window.diamondFs;
+  if(!uid||!fs||!window.diamondDb)return;
+  var value=frameAtual();
+  var sig=uid+'|'+value;
+  if(sig===okSig)return;
+  if(Date.now()-lastTry<20000)return;
+  lastTry=Date.now();
+  var ref=fs.doc(window.diamondDb,'publicProfiles',uid);
+  fs.setDoc(ref,{frameEquipped:value,updatedAt:fs.serverTimestamp()},{merge:true})
+   .then(function(){okSig=sig;})
+   .catch(function(){lastTry=Date.now()+240000;}); /* regra nova pendente: tenta de novo em ~4 min */
+ }
+ window.diamondFrameSyncSoon=function(){lastTry=0;sync();};
+ setTimeout(sync,1600);
+ setInterval(sync,3000);
 })();
 </script>
 </body>
