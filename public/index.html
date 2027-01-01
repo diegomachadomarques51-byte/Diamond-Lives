@@ -2089,7 +2089,7 @@ async function sit(el,locked){if(window.diamondTaskProgress)diamondTaskProgress(
   document.querySelectorAll('.chair.occupied').forEach(resetSeat);
   try{
     localStream=await navigator.mediaDevices.getUserMedia({audio:true,video:false});
-  }catch(e){return toast('❌ Permita o microfone pra subir');}
+  }catch(e){if(window.diamondMicError)diamondMicError(e);return;}
   seated=true;micOn=true;
   document.getElementById('micBtn').textContent='🎤';
   el.classList.add('occupied');
@@ -3008,7 +3008,7 @@ function openCancellation(){
 <script type="module">
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js';
 import {
-  getAuth, GoogleAuthProvider, signInWithPopup,
+  getAuth, GoogleAuthProvider, signInWithPopup, signInWithCredential,
   createUserWithEmailAndPassword, signInWithEmailAndPassword,
   sendEmailVerification, sendPasswordResetEmail,
   RecaptchaVerifier, signInWithPhoneNumber,
@@ -7202,6 +7202,13 @@ window.diamondAuthAction = async function(action) {
   }
   try {
     if (action === 'google') {
+      if (window.DiamondAndroid && window.DiamondAndroid.openGoogleAuth) {
+        const nonce = Math.random().toString(36).slice(2) + Date.now().toString(36);
+        try { sessionStorage.setItem('diamondGoogleNonce', nonce); } catch (e) {}
+        authMsg('Abrindo o login do Google no navegador...');
+        window.DiamondAndroid.openGoogleAuth(nonce);
+        return;
+      }
       await signInWithPopup(auth, new GoogleAuthProvider());
     } else if (action === 'registerEmail') {
       const name = $('authName').value.trim();
@@ -7304,6 +7311,20 @@ window.diamondLogout = async function() {
     if (auth.currentUser) diamondStartSocketSession(auth.currentUser);
   }
 };
+
+// Retorno do login Google no APK (Custom Tab -> deep link)
+try {
+  const h = new URLSearchParams(location.hash.replace(/^#/, ''));
+  const idToken = h.get('googleIdToken'), cbNonce = h.get('nonce');
+  if (idToken) {
+    history.replaceState(null, '', location.pathname + location.search);
+    const saved = sessionStorage.getItem('diamondGoogleNonce');
+    sessionStorage.removeItem('diamondGoogleNonce');
+    if (cbNonce && saved && cbNonce === saved) {
+      signInWithCredential(auth, GoogleAuthProvider.credential(idToken)).catch(() => authMsg('Login Google expirou. Toque novamente.'));
+    }
+  }
+} catch (e) {}
 
 onAuthStateChanged(auth, async user => {
   const splash = document.getElementById('diamondSplash'); if (splash) setTimeout(()=>{splash.style.transition='opacity .45s';splash.style.opacity='0';setTimeout(()=>splash.remove(),480);},4300);
@@ -10137,7 +10158,7 @@ window.diamondPrettyChoose=async function(id,modelIdx){
     if(typeof seated==='undefined'||!seated||typeof localStream==='undefined'||!localStream){
       try{
         localStream=await navigator.mediaDevices.getUserMedia({audio:true,video:false});
-      }catch(e){if(window.toast)toast('❌ Permita o microfone pra subir');return;}
+      }catch(e){if(window.diamondMicError)diamondMicError(e);else if(window.toast)toast('❌ Permita o microfone pra subir');return;}
       if(window.diamondTaskProgress)diamondTaskProgress('room',1);
     }
     var previous=state.mySeat;
@@ -11252,8 +11273,15 @@ function renderStudioList(){
 (function(){
  if(window.__diamondVoiceV2)return; window.__diamondVoiceV2=true;
  var sock=(typeof socket!=='undefined')?socket:null;
- var meta={}, known={}, attachedTrackId='', audioCtx=null, analysers={}, speakTimer=null;
+ var meta={}, known={}, attachedTrackId='', audioCtx=null, analysers={}, speakTimer=null, peerPromises={};
  var FALLBACK_ICE=[{urls:'stun:stun.l.google.com:19302'},{urls:'stun:stun1.l.google.com:19302'},{urls:'stun:stun.cloudflare.com:3478'}];
+ /* TURN publico de reserva (Open Relay): sem relay, dois celulares em
+    rede movel/CGNAT nao se ouvem. Quando o Render tiver TURN proprio
+    (TURN_URLS/TURN_USERNAME/TURN_CREDENTIAL), ele substitui este. */
+ var PUBLIC_TURN=[
+  {urls:'turn:openrelay.metered.ca:80',username:'openrelayproject',credential:'openrelayproject'},
+  {urls:'turn:openrelay.metered.ca:443',username:'openrelayproject',credential:'openrelayproject'},
+  {urls:'turn:openrelay.metered.ca:443?transport=tcp',username:'openrelayproject',credential:'openrelayproject'}];
  var icePromise=null;
  function iceServers(){
   if(!icePromise){
@@ -11261,8 +11289,11 @@ function renderStudioList(){
     fetch('/ice-servers',{cache:'no-store'}).then(function(r){return r.ok?r.json():null;}).catch(function(){return null;}),
     new Promise(function(res){setTimeout(function(){res(null);},2500);})
    ]).then(function(d){
-    if(d&&Array.isArray(d.iceServers)&&d.iceServers.length)return d.iceServers;
-    return FALLBACK_ICE;
+    if(d&&Array.isArray(d.iceServers)&&d.iceServers.length){
+     var hasTurn=d.iceServers.some(function(x){return String(x&&x.urls||'').indexOf('turn')===0;});
+     return hasTurn?d.iceServers:d.iceServers.concat(PUBLIC_TURN);
+    }
+    return FALLBACK_ICE.concat(PUBLIC_TURN);
    });
   }
   return icePromise;
@@ -11320,13 +11351,19 @@ function renderStudioList(){
    }
   }catch(e){}
  }
+ function resumeAudios(){
+  document.querySelectorAll('#audios audio').forEach(function(x){
+   x.volume=1;
+   x.muted=(typeof roomMuted!=='undefined')?!!roomMuted:false;
+   if(x.paused&&x.srcObject){var q=x.play();if(q&&q.catch)q.catch(function(){});}
+  });
+ }
+ document.addEventListener('pointerdown',resumeAudios);
  function playAudio(a){
   if(!a)return;
+  a.volume=1;
   a.muted=(typeof roomMuted!=='undefined')?!!roomMuted:false;
-  var pr=a.play(); if(pr&&pr.catch)pr.catch(function(){
-   var resume=function(){document.querySelectorAll('#audios audio').forEach(function(x){var q=x.play();if(q&&q.catch)q.catch(function(){});});};
-   document.addEventListener('pointerdown',resume,{once:true});
-  });
+  var pr=a.play(); if(pr&&pr.catch)pr.catch(function(){});
  }
  function metaOf(id){
   if(!meta[id])meta[id]={makingOffer:false,ignoreOffer:false,pending:[],retries:0,restartTimer:null,
@@ -11342,12 +11379,26 @@ function renderStudioList(){
    if(sock&&sock.connected)sock.emit('signal',{to:id,data:{sdp:pc.localDescription}});
   }catch(e){}finally{m.makingOffer=false;}
  }
- async function ensurePeer(id,offerNow){
-  if(!id||id===myId())return null;
+ function ensurePeer(id,offerNow){
+  if(!id||id===myId())return Promise.resolve(null);
   var existing=peers[id];
-  if(existing&&existing.connectionState!=='closed')return existing;
+  if(existing&&existing.connectionState!=='closed'){
+   if(offerNow)negotiate(id);
+   return Promise.resolve(existing);
+  }
+  if(peerPromises[id])return peerPromises[id].then(function(pc){
+   if(offerNow&&pc)negotiate(id);
+   return pc;
+  });
+  peerPromises[id]=createPeerInner(id,offerNow).finally(function(){delete peerPromises[id];});
+  return peerPromises[id];
+ }
+ async function createPeerInner(id,offerNow){
   var servers=await iceServers();
-  if(peers[id]&&peers[id].connectionState!=='closed')return peers[id];
+  if(peers[id]&&peers[id].connectionState!=='closed'){
+   if(offerNow)negotiate(id);
+   return peers[id];
+  }
   var pc=new RTCPeerConnection({iceServers:servers,iceCandidatePoolSize:4});
   peers[id]=pc; var m=metaOf(id); m.polite=myId()>id;
   var track=localTrack();
@@ -11442,7 +11493,7 @@ function renderStudioList(){
    }else{
     pc.addTrack(track,localStream);
    }
-   if(force||pc.connectionState==='failed'||pc.connectionState==='disconnected'){
+   if(pc.connectionState==='failed'||pc.connectionState==='disconnected'){
     try{pc.restartIce();}catch(e){}
    }
    negotiate(id);
@@ -11460,7 +11511,11 @@ function renderStudioList(){
   sock.on('user-joined',remember);
   sock.on('user-moved',remember);
   sock.on('seat-state',function(d){if(d&&Array.isArray(d.seats))d.seats.forEach(remember);});
-  sock.on('user-left',function(id){delete known[id];delete meta[id];delete analysers[id];setSpeaking(id,false);});
+  sock.on('user-left',function(id){
+   delete known[id];delete meta[id];delete analysers[id];setSpeaking(id,false);
+   if(peers[id]){try{peers[id].close();}catch(e){}delete peers[id];}
+   var a=document.getElementById('audio-'+id); if(a)a.remove();
+  });
  }
  /* Sentar (qualquer caminho) liga o mic nas conexoes ja existentes */
  ['diamondMoveToSeat','sit'].forEach(function(name){
@@ -11469,6 +11524,14 @@ function renderStudioList(){
    var wrapped=async function(){
     var out=await raw.apply(this,arguments);
     if(isSeated()&&localTrack()){
+     try{
+      if(typeof roomMuted!=='undefined'&&roomMuted){
+       roomMuted=false;
+       var vb=document.getElementById('volBtn'); if(vb)vb.textContent='🔊';
+       if(window.toast)toast('🔊 Som da sala ligado para você ouvir a voz');
+      }
+     }catch(e){}
+     resumeAudios();
      await attachLocal(true);
      if(sock&&sock.connected)sock.emit('mic-state',{room:window.currentRoomKey||'',muted:(typeof micOn!=='undefined'&&!micOn)});
     }
@@ -11477,11 +11540,81 @@ function renderStudioList(){
    wrapped.__diamondVoiceWrapped=true; window[name]=wrapped;
   }
  });
+ /* Erro de microfone com orientacao (conta do Victor: mic nao abria) */
+ window.diamondMicError=function(e){
+  var name=(e&&e.name)||'';
+  var msg='❌ Permita o microfone pra subir na cadeira';
+  if(name==='NotAllowedError'||name==='SecurityError')
+   msg='🎤 Microfone bloqueado neste aparelho. Toque no cadeado/ajustes do site (ou Ajustes do celular > Apps > Chrome > Permissões) e permita o Microfone, depois sente de novo.';
+  else if(name==='NotFoundError'||name==='OverconstrainedError')
+   msg='🎤 Nenhum microfone encontrado neste aparelho.';
+  else if(name==='NotReadableError'||name==='AbortError')
+   msg='🎤 O microfone está em uso por outro app/gravação de tela. Feche a gravação ou o outro app e sente de novo.';
+  if(window.toast)toast(msg);
+ };
+ /* Selo simples de diagnostico da voz (tocar = tentar de novo) */
+ var voiceChip=null, reacquireAt=0;
+ function chip(){
+  if(!voiceChip){
+   voiceChip=document.createElement('button');
+   voiceChip.type='button'; voiceChip.id='diamondVoiceChip';
+   voiceChip.style.cssText='position:fixed;left:10px;bottom:92px;z-index:9998;border:1px solid rgba(245,197,66,.65);background:rgba(23,16,43,.88);color:#fff;border-radius:99px;padding:7px 12px;font-size:12.5px;font-weight:800;cursor:pointer;display:none';
+   voiceChip.onclick=function(){
+    resumeAudios();
+    Object.keys(peers).forEach(function(id){
+     var pc=peers[id];
+     if(pc&&(pc.connectionState==='failed'||pc.connectionState==='disconnected')){
+      try{pc.restartIce();}catch(e){}
+     }
+     negotiate(id);
+    });
+    attachLocal(true);
+    if(window.toast)toast('🎤 Tentando conectar a voz de novo...');
+   };
+   document.body.appendChild(voiceChip);
+  }
+  return voiceChip;
+ }
+ function updateChip(){
+  var room=document.getElementById('roomPage');
+  var inRoom=room&&room.style.display!=='none';
+  var c=chip();
+  if(!inRoom||!isSeated()){c.style.display='none';return;}
+  var t=localTrack();
+  var states=Object.keys(known).filter(function(id){return id!==myId();})
+   .map(function(id){return peers[id]?peers[id].connectionState:'new';});
+  var txt;
+  if(!t||t.readyState==='ended')txt='🎤 Sem microfone — tocar p/ tentar';
+  else if(typeof micOn!=='undefined'&&!micOn)txt='🔇 Seu mic está mutado';
+  else if(typeof roomMuted!=='undefined'&&roomMuted)txt='🔇 Som da sala desligado';
+  else if(!states.length)txt='🎤 Voz pronta';
+  else if(states.some(function(x){return x==='connected';}))txt='🎤 Voz conectada';
+  else if(states.every(function(x){return x==='failed';}))txt='⚠️ Voz sem conexão — tocar p/ tentar';
+  else txt='🎤 Voz conectando...';
+  if(c.textContent!==txt)c.textContent=txt;
+  c.style.display='block';
+ }
  /* Rede de seguranca leve: mic apareceu e ainda nao foi ligado */
  setInterval(function(){
+  /* Repara seated apagado por seat-state fora de ordem */
+  try{
+   if(!isSeated()&&window.diamondSeatState&&diamondSeatState.mySeat&&localTrack())seated=true;
+  }catch(e){}
   var t=localTrack();
+  if(isSeated()&&(!t||t.readyState==='ended')&&Date.now()-reacquireAt>10000){
+   reacquireAt=Date.now();
+   if(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia){
+    navigator.mediaDevices.getUserMedia({audio:true,video:false}).then(function(stream){
+     try{localStream=stream;}catch(e){}
+     attachedTrackId='';
+     attachLocal(true);
+    }).catch(function(){});
+   }
+  }
   if(t&&isSeated()&&t.id!==attachedTrackId)attachLocal(true);
   if(!isSeated())attachedTrackId='';
+  if(isSeated())resumeAudios();
+  updateChip();
  },1200);
 })();
 </script>
