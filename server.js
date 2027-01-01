@@ -77,7 +77,8 @@ let certCache = { certs: null, expiresAt: 0 };
 async function getGoogleCerts() {
   if (certCache.certs && Date.now() < certCache.expiresAt) return certCache.certs;
   const res = await fetch(
-    'https://www.googleapis.com/robot/v1/metadata/x509/securetoken@system.gserviceaccount.com'
+    'https://www.googleapis.com/robot/v1/metadata/x509/securetoken@system.gserviceaccount.com',
+    { signal: AbortSignal.timeout(4000) }
   );
   if (!res.ok) throw new Error('Não foi possível buscar os certificados do Google.');
   const certs = await res.json();
@@ -328,12 +329,23 @@ const STAFF_ROLES = ['owner', 'super_admin', 'admin'];
 function seatCountFor(room) {
   return SEAT_COUNTS.includes(roomSeatCounts[room]) ? roomSeatCounts[room] : 20;
 }
+function sanitizeLockedSeats(list, count) {
+  // Cadeiras 1-6 sao SEMPRE livres para qualquer usuario. Lista salva
+  // antiga (Firestore/local) com 1-6 bloqueadas e limpa na leitura,
+  // para nenhuma sala ficar com as cadeiras livres trancadas.
+  const max = SEAT_COUNTS.includes(count) ? count : 20;
+  return [...new Set((Array.isArray(list) ? list : [])
+    .map(n => Math.floor(Number(n)))
+    .filter(n => Number.isFinite(n) && n >= 7 && n <= max))]
+    .sort((a, b) => a - b);
+}
 function lockedSeatsFor(room) {
   if (!roomLocks[room]) {
     // Padrao: cadeiras 1-6 abertas, o resto bloqueado (vale p/ modo 30 tambem).
     roomLocks[room] = [];
     for (let i = 7; i <= seatCountFor(room); i++) roomLocks[room].push(i);
   }
+  roomLocks[room] = sanitizeLockedSeats(roomLocks[room], seatCountFor(room));
   return roomLocks[room];
 }
 function setSeatCount(room, count) {
@@ -375,7 +387,7 @@ async function loadRoomMeta(room, token, fresh) {
     setSeatCount(room, meta.seatCount);
     // Assentos abertos/fechados moram no Firestore: restart do
     // servidor nao reabre o que o dono fechou (nem fecha o aberto).
-    if (meta.lockedSeats) roomLocks[room] = meta.lockedSeats.slice().sort((a, b) => a - b);
+    if (meta.lockedSeats) roomLocks[room] = sanitizeLockedSeats(meta.lockedSeats, meta.seatCount);
   } else {
     meta = { exists: false, error: !r.missing, ownerUid: '', title: '',
       isPrivate: false, passwordHash: '', managers: [], blacklist: [], seatCount: seatCountFor(room), lockedSeats: null };
@@ -745,36 +757,41 @@ io.on('connection', (socket) => {
   }
   socket.on('get-room-counts', broadcastCounts);
 
-  socket.on('join-room', async (payload = {}) => {
+  // Entrar na sala como funcao reutilizavel: sentar (move-seat) chama
+  // isto se o registro ainda nao terminou, em vez de deixar o toque
+  // na cadeira sem confirmacao. Identidade e meta leem em paralelo.
+  async function joinRoom(payload = {}) {
+    const room = cleanText(payload.room, 80);
+    if (!room) return { ok: false, reason: 'no-room' };
+    const [identity, meta] = await Promise.all([
+      loadUserIdentity(socket.user.uid, socket.user.token),
+      loadRoomMeta(room, socket.user.token),
+    ]);
     // Recarrega identidade: banimento/VIP/cargo valem na hora,
     // sem confiar em official/vip vindos do cliente.
-    const identity = await loadUserIdentity(socket.user.uid, socket.user.token);
-    if (identity && identity.role === 'banned') { socket.emit('banned'); socket.disconnect(true); return; }
+    if (identity && identity.role === 'banned') { socket.emit('banned'); socket.disconnect(true); return { ok: false, reason: 'banned' }; }
     if (identity) {
       socket.user.role = identity.role;
       socket.user.vip = identity.vip;
       socket.user.vipFx = identity.vipFx || socket.user.vipFx;
       socket.user.appId = identity.appId;
     }
-    const room = cleanText(payload.room, 80);
-    if (!room) return;
     // Sala abre pela CHAVE (rooms/{uid do dono}), nunca pelo titulo:
     // homonimas nao se misturam e renomear nao cria outra sala.
-    const meta = await loadRoomMeta(room, socket.user.token);
     const ownRoom = room === socket.user.uid || meta.ownerUid === socket.user.uid;
     if (!meta.exists && !ownRoom) {
       socket.emit('room-denied', { room, reason: meta.error ? 'retry' : 'not-found' });
-      return;
+      return { ok: false, reason: meta.error ? 'retry' : 'not-found' };
     }
     if (meta.exists && meta.blacklist.includes(socket.user.uid) && !ownRoom && !isStaff(socket)) {
       socket.emit('room-denied', { room, reason: 'blacklist' });
-      return;
+      return { ok: false, reason: 'blacklist' };
     }
     if (meta.exists && meta.isPrivate && !canManageMeta(socket, meta)) {
       const password = String(payload.roomPassword || '').slice(0, 64);
       if (!verifyRoomPassword(password, meta.passwordHash)) {
         socket.emit('room-denied', { room, reason: 'password' });
-        return;
+        return { ok: false, reason: 'password' };
       }
     }
     const roomTitle = meta.title || cleanText(payload.roomTitle, 80) || room;
@@ -856,12 +873,25 @@ io.on('connection', (socket) => {
         });
       }
     }
+    return { ok: true, room, seat: users[socket.id] ? users[socket.id].seat : 0 };
+  }
+  socket.on('join-room', async (payload = {}, ack) => {
+    const reply = typeof ack === 'function' ? ack : () => {};
+    try { reply(await joinRoom(payload || {})); }
+    catch (e) { reply({ ok: false, reason: 'retry' }); }
   });
 
-  socket.on('get-seat-state', (payload = {}) => {
+  socket.on('get-seat-state', async (payload = {}) => {
     const room = cleanText(payload.room, 80);
-    const me = users[socket.id];
-    if (!room || !me || me.room !== room) return;
+    if (!room) return;
+    let me = users[socket.id];
+    if (!me || me.room !== room) {
+      // Pediu o estado sem registro terminado: entra e responde,
+      // em vez de ficar mudo e a tela mostrar cadeira errada.
+      const joined = await joinRoom({ ...payload, room, seat: 0 }).catch(() => null);
+      me = users[socket.id];
+      if (!joined || !joined.ok || !me || me.room !== room) return;
+    }
     socket.emit('seat-state', seatState(room));
   });
 
@@ -883,8 +913,18 @@ io.on('connection', (socket) => {
     // join-room e assincrono (le a sala no Firestore): se o toque na
     // cadeira chegou logo depois de entrar/reconectar, espera o
     // registro terminar em vez de recusar ou deixar sem resposta.
-    const me = await waitJoined(room);
-    if (!me) return reply({ error: 'Entre na sala primeiro' });
+    let me = await waitJoined(room, 1500);
+    if (!me) {
+      // Registro na sala nao terminou (entrou e tocou na cadeira,
+      // servidor reiniciando, reconexao): entra agora, na mesma
+      // chamada, e senta em seguida. Sem isso a confirmacao nao
+      // chegava e a tela dizia "A sala nao respondeu".
+      const joined = await joinRoom({ ...payload, room, seat: 0 }).catch(() => null);
+      me = users[socket.id];
+      if (!joined || !joined.ok || !me || me.room !== room) {
+        return reply({ error: 'Entre na sala primeiro', reason: joined && joined.reason });
+      }
+    }
     if (!Number.isFinite(seat) || seat < 0 || seat > seatCountFor(room)) return reply({ error: 'Cadeira inválida' });
     if (seat > 0) {
       const occupied = Object.entries(users).some(([id, u]) =>
@@ -929,14 +969,18 @@ io.on('connection', (socket) => {
     }
     const before = lockedSeatsFor(room).slice();
     if (payload.all === true) {
+      // Fechar todas fecha so da 7 em diante: 1-6 ficam livres.
       roomLocks[room] = payload.locked === true
-        ? Array.from({ length: seatCountFor(room) }, (_, i) => i + 1) : [];
+        ? Array.from({ length: Math.max(0, seatCountFor(room) - 6) }, (_, i) => i + 7) : [];
     } else {
       const seat = Math.floor(Number(payload.seat));
       if (!Number.isFinite(seat) || seat < 1 || seat > seatCountFor(room)) return reply({ error: 'Cadeira inválida' });
+      if (seat <= 6 && payload.locked === true) {
+        return reply({ error: 'As cadeiras 1 a 6 ficam sempre abertas' });
+      }
       const cur = lockedSeatsFor(room).filter(n => n !== seat);
       if (payload.locked === true) cur.push(seat);
-      roomLocks[room] = cur.sort((a, b) => a - b);
+      roomLocks[room] = sanitizeLockedSeats(cur, seatCountFor(room));
     }
     if (!(await persistSeatLocks(socket, room))) {
       roomLocks[room] = before; // sem gravar no Firestore, nao finge que salvou

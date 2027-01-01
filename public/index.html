@@ -1892,7 +1892,7 @@ function seatHTML(i,locked){
     '<div class="seat-inner"><img class="seat-art" src="/'+(locked?'chair-locked.webp':'chair-open.webp')+'" alt=""></div><span class="mic-badge"><img src="/'+(locked?'mic-off.webp':'mic-on.webp')+'" alt=""></span>';
 }
 function buildChairs(n){n=[8,12,15,20,30].includes(+n)?+n:20;window.diamondSeatCount=n;document.getElementById('chairs').style.gridTemplateColumns='repeat('+(n==30?6:(n==8||n==12?4:5))+',1fr)';loadLocks();let h='';for(let i=1;i<=n;i++){
-  const locked=lockedSeats.includes(i);
+  const locked=i>=7&&lockedSeats.includes(i);
   h+=`<div class="chair${locked?' locked':''}" data-seat="${i}" onclick="openSlotMenu(this,${locked})">
   <div class="seat">${seatHTML(i,locked)}</div>
   <small>${i}</small></div>`;}
@@ -2106,7 +2106,7 @@ function closeRoom(){
   document.getElementById('roomPage').style.display='none';if(window.clearRoomOverlays)clearRoomOverlays();}
 
 let slotEl=null,slotLocked=false,lockedSeats=[];
-function loadLocks(){try{lockedSeats=JSON.parse(localStorage.getItem('locks_'+(currentRoomKey||''))||'null')||Array.from({length:Math.max(0,(window.diamondSeatCount||20)-6)},(_,i)=>i+7);}catch(e){lockedSeats=[];}}
+function loadLocks(){try{lockedSeats=(JSON.parse(localStorage.getItem('locks_'+(currentRoomKey||''))||'null')||Array.from({length:Math.max(0,(window.diamondSeatCount||20)-6)},(_,i)=>i+7)).filter(n=>Number(n)>=7);}catch(e){lockedSeats=[];}}
 function closeSlotMenu(){const m=document.getElementById('slotMenu');if(m)m.remove();}
 function getBlocked(){try{return JSON.parse(localStorage.getItem('bloqueadosV2')||'[]')}catch(e){return[]}}
 function isBlocked(uid){return getBlocked().some(b=>b.uid===uid)}
@@ -3865,7 +3865,8 @@ if (typeof socket !== 'undefined' && !window.__diamondSocketSessionHandlers) {
   socket.on('connect', () => {
     diamondSocketRetryDelay = 2000;
     // Reconectou (rede ou token): volta pra sala e pra cadeira onde estava.
-    if (!diamondWantSocket || !window.__diamondInRoom || !window.currentRoomKey) return;
+    const roomVisible = document.getElementById('roomPage') && document.getElementById('roomPage').style.display !== 'none';
+    if (!diamondWantSocket || (!window.__diamondInRoom && !roomVisible) || !window.currentRoomKey) return;
     try {
       Object.values(peers).forEach(pc => { try { pc.close(); } catch (e) {} });
       for (const key in peers) delete peers[key];
@@ -10718,7 +10719,7 @@ window.diamondPrettyChoose=async function(id,modelIdx){
   function roomKey(){return (typeof currentRoomKey!=='undefined'&&currentRoomKey)||window.currentRoomKey||'';}
   function applyLocks(locked){
     if(!Array.isArray(locked))return;
-    state.locked=locked.map(Number).filter(function(n){return n>=1&&n<=30;});
+    state.locked=locked.map(Number).filter(function(n){return n>=7&&n<=30;});
     try{lockedSeats=state.locked.slice();}catch(e){}
     try{localStorage.setItem('locks_'+roomKey(),JSON.stringify(state.locked));}catch(e){}
     document.querySelectorAll('.chair').forEach(function(el){
@@ -11062,7 +11063,10 @@ window.diamondPrettyChoose=async function(id,modelIdx){
 
   async function moveToSeat(el){
     var seat=Number(el.dataset.seat);
-    var locked=el.classList.contains('locked');
+    /* Cadeiras 1-6 nunca bloqueiam, mesmo se a tela ainda tiver a
+       marca antiga de bloqueada salva no aparelho. */
+    var locked=seat>=7&&el.classList.contains('locked');
+    if(seat<=6)el.classList.remove('locked');
     if(el.classList.contains('occupied')&&seat!==state.mySeat){
       if(window.toast)toast('Essa cadeira tá ocupada'); return;
     }
@@ -11083,21 +11087,24 @@ window.diamondPrettyChoose=async function(id,modelIdx){
        conectar, reentra na sala e tenta de novo sozinho. */
     async function waitConnected(ms){
       var t0=Date.now();
+      try{if(sock&&!sock.connected&&sock.connect)sock.connect();}catch(e){}
       while(Date.now()-t0<ms){
         if(sock&&sock.connected)return true;
-        try{if(sock&&sock.connect)sock.connect();}catch(e){}
         await new Promise(function(r){setTimeout(r,250);});
       }
       return !!(sock&&sock.connected);
     }
     var res=null;
     for(var attempt=0;attempt<3;attempt++){
-      await waitConnected(attempt?4000:6000);
+      await waitConnected(attempt?4000:8000);
       if(attempt>0&&sock&&sock.connected){
         sock.emit('join-room',{room:roomKey(),roomTitle:roomTitle()||'',name:myNameVal()||'',seat:previous||0,photo:window.myPhoto?myPhoto():'',blocked:window.getBlocked?getBlocked().map(function(b){return b.uid;}):[]});
         await new Promise(function(r){setTimeout(r,500);});
       }
-      res=await emitAck('move-seat',{room:roomKey(),roomTitle:roomTitle()||'',seat:seat},4000);
+      /* O servidor entra na sala e senta na mesma chamada se o
+         registro ainda nao terminou: nome/foto/bloqueados vao junto
+         e a espera cobre servidor reiniciando/acordando. */
+      res=await emitAck('move-seat',{room:roomKey(),roomTitle:roomTitle()||'',seat:seat,name:myNameVal()||'',photo:window.myPhoto?myPhoto():'',blocked:window.getBlocked?getBlocked().map(function(b){return b.uid;}):[]},10000);
       if(res&&res.ok)break;
       if(res&&res.error&&!/Entre na sala/i.test(res.error))break;
       /* A sala pode ter confirmado pelo broadcast mesmo sem ack. */
@@ -11269,15 +11276,17 @@ window.diamondPrettyChoose=async function(id,modelIdx){
       sheet(items);
       return;
     }
-    /* Cadeira livre ou bloqueada: menu igual à referência */
-    items.push({label:'Convite',disabled:locked&&!manage,fn:function(){openInvite(seat);}});
-    items.push({label:'Muta Mi',fn:function(){closeSlotMenu();muteMine(true);}});
-    if(manage){
-      items.push({label:locked?'🔓 Abrir assento':'🔒 Fechar assento',fn:async function(){closeSlotMenu();await setSeatLock(seat,!locked,false);}});
-      if((state.locked||[]).length)items.push({label:'🔓 Abrir todos os assentos',fn:async function(){closeSlotMenu();await setSeatLock(0,false,true);}});
+    /* Cadeira vazia: um toque senta. Livre (1-6 sempre, ou aberta
+       pelo dono) senta na hora, sem menu de cadeira ocupada.
+       Bloqueada da 7 em diante: dono/admin abre e senta; usuario
+       comum recebe o aviso. Convite continua no menu da propria
+       cadeira, e abrir/fechar assentos na folhinha da sala. */
+    closeSlotMenu();
+    if(locked&&seat>=7&&!manage){
+      if(window.toast)toast('🔒 Essa cadeira tá bloqueada. O dono da sala pode abrir.');
+      return;
     }
-    items.push({label:'Mover para este assento',disabled:locked&&!manage,fn:function(){closeSlotMenu();moveToSeat(el);}});
-    sheet(items);
+    moveToSeat(el);
   };
 
   window.toggleLock=function(){
