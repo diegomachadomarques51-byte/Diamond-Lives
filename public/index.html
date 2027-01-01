@@ -8282,7 +8282,21 @@ document.addEventListener('click',async function(e){
 
 <style>#myVipItems{display:none!important}</style>
 
-
+<style>
+/* cabecalhos luxuosos das secoes do detalhe do perfil (padrao das faixas) */
+.dsec{position:relative;overflow:hidden;border-radius:18px;padding:10px 14px;margin:22px 0 12px;color:#fff;display:flex;align-items:center;gap:12px;min-height:58px;box-sizing:border-box;border:1.5px solid rgba(255,215,130,.55);box-shadow:0 8px 22px rgba(20,0,40,.30),inset 0 1px 0 rgba(255,255,255,.35)}
+.dsec::before{content:'';position:absolute;inset:0;background:linear-gradient(115deg,transparent 30%,rgba(255,255,255,.35) 48%,transparent 62%);background-size:250% 100%;animation:dfxShine 3.6s ease-in-out infinite;pointer-events:none}
+.dsecGifts{background:radial-gradient(120% 170% at 0% 0%,#f0abfc 0%,transparent 45%),linear-gradient(100deg,#4c1d95,#a21caf 45%,#db2777 80%,#7c3aed)}
+.dsecFrames{background:radial-gradient(120% 170% at 100% 0%,#fde68a 0%,transparent 42%),linear-gradient(100deg,#1e1b4b,#6d28d9 55%,#312e81)}
+.dsecEntradas{background:radial-gradient(120% 170% at 0% 100%,#fbbf24 0%,transparent 45%),linear-gradient(100deg,#451a03,#b45309 50%,#92400e 85%,#451a03)}
+.dsecPic{flex:0 0 auto;width:46px;height:46px;border-radius:50%;border:3px solid #ffd782;box-shadow:0 0 0 2px rgba(0,0,0,.25),0 0 16px rgba(255,200,80,.75);background:linear-gradient(135deg,#2a0a3a,#4c1d95);display:flex;align-items:center;justify-content:center;overflow:hidden;position:relative;z-index:1}
+.dsecPic img{width:100%;height:100%;object-fit:contain;display:block}
+.dsecTxt{flex:1;min-width:0;text-align:left;position:relative;z-index:1}
+.dsecTitle{font-size:17px;font-weight:1000;letter-spacing:.3px;color:#fff;text-shadow:0 2px 8px rgba(0,0,0,.55);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dsecSub{font-size:12px;font-weight:700;color:#ffe9b8;text-shadow:0 1px 5px rgba(0,0,0,.6);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:1px}
+.dsecCount{flex:0 0 auto;position:relative;z-index:1;background:rgba(0,0,0,.35);border:1px solid rgba(255,215,130,.7);color:#ffe9b8;font-weight:1000;font-size:14px;padding:4px 12px;border-radius:99px;text-shadow:0 1px 4px rgba(0,0,0,.6)}
+@media(max-width:380px){.dsecTitle{font-size:15px}.dsecPic{width:40px;height:40px}}
+</style>
 
 <script>
 window.openMyProfileDetail=function(){
@@ -8296,6 +8310,9 @@ window.openMyProfileDetail=function(){
  var owned=[];try{owned=JSON.parse(localStorage.getItem('diamondOwned')||'[]')}catch(e){}
  var gifts=[];try{gifts=JSON.parse(localStorage.getItem('diamondBackpackGifts')||'[]')}catch(e){}
  function grid(list,empty){return list.length?'<div style="display:grid;grid-template-columns:repeat(4,1fr);gap:12px;text-align:center">'+list.map(function(o){return '<div><div style="width:64px;height:64px;margin:auto;border-radius:18px;background:linear-gradient(135deg,#ede9fe,#fce7f3);display:flex;align-items:center;justify-content:center;font-size:32px;overflow:hidden">'+(o.icon&&String(o.icon).indexOf('/')===0?'<img src="'+esc(window.diamondWebpFallback?window.diamondWebpFallback(o.icon):o.icon)+'" style="width:100%;height:100%;object-fit:contain">':esc(o.icon||'🎁'))+'</div><div style="font-size:12px;margin-top:6px">'+esc(o.name||o[1]||'')+'</div></div>'}).join('')+'</div>':'<div style="color:#9ca3af">'+empty+'</div>'}
+ function secHead(cls,img,title,sub,count){return '<div class="dsec '+cls+'"><div class="dsecPic"><img src="'+img+'" alt=""></div><div class="dsecTxt"><div class="dsecTitle">'+esc(title)+'</div><div class="dsecSub">'+esc(sub)+'</div></div><div class="dsecCount">'+count+'</div></div>'}
+ var _frames=owned.filter(function(o){return o.cat==='frame'});
+ var _entradas=owned.filter(function(o){return o.cat==='vehicle'||o.cat==='float'||o.cat==='entrada'});
  var badges=(vip>0?'<span style="background:linear-gradient(90deg,#f59e0b,#fde68a);padding:3px 10px;border-radius:99px;font-weight:900;font-size:13px">👑 VIP'+vip+'</span>':'')
   +(window.levelBadge?window.levelBadge(window.diamondWealthLevel?window.diamondWealthLevel():(localStorage.getItem('diamondLevel')||0),32)+(window.charmBadge?window.charmBadge(window.diamondCharmLevel?window.diamondCharmLevel():0,32):''):'⭐ Nível '+(localStorage.getItem('diamondLevel')||0))
   +''; /* OFICIAL vai na linha das TAGs, sem duplicar na linha VIP/riqueza/charme */
@@ -8307,9 +8324,9 @@ window.openMyProfileDetail=function(){
  +'<div id="detailTagsRow" style="display:flex;flex-wrap:wrap;justify-content:flex-start;gap:8px;margin:4px 0 14px">'+(window.diamondPerfilTagsHtml?window.diamondPerfilTagsHtml():'')+'</div>'
  +'<div style="display:flex;justify-content:space-around;text-align:center;background:#f9fafb;border-radius:18px;padding:16px"><div onclick="diamondShowFollows(\'friends\')" style="cursor:pointer;flex:1"><b id="myDetailCountFriends">'+esc((document.getElementById('countFriends')||{}).textContent||'0')+'</b><div style="color:#9ca3af">Amigos</div></div><div onclick="diamondShowFollows(\'following\')" style="cursor:pointer;flex:1"><b id="myDetailCountFollowing">'+esc((document.getElementById('countFollowing')||{}).textContent||'0')+'</b><div style="color:#9ca3af">Seguir</div></div><div onclick="diamondShowFollows(\'followers\')" style="cursor:pointer;flex:1"><b id="myDetailCountFollowers">'+esc((document.getElementById('countFollowers')||{}).textContent||'0')+'</b><div style="color:#9ca3af">Fãs</div></div></div>'
  +'<div id="detailFaixas" style="margin-top:16px">'+(window.diamondFaixasHtml?window.diamondFaixasHtml({self:true}):'')+'</div>'
- +'<h3>🎁 Presentes recebidos</h3>'+grid(gifts,'Nenhum presente recebido ainda.')
- +'<h3>🖼️ Molduras que tenho</h3>'+grid(owned.filter(function(o){return o.cat==='frame'}),'Nenhuma moldura ainda.')
- +'<h3>🚪 Entradas</h3>'+grid(owned.filter(function(o){return o.cat==='vehicle'||o.cat==='float'||o.cat==='entrada'}),'Nenhuma entrada ainda.')
+ +secHead('dsecGifts','/presente-festa.webp','Presentes recebidos',gifts.length?gifts.length+(gifts.length===1?' presente na sua coleção':' presentes na sua coleção'):'Presentes que você receber aparecem aqui',gifts.length)+grid(gifts,'Nenhum presente recebido ainda.')
+ +secHead('dsecFrames','/cargo-official-moldura.webp','Molduras que tenho',_frames.length?_frames.length+(_frames.length===1?' moldura na sua coleção':' molduras na sua coleção'):'Molduras da Loja, VIP e de cargo',_frames.length)+grid(_frames,'Nenhuma moldura ainda.')
+ +secHead('dsecEntradas','/vip1-entrada.webp','Entradas',_entradas.length?_entradas.length+(_entradas.length===1?' entrada na sua coleção':' entradas na sua coleção'):'Entradas e veículos da sua coleção',_entradas.length)+grid(_entradas,'Nenhuma entrada ainda.')
  +'</div>';
  document.body.appendChild(d);
  if(window.diamondLoadFollowCounts)diamondLoadFollowCounts();
