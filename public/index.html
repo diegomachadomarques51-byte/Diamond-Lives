@@ -563,7 +563,7 @@ input,select{width:100%;padding:13px;border:none;border-radius:12px;margin:8px 0
 <button onclick="gainXP(100)" style="display:block;width:100%;margin:8px 0;padding:13px;border:none;border-radius:12px;background:#123;color:#fff;font-weight:800">⭐ Subir Nível (+100 XP)</button>
 <input id="novoIdBonito" placeholder="ID bonito para atribuir (ex: 777777)" inputmode="numeric" style="display:block;width:100%;margin:8px 0;padding:13px;border:none;border-radius:12px;background:#fff;color:#123;font-weight:800;box-sizing:border-box">
 <button onclick="atribuirIdBonito()" style="display:block;width:100%;margin:8px 0;padding:13px;border:none;border-radius:12px;background:linear-gradient(90deg,#b45309,#f59e0b);color:#fff;font-weight:800">✨ Atribuir ID Bonito ao Usuário</button>
-<p style="color:#8fd8ff;font-size:11.5px;line-height:1.6;margin:4px 0 8px">Reservados: 000002–000010 equipe • 111111–999999 repetidos • 123456 • 654321 • 777777 sorte • 888888 prosperidade • 5201314 • 1314520 • 100000</p>
+<p style="color:#8fd8ff;font-size:12px;line-height:1.6;margin:4px 0 8px">Reservados: 000002–000010 equipe • 111111–999999 repetidos • 123456 • 654321 • 777777 sorte • 888888 prosperidade • 5201314 • 1314520 • 100000</p>
 <button onclick="adicionarBanner()" style="display:block;width:100%;margin:8px 0;padding:13px;border:none;border-radius:12px;background:linear-gradient(90deg,#7c3aed,#db2777);color:#fff;font-weight:800">🖼️ Adicionar Banner de Anúncio</button>
 <button onclick="removerBanners()" style="display:block;width:100%;margin:8px 0;padding:13px;border:none;border-radius:12px;background:#374151;color:#fff;font-weight:800">🗑️ Remover Banners</button>
 <button onclick="openReports()" style="display:block;width:100%;margin:8px 0;padding:13px;border:none;border-radius:12px;background:linear-gradient(90deg,#92400e,#b45309);color:#fff;font-weight:800">⚠️ Denúncias e Banimentos</button>
@@ -5008,7 +5008,7 @@ window.openPublicProfile = async function(uid){
     const _badges=(_vip>0?'<span style="background:linear-gradient(90deg,#f59e0b,#fde68a);color:#422006;padding:3px 10px;border-radius:99px;font-weight:900;font-size:13px">👑 VIP'+_vip+'</span>':'')
       +(typeof u.giftSent==='number'&&window.levelBadge?window.levelBadge(window.diamondWealthLevelFromXP?window.diamondWealthLevelFromXP(u.giftSent):_lvl(u.giftSent,1000),32):'')
       +(typeof u.giftReceived==='number'&&window.charmBadge?window.charmBadge(window.diamondCharmLevelFromXP?window.diamondCharmLevelFromXP(u.giftReceived):_lvl(u.giftReceived,800),32):'')
-      +(u.role==='owner'?'<span style="background:#111827;color:#fbbf24;padding:3px 10px;border-radius:99px;font-weight:900;font-size:13px">💎 OFICIAL</span>':'');
+      +''; /* OFICIAL vai na linha das TAGs */
     const _agencyName=u.agencyId?await diamondAgencyName(u.agencyId):'';
     let _album=Array.isArray(u.albumThumbs)?u.albumThumbs.filter(x=>typeof x==='string'&&(x.indexOf('data:image')===0||x.indexOf('https://')===0)):[];
     if(!_album.length&&me&&me.uid===uid){try{const _local=JSON.parse(localStorage.getItem('diamondAlbum')||'[]');if(Array.isArray(_local))_album=_local;}catch(e){}}
@@ -8297,7 +8297,7 @@ window.openMyProfileDetail=function(){
  function grid(list,empty){return list.length?'<div style="display:grid;grid-template-columns:repeat(4,1fr);gap:12px;text-align:center">'+list.map(function(o){return '<div><div style="width:64px;height:64px;margin:auto;border-radius:18px;background:linear-gradient(135deg,#ede9fe,#fce7f3);display:flex;align-items:center;justify-content:center;font-size:32px;overflow:hidden">'+(o.icon&&String(o.icon).indexOf('/')===0?'<img src="'+esc(window.diamondWebpFallback?window.diamondWebpFallback(o.icon):o.icon)+'" style="width:100%;height:100%;object-fit:contain">':esc(o.icon||'🎁'))+'</div><div style="font-size:12px;margin-top:6px">'+esc(o.name||o[1]||'')+'</div></div>'}).join('')+'</div>':'<div style="color:#9ca3af">'+empty+'</div>'}
  var badges=(vip>0?'<span style="background:linear-gradient(90deg,#f59e0b,#fde68a);padding:3px 10px;border-radius:99px;font-weight:900;font-size:13px">👑 VIP'+vip+'</span>':'')
   +(window.levelBadge?window.levelBadge(window.diamondWealthLevel?window.diamondWealthLevel():(localStorage.getItem('diamondLevel')||0),32)+(window.charmBadge?window.charmBadge(window.diamondCharmLevel?window.diamondCharmLevel():0,32):''):'⭐ Nível '+(localStorage.getItem('diamondLevel')||0))
-  +(isOwner?'<span style="background:#111827;color:#fbbf24;padding:3px 10px;border-radius:99px;font-weight:900;font-size:13px">💎 OFICIAL</span>':'');
+  +''; /* OFICIAL vai na linha das TAGs, sem duplicar na linha VIP/riqueza/charme */
  var d=document.createElement('div');d.style.cssText='position:fixed;inset:0;background:#fff;color:#1e1b4b;z-index:170;overflow-y:auto';
  d.innerHTML='<div id="myDetailCover" style="height:240px;background:url(/tema8.webp) center/cover;position:relative;overflow:hidden"><button onclick="this.closest(\'div[style*=fixed]\').remove()" style="position:absolute;left:16px;top:16px;z-index:4;border:none;background:rgba(0,0,0,.35);color:#fff;width:38px;height:38px;border-radius:50%;font-size:22px;cursor:pointer">‹</button><span style="position:absolute;right:16px;top:20px;z-index:4;color:#fff;font-size:24px;text-shadow:0 2px 8px rgba(0,0,0,.7)">⋮</span></div>'
  +'<div style="padding:0 18px 40px;margin-top:-52px;position:relative"><div id="myDetailAvatarWrap" style="width:104px;height:104px;display:flex;align-items:center;justify-content:center;position:relative;overflow:visible"><div id="myDetailAvatar" style="width:104px;height:104px;box-sizing:border-box;flex:0 0 auto;border-radius:50%;border:5px solid #f59e0b;background:linear-gradient(135deg,#7c3aed,#ec4899);display:flex;align-items:center;justify-content:center;font-size:52px;overflow:hidden;position:relative">'+((window.diamondAvatarPhoto?diamondAvatarPhoto(document.querySelector('#profile .avatar')):document.querySelector('#profile .avatar img'))?'<img src="'+esc((window.diamondAvatarPhoto?diamondAvatarPhoto(document.querySelector('#profile .avatar')):document.querySelector('#profile .avatar img')).src)+'" style="width:100%;height:100%;object-fit:cover;object-position:center 22%;border-radius:50%;display:block">':'💎')+'</div></div>'
@@ -9410,11 +9410,11 @@ window.diamondPrettyChoose=async function(id,modelIdx){
   var w=window.diamondWealthLevel?window.diamondWealthLevel():(+localStorage.getItem('diamondLevel')||0);
   var c=window.diamondCharmLevel?window.diamondCharmLevel():0;
   var vip=+localStorage.getItem('vipLevel')||0;
-  var html='<span class="perfilChip" style="background:linear-gradient(120deg,#16a34a,#facc15);font-size:15px">'+flag()+'</span>'
-   +'<span class="perfilChip" style="background:linear-gradient(120deg,#7c3aed,#a855f7)">'+sym+(age()?' '+age():'')+'</span>'
+  var html=(vip>0?'<span class="perfilChip" style="background:linear-gradient(120deg,#b45309,#f59e0b,#db2777);cursor:pointer" onclick="openVIP()">👑 VIP '+vip+'</span>':'')
    +(window.levelBadge?'<span onclick="openLevels(\'riqueza\')" style="cursor:pointer" title="Nível de Riqueza">'+window.levelBadge(w,30)+'</span>':'')
    +(window.charmBadge?'<span onclick="openLevels(\'charme\')" style="cursor:pointer" title="Nível de Charme">'+window.charmBadge(c,30)+'</span>':'')
-   +(vip>0?'<span class="perfilChip" style="background:linear-gradient(120deg,#b45309,#f59e0b,#db2777);cursor:pointer" onclick="openVIP()">👑 VIP '+vip+'</span>':'');
+   +'<span class="perfilChip" style="background:linear-gradient(120deg,#16a34a,#facc15);font-size:15px">'+flag()+'</span>'
+   +'<span class="perfilChip" style="background:linear-gradient(120deg,#7c3aed,#a855f7)">'+sym+(age()?' '+age():'')+'</span>';
   if(chips.dataset.html!==html){chips.innerHTML=html;chips.dataset.html=html;}
   var slot=document.getElementById('profileLevelBadge');if(slot)slot.style.display='none';
  }
@@ -10314,16 +10314,22 @@ function renderStudioList(){
 </script>
 <style>
 /* Plaquinhas horizontais do perfil (formato do video de referencia) */
-#perfilTagsRow,#detailTagsRow,#pubTagsRow{display:flex;flex-wrap:wrap;gap:14px 20px!important;padding-left:12px;position:relative;z-index:2}
-#perfilTagsRow{justify-content:center;margin:16px 2px 6px}
-.perfilTag{position:relative;display:inline-flex;align-items:center;height:22px;padding:0 14px 0 36px;border-radius:5px 12px 5px 12px;border:1.5px solid #f6d365;color:#fff;font-weight:900;font-size:11.5px;line-height:1;letter-spacing:.8px;text-shadow:0 1px 3px rgba(0,0,0,.7);box-shadow:0 3px 10px rgba(0,0,0,.28),inset 0 1px 0 rgba(255,255,255,.65),inset 0 -5px 8px rgba(0,0,0,.35);max-width:calc(100% - 14px)}
+#perfilTagsRow,#detailTagsRow,#pubTagsRow{display:block!important;position:relative;z-index:2}
+#perfilTagsRow{margin:10px 2px 6px}
+.perfilCrestRow{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;margin:2px 0 10px}
+.perfilTagsLine{display:flex;flex-wrap:wrap;align-items:center;gap:9px 10px;margin:0 0 4px}
+#perfilTagsRow .perfilCrestRow,#perfilTagsRow .perfilTagsLine,#pubTagsRow .perfilCrestRow,#pubTagsRow .perfilTagsLine{justify-content:center}
+#detailTagsRow .perfilCrestRow,#detailTagsRow .perfilTagsLine{justify-content:flex-start}
+.perfilCrest{width:52px;height:52px;object-fit:contain;pointer-events:none;filter:drop-shadow(0 3px 6px rgba(0,0,0,.45)) drop-shadow(0 0 8px rgba(246,211,101,.55));animation:perfilCrestGlow 2.4s ease-in-out infinite}
+@keyframes perfilCrestGlow{0%,100%{filter:drop-shadow(0 3px 6px rgba(0,0,0,.45)) drop-shadow(0 0 5px rgba(246,211,101,.45))}50%{filter:drop-shadow(0 3px 6px rgba(0,0,0,.45)) drop-shadow(0 0 13px rgba(246,211,101,.9))}}
+.perfilTag{position:relative;display:inline-flex;align-items:center;height:24px;padding:0 15px;border-radius:5px 12px 5px 12px;border:1.5px solid #f6d365;color:#fff;font-weight:900;font-size:11.5px;line-height:1;letter-spacing:.8px;text-shadow:0 1px 3px rgba(0,0,0,.7);box-shadow:0 3px 10px rgba(0,0,0,.28),inset 0 1px 0 rgba(255,255,255,.65),inset 0 -5px 8px rgba(0,0,0,.35);max-width:calc(100% - 14px)}
 .perfilTag img{position:absolute;left:-13px;top:50%;transform:translateY(-50%);width:46px;height:46px;object-fit:contain;z-index:3;pointer-events:none;filter:drop-shadow(0 3px 5px rgba(0,0,0,.55)) drop-shadow(0 0 7px rgba(246,211,101,.55))}
 .perfilTag .ptTxt{position:relative;z-index:2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .perfilTag:before{content:'';position:absolute;inset:0;border-radius:inherit;background:linear-gradient(100deg,transparent 30%,rgba(255,248,200,.75) 50%,transparent 70%);background-size:220% 100%;background-position:120% 0;animation:perfilTagShine 3s ease-in-out infinite;pointer-events:none;z-index:1}
 .perfilTag:after{content:'✦';position:absolute;right:4px;top:0;font-size:8px;color:rgba(255,240,180,.95);animation:perfilTagSpark 1.8s ease-in-out infinite;pointer-events:none;z-index:2}
 @keyframes perfilTagShine{0%{background-position:120% 0}55%,100%{background-position:-120% 0}}
 @keyframes perfilTagSpark{0%,100%{opacity:.25;transform:scale(.8)}50%{opacity:1;transform:scale(1.25)}}
-@media(max-width:380px){.perfilTag{font-size:10.5px;padding:0 11px 0 32px}.perfilTag img{width:40px;height:40px;left:-11px}}
+@media(max-width:380px){.perfilTag{font-size:11px;padding:0 12px}.perfilCrest{width:46px;height:46px}}
 </style>
 <script>
 /* ===== Plaquinhas de cargo/agencia/host no perfil (fileiras, igual ao video) =====
@@ -10342,11 +10348,20 @@ function renderStudioList(){
  var agencyName='', agencyFor='';
  function esc(t){return String(t||'').replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
  function plaque(label,slug,bg){
-  return '<span class="perfilTag" style="background:'+bg+'"><img loading="lazy" src="/cargo-'+slug+'-brasao.webp" alt=""><span class="ptTxt">'+esc(label)+'</span></span>';
+  return '<span class="perfilTag" style="background:'+bg+'"><span class="ptTxt">'+esc(label)+'</span></span>';
+ }
+ /* Diego 2027-01-01: linha 2 = so brasoes, linha 3 = TAGs finas legiveis */
+ function threeLines(list){
+  if(!list.length)return '';
+  var seen={},crests='';
+  list.forEach(function(t){if(seen[t[1]])return;seen[t[1]]=1;
+   crests+='<img class="perfilCrest" loading="lazy" src="/cargo-'+t[1]+'-brasao.webp" alt="Brasão '+esc(t[0])+'" title="'+esc(t[0])+'">';});
+  return '<div class="perfilCrestRow">'+crests+'</div>'
+   +'<div class="perfilTagsLine">'+list.map(function(t){return plaque(t[0],t[1],t[2]);}).join('')+'</div>';
  }
  function tags(){
   var out=[], seen={};
-  function add(label,slug,bg){if(seen[label])return;seen[label]=1;out.push(plaque(label,slug,bg));}
+  function add(label,slug,bg){if(seen[label])return;seen[label]=1;out.push([label,slug,bg]);}
   var role=window.diamondRole||'', me=window.diamondMyProfile||{};
   if(ROLE[role])add(ROLE[role][0],ROLE[role][1],ROLE[role][2]);
   var eq={};try{eq=JSON.parse(localStorage.getItem('myEquip')||'{}')}catch(e){}
@@ -10367,14 +10382,14 @@ function renderStudioList(){
    add('HOST'+(hostLv>0?' LV.'+hostLv:''),'manager','linear-gradient(90deg,#7f1d1d,#ef4444 55%,#7f1d1d)');
   var vip=(typeof me.vipLevel==='number'?me.vipLevel:+localStorage.getItem('vipLevel')||0);
   if(vip>0)add('VIP '+vip,'bd','linear-gradient(90deg,#451a03,#f59e0b 55%,#451a03)');
-  return out.join('');
+  return threeLines(out);
  }
  window.diamondPerfilTagsHtml=function(){return tags();};
  window.diamondPlaquesHtml=function(o){
   o=o||{};
   if(o.uid&&window.diamondUid&&o.uid===window.diamondUid)return tags();
   var out=[],seen={};
-  function add(label,slug,bg){if(seen[label])return;seen[label]=1;out.push(plaque(label,slug,bg));}
+  function add(label,slug,bg){if(seen[label])return;seen[label]=1;out.push([label,slug,bg]);}
   if(ROLE[o.role])add(ROLE[o.role][0],ROLE[o.role][1],ROLE[o.role][2]);
   if(o.agencyId){
    var owner=o.agencyId===o.uid;
@@ -10382,7 +10397,7 @@ function renderStudioList(){
    if(o.agencyName&&o.agencyName.length<=26)add(o.agencyName,'agency','linear-gradient(90deg,#052e16,#059669 55%,#052e16)');
   }
   if(+o.vip>0)add('VIP '+(+o.vip),'bd','linear-gradient(90deg,#451a03,#f59e0b 55%,#451a03)');
-  return out.join('');
+  return threeLines(out);
  };
  function render(force){
   var prof=document.getElementById('profile');if(!prof)return;
@@ -10392,9 +10407,9 @@ function renderStudioList(){
    if(stats)stats.parentNode.insertBefore(row,stats);else prof.appendChild(row);}
   var html=tags();
   if(force||row.dataset.html!==html){row.innerHTML=html;row.dataset.html=html;
-   row.style.display=html?'flex':'none';}
+   row.style.display=html?'block':'none';}
   var drow=document.getElementById('detailTagsRow');
-  if(drow&&drow.dataset.html!==html){drow.innerHTML=html;drow.dataset.html=html;drow.style.display=html?'flex':'none';}
+  if(drow&&drow.dataset.html!==html){drow.innerHTML=html;drow.dataset.html=html;drow.style.display=html?'block':'none';}
   /* formato do video: plaquinhas substituem tag/medalha/brasao grande antigos */
   ['roleTag','roleMedal','ownerTag','cargoBrasao'].forEach(function(id){
    var el=document.getElementById(id);if(el)el.style.display='none';});
