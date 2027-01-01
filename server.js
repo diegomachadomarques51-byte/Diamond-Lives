@@ -364,7 +364,36 @@ function vipEntranceAllowed(uid, room) {
   }
   return true;
 }
+// Uma conta = uma cadeira por sala. Sessao antiga/reconexao da mesma
+// conta vira fantasma (Conta Oficial em duas cadeiras): libera as
+// cadeiras repetidas na hora, mantendo a sessao indicada (ou a que
+// sentou por ultimo). Devolve quem foi liberado p/ avisar a sala.
+function releaseDuplicateSeats(room, keepId) {
+  const byUid = new Map();
+  for (const [id, u] of Object.entries(users)) {
+    if (u.room !== room || !u.seat || !u.uid) continue;
+    if (!byUid.has(u.uid)) byUid.set(u.uid, []);
+    byUid.get(u.uid).push([id, u]);
+  }
+  const released = [];
+  for (const list of byUid.values()) {
+    if (list.length < 2) continue;
+    list.sort((a, b) =>
+      ((b[0] === keepId) - (a[0] === keepId)) ||
+      ((b[1].seatedAt || 0) - (a[1].seatedAt || 0)));
+    for (const [id, u] of list.slice(1)) {
+      u.seat = 0;
+      u.charm = 0;
+      released.push([id, u]);
+    }
+  }
+  return released;
+}
+function announceReleasedSeats(room, released) {
+  for (const [id, u] of released) io.to(room).emit('user-moved', publicSeatUser(id, u));
+}
 function seatState(room) {
+  releaseDuplicateSeats(room, null);
   return {
     room,
     seatCount: seatCountFor(room),
@@ -655,13 +684,23 @@ io.on('connection', (socket) => {
     const photo = cleanPhoto(payload.photo, socket.user.picture || '');
     const previous = users[socket.id];
     const sameRoom = previous && previous.room === room;
-    if (sameRoom && seat === 0 && payload.unseat !== true && previous.seat) {
-      seat = previous.seat; // reentrar na mesma sala não derruba da cadeira
+    // Outra sessao da MESMA conta sentada nesta sala (reabriu o app,
+    // reconectou, outra aba): a cadeira e dela, nao de um fantasma.
+    const ghost = Object.entries(users).find(([id, u]) =>
+      id !== socket.id && u.room === room && u.uid === socket.user.uid && u.seat);
+    let inheritedCharm = 0;
+    if (seat === 0 && payload.unseat !== true) {
+      if (sameRoom && previous.seat) {
+        seat = previous.seat; // reentrar na mesma sala não derruba da cadeira
+      } else if (ghost) {
+        seat = ghost[1].seat; // reconexao volta pra cadeira que ja era dela
+        inheritedCharm = Math.max(0, Math.floor(Number(ghost[1].charm) || 0));
+      }
     }
     if (seat > 0) {
       const locked = lockedSeatsFor(room).includes(seat);
       const occupied = Object.entries(users).some(([id, u]) =>
-        id !== socket.id && u.room === room && u.seat === seat);
+        id !== socket.id && u.uid !== socket.user.uid && u.room === room && u.seat === seat);
       if (occupied || (locked && !(await canManageSeats(socket, room)))) {
         socket.emit('seat-denied', { room, seat, locked, occupied });
         seat = sameRoom && previous.seat && previous.seat !== seat ? previous.seat : 0;
@@ -681,16 +720,21 @@ io.on('connection', (socket) => {
       // Carisma da cadeira: mantem so na mesma sala e mesma cadeira
       // (reconexao); descer, trocar de cadeira ou mudar de sala zera.
       charm: (sameRoom && seat > 0 && previous.seat === seat)
-        ? Math.max(0, Math.floor(Number(previous.charm) || 0)) : 0,
+        ? Math.max(0, Math.floor(Number(previous.charm) || 0)) : inheritedCharm,
+      seatedAt: seat > 0
+        ? ((sameRoom && previous.seat === seat && previous.seatedAt) || Date.now()) : 0,
     };
+    // Libera na hora qualquer outra cadeira da mesma conta nesta sala.
+    const releasedOnJoin = releaseDuplicateSeats(room, socket.id);
     broadcastCounts();
     const others = Object.entries(users)
       .filter(([id, u]) => id !== socket.id && u.room === room)
       .map(([id, u]) => publicSeatUser(id, u));
     socket.emit('room-meta', { room, seatCount: seatCountFor(room), isPrivate: !!meta.isPrivate,
       ownerUid: users[socket.id].roomOwnerUid, canManage: canManageMeta(socket, meta) || ownRoom });
-    socket.emit('room-users', others);
-    socket.emit('seat-state', seatState(room));
+    socket.emit('room-users', others.filter(u => u.uid !== socket.user.uid || !u.seat));
+    announceReleasedSeats(room, releasedOnJoin);
+    io.to(room).emit('seat-state', seatState(room));
     socket.emit('trophy-update', { room, trophy: roomTrophy[room] || 0 });
     if (moved) {
       io.to(room).emit('user-moved', publicSeatUser(socket.id, users[socket.id]));
@@ -726,7 +770,7 @@ io.on('connection', (socket) => {
     if (!Number.isFinite(seat) || seat < 0 || seat > seatCountFor(room)) return reply({ error: 'Cadeira inválida' });
     if (seat > 0) {
       const occupied = Object.entries(users).some(([id, u]) =>
-        id !== socket.id && u.room === room && u.seat === seat);
+        id !== socket.id && u.uid !== socket.user.uid && u.room === room && u.seat === seat);
       if (occupied) return reply({ error: 'Cadeira ocupada', occupied: true });
       if (lockedSeatsFor(room).includes(seat)) {
         if (!(await canManageSeats(socket, room))) {
@@ -738,8 +782,11 @@ io.on('connection', (socket) => {
     }
     if (seat !== me.seat) me.charm = 0; // descer ou trocar de cadeira zera o carisma
     me.seat = seat;
+    me.seatedAt = seat > 0 ? Date.now() : 0;
+    const releasedOnMove = releaseDuplicateSeats(room, socket.id);
     io.to(room).emit('user-moved', publicSeatUser(socket.id, me));
-    socket.emit('seat-state', seatState(room));
+    announceReleasedSeats(room, releasedOnMove);
+    io.to(room).emit('seat-state', seatState(room));
     broadcastCounts();
     reply({ ok: true, seat });
   });
@@ -1017,9 +1064,11 @@ io.on('connection', (socket) => {
   socket.on('leave-room', () => {
     const u = users[socket.id];
     if (u) {
-      socket.to(u.room).emit('user-left', socket.id);
-      socket.leave(u.room);
+      const room = u.room;
+      socket.to(room).emit('user-left', socket.id);
+      socket.leave(room);
       delete users[socket.id];
+      io.to(room).emit('seat-state', seatState(room));
       broadcastCounts();
     }
   });
@@ -1028,8 +1077,10 @@ io.on('connection', (socket) => {
     if (socket.authExpiryTimer) clearTimeout(socket.authExpiryTimer);
     const u = users[socket.id];
     if (u) {
-      socket.to(u.room).emit('user-left', socket.id);
+      const room = u.room;
+      socket.to(room).emit('user-left', socket.id);
       delete users[socket.id];
+      io.to(room).emit('seat-state', seatState(room));
       broadcastCounts();
     }
   });

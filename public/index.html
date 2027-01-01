@@ -1826,7 +1826,8 @@ const savedPhoto=localStorage.getItem('diamondPhoto');if(savedPhoto){const a=doc
 async function createRoom(){
   const name=document.getElementById('newName').value.trim()||'Minha Sala';
   const theme=document.getElementById('newTheme').value;
-  if(!window.diamondUid||!window.diamondSaveRoom){toast('⏳ Faça login para criar sua sala');return;}
+  if(window.diamondRequireAuthForRoom&&!(await diamondRequireAuthForRoom({kind:'mine'})))return;
+  if(!window.diamondUid||!window.diamondSaveRoom){toast('⏳ Conectando sua conta...');return;}
   const mine=window.diamondFindMyRoom?await diamondFindMyRoom():null;
   if(mine){toast('🏠 Você já tem uma sala: '+mine[1]+'. Entrando nela...');openRoom(mine[1],mine[7]);return;}
   const cover=localStorage.getItem('roomCover_'+window.diamondUid)||'';
@@ -1869,11 +1870,12 @@ function showSeatPhoto(el,name,photo,vip){
 }
 function resetSeat(el){
   const locked=el.classList.contains('locked');
-  el.classList.remove('occupied');delete el.dataset.user;
+  el.classList.remove('occupied');delete el.dataset.user;delete el.dataset.uid;delete el.dataset.muted;
   el.querySelector('.seat').innerHTML=seatHTML(+el.dataset.seat,locked);
   const _rs=el.querySelector('small');_rs.textContent=el.dataset.seat;_rs.classList.remove('vip1Name');
 }
 async function openCreate(btn){
+  if(window.diamondRequireAuthForRoom&&!(await diamondRequireAuthForRoom({kind:'mine'})))return;
   const mine=(window.diamondUid&&rooms.find(r=>r[8]===window.diamondUid&&r[7]))
     ||(window.diamondFindMyRoom?await diamondFindMyRoom():null);
   if(mine&&mine[7]){openRoom(mine[1],mine[7]);return;}
@@ -2012,7 +2014,10 @@ async function openRoom(title,key){
     if(mine&&(mine[1]===title||!title)){key=mine[7];title=mine[1];}
     else{toast('🏠 Sala não encontrada. Atualizando a lista...');if(window.diamondLoadRooms)diamondLoadRooms();return false;}
   }
-  if(!window.diamondRoomGate){toast('⏳ Aguardando login para entrar na sala');return false;}
+  if(!window.diamondRoomGate){
+    if(window.diamondRequireAuthForRoom)await diamondRequireAuthForRoom({kind:'room',title:title,key:key});
+    if(!window.diamondRoomGate){toast('⏳ Conectando sua conta...');return false;}
+  }
   const gate=await diamondRoomGate(title,key);
   if(!gate||!gate.ok)return false;
   const meta=gate.meta||{};
@@ -2098,6 +2103,17 @@ showSeatPhoto(el,myName,myPhoto(),window.diamondVipAtual?diamondVipAtual():(+loc
   toast('🎤 Você subiu na cadeira');
 }
 function placeUser(id,name,seat,photo,uid,vip){
+  if(!seat){ // desceu/liberado: apaga a cadeira dele, sem fantasma
+    document.querySelectorAll('.chair.occupied').forEach(c=>{
+      if((id&&c.dataset.user===id)||(uid&&c.dataset.uid===uid))resetSeat(c);
+    });
+    return;
+  }
+  // Uma conta, uma cadeira: apaga a mesma conta de qualquer outra cadeira.
+  document.querySelectorAll('.chair.occupied').forEach(c=>{
+    if(Number(c.dataset.seat)!==Number(seat)&&
+       ((id&&c.dataset.user===id)||(uid&&c.dataset.uid===uid)))resetSeat(c);
+  });
   const el=document.querySelector(`.chair[data-seat="${seat}"]`);
   if(!el)return;
   el.classList.add('occupied');el.dataset.user=id;if(uid)el.dataset.uid=uid;
@@ -2128,7 +2144,13 @@ async function createPeer(id,initiator){
   return pc;
 }
 socket.on('room-users',users=>{
-  users.forEach(u=>{placeUser(u.id,u.name,u.seat,u.photo,u.uid,u.vip);if(!isBlocked(u.uid))createPeer(u.id,true);});
+  const seenUid=new Set(), list=[];
+  (users||[]).slice().reverse().forEach(u=>{ // duplicado da mesma conta: fica so um
+    if(u.uid&&seenUid.has(u.uid))return;
+    if(u.uid)seenUid.add(u.uid);
+    list.unshift(u);
+  });
+  list.forEach(u=>{placeUser(u.id,u.name,u.seat,u.photo,u.uid,u.vip);if(u.seat&&!isBlocked(u.uid))createPeer(u.id,true);});
 });
 
 function showOfficialEntrance(name,photo){
@@ -3503,7 +3525,7 @@ const DIAMOND_ACCOUNT_PREFIXES = ['cfg_', 'roomCover_', 'locks_', 'saldo_',
   'hostMinutesWeek_', 'hostSecondsWeek_', 'kitLoboAviso'];
 // Chaves transitórias da própria sessão (mensagem pós-reload, trava anti-loop
 // e nome de conta recém-criada): não são dados da conta anterior.
-const DIAMOND_SESSION_KEYS = ['diamondAuthFlash', 'diamondSessionReset', 'diamondPendingName'];
+const DIAMOND_SESSION_KEYS = ['diamondAuthFlash', 'diamondSessionReset', 'diamondPendingName', 'diamondPendingRoom'];
 
 function diamondClearAccountStorage() {
   for (const store of [localStorage, sessionStorage]) {
@@ -3566,6 +3588,62 @@ function diamondHandleBanned() {
 // derrubar a cadeira, via evento auth-refresh no servidor), todo handshake/
 // reconexão busca token fresco (socket.auth como função) e, se o servidor
 // derrubar por expiração, renova e reconecta voltando pra sala/cadeira.
+// Quem ja esta logado nao e mandado pro login por corrida de carregamento:
+// abrir a sala ESPERA a sessao confirmar (ate 8s). Se expirar de verdade,
+// guarda onde a pessoa queria ir e volta pra la depois do login.
+let diamondAuthWaiters = [];
+window.diamondWaitAuth = function(timeoutMs) {
+  if (auth.currentUser) return Promise.resolve(auth.currentUser);
+  return new Promise(resolve => {
+    const waiter = { resolve };
+    diamondAuthWaiters.push(waiter);
+    setTimeout(() => {
+      diamondAuthWaiters = diamondAuthWaiters.filter(w => w !== waiter);
+      resolve(auth.currentUser || null);
+    }, timeoutMs || 8000);
+  });
+};
+function diamondResolveAuthWaiters(user) {
+  const waiters = diamondAuthWaiters;
+  diamondAuthWaiters = [];
+  waiters.forEach(w => w.resolve(user || null));
+}
+window.diamondRememberPendingRoom = function(intent) {
+  try {
+    sessionStorage.setItem('diamondPendingRoom', JSON.stringify({
+      intent: intent || { kind: 'mine' },
+      uid: window.diamondUid || localStorage.getItem('diamondUid') || '',
+      at: Date.now()
+    }));
+  } catch (e) {}
+};
+window.diamondRequireAuthForRoom = async function(intent) {
+  if (auth.currentUser) return auth.currentUser;
+  if (typeof toast === 'function') toast('⏳ Conectando sua conta...');
+  const user = await window.diamondWaitAuth(8000);
+  if (user) return user;
+  window.diamondRememberPendingRoom(intent);
+  const screen = $('authScreen');
+  if (screen) screen.style.display = 'flex';
+  if (typeof toast === 'function') toast('⏳ Faça login para abrir sua sala');
+  return null;
+};
+function diamondResumePendingRoom(user) {
+  let pending = null;
+  try {
+    pending = JSON.parse(sessionStorage.getItem('diamondPendingRoom') || 'null');
+    sessionStorage.removeItem('diamondPendingRoom');
+  } catch (e) {}
+  if (!pending || !pending.intent || Date.now() - (pending.at || 0) > 30 * 60 * 1000) return;
+  if (pending.uid && pending.uid !== user.uid) return; // era de outra conta
+  setTimeout(() => {
+    const intent = pending.intent;
+    if (intent.kind === 'room' && intent.key && window.openRoom) openRoom(intent.title || '', intent.key);
+    else if (window.openMyRoomOrCreate) openMyRoomOrCreate(null);
+    else if (window.openCreate) openCreate(null);
+  }, 600);
+}
+
 let diamondTokenTimer = null;
 let diamondSocketRetryTimer = null;
 let diamondSocketRetryDelay = 2000;
@@ -3624,6 +3702,20 @@ async function diamondRefreshSocketToken(user, force) {
     return token;
   } catch (e) {
     console.warn('Falha ao renovar o token do socket:', e);
+    const code = String((e && e.code) || '');
+    if (['auth/user-token-expired', 'auth/invalid-user-token',
+         'auth/user-disabled', 'auth/user-not-found'].includes(code)) {
+      // Sessao vencida de verdade: guarda a sala e volta apos o login.
+      if (window.__diamondInRoom && window.currentRoomKey) {
+        window.diamondRememberPendingRoom({ kind: 'room', title: window.currentRoom || '', key: window.currentRoomKey });
+      } else {
+        window.diamondRememberPendingRoom({ kind: 'mine' });
+      }
+      try { sessionStorage.setItem('diamondAuthFlash', '⏳ Sua sessão expirou. Faça login de novo para continuar.'); } catch (err) {}
+      diamondStopSocketSession();
+      signOut(auth).catch(() => location.reload());
+      return null;
+    }
     if (diamondWantSocket && auth.currentUser?.uid === user.uid) {
       if (diamondTokenTimer) clearTimeout(diamondTokenTimer);
       diamondTokenTimer = setTimeout(() => { diamondRefreshSocketToken(user, true); }, 60000);
@@ -4577,8 +4669,8 @@ window.diamondKickFromRoom = function(targetUid, blacklistToo) {
 /* Porta da sala: confere lista negra e senha antes de mostrar a sala.
    O servidor confere de novo no join-room (esta e so a experiencia). */
 window.diamondRoomGate = async function(title, key) {
-  const user = auth.currentUser;
-  if (!user) { toast('⏳ Faça login para entrar na sala'); return { ok: false }; }
+  const user = auth.currentUser || await window.diamondRequireAuthForRoom({ kind: 'room', title, key });
+  if (!user) return { ok: false };
   let meta = null;
   try { meta = await diamondFetchRoom(key); } catch (e) { console.warn('Abrir sala:', e); }
   if (!meta) {
@@ -7772,6 +7864,8 @@ try {
 onAuthStateChanged(auth, async user => {
   const splash = document.getElementById('diamondSplash'); if (splash) setTimeout(()=>{splash.style.transition='opacity .45s';splash.style.opacity='0';setTimeout(()=>splash.remove(),480);},4300);
   const screen = $('authScreen');
+  if (user) diamondResolveAuthWaiters(user);
+  else setTimeout(() => { if (!auth.currentUser) diamondResolveAuthWaiters(null); }, 1500);
   if (!user) {
     diamondStopSocketSession();
     if (balanceSyncTimer) { clearInterval(balanceSyncTimer); balanceSyncTimer = null; }
@@ -7803,6 +7897,7 @@ onAuthStateChanged(auth, async user => {
   }
   if (!diamondEnsureCleanSession(user)) return; // troca de conta: limpou e está recarregando
   window.__diamondSessionUid = user.uid;
+  window.diamondUid = user.uid; // cedo: abrir a sala nao espera o perfil carregar
   try {
     localStorage.setItem('diamondUid', user.uid);
     sessionStorage.removeItem('diamondSessionReset');
@@ -7971,6 +8066,7 @@ onAuthStateChanged(auth, async user => {
   diamondStartSocketSession(user);
 
   if (typeof toast === 'function') toast('✅ Bem-vindo, ' + name + '!');
+  diamondResumePendingRoom(user);
 });
 </script>
 
@@ -8241,6 +8337,7 @@ html,body{overscroll-behavior-y:none!important}
 
 <script>
 window.diamondFindMyRoom=async function(){
+  if(!window.diamondUid&&window.diamondAuth&&diamondAuth.currentUser)window.diamondUid=diamondAuth.currentUser.uid;
   if(!window.diamondUid)return null;
   if(window.diamondFindMyRoomRemote){
     try{var remote=await diamondFindMyRoomRemote();if(remote)return remote;}catch(e){}
@@ -9325,6 +9422,7 @@ setInterval(function(){var av=document.querySelector('#profile .avatar');if(av)a
 
 <script>
 window.openMyRoomOrCreate=async function(el){
+ if(window.diamondRequireAuthForRoom&&!(await diamondRequireAuthForRoom({kind:'mine'})))return;
  var mine=window.diamondFindMyRoom?await diamondFindMyRoom():null;
  if(mine&&mine[7]&&window.openRoom){openRoom(mine[1],mine[7]);return}
  if(window.openCreate)openCreate(el);
@@ -10378,7 +10476,13 @@ window.diamondPrettyChoose=async function(id,modelIdx){
     var small=el.querySelector('small'); if(small)small.textContent=el.dataset.seat;
   }
   function placeSeat(u){
-    if(!u||!u.seat)return;
+    if(!u)return;
+    if(!u.seat){ // liberado/desceu: limpa a cadeira dele na tela de todos
+      document.querySelectorAll('.chair.occupied').forEach(function(el){
+        if((u.id&&el.dataset.user===u.id)||(u.uid&&el.dataset.uid===u.uid))clearChair(el);
+      });
+      return;
+    }
     document.querySelectorAll('.chair').forEach(function(el){
       if(el.dataset.user&&u.id&&el.dataset.user===u.id&&Number(el.dataset.seat)!==Number(u.seat))clearChair(el);
       if(el.dataset.uid&&u.uid&&el.dataset.uid===u.uid&&Number(el.dataset.seat)!==Number(u.seat))clearChair(el);
@@ -10400,13 +10504,22 @@ window.diamondPrettyChoose=async function(id,modelIdx){
     if(data.seatCount&&window.buildChairs&&window.diamondSeatCount!==data.seatCount)buildChairs(data.seatCount);
     if(Array.isArray(data.locked))applyLocks(data.locked);
     if(Array.isArray(data.seats)){
-      var seen={};
-      data.seats.forEach(function(u){if(u.seat)seen[Number(u.seat)]=u;});
-      document.querySelectorAll('.chair.occupied').forEach(function(el){
-        if(!seen[Number(el.dataset.seat)])clearChair(el);
+      // Deduplica por conta (fica a ultima) e por cadeira.
+      var byUid={}, seats=[];
+      data.seats.forEach(function(u){if(u.seat&&u.uid)byUid[u.uid]=u;});
+      data.seats.forEach(function(u){
+        if(!u.seat)return;
+        if(u.uid&&byUid[u.uid]!==u)return;
+        seats.push(u);
       });
-      data.seats.forEach(placeSeat);
-      var mine=data.seats.find(function(u){return u.uid&&window.diamondUid&&u.uid===window.diamondUid;});
+      var seen={};
+      seats.forEach(function(u){seen[Number(u.seat)]=u;});
+      document.querySelectorAll('.chair.occupied').forEach(function(el){
+        var cur=seen[Number(el.dataset.seat)];
+        if(!cur||(el.dataset.uid&&cur.uid&&el.dataset.uid!==cur.uid))clearChair(el);
+      });
+      seats.forEach(placeSeat);
+      var mine=seats.find(function(u){return u.uid&&window.diamondUid&&u.uid===window.diamondUid;});
       state.mySeat=mine?Number(mine.seat)||0:0;
       if(typeof seated!=='undefined')seated=!!state.mySeat;
     }
@@ -10431,7 +10544,7 @@ window.diamondPrettyChoose=async function(id,modelIdx){
     sock.on('seat-locks',function(d){if(d&&(!d.room||d.room===roomKey()))applyLocks(d.locked);});
     sock.on('user-moved',function(u){
       placeSeat(u);
-      if(window.diamondRoomAppend)diamondRoomAppend('<div class="msg">🎤 <b>'+esc(u.name||'Usuário')+'</b> moveu para a cadeira '+Number(u.seat)+'</div>');
+      if(u&&u.seat&&window.diamondRoomAppend)diamondRoomAppend('<div class="msg">🎤 <b>'+esc(u.name||'Usuário')+'</b> moveu para a cadeira '+Number(u.seat)+'</div>');
     });
     sock.on('user-mic',function(d){
       if(!d)return;
@@ -10485,9 +10598,12 @@ window.diamondPrettyChoose=async function(id,modelIdx){
   if(window.buildChairs&&!window.__diamondBuildChairsWrapped){
     var rawBuild=window.buildChairs;
     window.buildChairs=function(n){
-      var occupied=[];
+      var occupied=[], seenOccUid={};
       document.querySelectorAll('.chair.occupied').forEach(function(el){
-        occupied.push({seat:Number(el.dataset.seat),id:el.dataset.user||'',uid:el.dataset.uid||'',name:(el.querySelector('small')||{}).textContent||'',muted:el.dataset.muted==='1'});
+        var uid=el.dataset.uid||'';
+        if(uid&&seenOccUid[uid])return;
+        if(uid)seenOccUid[uid]=1;
+        occupied.push({seat:Number(el.dataset.seat),id:el.dataset.user||'',uid:uid,name:(el.querySelector('small')||{}).textContent||'',muted:el.dataset.muted==='1'});
       });
       rawBuild(n);
       if(state.locked)applyLocks(state.locked);
