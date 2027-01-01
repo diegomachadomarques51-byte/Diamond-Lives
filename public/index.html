@@ -664,8 +664,8 @@ input,select{width:100%;padding:13px;border:none;border-radius:12px;margin:8px 0
     <div style="min-width:0"><h3 id="roomTitle">Sala</h3><span class="op-id">ID <span id="roomOwnerId">—</span></span></div>
   </div>
   <div class="room-actions">
-    <button class="iconbtn" onclick="toggleRoomMenu()" title="Menu da sala">🛋️</button>
-    <button class="iconbtn" onclick="closeRoom()" title="Sair da sala">↪️</button>
+    <button class="iconbtn diamond-room-top-icon" onclick="toggleRoomMenu()" title="Menu da sala" aria-label="Menu da sala"><img src="icone-sala-sofa.webp" alt=""></button>
+    <button class="iconbtn diamond-room-top-icon" onclick="diamondRoomExitMenu()" title="Minimizar ou sair da sala" aria-label="Minimizar ou sair da sala"><img src="icone-sala-sair.webp" alt=""></button>
   </div>
 </div>
 <div class="room-stats">
@@ -11814,6 +11814,124 @@ function renderStudioList(){
  window.addEventListener('focus',sync);
  window.addEventListener('pageshow',sync);
  sync();
+})();
+</script>
+<style>
+/* Icones do topo da sala + minimizar (pedido de Diego 2027-01-01):
+   arte 3D luxuosa roxo/dourado no lugar dos emojis sofa/sair. */
+#roomPage .room-actions .diamond-room-top-icon{padding:0!important;overflow:hidden!important;border:1.5px solid rgba(245,197,66,.85)!important;background:#160a33!important;box-shadow:0 0 0 1px rgba(124,58,237,.55),0 4px 14px rgba(0,0,0,.5),0 0 12px rgba(245,197,66,.35)!important}
+#roomPage .room-actions .diamond-room-top-icon img{width:100%;height:100%;display:block;object-fit:cover;border-radius:50%;pointer-events:none}
+#diamondRoomExitMenu{position:fixed;inset:0;z-index:10080;display:none;background:rgba(5,2,18,.62);backdrop-filter:blur(3px)}
+#diamondRoomExitMenu .sheet{position:absolute;left:12px;right:12px;bottom:calc(14px + env(safe-area-inset-bottom));max-width:430px;margin:auto;padding:16px;border-radius:24px;background:linear-gradient(160deg,rgba(59,20,110,.97),rgba(18,8,42,.98));border:1.5px solid rgba(245,197,66,.75);box-shadow:0 18px 50px rgba(0,0,0,.65),0 0 24px rgba(124,58,237,.45);color:#fff}
+#diamondRoomExitMenu h3{margin:2px 4px 14px;font-size:18px;color:#fde68a}
+#diamondRoomExitMenu button{width:100%;display:flex;align-items:center;gap:13px;padding:13px 14px;margin:0 0 10px;border-radius:17px;border:1px solid rgba(255,255,255,.18);background:rgba(255,255,255,.08);color:#fff;font-size:16px;font-weight:800;text-align:left;cursor:pointer}
+#diamondRoomExitMenu button small{display:block;margin-top:2px;font-size:12px;font-weight:600;color:rgba(255,255,255,.72)}
+#diamondRoomExitMenu button img{width:42px;height:42px;border-radius:50%;object-fit:cover;border:1.5px solid rgba(245,197,66,.9);flex:0 0 auto}
+#diamondRoomExitMenu .leave{background:linear-gradient(90deg,rgba(127,29,29,.9),rgba(190,24,93,.85));border-color:rgba(253,224,171,.55)}
+#diamondRoomExitMenu .cancel{justify-content:center;background:rgba(10,5,28,.65);margin-bottom:0}
+#diamondRoomMini{position:fixed;right:12px;bottom:calc(92px + env(safe-area-inset-bottom));z-index:10070;width:132px;height:158px;display:none;overflow:hidden;border-radius:22px;border:2px solid rgba(245,197,66,.95);background:linear-gradient(180deg,rgba(20,8,48,.18),rgba(10,4,30,.88)),url('tiger-room.webp') center/cover no-repeat,#160a33;box-shadow:0 16px 42px rgba(0,0,0,.68),0 0 22px rgba(124,58,237,.65);color:#fff;cursor:pointer;-webkit-tap-highlight-color:transparent}
+#diamondRoomMini .mini-photo{width:54px;height:54px;margin:14px auto 6px;border-radius:50%;overflow:hidden;border:2.5px solid #f5c542;background:radial-gradient(circle at 35% 28%,#7c3aed,#1e1b4b);display:flex;align-items:center;justify-content:center;font-size:25px;box-shadow:0 0 16px rgba(245,197,66,.65)}
+#diamondRoomMini .mini-photo img{width:100%;height:100%;object-fit:cover;display:block}
+#diamondRoomMini .mini-title{padding:0 8px;text-align:center;font-size:13px;font-weight:900;line-height:1.15;text-shadow:0 2px 8px #000;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#diamondRoomMini .mini-sub{margin-top:4px;text-align:center;font-size:11px;font-weight:800;color:#fde68a;text-shadow:0 2px 8px #000}
+#diamondRoomMini.speaking{animation:diamondSpeakPulse .85s ease-in-out infinite}
+</style>
+<script>
+/* Minimizar a sala (pedido de Diego 2027-01-01): o icone de sair
+   abre Minimizar/Sair. Minimizar so esconde a tela cheia e mostra
+   a janelinha flutuante - socket, cadeira, microfone e audios
+   continuam vivos (os audios ficam fora do #roomPage), entao o
+   usuario segue ouvindo/falando. Tocar na janelinha volta. */
+(function(){
+ if(window.__diamondRoomMinimize)return;window.__diamondRoomMinimize=true;
+ var minimized=false,speakTimer=null;
+ function room(){return document.getElementById('roomPage');}
+ function ensureMenu(){
+  var m=document.getElementById('diamondRoomExitMenu');
+  if(m)return m;
+  m=document.createElement('div');m.id='diamondRoomExitMenu';
+  m.innerHTML='<div class="sheet" role="dialog" aria-label="Minimizar ou sair da sala">'
+   +'<h3>Você quer minimizar ou sair?</h3>'
+   +'<button type="button" id="diamondRoomMinBtn"><img src="icone-sala-sofa.webp" alt=""><span>Minimizar a sala<small>Continua na sala, ouvindo e falando</small></span></button>'
+   +'<button type="button" class="leave" id="diamondRoomLeaveBtn"><img src="icone-sala-sair.webp" alt=""><span>Sair<small>Sai da sala de verdade</small></span></button>'
+   +'<button type="button" class="cancel" id="diamondRoomCancelBtn">Cancelar</button></div>';
+  document.body.appendChild(m);
+  m.addEventListener('click',function(e){if(e.target===m)m.style.display='none';});
+  m.querySelector('#diamondRoomCancelBtn').addEventListener('click',function(){m.style.display='none';});
+  m.querySelector('#diamondRoomMinBtn').addEventListener('click',function(){m.style.display='none';window.diamondMinimizeRoom();});
+  m.querySelector('#diamondRoomLeaveBtn').addEventListener('click',function(){
+   m.style.display='none';hideMini();
+   if(typeof window.closeRoom==='function')window.closeRoom();
+  });
+  return m;
+ }
+ function ensureMini(){
+  var el=document.getElementById('diamondRoomMini');
+  if(el)return el;
+  el=document.createElement('div');el.id='diamondRoomMini';
+  el.setAttribute('role','button');el.setAttribute('aria-label','Voltar para a sala');
+  el.innerHTML='<div class="mini-photo" id="diamondRoomMiniPhoto">💎</div>'
+   +'<div class="mini-title" id="diamondRoomMiniTitle">Sala</div>'
+   +'<div class="mini-sub" id="diamondRoomMiniSub">● Na sala · toque para voltar</div>';
+  document.body.appendChild(el);
+  el.addEventListener('click',function(){window.diamondRestoreRoom();});
+  return el;
+ }
+ function refreshMini(){
+  var el=ensureMini();
+  var title=document.getElementById('roomTitle');
+  document.getElementById('diamondRoomMiniTitle').textContent=(title&&title.textContent)||'Sala';
+  var online=document.getElementById('roomOnline');
+  var n=online?online.textContent:'';
+  document.getElementById('diamondRoomMiniSub').textContent='● Na sala'+(n?' · '+n+' online':'')+' · toque para voltar';
+  var src=document.getElementById('roomOwnerPhoto');
+  var dst=document.getElementById('diamondRoomMiniPhoto');
+  if(src&&dst){
+   var img=src.querySelector('img');
+   if(img&&img.src){dst.innerHTML='';var c=document.createElement('img');c.src=img.src;c.alt='';dst.appendChild(c);}
+   else if(src.style&&src.style.backgroundImage){dst.innerHTML='';dst.style.backgroundImage=src.style.backgroundImage;dst.style.backgroundSize='cover';dst.style.backgroundPosition='center';}
+  }
+ }
+ function watchSpeaking(){
+  if(speakTimer)return;
+  speakTimer=setInterval(function(){
+   var el=document.getElementById('diamondRoomMini');
+   if(!el||!minimized)return;
+   el.classList.toggle('speaking',!!document.querySelector('#roomPage .chair.speaking'));
+   refreshMini();
+  },900);
+ }
+ function hideMini(){
+  minimized=false;
+  var el=document.getElementById('diamondRoomMini');
+  if(el){el.style.display='none';el.classList.remove('speaking');}
+  var m=document.getElementById('diamondRoomExitMenu');
+  if(m)m.style.display='none';
+ }
+ window.diamondRoomExitMenu=function(){ensureMenu().style.display='block';};
+ window.diamondMinimizeRoom=function(){
+  var r=room();if(!r)return;
+  minimized=true;
+  r.style.display='none';
+  var el=ensureMini();refreshMini();el.style.display='block';
+  watchSpeaking();
+  if(typeof toast==='function')toast('🛋️ Sala minimizada — você continua nela');
+ };
+ window.diamondRestoreRoom=function(){
+  var r=room();if(!r)return;
+  hideMini();
+  r.style.display='block';
+ };
+ /* Sair de verdade (qualquer caminho) apaga menu e janelinha. */
+ if(typeof window.closeRoom==='function'){
+  var rawClose=window.closeRoom;
+  window.closeRoom=function(){hideMini();return rawClose.apply(this,arguments);};
+ }
+ /* Entrar em outra sala volta para a tela cheia. */
+ if(typeof window.openRoom==='function'){
+  var rawOpen=window.openRoom;
+  window.openRoom=function(){hideMini();return rawOpen.apply(this,arguments);};
+ }
 })();
 </script>
 </body>
