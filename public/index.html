@@ -2318,38 +2318,176 @@ if(c.querySelector('small')?.textContent===name)found=c;
 });
 return found;
 }
-let diamondFlyActive=0,diamondFlyNext=0,diamondChain={};
-function flyGift(from,to,emoji,giftName,img){
-let targets=to==='Todos'?[...document.querySelectorAll('.chair.occupied')].slice(0,6):[chairOf(to)].filter(Boolean);
-if(!targets.length)targets=[document.querySelector('.chair')].filter(Boolean);
-// Contador combo xN da cadeia (mesmo remetente + presente, janela de 3s)
-let key=from+'|'+(giftName||emoji),now=Date.now();
-if(!diamondChain[key]||now-diamondChain[key].t>3000)diamondChain[key]={n:0,t:now};
-diamondChain[key].n++;diamondChain[key].t=now;
-let comboN2=diamondChain[key].n;
-targets.forEach((t,ti)=>{
-  if(diamondFlyActive>=12)return;
-  diamondFlyActive++;
-  // Espaça os lançamentos para formar a cadeia diagonal um atrás do outro
-  let launchAt=Math.max(now,diamondFlyNext);diamondFlyNext=launchAt+90;
-  setTimeout(()=>{
-    let r=t.getBoundingClientRect();
-    // Sai da caixa de presentes (canto inferior direito) em diagonal até a cadeira
-    let sx=innerWidth-64, sy=innerHeight-118;
-    let dx=(r.left+r.width/2)-sx, dy=(r.top+r.height/2)-sy;
+let diamondFlyEls=[],diamondChain={},diamondComboBadges={};
+function diamondChairName(c){return String((c&&c.querySelector('small')||{}).textContent||'').trim();}
+function diamondGiftOrigin(){
+  // Origem real: botao/caixa de presentes no centro da barra inferior.
+  let btn=document.querySelector('#roomPage .bar button[data-diamond-gift-bound="1"]')
+    ||document.querySelector('#roomPage .bar button[onclick*="toggleGifts"]')
+    ||document.querySelectorAll('#roomPage .bar .iconbtn')[2];
+  let r=btn&&btn.getBoundingClientRect();
+  if(r&&r.width>0&&r.height>0)return{x:r.left+r.width/2,y:r.top+r.height/2};
+  return{x:innerWidth/2,y:innerHeight-72};
+}
+function diamondGiftTargetPoint(chair){
+  let seat=chair&&(chair.querySelector('.seat')||chair);
+  let r=seat&&seat.getBoundingClientRect();
+  if(r&&r.width>0&&r.height>0)return{x:r.left+r.width/2,y:r.top+r.height/2};
+  let mini=document.getElementById('diamondRoomMini');
+  r=mini&&mini.getBoundingClientRect();
+  if(r&&r.width>0&&r.height>0&&getComputedStyle(mini).display!=='none')return{x:r.left+r.width/2,y:r.top+r.height/2};
+  return{x:innerWidth/2,y:Math.max(120,innerHeight*.32)};
+}
+function diamondGiftArrival(x,y,small){
+  let ring=document.createElement('div');
+  ring.className='gift-fly';
+  let size=small?58:82;
+  ring.style.cssText='position:fixed;left:'+x+'px;top:'+y+'px;width:'+size+'px;height:'+size+'px;z-index:10119;pointer-events:none;border-radius:50%;border:4px solid rgba(255,224,130,.95);box-shadow:0 0 0 3px rgba(236,72,153,.55),0 0 28px rgba(245,197,66,.95),inset 0 0 24px rgba(236,72,153,.45);will-change:transform,opacity';
+  document.body.appendChild(ring);
+  let done=()=>ring.remove();
+  try{
+    ring.animate([
+      {transform:'translate(-50%,-50%) scale(.35)',opacity:1},
+      {transform:'translate(-50%,-50%) scale(1.08)',opacity:.95,offset:.55},
+      {transform:'translate(-50%,-50%) scale(1.45)',opacity:0}
+    ],{duration:520,easing:'ease-out'}).onfinish=done;
+  }catch(e){setTimeout(done,520);}
+  setTimeout(done,700);
+}
+function diamondGiftCounter(key,x,y,n){
+  if(n<2)return;
+  let badge=diamondComboBadges[key];
+  if(!badge||!badge.el.isConnected){
     let el=document.createElement('div');
-    el.innerHTML=diamondGiftImgHtml(emoji,giftName,img)+(comboN2>1?'<div style="text-align:center;font-size:17px;font-weight:900;color:#ffe082;text-shadow:0 2px 6px #000">x'+comboN2+'</div>':'');
-    let img=el.querySelector('img'); if(img)img.style.cssText='width:96px;height:96px;object-fit:contain;display:block';
-    el.style.cssText='position:fixed;left:'+sx+'px;top:'+sy+'px;z-index:9999;pointer-events:none;will-change:transform,opacity';
+    el.className='gift-fly';
+    el.style.cssText='position:fixed;z-index:10122;pointer-events:none;transform:translate(-50%,-50%);font-size:clamp(30px,9vw,44px);font-weight:1000;font-style:italic;color:#ff2e9a;-webkit-text-stroke:1.5px rgba(255,255,255,.9);text-shadow:0 3px 0 #7e103f,0 7px 18px rgba(0,0,0,.75);will-change:transform,opacity';
     document.body.appendChild(el);
-    el.animate([
-      {transform:'translate(-50%,-50%) scale(.75)',opacity:1},
-      {transform:'translate(calc(-50% + '+(dx*.33)+'px),calc(-50% + '+(dy*.33-26)+'px)) scale(1.05)',opacity:1,offset:.33},
-      {transform:'translate(calc(-50% + '+(dx*.66)+'px),calc(-50% + '+(dy*.66-18)+'px)) scale(1)',opacity:1,offset:.66},
-      {transform:'translate(calc(-50% + '+dx+'px),calc(-50% + '+dy+'px)) scale(.6)',opacity:1}
-    ],{duration:950,easing:'linear'}).onfinish=()=>{el.remove();diamondFlyActive=Math.max(0,diamondFlyActive-1);};
-  },Math.max(0,launchAt-now)+ti*60);
-});
+    badge=diamondComboBadges[key]={el,timer:0};
+  }
+  badge.el.textContent='x'+n;
+  badge.el.style.left=Math.max(48,Math.min(innerWidth-48,x+58))+'px';
+  badge.el.style.top=Math.max(54,y-8)+'px';
+  try{
+    badge.el.animate([
+      {transform:'translate(-50%,-50%) scale(1.28)',opacity:1},
+      {transform:'translate(-50%,-50%) scale(1)',opacity:1}
+    ],{duration:180,easing:'ease-out'});
+  }catch(e){}
+  clearTimeout(badge.timer);
+  badge.timer=setTimeout(()=>{badge.el.remove();delete diamondComboBadges[key];},2600);
+}
+function diamondSpawnGiftFlight(o){
+  let cap=o.cap||24;
+  diamondFlyEls=diamondFlyEls.filter(el=>el.isConnected);
+  while(diamondFlyEls.length>=cap){
+    let old=diamondFlyEls.find(el=>el.dataset.main!=='1')||diamondFlyEls[0];
+    if(!old)break;
+    old.remove();
+    diamondFlyEls=diamondFlyEls.filter(el=>el!==old);
+  }
+  let el=document.createElement('div');
+  el.className='gift-fly';
+  el.dataset.main=o.main?'1':'0';
+  el.innerHTML=diamondGiftImgHtml(o.emoji,o.giftName,o.img);
+  let imageEl=el.querySelector('img');
+  if(imageEl){
+    imageEl.draggable=false;
+    imageEl.style.cssText='width:'+o.size+'px;height:'+o.size+'px;object-fit:contain;display:block;filter:drop-shadow(0 12px 16px rgba(0,0,0,.62)) drop-shadow(0 0 14px rgba(245,197,66,.38))';
+  }else{
+    el.style.fontSize=o.size+'px';
+    el.style.lineHeight='1';
+  }
+  el.style.cssText+=';position:fixed;left:0;top:0;z-index:10120;pointer-events:none;opacity:0;will-change:transform,opacity';
+  document.body.appendChild(el);
+  diamondFlyEls.push(el);
+
+  // Curva diagonal ampla: nasce na caixa, sobe bem visivel e pousa na foto.
+  let dx=o.to.x-o.from.x,dy=o.to.y-o.from.y;
+  let dist=Math.max(1,Math.hypot(dx,dy));
+  let cx=o.from.x+dx*.48,cy=o.from.y+dy*.48-Math.min(105,dist*.2);
+  let turn=dx<0?-7:7;
+  let frames=[];
+  for(let i=0;i<=10;i++){
+    let t=i/10,u=1-t;
+    let x=u*u*o.from.x+2*u*t*cx+t*t*o.to.x;
+    let y=u*u*o.from.y+2*u*t*cy+t*t*o.to.y;
+    let scale=t<.18?.52+(t/.18)*.48:(t<.72?1.08+Math.sin((t-.18)/.54*Math.PI)*.1:1.08-(t-.72)/.28*.5);
+    frames.push({
+      transform:'translate3d('+(x-o.size/2)+'px,'+(y-o.size/2)+'px,0) scale('+scale+') rotate('+(turn*Math.sin(t*Math.PI))+'deg)',
+      opacity:t===1?.92:1,
+      offset:t
+    });
+  }
+  let finished=false;
+  let finish=()=>{
+    if(finished)return;finished=true;
+    el.remove();
+    diamondFlyEls=diamondFlyEls.filter(x=>x!==el);
+    if(o.main)diamondGiftArrival(o.to.x,o.to.y,o.small);
+  };
+  try{
+    let anim=el.animate(frames,{duration:o.duration,delay:o.delay,easing:'cubic-bezier(.22,.72,.24,1)',fill:'forwards'});
+    anim.onfinish=finish;
+    anim.oncancel=()=>{el.remove();diamondFlyEls=diamondFlyEls.filter(x=>x!==el);};
+  }catch(e){
+    el.style.opacity='1';
+    el.style.transform=frames[frames.length-1].transform;
+    setTimeout(finish,o.delay+o.duration);
+  }
+  setTimeout(finish,o.delay+o.duration+450);
+}
+function flyGift(from,to,emoji,giftName,img){
+  let occupied=[...document.querySelectorAll('.chair.occupied')];
+  let targets;
+  if(to==='Todos'){
+    // Para Todos voa para cada sentado que recebe; sozinho, voa para si.
+    targets=occupied.filter(c=>diamondChairName(c)!==String(from||'').trim());
+    if(!targets.length)targets=occupied.slice(0,1);
+  }else{
+    targets=[chairOf(to)||chairOf(from)||occupied[0]].filter(Boolean);
+  }
+  if(!targets.length)targets=[document.querySelector('.chair')].filter(Boolean);
+  if(!targets.length)return;
+
+  let src=diamondGiftImgSrc(emoji,giftName,img);
+  if(src){let pre=new Image();pre.src=src;}
+
+  // Contador combo xN: mesmo remetente + presente + destino, janela de 3s.
+  let key=from+'|'+(giftName||emoji)+'|'+to,now=Date.now();
+  let chain=diamondChain[key];
+  let interval=chain?now-chain.t:9999;
+  if(!chain||interval>3000)chain=diamondChain[key]={n:0,t:now};
+  chain.n++;chain.t=now;
+
+  let origin=diamondGiftOrigin();
+  let many=targets.length>1;
+  let rapid=chain.n>1&&interval<260;
+  let baseSize=Math.max(92,Math.min(132,innerWidth*.29));
+  if(many)baseSize=Math.max(68,Math.min(88,innerWidth*.21));
+  else if(rapid)baseSize=Math.max(88,baseSize*.9);
+  let duration=rapid?1060:1220;
+  let cap=many?42:24;
+
+  targets.forEach((chair,ti)=>{
+    let dest=diamondGiftTargetPoint(chair);
+    let stagger=many?ti*38:0;
+    diamondSpawnGiftFlight({
+      from:origin,to:dest,emoji,giftName,img,size:baseSize,
+      delay:stagger,duration,main:true,small:many,cap
+    });
+    // Envio unico ganha rastro em cadeia; na Batida, os envios seguintes
+    // formam a cadeia sem empilhar elementos e sem travar o celular.
+    if(!many&&!rapid){
+      [112,224].forEach((delay,i)=>{
+        diamondSpawnGiftFlight({
+          from:origin,to:dest,emoji,giftName,img,
+          size:Math.round(baseSize*(i?0.54:0.74)),
+          delay,duration,main:false,small:false,cap
+        });
+      });
+    }
+    if(!many)diamondGiftCounter(key,dest.x,dest.y,chain.n);
+  });
 }
 async function sendGift(emoji,cost,name,backpackName,giftMeta,img){
   cost=Math.trunc(Number(cost)||0);
