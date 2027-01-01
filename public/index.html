@@ -731,7 +731,7 @@ window.diamondSafeUrl=function(v){var u=String(v==null?'':v).trim();if(!u||u.len
 <script src="/socket.io/socket.io.js"></script>
 <script>
 const socket = io({ autoConnect: false });
-let myName = 'Você ' + Math.floor(10 + Math.random() * 90);
+let myName = (function(){try{var n=localStorage.getItem('diamondCustomName')||localStorage.getItem('diamondName')||'';return (localStorage.getItem('diamondUid')&&n&&!/^Você( \d+)?$/.test(n))?n:'Carregando…';}catch(e){return 'Carregando…';}})();
 document.getElementById('profileName').textContent = myName;
 let coins = +(localStorage.getItem('coins') ?? 0), micOn = true, seated = false;
 let currentRoom = '', currentRoomKey = '', localStream = null;
@@ -3636,9 +3636,13 @@ function diamondResetAccountMemory() {
   try { if (typeof updateXP === 'function') updateXP(); } catch (e) {}
   // updateCoins/updateXP regravam os valores zerados: apaga as chaves de vez.
   try { for (const key of ['coins', 'diamondPoints', 'level', 'xp']) localStorage.removeItem(key); } catch (e) {}
-  try { myName = 'Você'; } catch (e) {}
+  try { myName = 'Carregando…'; } catch (e) {}
   const profileName = $('profileName');
-  if (profileName) profileName.textContent = 'Você';
+  if (profileName) profileName.textContent = 'Carregando…';
+  window.__diamondProfileLoaded = false;
+  document.querySelectorAll('#oficialFrame,#reiFrame').forEach(el => el.remove());
+  const _avReset = document.querySelector('#profile .avatar');
+  if (_avReset) _avReset.classList.remove('official-frame');
   document.querySelectorAll('#profile .avatar img:not(#reiFrame):not(#roleFrameImg):not(#oficialFrame)')
     .forEach(img => img.remove());
   try { rooms.length = 0; if (typeof renderRooms === 'function') renderRooms(rooms); } catch (e) {}
@@ -4018,12 +4022,28 @@ function applyRemoteBalances(data) {
   lastSyncedBalances = currentBalances();
 }
 
+function diamondValidName(n) {
+  n = String(n || '').trim();
+  return (n && !/^Você( \d+)?$/.test(n) && n !== 'Usuário' && n !== 'Carregando…') ? n.slice(0, 60) : '';
+}
+function diamondAppIdForUid(uid) {
+  let hash = 0;
+  for (const ch of String(uid || '')) hash = (hash * 31 + ch.charCodeAt(0)) >>> 0;
+  let candidate = 100001 + (hash % 899999);
+  const reserved = ['111111','222222','333333','444444','555555','666666','777777','888888','999999','123456','654321','100000'];
+  while (reserved.includes(String(candidate))) candidate++;
+  return String(candidate);
+}
 async function saveProfile(user) {
   const ref = doc(db, 'users', user.uid);
   const snap = await getDoc(ref);
   const existing = snap.exists() ? snap.data() : {};
+  const cachedName = (localStorage.getItem('diamondUid') === user.uid)
+    ? diamondValidName(localStorage.getItem('diamondCustomName') || localStorage.getItem('diamondName')) : '';
   const data = {
-    name: existing.customName || user.displayName || localStorage.getItem('diamondName') || '',
+    name: diamondValidName(existing.customName) || diamondValidName(existing.name) ||
+      diamondValidName(user.displayName) || cachedName ||
+      (user.email ? user.email.split('@')[0] : '') || user.phoneNumber || 'Usuário Black Diamond',
     email: user.email || '',
     phone: user.phoneNumber || '',
     photoURL: user.photoURL || existing.photoURL || '',
@@ -4048,22 +4068,14 @@ async function saveProfile(user) {
   }
 
   if (!existing.appId || (existing.role === 'owner' && existing.appId !== '000001')) {
-    if (existing.role === 'owner') data.appId = '000001';
-    else {
-      let hash = 0;
-      for (const ch of user.uid) hash = (hash * 31 + ch.charCodeAt(0)) >>> 0;
-      let candidate = 100001 + (hash % 899999);
-      const reserved = ['111111','222222','333333','444444','555555','666666','777777','888888','999999','123456','654321','100000'];
-      while (reserved.includes(String(candidate))) candidate++;
-      data.appId = String(candidate);
-    }
+    data.appId = existing.role === 'owner' ? '000001' : diamondAppIdForUid(user.uid);
   }
   if (typeof existing.coins !== 'number') lastSyncedBalances = currentBalances();
   if (!snap.exists()) data.createdAt = serverTimestamp();
   try { await setDoc(ref, data, { merge: true }); }
   catch(e){ console.warn('Perfil nao salvo no Firestore:',e); if(window.diamondSaveError)diamondSaveError('perfil'); }
     const pubBase = {
-        name: existing.customName || data.name || 'Usuário',
+        name: diamondValidName(existing.customName) || diamondValidName(data.name) || 'Usuário Black Diamond',
         appId: data.appId || existing.appId || '',
         photo: existing.customPhoto || data.photo || '',
         updatedAt: serverTimestamp()
@@ -8059,7 +8071,9 @@ try {
 } catch (e) {}
 
 onAuthStateChanged(auth, async user => {
-  const splash = document.getElementById('diamondSplash'); if (splash) setTimeout(()=>{splash.style.transition='opacity .45s';splash.style.opacity='0';setTimeout(()=>splash.remove(),480);},4300);
+  const splash = document.getElementById('diamondSplash');
+  const hideSplash = () => { const sp = document.getElementById('diamondSplash'); if (sp) { sp.style.transition='opacity .45s'; sp.style.opacity='0'; setTimeout(()=>sp.remove(),480); } };
+  if (splash) setTimeout(hideSplash, 10000); // teto: nunca prende; o normal e sair ao aplicar o perfil
   const screen = $('authScreen');
   if (user) diamondResolveAuthWaiters(user);
   else setTimeout(() => { if (!auth.currentUser) diamondResolveAuthWaiters(null); }, 1500);
@@ -8083,6 +8097,7 @@ onAuthStateChanged(auth, async user => {
         return;
       }
     }
+    hideSplash();
     screen.style.display = 'flex';
     let flash = '';
     try {
@@ -8113,9 +8128,50 @@ onAuthStateChanged(auth, async user => {
     sessionStorage.removeItem('diamondPendingName');
   } catch (e) {}
 
-  let profile = {};
-  try { profile = await saveProfile(user); }
-  catch (e) { console.warn('Não foi possível salvar o perfil no Firestore:', e); }
+  let profile = null;
+  for (let attempt = 0; attempt < 3 && !profile; attempt++) {
+    try {
+      profile = await Promise.race([
+        saveProfile(user),
+        new Promise((_, reject) => setTimeout(() => reject(new Error('perfil-demorou')), 7000))
+      ]);
+    } catch (e) {
+      console.warn('Perfil ainda não carregou (tentativa ' + (attempt + 1) + '):', e);
+      if (attempt < 2) await new Promise(r => setTimeout(r, 1200 * (attempt + 1)));
+    }
+  }
+  if (!profile) {
+    // Rede/Firestore falhou: entra com nome e ID reais da conta (nunca
+    // "Você NN" nem ID vazio) e tenta sincronizar de novo em segundo plano,
+    // sem apagar saldo nem itens de ninguém.
+    const cachedName = diamondValidName(localStorage.getItem('diamondCustomName') || localStorage.getItem('diamondName'));
+    profile = {
+      name: diamondValidName(user.displayName) || cachedName ||
+        (user.email ? user.email.split('@')[0] : '') || user.phoneNumber || 'Usuário Black Diamond',
+      appId: localStorage.getItem('diamondAppId_' + user.uid) || diamondAppIdForUid(user.uid),
+      role: '', settings: {}, photo: user.photoURL || '', __fallback: true
+    };
+    setTimeout(() => {
+      if (auth.currentUser?.uid !== user.uid) return;
+      saveProfile(user).then(p => {
+        if (auth.currentUser?.uid !== user.uid || !p) return;
+        if (typeof applyIdBadge === 'function') applyIdBadge(p.appId);
+        const realName = diamondValidName(p.customName) || diamondValidName(p.name);
+        if (realName) {
+          try { myName = realName; } catch (e) {}
+          localStorage.setItem('diamondName', realName);
+          const pn = $('profileName'); if (pn) pn.textContent = realName;
+        }
+        window.diamondIsOwner = p.role === 'owner'; window.diamondRole = p.role || '';
+        window.__diamondProfileLoaded = true;
+        if (typeof applyRoleVisual === 'function') applyRoleVisual(p.role);
+        const ot = $('ownerTag'); if (ot) ot.style.display = p.role === 'owner' ? 'block' : 'none';
+        const op = $('ownerPanelBtn'); if (op) op.style.display = p.role === 'owner' ? 'block' : 'none';
+      }).catch(() => {});
+    }, 5000);
+  }
+  window.__diamondProfileLoaded = !!(profile && profile.__fallback !== true);
+  try { if (profile.appId) localStorage.setItem('diamondAppId_' + user.uid, String(profile.appId)); } catch (e) {}
   if (profile.role === 'banned') { screen.style.display='flex'; authMsg('🚫 Sua conta foi banida pela administração.'); diamondHandleBanned(); return; }
 
   window.diamondAccountCreatedAt = (user.metadata && user.metadata.creationTime) ? Date.parse(user.metadata.creationTime) : (profile.createdAt && profile.createdAt.toMillis ? profile.createdAt.toMillis() : 0);
@@ -8202,8 +8258,10 @@ onAuthStateChanged(auth, async user => {
     if (document.visibilityState === 'hidden') syncBalances(user).catch(() => {});
   });
 
-  const name = localStorage.getItem('diamondCustomName') || user.displayName || localStorage.getItem('diamondName') ||
-    (user.email ? user.email.split('@')[0] : '') || user.phoneNumber || 'Você';
+  const name = diamondValidName(profile.customName) || diamondValidName(profile.name) ||
+    diamondValidName(user.displayName) ||
+    diamondValidName(localStorage.getItem('diamondCustomName') || localStorage.getItem('diamondName')) ||
+    (user.email ? user.email.split('@')[0] : '') || user.phoneNumber || 'Usuário Black Diamond';
   try { myName = name; } catch (e) {}
   localStorage.setItem('diamondName', name);
   localStorage.setItem('diamondUid', user.uid);
@@ -8259,6 +8317,7 @@ onAuthStateChanged(auth, async user => {
 
   screen.style.display = 'none';
   authMsg('');
+  hideSplash();
 
   diamondStartSocketSession(user);
 
@@ -9792,6 +9851,11 @@ window.diamondUnfitFrame=function(av){
 <script>
 setInterval(function(){
  var av=document.querySelector('#profile .avatar');
+ if(window.diamondRole!=='owner'||window.diamondIsOwner!==true){
+  document.querySelectorAll('#oficialFrame').forEach(function(el){el.remove()});
+  if(av)av.classList.remove('official-frame');
+  return;
+ }
  var eq={}; try{eq=JSON.parse(localStorage.getItem('myEquip')||'{}');}catch(e){}
  var animadas=['Moldura do Rei','Moldura King','Moldura Cavaleiro Roxo','Moldura Fênix Dourada','Moldura Manager','Moldura Coroa Dourada','Moldura Coração Rosa','Moldura Louros Dourados','Moldura Rosa e Azul','Moldura Flores Roxas','Moldura Lua Dourada','Moldura Cristal Rosa','Moldura Asas Douradas','Moldura Lobo Lv.1','Moldura Lobo Lv.10','Moldura Lobo Lv.20','Moldura Lobo Lv.30','Moldura Lobo Lv.40','Moldura NEW','Moldura VIP1','Moldura OFFICIAL','Moldura SUPER ADMIN','Moldura ADMIN','Moldura MANAGER','Moldura AGENCY','Moldura BD','Moldura SUPER ADMIN TESTE','Moldura ADMIN TESTE'];
  if(animadas.indexOf(eq.frame)>=0){document.querySelectorAll('#oficialFrame').forEach(function(el){el.remove()});return;}
@@ -9834,6 +9898,15 @@ setInterval(function(){
   var av=document.querySelector('#profile .avatar');
   var rei=document.getElementById('reiFrame');
   var oficial=document.getElementById('oficialFrame');
+  var _cargoDono={'Moldura OFFICIAL':'owner','Moldura SUPER ADMIN':'super_admin','Moldura ADMIN':'admin','Moldura MANAGER':'manager','Moldura AGENCY':'owner','Moldura BD':'owner','Moldura SUPER ADMIN TESTE':'owner','Moldura ADMIN TESTE':'owner'};
+  if(equip.frame&&_cargoDono[equip.frame]&&window.diamondRole!=='owner'&&_cargoDono[equip.frame]!==window.diamondRole){
+   /* moldura de cargo de outra conta/cargo (ex.: resíduo no aparelho): nao exibe;
+      se o perfil ja carregou, desequipa de vez sem apagar o item da Mochila */
+   if(rei)rei.style.display='none';
+   if(window.__diamondProfileLoaded){delete equip.frame;try{localStorage.setItem('myEquip',JSON.stringify(equip));}catch(e){}if(window.diamondSaveSettings)diamondSaveSettings({myEquip:equip});}
+   equip.frame='';
+  }
+  if(oficial&&window.diamondRole!=='owner'){oficial.remove();oficial=null;}
   var frameFiles={'Moldura do Rei':'/moldura-rei.webm','Moldura King':'/moldura-king.webm','Moldura Cavaleiro Roxo':'/moldura-cavaleiro.webm','Moldura Fênix Dourada':'/moldura-fenix.webm','Moldura Manager':'/moldura-manager.webm','Moldura Coroa Dourada':'/moldura-luxo-01.webm','Moldura Coração Rosa':'/moldura-luxo-02.webm','Moldura Louros Dourados':'/moldura-luxo-03.webm','Moldura Rosa e Azul':'/moldura-luxo-04.webm','Moldura Flores Roxas':'/moldura-luxo-05.webm','Moldura Lua Dourada':'/moldura-luxo-06.webm','Moldura Cristal Rosa':'/moldura-luxo-07.webm','Moldura Asas Douradas':'/moldura-luxo-08.webm','Moldura Lobo Lv.1':'/nivel-lobo-1-moldura.webm','Moldura Lobo Lv.10':'/nivel-lobo-10-moldura.webm','Moldura Lobo Lv.20':'/nivel-lobo-20-moldura.webm','Moldura Lobo Lv.30':'/nivel-lobo-30-moldura.webm','Moldura Lobo Lv.40':'/nivel-lobo-40-moldura.webm','Moldura NEW':'/moldura-new.webp','Moldura VIP1':'/vip1-moldura.webm','Moldura OFFICIAL':'/cargo-official-moldura.webm','Moldura SUPER ADMIN':'/cargo-super-admin-moldura.webm','Moldura ADMIN':'/cargo-admin-moldura.webm','Moldura MANAGER':'/cargo-manager-moldura.webm','Moldura AGENCY':'/cargo-agency-moldura.webm','Moldura BD':'/cargo-bd-moldura.webm','Moldura SUPER ADMIN TESTE':'/cargo-super-admin-teste-moldura.webm','Moldura ADMIN TESTE':'/cargo-admin-teste-moldura.webm'};
   if(frameFiles[equip.frame]&&av){
    document.querySelectorAll('#oficialFrame').forEach(function(el){el.remove()});
@@ -9863,8 +9936,8 @@ setInterval(function(){
    } else { if(rei.dataset.frame!==equip.frame){rei.src=useFile;rei.dataset.frame=equip.frame;delete rei.dataset.fitKey;} rei.style.display='block'; window.diamondFitFrame(av,equip.frame,rei); }
   } else {
    if(rei)rei.style.display='none';
-   if(oficial){oficial.style.display='block';window.diamondFitFrame(av,'__oficial',oficial);}
-   else window.diamondUnfitFrame(av);
+   if(oficial&&window.diamondRole==='owner'&&window.diamondIsOwner===true){oficial.style.display='block';window.diamondFitFrame(av,'__oficial',oficial);}
+   else { if(oficial)oficial.remove(); window.diamondUnfitFrame(av); }
   }
  },1500);
 })();
@@ -11738,6 +11811,8 @@ function renderStudioList(){
  function showBrasao(){
   var eq=equip(), nameEl=document.getElementById('profileName');
   var box=document.getElementById('cargoBrasao');
+  var _donoBrasao={'Brasão OFFICIAL':'owner','Brasão SUPER ADMIN':'super_admin','Brasão ADMIN':'admin','Brasão MANAGER':'manager','Brasão AGENCY':'owner','Brasão BD':'owner','Brasão SUPER ADMIN TESTE':'owner','Brasão ADMIN TESTE':'owner'};
+  if(eq.brasao&&_donoBrasao[eq.brasao]&&window.diamondRole!=='owner'&&_donoBrasao[eq.brasao]!==window.diamondRole)eq.brasao='';
   var file=eq.brasao&&BRASAO[eq.brasao];
   if(!file){if(box)box.remove();return;}
   if(!nameEl)return;
