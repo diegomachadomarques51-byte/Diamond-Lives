@@ -3019,7 +3019,7 @@ const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
 const diamondPersistenceReady = setPersistence(auth, browserLocalPersistence).catch(()=>{});
 const db = getFirestore(app);
-window.diamondDb=db; window.diamondAuth=auth; window.diamondFs={collection,getDocs,doc,setDoc,deleteDoc,onSnapshot,serverTimestamp};
+window.diamondDb=db; window.diamondAuth=auth; window.diamondFs={collection,getDocs,doc,getDoc,setDoc,deleteDoc,onSnapshot,serverTimestamp,query,where};
 let confirmationResult = null;
 let recaptchaVerifier = null;
 
@@ -5020,12 +5020,13 @@ window.openPublicProfile = async function(uid){
       +'<div style="color:#ffd700;font-weight:900">ID '+esc(u.appId||'—')+(u.country?' • '+esc(u.country):'')+'</div>'
       +(_badges?'<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;justify-content:center;margin:14px 0">'+_badges+'</div>':'')
       +'<div id="pubTagsRow" style="display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin:4px 0 14px">'+(window.diamondPlaquesHtml?window.diamondPlaquesHtml({uid:uid,role:u.role,vip:_vip,agencyId:u.agencyId,agencyName:_agencyName}):'')+'</div>'
-      +'<div style="text-align:left;margin:18px 0 4px"><h3>🏢 Agência</h3>'+(_agencyName?'<div style="background:linear-gradient(90deg,#312e81,#7c3aed);color:#fff;border-radius:18px;padding:18px"><b>'+esc(_agencyName)+'</b></div>':'<div style="color:#cbb8e8">Sem agência</div>')+'</div>'
       +'<div style="display:flex;justify-content:space-around;margin:24px 0 10px;text-align:center;background:rgba(255,255,255,.06);border-radius:18px;padding:16px 6px"><div onclick="diamondShowFollows(\'friends\','+diamondJsArg(uid)+','+diamondJsArg(u.name||'Usuário')+')" style="cursor:pointer;flex:1"><b>'+_friends.length+'</b><br><small style="color:#cbb8e8">Amigos</small></div><div onclick="diamondShowFollows(\'following\','+diamondJsArg(uid)+','+diamondJsArg(u.name||'Usuário')+')" style="cursor:pointer;flex:1"><b>'+_following.length+'</b><br><small style="color:#cbb8e8">Seguir</small></div><div onclick="diamondShowFollows(\'followers\','+diamondJsArg(uid)+','+diamondJsArg(u.name||'Usuário')+')" style="cursor:pointer;flex:1"><b>'+_followers.length+'</b><br><small style="color:#cbb8e8">Fãs</small></div></div>'
+      +'<div id="pubFaixas" style="text-align:left;margin:14px 0 4px">'+(window.diamondFaixasHtml?window.diamondFaixasHtml({uid:uid,name:u.name||'Usuário',photo:u.photo||'',agencyId:u.agencyId||'',agencyName:_agencyName,self:!!(me&&me.uid===uid)}):'')+'</div>'
       +'<div style="display:flex;justify-content:space-around;margin:10px 0 24px;text-align:center"><div><b>'+Number(u.giftSent||0).toLocaleString('pt-BR')+'</b><br><small style="color:#cbb8e8">Moedas enviadas</small></div><div><b>'+Number(u.giftReceived||0).toLocaleString('pt-BR')+'</b><br><small style="color:#cbb8e8">Diamantes recebidos</small></div></div>'
       +(me&&me.uid!==uid?'<div style="display:flex;flex-direction:column;gap:10px"><button onclick="document.getElementById(\'pubProfilePanel\').remove();diamondStartChat('+diamondJsArg(uid)+','+diamondJsArg(u.name||'Usuário')+','+diamondJsArg(u.photo||'')+','+diamondJsArg(u.appId||'')+')" style="width:100%;padding:17px;border:none;border-radius:14px;background:linear-gradient(90deg,#059669,#10b981);color:#fff;font-weight:900;font-size:17px;cursor:pointer;box-shadow:0 8px 24px rgba(16,185,129,.45)">💬 Enviar mensagem</button><button onclick="diamondToggleFollow('+diamondJsArg(uid)+','+diamondJsArg(u.name||'Usuário')+',this)" style="width:100%;padding:14px;border:none;border-radius:12px;background:linear-gradient(90deg,#7c3aed,#db2777);color:#fff;font-weight:900;cursor:pointer">➕ Seguir</button></div>':'');
     const _hero=body.querySelector('#pubAlbumHero');
     if(_hero&&window.diamondAlbumSlideshow)diamondAlbumSlideshow(_hero,_album);
+    if(window.diamondLoadFaixas)diamondLoadFaixas(body.querySelector('#pubFaixas'),{uid:uid,name:u.name||'Usuário',photo:u.photo||'',agencyId:u.agencyId||'',agencyName:_agencyName,self:!!(me&&me.uid===uid)});
   }catch(e){console.error(e);body.textContent='Não consegui carregar o perfil.';}
 };
 window.openUserSearch = function(prefill){
@@ -8305,8 +8306,7 @@ window.openMyProfileDetail=function(){
  +'<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:14px 0">'+badges+'</div>'
  +'<div id="detailTagsRow" style="display:flex;flex-wrap:wrap;justify-content:flex-start;gap:8px;margin:4px 0 14px">'+(window.diamondPerfilTagsHtml?window.diamondPerfilTagsHtml():'')+'</div>'
  +'<div style="display:flex;justify-content:space-around;text-align:center;background:#f9fafb;border-radius:18px;padding:16px"><div onclick="diamondShowFollows(\'friends\')" style="cursor:pointer;flex:1"><b id="myDetailCountFriends">'+esc((document.getElementById('countFriends')||{}).textContent||'0')+'</b><div style="color:#9ca3af">Amigos</div></div><div onclick="diamondShowFollows(\'following\')" style="cursor:pointer;flex:1"><b id="myDetailCountFollowing">'+esc((document.getElementById('countFollowing')||{}).textContent||'0')+'</b><div style="color:#9ca3af">Seguir</div></div><div onclick="diamondShowFollows(\'followers\')" style="cursor:pointer;flex:1"><b id="myDetailCountFollowers">'+esc((document.getElementById('countFollowers')||{}).textContent||'0')+'</b><div style="color:#9ca3af">Fãs</div></div></div>'
- +'<h3>🏢 Agência</h3><div id="myDetailAgency"><div style="color:#9ca3af">'+(me.agencyId?'Carregando...':'Sem agência')+'</div></div>'
- +'<h3>💖 Apoiadores</h3><div style="color:#9ca3af">Seus apoiadores reais aparecem aqui, com foto e moedas enviadas.</div>'
+ +'<div id="detailFaixas" style="margin-top:16px">'+(window.diamondFaixasHtml?window.diamondFaixasHtml({self:true}):'')+'</div>'
  +'<h3>🎁 Presentes recebidos</h3>'+grid(gifts,'Nenhum presente recebido ainda.')
  +'<h3>🖼️ Molduras que tenho</h3>'+grid(owned.filter(function(o){return o.cat==='frame'}),'Nenhuma moldura ainda.')
  +'<h3>🚪 Entradas</h3>'+grid(owned.filter(function(o){return o.cat==='vehicle'||o.cat==='float'||o.cat==='entrada'}),'Nenhuma entrada ainda.')
@@ -8339,12 +8339,7 @@ window.openMyProfileDetail=function(){
   var _cover=d.querySelector('#myDetailCover');
   if(_cover&&window.diamondAlbumSlideshow)diamondAlbumSlideshow(_cover,Array.isArray(_album)?_album:[]);
  }catch(e){}
- if(me.agencyId&&window.diamondAgencyName){
-   window.diamondAgencyName(me.agencyId).then(function(n){
-     var box=d.querySelector('#myDetailAgency'); if(!box)return;
-     box.innerHTML=n?'<div style="background:linear-gradient(90deg,#312e81,#7c3aed);color:#fff;border-radius:18px;padding:18px"><b>'+esc(n)+'</b></div>':'<div style="color:#9ca3af">Sem agência</div>';
-   });
- }
+ if(window.diamondLoadFaixas)diamondLoadFaixas(d.querySelector('#detailFaixas'),{self:true});
 };
 </script>
 
@@ -10415,6 +10410,173 @@ function renderStudioList(){
    var el=document.getElementById(id);if(el)el.style.display='none';});
  }
  setTimeout(render,700);setInterval(render,2500);
+})();
+</script>
+
+<style>
+.dfx{display:flex;flex-direction:column;gap:12px}
+.dfxBand{position:relative;overflow:hidden;border-radius:20px;padding:14px 16px;color:#fff;cursor:pointer;display:flex;align-items:center;gap:14px;min-height:74px;box-sizing:border-box;border:1.5px solid rgba(255,215,130,.55);box-shadow:0 10px 26px rgba(20,0,40,.35),inset 0 1px 0 rgba(255,255,255,.35)}
+.dfxBand:active{transform:scale(.99)}
+.dfxBand::before{content:'';position:absolute;inset:0;background:linear-gradient(115deg,transparent 30%,rgba(255,255,255,.35) 48%,transparent 62%);background-size:250% 100%;animation:dfxShine 3.6s ease-in-out infinite;pointer-events:none}
+@keyframes dfxShine{0%{background-position:120% 0}55%,100%{background-position:-120% 0}}
+.dfxAgency{background:radial-gradient(120% 160% at 0% 0%,#f0abfc 0%,transparent 45%),linear-gradient(100deg,#4c1d95,#a21caf 45%,#ec4899 80%,#7c3aed)}
+.dfxSupport{background:radial-gradient(90% 150% at 15% 110%,#fbbf24 0%,transparent 45%),radial-gradient(80% 140% at 85% 115%,#f97316 0%,transparent 50%),linear-gradient(100deg,#450a0a,#b91c1c 45%,#ea580c 80%,#7f1d1d);background-size:100% 100%,100% 100%,100% 100%;animation:dfxFire 2.8s ease-in-out infinite alternate}
+@keyframes dfxFire{from{filter:brightness(1)}to{filter:brightness(1.14)}}
+.dfxRelation{background:linear-gradient(100deg,#065f46,#059669,#2563eb,#9333ea,#db2777,#ea580c,#065f46);background-size:300% 100%;animation:dfxRainbow 9s linear infinite}
+@keyframes dfxRainbow{from{background-position:0% 0}to{background-position:300% 0}}
+.dfxHalf{flex:1;min-height:64px}
+.dfxFrame{background:linear-gradient(100deg,#1e1b4b,#6d28d9 55%,#312e81)}
+.dfxMedal{background:linear-gradient(100deg,#451a03,#b45309 55%,#78350f)}
+.dfxPic{flex:0 0 auto;width:56px;height:56px;border-radius:50%;object-fit:cover;border:3px solid #ffd782;box-shadow:0 0 0 2px rgba(0,0,0,.25),0 0 18px rgba(255,200,80,.75);background:linear-gradient(135deg,#7c3aed,#ec4899);display:flex;align-items:center;justify-content:center;font-size:26px;color:#fff;overflow:hidden}
+.dfxPic img{width:100%;height:100%;object-fit:cover;display:block}
+.dfxFirePic{width:50px;height:50px;border-color:#fdba74;box-shadow:0 0 0 2px #7f1d1d,0 0 16px #f97316,0 0 30px rgba(239,68,68,.8)}
+.dfxTxt{flex:1;min-width:0;text-align:left;position:relative;z-index:1}
+.dfxTitle{font-size:19px;font-weight:1000;letter-spacing:.3px;color:#fff;text-shadow:0 2px 8px rgba(0,0,0,.55);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dfxSub{font-size:13px;font-weight:700;color:#ffe9b8;text-shadow:0 1px 5px rgba(0,0,0,.6);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px}
+.dfxArrow{flex:0 0 auto;font-size:30px;font-weight:900;color:#ffe9b8;text-shadow:0 2px 8px rgba(0,0,0,.5);position:relative;z-index:1}
+.dfxPics{display:flex;align-items:center;position:relative;z-index:1}
+.dfxPics .dfxPic{margin-left:-14px}
+.dfxPics .dfxPic:first-child{margin-left:0}
+.dfxPlus{width:44px;height:44px;border-radius:50%;border:3px dashed rgba(255,255,255,.85);display:flex;align-items:center;justify-content:center;font-size:26px;font-weight:900;color:#fff;background:rgba(0,0,0,.25);flex:0 0 auto}
+.dfxRow{display:flex;gap:12px}
+@media(max-width:380px){.dfxTitle{font-size:16px}.dfxPic{width:48px;height:48px}}
+</style>
+<script>
+(function(){
+ function esc(t){return String(t==null?'':t).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
+ function pic(url,cls,fallback){var ok=url&&(url.indexOf('https://')===0||url.indexOf('data:image')===0||url.indexOf('/')===0);
+  return '<div class="dfxPic '+(cls||'')+'">'+(ok?'<img src="'+esc(url)+'" referrerpolicy="no-referrer" alt="">':esc(fallback||'💎'))+'</div>';}
+ function me(){return window.diamondMyProfile||{};}
+ function myName(){var el=document.getElementById('profileName');return (el&&el.textContent)||'Você';}
+ function myPhoto(){try{var a=window.diamondAvatarPhoto?diamondAvatarPhoto(document.querySelector('#profile .avatar')):document.querySelector('#profile .avatar img');return a?a.src:'';}catch(e){return '';}}
+ window.diamondFaixasHtml=function(o){
+  o=o||{};var self=!!o.self;
+  var agencyName=o.agencyName||'';
+  var frameName='',medalName='';
+  if(self){try{var eq=JSON.parse(localStorage.getItem('myEquip')||'{}');frameName=eq.frame||'';}catch(e){}
+   try{var ms=JSON.parse(localStorage.getItem('medalSlots')||'[]');medalName=(ms&&ms[0])||'';}catch(e){}}
+  return '<div class="dfx">'
+   +'<div class="dfxBand dfxAgency" data-dfx="agency" onclick="diamondFaixaAgency(this)">'
+   +pic('/cargo-agency-brasao.webp','','🏢')
+   +'<div class="dfxTxt"><div class="dfxTitle" data-dfx-agency-name>'+esc(agencyName||(self?'Minha Agência':'Agência'))+'</div>'
+   +'<div class="dfxSub" data-dfx-agency-sub>'+(self?'Toque para abrir sua agência':'Carregando...')+'</div></div><div class="dfxArrow">›</div></div>'
+   +'<div class="dfxBand dfxSupport" data-dfx="support" onclick="diamondFaixaSupport(this)">'
+   +'<div class="dfxTxt"><div class="dfxTitle">Apoiadores</div><div class="dfxSub" data-dfx-support-sub>Quem mais apoia com presentes</div></div>'
+   +'<div class="dfxPics" data-dfx-support-pics>'+pic('','dfxFirePic','🔥')+'</div><div class="dfxArrow">›</div></div>'
+   +'<div class="dfxBand dfxRelation" data-dfx="relation" onclick="diamondFaixaRelation(this)">'
+   +(self||o.photo?pic(self?myPhoto():o.photo,'','💖'):'<div class="dfxPlus">+</div>')
+   +'<div class="dfxTxt"><div class="dfxTitle" data-dfx-relation-title>Relação</div>'
+   +'<div class="dfxSub" data-dfx-relation-sub>'+(self?'Estabeleça uma relação íntima':'Carregando...')+'</div></div>'
+   +'<div class="dfxPlus" data-dfx-relation-plus>+</div><div class="dfxArrow">›</div></div>'
+   +'<div class="dfxRow">'
+   +'<div class="dfxBand dfxHalf dfxFrame" onclick="diamondFaixaFrame()">'+pic('/cargo-bd-moldura.webp','','🖼️')
+   +'<div class="dfxTxt"><div class="dfxTitle" style="font-size:16px">Moldura</div><div class="dfxSub">'+esc(frameName||(self?'Escolher na Mochila':'Ver na Loja'))+'</div></div></div>'
+   +'<div class="dfxBand dfxHalf dfxMedal" onclick="diamondFaixaMedal()">'+pic('/cargo-official-brasao.webp','','🏅')
+   +'<div class="dfxTxt"><div class="dfxTitle" style="font-size:16px">Medalha</div><div class="dfxSub">'+esc(medalName||(self?'Ver suas medalhas':'Ver medalhas'))+'</div></div></div>'
+   +'</div></div>';
+ };
+ function ctxOf(el){var box=el&&el.closest?el.closest('[data-dfx-ctx]'):null;
+  try{return box?JSON.parse(box.dataset.dfxCtx):{};}catch(e){return {};}}
+ window.diamondFaixaAgency=function(el){var c=ctxOf(el);
+  if(c.self&&window.openAgency)openAgency();
+  else if(window.toast)toast(c.agencyName?('🏢 '+c.agencyName+(c.agencyCode?' • Código '+c.agencyCode:'')):'Sem agência ainda');};
+ window.diamondFaixaRelation=function(el){var c=ctxOf(el);
+  if(c.self&&window.openCouple)openCouple();
+  else if(window.toast)toast(c.relation?('💖 Relação com '+c.relation):'Ainda sem relação íntima');};
+ window.diamondFaixaFrame=function(){if(window.openBackpack)openBackpack();};
+ window.diamondFaixaMedal=function(){if(window.openMedals)openMedals();};
+ window.diamondFaixaSupport=function(el){var c=ctxOf(el);diamondOpenSupporters(c.uid||'',c.name||'');};
+ function fs(){return window.diamondFs;}
+ async function supporters(uid){
+  if(!uid||!fs()||!fs().query)return [];
+  var snap=await fs().getDocs(fs().query(fs().collection(window.diamondDb,'roomGifts'),fs().where('room','==',String(uid))));
+  var tot={};
+  snap.forEach(function(d){var g=d.data();if(!g.senderUid||g.senderUid===uid)return;
+   if(!tot[g.senderUid])tot[g.senderUid]={name:g.senderName||'Usuário',photo:g.senderPhoto||'',coins:0,last:0};
+   tot[g.senderUid].coins+=Number(g.coins||0);
+   var t=g.createdAt&&g.createdAt.toMillis?g.createdAt.toMillis():0;
+   if(t>tot[g.senderUid].last){tot[g.senderUid].last=t;if(g.senderPhoto)tot[g.senderUid].photo=g.senderPhoto;if(g.senderName)tot[g.senderUid].name=g.senderName;}});
+  return Object.keys(tot).map(function(k){return tot[k];}).sort(function(a,b){return b.coins-a.coins;});
+ }
+ window.diamondOpenSupporters=async function(uid,name){
+  var old=document.getElementById('dfxSupportPanel');if(old)old.remove();
+  var p=document.createElement('div');p.id='dfxSupportPanel';
+  p.style.cssText='position:fixed;inset:0;z-index:10006;background:radial-gradient(circle at 50% 0,#7f1d1d,#2a0a12 50%,#16051f);color:#fff;overflow:auto;padding:16px 14px 40px';
+  p.innerHTML='<div style="max-width:540px;margin:auto"><div style="display:flex;align-items:center"><span onclick="document.getElementById(\'dfxSupportPanel\').remove()" style="font-size:30px;cursor:pointer">‹</span><h2 style="flex:1;text-align:center;margin:0;font-size:20px">🔥 Apoiadores'+(name?' de '+esc(name):'')+'</h2><span style="width:30px"></span></div><div id="dfxSupportBody" style="margin-top:20px;text-align:center;color:#fecaca">Carregando...</div></div>';
+  document.body.appendChild(p);
+  var body=p.querySelector('#dfxSupportBody');
+  try{
+   var list=await supporters(uid);
+   if(!list.length){body.innerHTML='Nenhum apoiador ainda. Os presentes enviados na sala aparecem aqui.';return;}
+   body.innerHTML=list.slice(0,30).map(function(x,i){
+    return '<div style="display:flex;align-items:center;gap:12px;margin-top:10px;padding:12px 14px;border-radius:16px;background:linear-gradient(90deg,#450a0a,#7f1d1d);border:1px solid #f97316;text-align:left">'
+     +'<b style="width:30px;color:#fde68a">'+(i===0?'👑':(i+1)+'º')+'</b>'+pic(x.photo,'dfxFirePic','🔥')
+     +'<span style="flex:1;font-weight:900;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+esc(x.name)+'</span>'
+     +'<b style="color:#fde68a">🪙 '+Number(x.coins).toLocaleString('pt-BR')+'</b></div>';}).join('');
+  }catch(e){body.textContent='Não consegui carregar os apoiadores.';}
+ };
+ window.diamondLoadFaixas=async function(box,o){
+  if(!box)return;o=o||{};
+  var self=!!o.self;
+  var uid=o.uid||(self?(me().uid||window.diamondUid||''):'');
+  var name=o.name||(self?myName():'');
+  var agencyId=o.agencyId||(self?(me().agencyId||''):'');
+  var ctx={self:self,uid:uid,name:name,agencyId:agencyId,agencyName:o.agencyName||'',agencyCode:'',relation:''};
+  box.dataset.dfxCtx=JSON.stringify(ctx);
+  function setCtx(){box.dataset.dfxCtx=JSON.stringify(ctx);}
+  /* agência real */
+  try{
+   var nameEl=box.querySelector('[data-dfx-agency-name]'),subEl=box.querySelector('[data-dfx-agency-sub]');
+   if(agencyId&&fs()&&fs().getDoc){
+    var snap=await fs().getDoc(fs().doc(window.diamondDb,'agencies',agencyId));
+    if(snap.exists()){var ag=snap.data();ctx.agencyName=ag.name||ctx.agencyName;ctx.agencyCode=ag.code||'';setCtx();
+     if(nameEl)nameEl.textContent=ctx.agencyName||'Agência';
+     var members=Array.isArray(ag.members)?ag.members.length:null;
+     if(subEl)subEl.textContent=(agencyId===uid?'Dono da agência':'Membro da agência')
+      +(ctx.agencyCode?' • Código '+ctx.agencyCode:'')
+      +(members!=null?' • '+members+' membro'+(members===1?'':'s'):'')
+      +(typeof ag.points==='number'?' • '+Number(ag.points).toLocaleString('pt-BR')+' pontos':'');
+    }else if(subEl)subEl.textContent=self?'Toque para abrir sua agência':'Sem agência';
+   }else if(subEl)subEl.textContent=self?'Crie ou entre em uma agência':'Sem agência ainda';
+  }catch(e){}
+  /* apoiadores reais */
+  try{
+   var list=await supporters(uid);
+   var pics=box.querySelector('[data-dfx-support-pics]'),ssub=box.querySelector('[data-dfx-support-sub]');
+   if(list.length){
+    if(pics)pics.innerHTML=list.slice(0,4).map(function(x){return pic(x.photo,'dfxFirePic','🔥');}).join('');
+    if(ssub)ssub.textContent='Top: '+list[0].name+' • 🪙 '+Number(list[0].coins).toLocaleString('pt-BR');
+   }else if(ssub)ssub.textContent=self?'Receba presentes na sua sala e eles aparecem aqui':'Ainda sem apoiadores';
+  }catch(e){}
+  /* relação/CP real */
+  try{
+   var rt=box.querySelector('[data-dfx-relation-title]'),rs=box.querySelector('[data-dfx-relation-sub]'),rp=box.querySelector('[data-dfx-relation-plus]');
+   if(uid&&fs()&&fs().query){
+    var cs=await fs().getDocs(fs().query(fs().collection(window.diamondDb,'couples'),fs().where('members','array-contains',uid)));
+    var active=null;cs.forEach(function(d){var c=d.data();if(c.status==='active')active=c;});
+    if(active&&Array.isArray(active.members)&&Array.isArray(active.names)){
+     var other=active.names[active.members.indexOf(uid)===0?1:0]||'';
+     ctx.relation=other;setCtx();
+     if(rt)rt.textContent='CP • '+other;
+     if(rs)rs.textContent='Pontos do casal: '+Number(active.points||0).toLocaleString('pt-BR');
+     if(rp)rp.textContent='💖';
+    }else if(rs)rs.textContent=self?'Você ainda não estabeleceu uma relação íntima':'Ainda sem relação íntima';
+   }
+  }catch(e){}
+ };
+ /* faixas também na página do perfil próprio, acima do menu */
+ function renderProfileFaixas(){
+  var prof=document.getElementById('profile');if(!prof)return;
+  var menu=document.getElementById('perfilMenuFinal');if(!menu)return;
+  var box=document.getElementById('profileFaixas');
+  var key=(me().uid||'')+'|'+(me().agencyId||'')+'|'+myName();
+  if(!box){box=document.createElement('div');box.id='profileFaixas';box.style.margin='14px 0 4px';
+   menu.parentNode.insertBefore(box,menu);}
+  if(box.dataset.key!==key){box.dataset.key=key;
+   box.innerHTML=window.diamondFaixasHtml({self:true});
+   window.diamondLoadFaixas(box,{self:true});}
+ }
+ setTimeout(renderProfileFaixas,900);setInterval(renderProfileFaixas,3000);
 })();
 </script>
 </body>
