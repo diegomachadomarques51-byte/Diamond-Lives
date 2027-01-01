@@ -11671,7 +11671,7 @@ function renderStudioList(){
  }
  function metaOf(id){
   if(!meta[id])meta[id]={makingOffer:false,ignoreOffer:false,pending:[],retries:0,restartTimer:null,
-   polite:myId()>id,negotiationPending:false,relayTried:false};
+   polite:myId()>id,negotiationPending:false,relayTried:false,stage:0,lastTry:0,createdAt:Date.now(),watchdogAt:0};
   return meta[id];
  }
  async function negotiate(id){
@@ -11692,6 +11692,29 @@ function renderStudioList(){
   negotiate(id);
   return true;
  }
+ /* Kafeina (2027-01-01): selo "Voz sem conexao" e ela nao ouvia Diego.
+    A tentativa com relay so acontecia 1x e depois de 3 restarts parava
+    para sempre, dependendo de tocar no selo. Agora a voz se recupera
+    sozinha em etapas, sem parar enquanto estiver sentado:
+    1) relay entra na conexao atual + ICE restart;
+    2) conexao NOVA so via relay (forca TURN, atravessa CGNAT);
+    3) conexao nova completa (STUN+TURN+relay). Depois repete 2/3 com
+    espera crescente ate conectar. */
+ function resetPeer(id,relayOnly){
+  var m=metaOf(id);
+  if(sock&&sock.connected)sock.emit('signal',{to:id,data:{voiceReset:true}});
+  if(peers[id]){try{peers[id].close();}catch(e){}delete peers[id];}
+  m.pending=[];m.makingOffer=false;m.negotiationPending=false;m.createdAt=Date.now();
+  return createPeerInner(id,true,relayOnly);
+ }
+ function escalateVoice(id){
+  var pc=peers[id],m=metaOf(id);
+  if(!pc||pc.connectionState==='connected'||pc.connectionState==='closed')return;
+  m.stage=(m.stage||0)+1; m.lastTry=Date.now();
+  if(m.stage===1&&retryWithRelay(id,pc,m))return;
+  if(m.stage===2){resetPeer(id,true);return;}
+  if(m.stage>=3){m.stage=1;m.relayTried=false;resetPeer(id,false);return;}
+ }
  function ensurePeer(id,offerNow){
   if(!id||id===myId())return Promise.resolve(null);
   var existing=peers[id];
@@ -11706,13 +11729,14 @@ function renderStudioList(){
   peerPromises[id]=createPeerInner(id,offerNow).finally(function(){delete peerPromises[id];});
   return peerPromises[id];
  }
- async function createPeerInner(id,offerNow){
+ async function createPeerInner(id,offerNow,relayOnly){
   var servers=await iceServers();
+  if(relayOnly)servers=servers.filter(function(x){return String(x.urls).indexOf('turn:')===0;}).concat(PUBLIC_TURN);
   if(peers[id]&&peers[id].connectionState!=='closed'){
    if(offerNow)negotiate(id);
    return peers[id];
   }
-  var pc=new RTCPeerConnection({iceServers:servers,iceCandidatePoolSize:4});
+  var pc=new RTCPeerConnection(relayOnly?{iceServers:servers,iceTransportPolicy:'relay',iceCandidatePoolSize:4}:{iceServers:servers,iceCandidatePoolSize:4});
   peers[id]=pc; var m=metaOf(id); m.polite=myId()>id;
   var track=localTrack();
   if(track&&isSeated()){
@@ -11749,21 +11773,13 @@ function renderStudioList(){
   };
   pc.onconnectionstatechange=function(){
    var st=pc.connectionState;
-   if(st==='connected'){m.retries=0;return;}
+   if(st==='connected'){m.retries=0;m.stage=0;m.relayTried=false;return;}
    if(st==='failed'||st==='disconnected'){
     clearTimeout(m.restartTimer);
     m.restartTimer=setTimeout(function(){
-     if(peers[id]!==pc)return;
-     if(pc.connectionState==='connected')return;
-     if(retryWithRelay(id,pc,m))return; /* 1a falha: tenta via relay */
-     if(m.retries>=3){
-      if(window.toast&&isSeated())toast('⚠️ A voz não conectou nesta rede. Tente trocar Wi-Fi/dados móveis.');
-      return;
-     }
-     m.retries++;
-     try{pc.restartIce();}catch(e){}
-     negotiate(id);
-    },st==='failed'?600:3500);
+     if(peers[id]!==pc||pc.connectionState==='connected')return;
+     escalateVoice(id); /* relay -> relay forcado -> nova, sem desistir */
+    },st==='failed'?600:3000);
    }
   };
   if(offerNow)negotiate(id);
@@ -11778,6 +11794,13 @@ function renderStudioList(){
  window.diamondVoiceSignal=async function(from,data){
   if(!from||!data)return;
   known[from]=known[from]||{};
+  if(data.voiceReset){
+   /* O outro lado recriou a conexao (relay forcado/nova): fecha a velha
+      para a oferta nova nao bater no certificado antigo. */
+   if(peers[from]){try{peers[from].close();}catch(e){}delete peers[from];}
+   var mm=metaOf(from);mm.pending=[];mm.makingOffer=false;mm.negotiationPending=false;mm.createdAt=Date.now();
+   return;
+  }
   var pc=await ensurePeer(from,false);
   if(!pc)return;
   var m=metaOf(from);
@@ -11921,7 +11944,7 @@ function renderStudioList(){
   else if(typeof roomMuted!=='undefined'&&roomMuted)txt='🔇 Som da sala desligado';
   else if(!states.length)txt='🎤 Voz pronta';
   else if(states.some(function(x){return x==='connected';}))txt='🎤 Voz conectada';
-  else if(states.every(function(x){return x==='failed';}))txt='⚠️ Voz sem conexão — tocar p/ tentar';
+  else if(states.every(function(x){return x==='failed';}))txt='⚠️ Voz reconectando sozinha...';
   else txt='🎤 Voz conectando...';
   if(c.textContent!==txt)c.textContent=txt;
   c.style.display='block';
@@ -11946,6 +11969,19 @@ function renderStudioList(){
   if(t&&isSeated()&&t.id!==attachedTrackId)attachLocal(true);
   if(!isSeated())attachedTrackId='';
   if(isSeated())resumeAudios();
+  /* Vigia da voz: sentado e sem conectar ha >7s = escala sozinho
+     (relay, relay forcado, conexao nova), repetindo com espera de
+     8s, 12s, 16s... ate conectar. Nao depende de tocar no selo. */
+  if(isSeated()){
+   Object.keys(known).forEach(function(id){
+    if(id===myId())return;
+    var pc=peers[id],m=metaOf(id),now=Date.now();
+    if(!pc){if(now-(m.watchdogAt||0)>8000){m.watchdogAt=now;ensurePeer(id,myId()<id).then(function(){attachLocal(false);});}return;}
+    if(pc.connectionState==='connected'||pc.connectionState==='closed')return;
+    var age=now-(m.createdAt||now),wait=Math.min(8000+(m.stage||0)*4000,20000);
+    if(age>7000&&now-(m.lastTry||0)>wait){m.watchdogAt=now;escalateVoice(id);}
+   });
+  }
   updateChip();
  },1200);
 })();
