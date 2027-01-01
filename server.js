@@ -272,6 +272,7 @@ const users = {};
 const roomTrophy = {}; // troféu da sala: total de presentes recebidos
 const roomLocks = {}; // cadeiras bloqueadas por sala (memória do servidor)
 const roomSeatCounts = {}; // modo da sala (8/12/15/20/30) vindo do Firestore
+const roomAdmins = {}; // administradores da sala (rooms.managers no Firestore)
 const SEAT_COUNTS = [8, 12, 15, 20, 30];
 const STAFF_ROLES = ['owner', 'super_admin', 'admin'];
 
@@ -327,6 +328,7 @@ async function loadRoomMeta(room, token, fresh) {
       isPrivate: false, passwordHash: '', managers: [], blacklist: [], seatCount: seatCountFor(room) };
   }
   roomMetaCache[room] = { meta, expiresAt: Date.now() + 10000 };
+  if (meta.exists) roomAdmins[room] = meta.managers.slice();
   return meta;
 }
 function isStaff(socket) { return STAFF_ROLES.includes(socket.user.role || ''); }
@@ -349,7 +351,14 @@ function verifyRoomPassword(password, stored) {
   } catch (e) { return false; }
 }
 function publicSeatUser(id, u) {
-  return { id, name: u.name, seat: u.seat, uid: u.uid, photo: u.photo || '', official: !!u.official, vip: u.vip || 0, vipFx: u.vipFx || null, muted: !!u.muted, charm: Math.max(0, Math.floor(Number(u.charm) || 0)) };
+  const admins = roomAdmins[u.room] || [];
+  return { id, name: u.name, seat: u.seat, uid: u.uid, photo: u.photo || '', official: !!u.official, vip: u.vip || 0, vipFx: u.vipFx || null, muted: !!u.muted, charm: Math.max(0, Math.floor(Number(u.charm) || 0)), roomAdmin: admins.includes(u.uid) };
+}
+function roomOwnerUidFor(room, meta) {
+  return (meta && meta.ownerUid) || room;
+}
+function isRoomOwner(socket, room, meta) {
+  return room === socket.user.uid || (!!meta && meta.ownerUid === socket.user.uid);
 }
 // Entrada VIP1: no maximo uma vez a cada 45s por usuario+sala
 // (sair e voltar correndo / reconectar nao repete a animacao).
@@ -397,6 +406,8 @@ function seatState(room) {
   return {
     room,
     seatCount: seatCountFor(room),
+    ownerUid: room,
+    admins: (roomAdmins[room] || []).slice(),
     locked: lockedSeatsFor(room).slice(),
     seats: Object.entries(users)
       .filter(([, u]) => u.room === room && u.seat)
@@ -730,8 +741,10 @@ io.on('connection', (socket) => {
     const others = Object.entries(users)
       .filter(([id, u]) => id !== socket.id && u.room === room)
       .map(([id, u]) => publicSeatUser(id, u));
+    if (meta.exists) roomAdmins[room] = meta.managers.slice();
     socket.emit('room-meta', { room, seatCount: seatCountFor(room), isPrivate: !!meta.isPrivate,
-      ownerUid: users[socket.id].roomOwnerUid, canManage: canManageMeta(socket, meta) || ownRoom });
+      ownerUid: users[socket.id].roomOwnerUid, admins: (roomAdmins[room] || []).slice(),
+      canManage: canManageMeta(socket, meta) || ownRoom });
     socket.emit('room-users', others.filter(u => u.uid !== socket.user.uid || !u.seat));
     announceReleasedSeats(room, releasedOnJoin);
     io.to(room).emit('seat-state', seatState(room));
@@ -797,7 +810,7 @@ io.on('connection', (socket) => {
     const room = cleanText(payload.room, 80);
     if (!me || me.room !== room) return reply({ error: 'Entre na sala primeiro' });
     if (!(await canManageSeats(socket, room))) {
-      return reply({ error: 'Só o dono da sala ou gerente pode desbloquear cadeiras' });
+      return reply({ error: 'Só o dono ou administrador da sala pode abrir/fechar assentos' });
     }
     if (payload.all === true) {
       roomLocks[room] = payload.locked === true
@@ -820,7 +833,7 @@ io.on('connection', (socket) => {
     const count = Math.floor(Number(payload.seatCount));
     if (!me || me.room !== room) return reply({ error: 'Entre na sala primeiro' });
     if (!SEAT_COUNTS.includes(count)) return reply({ error: 'Modo inválido' });
-    if (!(await canManageSeats(socket, room))) return reply({ error: 'Só o dono ou gerente muda o modo da sala' });
+    if (!(await canManageSeats(socket, room))) return reply({ error: 'Só o dono ou administrador da sala muda o modo da sala' });
     setSeatCount(room, count);
     delete roomMetaCache[room];
     io.to(room).emit('room-mode', { room, seatCount: count });
@@ -851,10 +864,13 @@ io.on('connection', (socket) => {
     const targetUid = cleanText(payload.targetUid, 80);
     if (!me || me.room !== room || !targetUid) return reply({ error: 'Entre na sala primeiro' });
     if (targetUid === socket.user.uid) return reply({ error: 'Você não pode se expulsar' });
-    if (!(await canManageSeats(socket, room))) return reply({ error: 'Só o dono ou gerente expulsa da sala' });
+    if (!(await canManageSeats(socket, room))) return reply({ error: 'Só o dono ou administrador da sala expulsa da sala' });
     const meta = await loadRoomMeta(room, socket.user.token);
     if (targetUid === meta.ownerUid && socket.user.role !== 'owner') {
       return reply({ error: 'O dono da sala não pode ser expulso' });
+    }
+    if (meta.managers.includes(targetUid) && !isRoomOwner(socket, room, meta) && !isStaff(socket)) {
+      return reply({ error: 'Administrador da sala não expulsa outro administrador' });
     }
     let kicked = 0;
     for (const [id, u] of Object.entries(users)) {
@@ -870,7 +886,7 @@ io.on('connection', (socket) => {
     const me = users[socket.id];
     const room = cleanText(payload.room, 80);
     if (!me || me.room !== room) return reply({ error: 'Entre na sala primeiro' });
-    if (!(await canManageSeats(socket, room))) return reply({ error: 'Só o dono ou gerente' });
+    if (!(await canManageSeats(socket, room))) return reply({ error: 'Só o dono ou administrador da sala' });
     const meta = await loadRoomMeta(room, socket.user.token, true);
     setSeatCount(room, meta.seatCount);
     for (const [id, u] of Object.entries(users)) {
@@ -878,9 +894,74 @@ io.on('connection', (socket) => {
         kickFromRoom(id, 'blacklist');
       }
     }
+    if (meta.exists) roomAdmins[room] = meta.managers.slice();
     io.to(room).emit('room-mode', { room, seatCount: seatCountFor(room) });
+    io.to(room).emit('room-meta', { room, seatCount: seatCountFor(room), isPrivate: !!meta.isPrivate,
+      ownerUid: roomOwnerUidFor(room, meta), admins: (roomAdmins[room] || []).slice() });
     io.to(room).emit('seat-state', seatState(room));
-    reply({ ok: true, seatCount: seatCountFor(room) });
+    reply({ ok: true, seatCount: seatCountFor(room), admins: (roomAdmins[room] || []).slice() });
+  });
+
+  // Nomear/remover administrador: a lista mora no Firestore
+  // (rooms.managers, regras so deixam o dono gravar); aqui o servidor
+  // confere de novo que quem pede e o dono DESTA sala.
+  socket.on('room-admin-check', async (payload = {}, ack) => {
+    const reply = typeof ack === 'function' ? ack : () => {};
+    const me = users[socket.id];
+    const room = cleanText(payload.room, 80);
+    const targetUid = cleanText(payload.targetUid, 80);
+    if (!me || me.room !== room || !targetUid) return reply({ error: 'Entre na sala primeiro' });
+    if (targetUid === socket.user.uid) return reply({ error: 'O dono da sala já administra a própria sala' });
+    const meta = await loadRoomMeta(room, socket.user.token, true);
+    if (!isRoomOwner(socket, room, meta)) {
+      return reply({ error: 'Só o dono da sala pode nomear administrador' });
+    }
+    if (targetUid === meta.ownerUid) return reply({ error: 'O dono da sala já administra a própria sala' });
+    reply({ ok: true });
+  });
+
+  // Moderacao da sala pelo dono/administrador: mutar ou descer da
+  // cadeira. Administrador nao mexe no dono nem em outro administrador.
+  socket.on('room-moderate', async (payload = {}, ack) => {
+    const reply = typeof ack === 'function' ? ack : () => {};
+    const me = users[socket.id];
+    const room = cleanText(payload.room, 80);
+    const targetUid = cleanText(payload.targetUid, 80);
+    const action = cleanText(payload.action, 20);
+    if (!me || me.room !== room || !targetUid) return reply({ error: 'Entre na sala primeiro' });
+    if (action !== 'mute' && action !== 'unseat') return reply({ error: 'Ação inválida' });
+    if (targetUid === socket.user.uid) return reply({ error: 'Você não pode moderar a si mesmo' });
+    if (!(await canManageSeats(socket, room))) {
+      return reply({ error: 'Só o dono ou administrador da sala modera a sala' });
+    }
+    const meta = await loadRoomMeta(room, socket.user.token, true);
+    if (meta.exists) roomAdmins[room] = meta.managers.slice();
+    if (targetUid === roomOwnerUidFor(room, meta) && socket.user.role !== 'owner') {
+      return reply({ error: 'O dono da sala não pode ser moderado' });
+    }
+    if (meta.managers.includes(targetUid) && !isRoomOwner(socket, room, meta) && !isStaff(socket)) {
+      return reply({ error: 'Administrador da sala não modera outro administrador' });
+    }
+    let done = 0;
+    for (const [id, u] of Object.entries(users)) {
+      if (u.room !== room || u.uid !== targetUid) continue;
+      const targetSocket = io.sockets.sockets.get(id);
+      if (action === 'mute') {
+        u.muted = true;
+        if (targetSocket) targetSocket.emit('room-force-mute', { room });
+        io.to(room).emit('user-mic', { id, uid: u.uid, seat: u.seat, muted: true });
+      } else {
+        u.seat = 0;
+        u.charm = 0;
+        u.seatedAt = 0;
+        if (targetSocket) targetSocket.emit('room-unseated', { room });
+        io.to(room).emit('user-moved', publicSeatUser(id, u));
+      }
+      done++;
+    }
+    if (!done) return reply({ error: 'Usuário não está nesta sala' });
+    io.to(room).emit('seat-state', seatState(room));
+    reply({ ok: true, action, done });
   });
 
   socket.on('mic-state', (payload = {}) => {

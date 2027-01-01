@@ -4415,7 +4415,22 @@ window.diamondCanManageRoom = function(meta) {
   const role = window.diamondRole || '';
   if (window.diamondIsOwner || role === 'owner' || role === 'super_admin' || role === 'admin') return true;
   if (!window.diamondUid) return false;
-  return m.ownerUid === window.diamondUid || (m.managers || []).includes(window.diamondUid);
+  // Sala propria: a chave canonica e o UID do dono. Vale para quem ja
+  // esta na plataforma e para conta nova, mesmo se a meta ainda nao
+  // carregou/atualizou nesta tela.
+  return window.currentRoomKey === window.diamondUid
+    || m.id === window.diamondUid
+    || m.ownerUid === window.diamondUid
+    || window.currentRoomOwnerUid === window.diamondUid
+    || (m.managers || []).includes(window.diamondUid);
+};
+window.diamondIsRoomOwner = function(meta) {
+  const m = meta || window.currentRoomMeta || {};
+  return !!window.diamondUid && (
+    window.currentRoomKey === window.diamondUid
+    || m.id === window.diamondUid
+    || m.ownerUid === window.diamondUid
+    || window.currentRoomOwnerUid === window.diamondUid);
 };
 
 /* Senha da sala: PBKDF2-SHA256, sal ligado a chave da sala. O formato
@@ -4630,8 +4645,18 @@ window.diamondUpdateRoomList = async function(kind, targetUid, add) {
   const key = window.currentRoomKey;
   const meta = window.currentRoomMeta || {};
   if (!user || !key || !targetUid) return false;
-  if (kind === 'managers' && meta.ownerUid !== user.uid && !window.diamondIsOwner) {
-    toast('🚫 Só o dono da sala escolhe os gerentes'); return false;
+  if (kind === 'managers' && !window.diamondIsRoomOwner(meta)) {
+    toast('🚫 Só o dono da sala escolhe os administradores da sala'); return false;
+  }
+  if (kind === 'managers' && typeof socket !== 'undefined' && socket.connected) {
+    const allowed = await new Promise(resolve => {
+      let done = false;
+      const timer = setTimeout(() => { if (!done) { done = true; resolve(false); } }, 3000);
+      socket.emit('room-admin-check', { room: key, targetUid, add: !!add }, res => {
+        if (!done) { done = true; clearTimeout(timer); resolve(!!(res && res.ok)); }
+      });
+    });
+    if (!allowed) { toast('🚫 Só o dono da sala pode nomear administrador'); return false; }
   }
   if (!diamondCanManageRoom(meta)) { toast('🚫 Só o dono ou gerente da sala'); return false; }
   if (targetUid === meta.ownerUid) { toast('👑 O dono da sala não entra nessa lista'); return false; }
@@ -4752,7 +4777,7 @@ window.diamondLoadRoomCover = async function(key) {
 window.openRoomAdmin = async function(kind) {
   kind = kind === 'blacklist' ? 'blacklist' : 'managers';
   const meta = window.currentRoomMeta || {};
-  const title = kind === 'blacklist' ? '🚫 Lista negra da sala' : '👤 Gerentes da sala';
+  const title = kind === 'blacklist' ? '🚫 Lista negra da sala' : '🛡️ Administradores da sala';
   let old = document.getElementById('roomAdminPanel'); if (old) old.remove();
   const p = document.createElement('div');
   p.id = 'roomAdminPanel';
@@ -4761,7 +4786,7 @@ window.openRoomAdmin = async function(kind) {
     + '<div style="display:flex;align-items:center;gap:14px"><button id="raBack" style="border:none;background:none;font-size:26px;cursor:pointer">‹</button><b style="font-size:19px">' + title + '</b></div>'
     + '<p style="color:#6b7280;line-height:1.5">' + (kind === 'blacklist'
       ? 'Quem está aqui não entra nesta sala, em nenhum aparelho. Vale na hora.'
-      : 'Gerente desta sala pode bloquear cadeiras, mudar o modo, expulsar e cuidar da lista negra.') + '</p>'
+      : 'Administrador desta sala pode abrir/fechar assentos, mutar, descer da cadeira, expulsar e cuidar da lista negra. Não vira cargo da plataforma.') + '</p>'
     + '<div style="display:flex;gap:8px;margin:14px 0"><input id="raAppId" inputmode="numeric" placeholder="ID do usuário (ex.: 746748)" style="flex:1;padding:14px;border:1px solid #e5e7eb;border-radius:14px;font-size:16px">'
     + '<button id="raAdd" style="padding:14px 18px;border:none;border-radius:14px;background:#7c3aed;color:#fff;font-weight:900;cursor:pointer">Adicionar</button></div>'
     + '<div id="raList" style="text-align:center;color:#9ca3af;padding:20px 0">Carregando...</div></div>';
@@ -9110,7 +9135,7 @@ window.toggleRoomChat=function(){
  +'<h3 style="margin:0 0 14px">Ferramentas de entretenimento</h3><div style="display:grid;grid-template-columns:repeat(4,1fr);gap:16px;text-align:center;font-size:12px">'
  +tool('🏠','Modo de sala','openModeControl()')+tool('🎵','jogar música','openMusicPlayer()')+tool('🖼️','foto','openPhotoChat()')
  +'</div><h3 style="margin:22px 0 14px">Ferramentas básicas</h3><div style="display:grid;grid-template-columns:repeat(4,1fr);gap:16px;text-align:center;font-size:12px">'
- +tool('⚙️','Configuração dos quartos','openRoomConfigNew()')+tool('👤','gerente de quarto',"openRoomAdmin('managers')")+tool('🚫','Lista negra de sala',"openRoomAdmin('blacklist')")+tool('💬','Feedback',"toast('💬 Feedback enviado')")
+ +tool('⚙️','Configuração dos quartos','openRoomConfigNew()')+tool('🛡️','administrador da sala',"openRoomAdmin('managers')")+tool('🚫','Lista negra de sala',"openRoomAdmin('blacklist')")+tool('💬','Feedback',"toast('💬 Feedback enviado')")
  +tool('🎁','Registro de presente',"toast('🎁 Registro de presentes')")+tool('🔗','Partilhar','shareRoom()')+tool('🧹','Limpeza Anômala',"toast('🧹 Limpeza feita')")+tool('📱','Limpar tela',"document.getElementById('roomMsgs').innerHTML=''")
  +'</div></div>';
  function tool(icon,label,fn){return '<div onclick="closeFolha();'+fn+'" style="cursor:pointer"><div style="width:58px;height:58px;margin:auto;border:1px solid #e5e7eb;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:26px;color:#2e1065">'+icon+'</div><div style="margin-top:6px;color:#4b5563">'+esc(label)+'</div></div>'}
@@ -9122,7 +9147,7 @@ window.toggleRoomChat=function(){
  if(btns.length)btns[btns.length-1].setAttribute('onclick','openFolha()');
  window.shareRoom=function(){if(navigator.share)navigator.share({title:currentRoom,text:'Entre na minha sala Black Diamond Lives',url:location.href});else toast('🔗 Link da sala copiado')};
  window.openModeControl=function(){
-   if(window.diamondCanManageRoom&&!diamondCanManageRoom()){toast('🚫 Só o dono ou gerente muda o modo da sala');return;}
+   if(window.diamondCanManageRoom&&!diamondCanManageRoom()){toast('🚫 Só o dono ou administrador da sala muda o modo da sala');return;}
    var counts=[8,12,15,20,30],cur=Number((window.currentRoomMeta||{}).seatCount||window.diamondSeatCount||20);
    var box=document.createElement('div');box.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:130;display:flex;align-items:flex-end';
    box.innerHTML='<div style="background:#fff;color:#1e1b4b;width:100%;max-width:480px;margin:auto;border-radius:24px 24px 0 0;padding:20px;text-align:center"><h3>Controle de modo</h3><div id="modePreview" style="background:linear-gradient(180deg,#7c3aed,#3b0764);border-radius:18px;padding:18px;margin:14px auto;max-width:280px;color:#fff"></div><div style="display:flex;gap:8px;overflow-x:auto;justify-content:center">'+counts.map(function(c){return '<button onclick="previewMode('+c+',this)" style="padding:10px 14px;border-radius:99px;border:none;background:'+(c===cur?'#e9d5ff':'#f3f4f6')+';font-weight:700">'+c+' pessoas</button>'}).join('')+'</div><button id="modeUse" style="width:100%;padding:15px;border:none;border-radius:99px;background:linear-gradient(90deg,#7c3aed,#ec4899);color:#fff;font-weight:1000;margin-top:16px">Uso</button></div>';
@@ -10428,7 +10453,7 @@ window.diamondPrettyChoose=async function(id,modelIdx){
 <script>
 /* ===== Menu da cadeira/microfone (referência: folha branca inferior) ===== */
 (function(){
-  var state={locked:null,mySeat:0,muted:false,room:''};
+  var state={locked:null,mySeat:0,muted:false,room:'',admins:[],ownerUid:'',canManage:false};
   var sock=(typeof socket!=='undefined'?socket:sock);
   function roomTitle(){return (typeof currentRoom!=='undefined'&&currentRoom)||window.currentRoom||'';}
   function myNameVal(){return (typeof myName!=='undefined'&&myName)||'Usuário';}
@@ -10445,6 +10470,35 @@ window.diamondPrettyChoose=async function(id,modelIdx){
     return !!(window.currentRoomOwnerUid&&window.diamondUid&&window.currentRoomOwnerUid===window.diamondUid);
   }
   window.diamondCanManageSeats=canManage;
+  function isRoomOwner(){
+    if(window.diamondIsRoomOwner)return diamondIsRoomOwner();
+    return !!(window.diamondUid&&(roomKey()===window.diamondUid||state.ownerUid===window.diamondUid||window.currentRoomOwnerUid===window.diamondUid));
+  }
+  function isRoomAdmin(uid){
+    if(!uid)return false;
+    if((state.admins||[]).indexOf(uid)>=0)return true;
+    var managers=((window.currentRoomMeta||{}).managers||[]);
+    return managers.indexOf(uid)>=0;
+  }
+  function paintRoomAdmin(el){
+    if(!el)return;
+    var uid=el.dataset.uid||'';
+    var admin=!!uid&&el.classList.contains('occupied')&&isRoomAdmin(uid);
+    el.classList.toggle('room-admin',admin);
+    el.dataset.roomAdmin=admin?'1':'';
+    var tag=el.querySelector('.seat-room-admin');
+    if(admin&&!tag){
+      tag=document.createElement('span');
+      tag.className='seat-room-admin';
+      tag.textContent='🛡️ ADMIN DA SALA';
+      var small=el.querySelector('small');
+      if(small&&small.nextSibling)el.insertBefore(tag,small.nextSibling);
+      else el.appendChild(tag);
+    }
+  }
+  function paintAllRoomAdmins(){
+    document.querySelectorAll('.chair').forEach(paintRoomAdmin);
+  }
   function roomKey(){return (typeof currentRoomKey!=='undefined'&&currentRoomKey)||window.currentRoomKey||'';}
   function applyLocks(locked){
     if(!Array.isArray(locked))return;
@@ -10470,7 +10524,7 @@ window.diamondPrettyChoose=async function(id,modelIdx){
   function clearChair(el){
     if(!el)return;
     var locked=el.classList.contains('locked');
-    el.classList.remove('occupied'); delete el.dataset.user; delete el.dataset.uid; delete el.dataset.muted;
+    el.classList.remove('occupied'); el.classList.remove('room-admin'); delete el.dataset.user; delete el.dataset.uid; delete el.dataset.muted; delete el.dataset.roomAdmin;
     var seatEl=el.querySelector('.seat');
     if(seatEl&&window.seatHTML)seatEl.innerHTML=seatHTML(Number(el.dataset.seat),locked);
     var small=el.querySelector('small'); if(small)small.textContent=el.dataset.seat;
@@ -10493,6 +10547,8 @@ window.diamondPrettyChoose=async function(id,modelIdx){
     if(u.id)el.dataset.user=u.id;
     if(u.uid)el.dataset.uid=u.uid;
     if(window.showSeatPhoto)showSeatPhoto(el,u.name||'Usuário',u.photo||'');
+    if(u.roomAdmin&&u.uid&&state.admins.indexOf(u.uid)<0)state.admins.push(u.uid);
+    paintRoomAdmin(el);
     setMutedBadge(el,!!u.muted);
     if(u.uid&&window.diamondUid&&u.uid===window.diamondUid)state.mySeat=Number(u.seat);
     if(window.refreshRoomHeader)refreshRoomHeader();
@@ -10501,6 +10557,12 @@ window.diamondPrettyChoose=async function(id,modelIdx){
     if(!data)return;
     if(data.room&&roomKey()&&data.room!==roomKey())return;
     state.room=data.room||roomKey();
+    if(Array.isArray(data.admins))state.admins=data.admins.slice();
+    if(data.ownerUid)state.ownerUid=data.ownerUid;
+    if(window.currentRoomMeta){
+      if(Array.isArray(data.admins))window.currentRoomMeta.managers=data.admins.slice();
+      if(data.ownerUid)window.currentRoomMeta.ownerUid=data.ownerUid;
+    }
     if(data.seatCount&&window.buildChairs&&window.diamondSeatCount!==data.seatCount)buildChairs(data.seatCount);
     if(Array.isArray(data.locked))applyLocks(data.locked);
     if(Array.isArray(data.seats)){
@@ -10519,6 +10581,7 @@ window.diamondPrettyChoose=async function(id,modelIdx){
         if(!cur||(el.dataset.uid&&cur.uid&&el.dataset.uid!==cur.uid))clearChair(el);
       });
       seats.forEach(placeSeat);
+      paintAllRoomAdmins();
       var mine=seats.find(function(u){return u.uid&&window.diamondUid&&u.uid===window.diamondUid;});
       state.mySeat=mine?Number(mine.seat)||0:0;
       if(typeof seated!=='undefined')seated=!!state.mySeat;
@@ -10562,12 +10625,17 @@ window.diamondPrettyChoose=async function(id,modelIdx){
     });
     sock.on('room-meta',function(d){
       if(!d||(d.room&&d.room!==roomKey()))return;
+      if(Array.isArray(d.admins))state.admins=d.admins.slice();
+      if(d.ownerUid)state.ownerUid=d.ownerUid;
+      state.canManage=!!d.canManage;
       if(window.currentRoomMeta){
         window.currentRoomMeta.seatCount=d.seatCount;
         window.currentRoomMeta.isPrivate=!!d.isPrivate;
         if(d.ownerUid)window.currentRoomMeta.ownerUid=d.ownerUid;
+        if(Array.isArray(d.admins))window.currentRoomMeta.managers=d.admins.slice();
       }
       if(d.ownerUid)window.currentRoomOwnerUid=d.ownerUid;
+      paintAllRoomAdmins();
       if(window.buildChairs&&window.diamondSeatCount!==d.seatCount)buildChairs(d.seatCount);
     });
     function leaveDenied(msg){
@@ -10586,6 +10654,26 @@ window.diamondPrettyChoose=async function(id,modelIdx){
       if(d&&d.reason==='password'&&window._diamondRoomPass)delete window._diamondRoomPass[d.room];
       leaveDenied(msg);
     });
+    sock.on('room-force-mute',function(d){
+      if(d&&d.room&&roomKey()&&d.room!==roomKey())return;
+      state.muted=true;
+      try{micOn=false;}catch(e){}
+      try{if(typeof localStream!=='undefined'&&localStream)localStream.getAudioTracks().forEach(function(t){t.enabled=false;});}catch(e){}
+      var btn=document.getElementById('micBtn'); if(btn)btn.textContent='🔇';
+      var el=document.querySelector('.chair[data-seat="'+state.mySeat+'"]');
+      setMutedBadge(el,true);
+      if(sock&&sock.connected)sock.emit('mic-state',{room:roomKey(),muted:true});
+      if(window.toast)toast('🔇 Você foi mutado pela administração da sala');
+    });
+    sock.on('room-unseated',function(d){
+      if(d&&d.room&&roomKey()&&d.room!==roomKey())return;
+      var el=document.querySelector('.chair[data-seat="'+state.mySeat+'"]');
+      if(el)clearChair(el);
+      state.mySeat=0;
+      try{seated=false;}catch(e){}
+      if(window.refreshRoomHeader)refreshRoomHeader();
+      if(window.toast)toast('🪑 Você foi descido da cadeira pela administração da sala');
+    });
     sock.on('room-kicked',function(d){
       if(d&&d.room&&roomKey()&&d.room!==roomKey())return;
       leaveDenied(d&&d.reason==='blacklist'
@@ -10603,7 +10691,7 @@ window.diamondPrettyChoose=async function(id,modelIdx){
         var uid=el.dataset.uid||'';
         if(uid&&seenOccUid[uid])return;
         if(uid)seenOccUid[uid]=1;
-        occupied.push({seat:Number(el.dataset.seat),id:el.dataset.user||'',uid:uid,name:(el.querySelector('small')||{}).textContent||'',muted:el.dataset.muted==='1'});
+        occupied.push({seat:Number(el.dataset.seat),id:el.dataset.user||'',uid:uid,name:(el.querySelector('small')||{}).textContent||'',muted:el.dataset.muted==='1',roomAdmin:el.dataset.roomAdmin==='1'});
       });
       rawBuild(n);
       if(state.locked)applyLocks(state.locked);
@@ -10614,6 +10702,8 @@ window.diamondPrettyChoose=async function(id,modelIdx){
           if(u.id)el.dataset.user=u.id;
           if(u.uid)el.dataset.uid=u.uid;
           if(window.showSeatPhoto)showSeatPhoto(el,u.name,u.uid&&window.diamondUid&&u.uid===window.diamondUid?(window.myPhoto?myPhoto():''):'');
+          if(u.roomAdmin&&u.uid&&state.admins.indexOf(u.uid)<0)state.admins.push(u.uid);
+          paintRoomAdmin(el);
           setMutedBadge(el,u.muted);
         }
       });
@@ -10661,7 +10751,7 @@ window.diamondPrettyChoose=async function(id,modelIdx){
     var res=await emitAck('seat-lock-update',payload,3000);
     if(res&&res.ok){
       applyLocks(res.lockedSeats||[]);
-      if(window.toast)toast(all?'🔓 Todas as posições desbloqueadas':(locked?'🔒 Mic '+seat+' bloqueado':'🔓 Mic '+seat+' desbloqueado'));
+      if(window.toast)toast(all?'🔓 Todos os assentos abertos':(locked?'🔒 Assento '+seat+' fechado':'🔓 Assento '+seat+' aberto'));
       return true;
     }
     if(res&&res.error){
@@ -10674,7 +10764,7 @@ window.diamondPrettyChoose=async function(id,modelIdx){
     else if(locked){if(cur.indexOf(Number(seat))<0)cur.push(Number(seat));}
     else cur=cur.filter(function(n){return n!==Number(seat);});
     applyLocks(cur);
-    if(window.toast)toast(all?'🔓 Todas as posições desbloqueadas':(locked?'🔒 Mic '+seat+' bloqueado':'🔓 Mic '+seat+' desbloqueado'));
+    if(window.toast)toast(all?'🔓 Todos os assentos abertos':(locked?'🔒 Assento '+seat+' fechado':'🔓 Assento '+seat+' aberto'));
     return true;
   }
   window.diamondSetSeatLock=setSeatLock;
@@ -10840,7 +10930,30 @@ window.diamondPrettyChoose=async function(id,modelIdx){
         items.push({label:'💬 Enviar mensagem',fn:function(){closeSlotMenu();if(window.diamondStartChat)diamondStartChat(occUid,occName);}});
         items.push({label:(window.isBlocked&&isBlocked(occUid)?'✅ Desbloquear ':'🚫 Bloquear ')+occName,danger:true,fn:function(){if(window.toggleBlockUser)toggleBlockUser(occUid,occName);}});
         items.push({label:'⚠️ Denunciar '+occName,fn:function(){closeSlotMenu();if(window.reportUser)reportUser(occUid,occName);}});
-        if(manage&&occUid!==(window.currentRoomMeta||{}).ownerUid){
+        var roomOwnerUid=state.ownerUid||(window.currentRoomMeta||{}).ownerUid||window.currentRoomOwnerUid||'';
+        var targetIsAdmin=isRoomAdmin(occUid);
+        if(isRoomOwner()&&occUid!==roomOwnerUid){
+          items.push({label:targetIsAdmin?'🛡️ Remover administrador da sala':'🛡️ Adicionar administrador da sala',fn:async function(){
+            closeSlotMenu();
+            if(window.diamondUpdateRoomList&&await diamondUpdateRoomList('managers',occUid,!targetIsAdmin)){
+              if(targetIsAdmin)state.admins=state.admins.filter(function(u){return u!==occUid;});
+              else if(state.admins.indexOf(occUid)<0)state.admins.push(occUid);
+              paintAllRoomAdmins();
+              if(window.toast)toast(targetIsAdmin?'🛡️ Administrador da sala removido':'🛡️ '+occName+' agora é administrador da sala');
+            }
+          }});
+        }
+        if(manage&&occUid!==roomOwnerUid&&(isRoomOwner()||!targetIsAdmin)){
+          items.push({label:'🔇 Mutar usuário',fn:async function(){
+            closeSlotMenu();
+            var res=await emitAck('room-moderate',{room:roomKey(),targetUid:occUid,action:'mute'},3000);
+            if(window.toast)toast(res&&res.ok?'🔇 Usuário mutado':'🚫 '+((res&&res.error)||'Não consegui mutar'));
+          }});
+          items.push({label:'🪑 Descer da cadeira',fn:async function(){
+            closeSlotMenu();
+            var res=await emitAck('room-moderate',{room:roomKey(),targetUid:occUid,action:'unseat'},3000);
+            if(window.toast)toast(res&&res.ok?'🪑 Usuário descido da cadeira':'🚫 '+((res&&res.error)||'Não consegui descer'));
+          }});
           items.push({label:'🚪 Expulsar da sala',danger:true,fn:function(){closeSlotMenu();if(window.diamondKickFromRoom)diamondKickFromRoom(occUid,false);}});
           items.push({label:'🚫 Lista negra da sala',danger:true,fn:function(){closeSlotMenu();if(window.diamondKickFromRoom)diamondKickFromRoom(occUid,true);}});
         }
@@ -10868,8 +10981,8 @@ window.diamondPrettyChoose=async function(id,modelIdx){
     items.push({label:'Convite',disabled:locked&&!manage,fn:function(){openInvite(seat);}});
     items.push({label:'Muta Mi',fn:function(){closeSlotMenu();muteMine(true);}});
     if(manage){
-      items.push({label:locked?'Desbloquear mic':'Bloquear mic',fn:async function(){closeSlotMenu();await setSeatLock(seat,!locked,false);}});
-      if((state.locked||[]).length)items.push({label:'Desbloquear todas as posições.',fn:async function(){closeSlotMenu();await setSeatLock(0,false,true);}});
+      items.push({label:locked?'🔓 Abrir assento':'🔒 Fechar assento',fn:async function(){closeSlotMenu();await setSeatLock(seat,!locked,false);}});
+      if((state.locked||[]).length)items.push({label:'🔓 Abrir todos os assentos',fn:async function(){closeSlotMenu();await setSeatLock(0,false,true);}});
     }
     items.push({label:'Mover para este assento',disabled:locked&&!manage,fn:function(){closeSlotMenu();moveToSeat(el);}});
     sheet(items);
@@ -10878,7 +10991,7 @@ window.diamondPrettyChoose=async function(id,modelIdx){
   window.toggleLock=function(){
     var el=window.slotEl;
     if(!el)return;
-    if(!canManage()){if(window.toast)toast('🚫 Só o dono ou gerente pode bloquear cadeiras');closeSlotMenu();return;}
+    if(!canManage()){if(window.toast)toast('🚫 Só o dono ou administrador da sala pode abrir/fechar assentos');closeSlotMenu();return;}
     closeSlotMenu();
     setSeatLock(Number(el.dataset.seat),!el.classList.contains('locked'),false);
   };
@@ -12583,6 +12696,8 @@ function renderStudioList(){
 .seat-charm{display:none;margin:3px auto 0;width:max-content;max-width:92%;padding:1px 8px 2px;border-radius:99px;background:linear-gradient(90deg,rgba(131,24,67,.92),rgba(219,39,119,.92) 55%,rgba(124,58,237,.92));border:1px solid rgba(251,191,36,.9);color:#fff7ed;font-size:10.5px;font-weight:900;line-height:1.35;letter-spacing:.2px;white-space:nowrap;box-shadow:0 3px 10px rgba(0,0,0,.5),0 0 10px rgba(219,39,119,.45);text-shadow:0 1px 3px rgba(0,0,0,.7);pointer-events:none}
 .chair.occupied .seat-charm{display:block}
 .seat-charm b{color:#fde68a;font-weight:900}
+.seat-room-admin{display:none;margin:2px auto 0;width:max-content;max-width:96%;padding:1px 7px;border-radius:99px;background:linear-gradient(90deg,#075985,#0284c7 55%,#0ea5e9);border:1px solid rgba(251,191,36,.95);color:#fff;font-size:8.5px;font-weight:1000;line-height:1.3;letter-spacing:.4px;white-space:nowrap;box-shadow:0 3px 10px rgba(0,0,0,.5),0 0 10px rgba(14,165,233,.55);text-shadow:0 1px 3px rgba(0,0,0,.7);pointer-events:none}
+.chair.occupied.room-admin .seat-room-admin{display:block}
 </style>
 <script>
 /* ===== Marcador de carisma da cadeira (pedido de Diego 2027-01-01) =====
