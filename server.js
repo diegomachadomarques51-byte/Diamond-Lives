@@ -404,8 +404,17 @@ function validGiftTx(socket, txId) {
 function giftRecipients(room, senderId, to) {
   const senderUid = users[senderId]?.uid;
   const inRoom = Object.entries(users).filter(([, u]) => u.room === room);
-  const others = inRoom.filter(([id, u]) =>
-    id !== senderId && u.seat && !(u.blocked || []).includes(senderUid));
+  // Para Todos = TODOS os sentados que recebem: exclui o remetente
+  // (por socket E por uid, para duplicado/reconexao nao receber),
+  // exclui quem bloqueou o remetente e nao repete a mesma conta.
+  const seen = new Set();
+  const others = inRoom.filter(([id, u]) => {
+    if (id === senderId || !u.seat || u.uid === senderUid) return false;
+    if ((u.blocked || []).includes(senderUid)) return false;
+    if (seen.has(u.uid)) return false;
+    seen.add(u.uid);
+    return true;
+  });
   if (to === 'Todos') return others.length ? others : [[senderId, users[senderId]]];
   const target = others.find(([, u]) => u.name === to || u.uid === to);
   if (target) return [target];
@@ -414,12 +423,27 @@ function giftRecipients(room, senderId, to) {
   if (!others.length) return [[senderId, users[senderId]]];
   return [];
 }
-function creditGift(room, senderId, senderName, to, cost, lucky, txId) {
+function giftPlan(room, senderId, to, cost, payload) {
+  const recipients = giftRecipients(room, senderId, to);
+  const count = recipients.length;
+  const totalCost = cost * count;
+  // Cliente novo manda a cotacao (quantos recebem e total debitado).
+  // Se a sala mudou entre cotar e enviar, recusa para o cliente
+  // devolver o total e ninguem receber a menos/a mais.
+  if (payload && payload.recipientCount != null
+      && Math.floor(Number(payload.recipientCount)) !== count) return null;
+  if (payload && payload.totalCost != null
+      && Math.floor(Number(payload.totalCost)) !== totalCost) return null;
+  return { recipients, count, totalCost };
+}
+function creditGift(room, senderId, senderName, to, cost, lucky, txId, targets) {
   // Presente da sorte credita 20% do valor; os demais, 100%.
+  // No Para Todos CADA sentado recebe esse valor, e o trofeu da sala
+  // soma o valor de todos os que receberam.
   const credit = Math.floor(cost * (lucky ? 0.2 : 1));
-  roomTrophy[room] = (roomTrophy[room] || 0) + credit;
+  targets = targets || giftRecipients(room, senderId, to);
+  roomTrophy[room] = (roomTrophy[room] || 0) + credit * targets.length;
   io.to(room).emit('trophy-update', { room, trophy: roomTrophy[room] });
-  const targets = giftRecipients(room, senderId, to);
   const charmSeats = [];
   for (const [id, u] of targets) {
     // Marcador de carisma da cadeira: soma o valor contabilizado
@@ -895,6 +919,24 @@ io.on('connection', (socket) => {
     reply({ ok: true });
   });
 
+  // Cotacao do Para Todos: quantos sentados recebem de verdade
+  // (sem o remetente e sem quem bloqueou ele), para o cliente
+  // debitar o total certo uma unica vez antes de enviar.
+  socket.on('gift-quote', (payload = {}, ack) => {
+    const reply = typeof ack === 'function' ? ack : () => {};
+    const me = users[socket.id];
+    const room = cleanText(payload.room, 80);
+    const to = cleanText(payload.to, 80);
+    if (!me || me.room !== room) return reply({ error: 'Entre na sala primeiro' });
+    const recipients = giftRecipients(room, socket.id, to);
+    if (!recipients.length) return reply({ error: 'Destinatário inválido' });
+    reply({
+      ok: true,
+      recipientCount: recipients.length,
+      recipients: recipients.map(([, u]) => ({ uid: u.uid, name: u.name, seat: u.seat || 0 })),
+    });
+  });
+
   socket.on('send-gift', (payload = {}, ack) => {
     const reply = typeof ack === 'function' ? ack : () => {};
     const me = users[socket.id];
@@ -905,10 +947,16 @@ io.on('connection', (socket) => {
     const txId = validGiftTx(socket, payload.txId);
     if (!me || me.room !== room || !emoji || !txId) return reply({ error: 'Presente inválido' });
     if (!Number.isFinite(cost) || cost < 1 || cost > 2000000) return reply({ error: 'Valor de presente inválido' });
-    if (!giftRecipients(room, socket.id, to).length) return reply({ error: 'Destinatário inválido' });
-    io.to(room).emit('receive-gift', { name: me.name, emoji, to, uid: socket.user.uid, txId, giftName: cleanText(payload.giftName, 60), giftEffect: cleanGiftEffect(payload.giftEffect) });
-    creditGift(room, socket.id, me.name, to, cost, false, txId);
-    reply({ ok: true, txId });
+    const plan = giftPlan(room, socket.id, to, cost, payload);
+    if (!plan || !plan.count) return reply({ error: 'Os destinatários mudaram, tente de novo' });
+    io.to(room).emit('receive-gift', {
+      name: me.name, emoji, to, uid: socket.user.uid, txId,
+      giftName: cleanText(payload.giftName, 60), giftEffect: cleanGiftEffect(payload.giftEffect),
+      recipientCount: plan.count, totalCost: plan.totalCost,
+      recipientUids: plan.recipients.map(([, u]) => u.uid),
+    });
+    creditGift(room, socket.id, me.name, to, cost, false, txId, plan.recipients);
+    reply({ ok: true, txId, recipientCount: plan.count, totalCost: plan.totalCost });
   });
 
   socket.on('lucky-roll', (payload = {}, ack) => {
@@ -923,27 +971,34 @@ io.on('connection', (socket) => {
     if (!emoji || !txId || !Number.isFinite(cost) || cost < 20 || cost > 10000) {
       return reply({ error: 'Valor de presente inválido' });
     }
-    if (!giftRecipients(room, socket.id, to).length) return reply({ error: 'Destinatário inválido' });
+    const plan = giftPlan(room, socket.id, to, cost, payload);
+    if (!plan || !plan.count) return reply({ error: 'Os destinatários mudaram, tente de novo' });
     let roll = crypto.randomInt(1000000);
     let multiplier = 0;
     for (const [mult, weight] of LUCKY_TABLE) {
       if (roll < weight) { multiplier = mult; break; }
       roll -= weight;
     }
-    const payout = cost * multiplier;
-    io.to(room).emit('receive-gift', { name: me.name, emoji, to, uid: socket.user.uid, giftName: cleanText(payload.giftName, 60), giftEffect: cleanGiftEffect(payload.giftEffect) });
-    creditGift(room, socket.id, me.name, to, cost, true, txId);
+    // Volta da sorte sobre o total debitado (valor x quem recebe).
+    const payout = plan.totalCost * multiplier;
+    io.to(room).emit('receive-gift', {
+      name: me.name, emoji, to, uid: socket.user.uid, txId,
+      giftName: cleanText(payload.giftName, 60), giftEffect: cleanGiftEffect(payload.giftEffect),
+      recipientCount: plan.count, totalCost: plan.totalCost,
+      recipientUids: plan.recipients.map(([, u]) => u.uid),
+    });
+    creditGift(room, socket.id, me.name, to, cost, true, txId, plan.recipients);
     // Ganho aparece para TODOS da sala (cartão no chat + faixa voando).
     // 0x nunca é anunciado; diamantes creditados não vão neste evento.
     if (multiplier > 0 && payout > 0) {
       io.to(room).emit('lucky-result', {
-        name: me.name, multiplier, payout, cost, uid: socket.user.uid,
+        name: me.name, multiplier, payout, cost: plan.totalCost, uid: socket.user.uid,
         photo: me.photo || '', vip: me.vip || 0,
         level: Math.min(100, Math.max(0, Number(payload.level) || 0)),
         giftName: cleanText(payload.giftName, 40),
       });
     }
-    reply({ multiplier, payout, txId });
+    reply({ multiplier, payout, txId, recipientCount: plan.count, totalCost: plan.totalCost });
   });
 
   socket.on('leave-room', () => {

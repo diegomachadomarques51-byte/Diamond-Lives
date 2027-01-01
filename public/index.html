@@ -2183,12 +2183,12 @@ socket.on('room-message',({name,text,uid,vip,balao})=>{
   diamondRoomAppend('<div class="msg'+(balao==='vip1'?' vip1Msg':'')+'"><b'+(vip===1?' class="vip1Name"':'')+'>'+esc(name)+':</b> '+esc(text)+'</div>');
   if(uid?uid!==window.diamondUid:name!==myName)notifyNewMessage(name,text);
 });
-socket.on('receive-gift', ({ name, emoji, to, uid, txId, giftName, giftEffect }) => {
+socket.on('receive-gift', ({ name, emoji, to, uid, txId, giftName, giftEffect, recipientUids }) => {
   if(uid&&isBlocked(uid))return;
   if(txId&&typeof diamondLocalGiftFlights!=='undefined'&&diamondLocalGiftFlights.has(txId)){
     diamondLocalGiftFlights.delete(txId);
   }else{
-    flyGift(name, to, emoji, giftName, giftEffect&&giftEffect.imageUrl, uid);
+    flyGift(name, to, emoji, giftName, giftEffect&&giftEffect.imageUrl, uid, recipientUids);
   }
   diamondRoomAppend(`<div class="msg">🎁 <b>${esc(name)}</b> enviou ${esc(diamondGiftCleanName(giftName)||emoji)} para <b>${esc(to)}</b></div>`);
   // Efeito nao depende so do remetente: resolve tambem pelo nome recebido.
@@ -2297,15 +2297,21 @@ document.getElementById('gifts').insertAdjacentHTML('beforebegin','<div style="d
 renderGifts(giftList);
   function toggleGifts(){const p=document.getElementById('giftPanel');p.style.display=p.style.display==='block'?'none':'block';}
 
-let giftTo='Todos';
-function pickRecipient(id){giftTo=id;buildRecipients()}
+let giftTo='Todos';window.giftTo=giftTo;
+function pickRecipient(id){giftTo=id;window.giftTo=id;buildRecipients()}
 function buildRecipients(){
 const box=document.getElementById('recipients');
-let people=[{id:'Todos',name:'Todos',icon:'👥'},{id:myName,name:'Só pra mim',icon:'🙋'}];
+let seatedOthers=[],seenUid={};
 document.querySelectorAll('.chair.occupied').forEach(c=>{
-let n=c.querySelector('small')?.textContent;
-if(n&&n!==myName)people.push({id:n,name:n,icon:'👤'});
+let n=(c.querySelector('small')?.textContent||'').trim();
+let uid=c.dataset.uid||'';
+if(uid&&window.diamondUid&&uid===window.diamondUid)return;
+if(!uid&&n===myName)return;
+if(uid&&seenUid[uid])return;
+if(uid)seenUid[uid]=1;
+if(n)seatedOthers.push({id:uid||n,name:n,icon:'👤'});
 });
+let people=[{id:'Todos',name:'Todos'+(seatedOthers.length?' ('+seatedOthers.length+')':''),icon:'👥'},{id:window.diamondUid||myName,name:'Só pra mim',icon:'🙋'}].concat(seatedOthers);
 box.innerHTML=people.map(p=>`<div onclick="pickRecipient(${diamondJsArg(p.id)})" style="text-align:center;min-width:58px;cursor:pointer;opacity:${giftTo===p.id?1:.55}"><div style="width:52px;height:52px;margin:auto;border-radius:50%;background:#2a2a3a;display:flex;align-items:center;justify-content:center;font-size:24px;border:2px solid ${giftTo===p.id?'#ff2e88':'transparent'}">${esc(p.icon)}</div><small>${esc(p.name)}</small></div>`).join('');
 }
 let comboN=0,comboLast='',comboTimer;
@@ -2524,12 +2530,22 @@ function diamondSpawnGiftFlight(o){
   }
   setTimeout(finish,o.delay+o.duration+450);
 }
-function flyGift(from,to,emoji,giftName,img,uid){
+function flyGift(from,to,emoji,giftName,img,uid,recipientUids){
   let occupied=[...document.querySelectorAll('.chair.occupied')];
   let targets;
   if(to==='Todos'){
-    // Para Todos voa para cada sentado que recebe; sozinho, voa para si.
-    targets=occupied.filter(c=>diamondChairName(c)!==String(from||'').trim());
+    // Para Todos voa para CADA sentado que recebe. Com a lista de uids
+    // do servidor, voa exatamente para quem foi creditado (sem o
+    // remetente e sem quem bloqueou ele); sozinho, voa para si.
+    if(Array.isArray(recipientUids)&&recipientUids.length){
+      let wanted={};recipientUids.forEach(u=>wanted[u]=1);
+      targets=occupied.filter(c=>c.dataset.uid&&wanted[c.dataset.uid]);
+    }
+    if(!targets||!targets.length){
+      targets=occupied.filter(c=>(!uid||c.dataset.uid!==uid)&&diamondChairName(c)!==String(from||'').trim());
+    }
+    let seenSeat={};
+    targets=targets.filter(c=>{let k=c.dataset.uid||c.dataset.seat;if(seenSeat[k])return false;seenSeat[k]=1;return true;});
     if(!targets.length)targets=occupied.slice(0,1);
   }else{
     targets=[chairOf(to)||chairOf(from)||occupied[0]].filter(Boolean);
@@ -2605,7 +2621,7 @@ async function diamondFlushGiftDebit(){
   if(diamondGiftDebitBusy||!diamondGiftDebitPending.length)return;
   let batch=[],total=0;
   while(diamondGiftDebitPending.length&&batch.length<60
-      &&total+diamondGiftDebitPending[0].cost<=9500000){
+      &&(!batch.length||total+diamondGiftDebitPending[0].cost<=9500000)){
     let item=diamondGiftDebitPending.shift();
     batch.push(item);total+=item.cost;
   }
@@ -2625,45 +2641,92 @@ async function diamondFlushGiftDebit(){
     }
   }
 }
-function diamondLocalGiftFlight(txId,to,emoji,name,img){
+
+/* Para Todos: cota no servidor quantos sentados recebem de verdade
+   (sem o remetente e sem quem bloqueou ele) para debitar o TOTAL
+   uma unica vez e cada um receber o presente. Sem resposta, usa as
+   cadeiras ocupadas da tela. */
+function diamondGiftLocalRecipients(to){
+  if(to!=='Todos')return[{uid:to,name:to}];
+  let list=[],seen={};
+  document.querySelectorAll('.chair.occupied').forEach(c=>{
+    let uid=c.dataset.uid||'';
+    let name=diamondChairName(c);
+    if(uid&&window.diamondUid&&uid===window.diamondUid)return;
+    if(!uid&&name===myName)return;
+    if(uid&&seen[uid])return;
+    if(uid)seen[uid]=1;
+    list.push({uid:uid||name,name:name});
+  });
+  if(!list.length)list.push({uid:window.diamondUid||myName,name:myName});
+  return list;
+}
+function diamondGiftPlan(to,cost){
+  if(to!=='Todos')return Promise.resolve({count:1,totalCost:cost,recipients:diamondGiftLocalRecipients(to)});
+  return new Promise(resolve=>{
+    let done=false;
+    const fin=recipients=>{
+      if(done)return;done=true;
+      if(!Array.isArray(recipients)||!recipients.length)recipients=diamondGiftLocalRecipients(to);
+      resolve({count:recipients.length,totalCost:cost*recipients.length,recipients});
+    };
+    try{
+      socket.emit('gift-quote',{room:currentRoomKey,to},res=>{
+        fin(res&&res.ok?res.recipients:null);
+      });
+    }catch(e){fin(null);}
+    setTimeout(()=>fin(null),1500);
+  });
+}
+function diamondLocalGiftFlight(txId,to,emoji,name,img,recipientUids){
   diamondLocalGiftFlights.add(txId);
   setTimeout(()=>diamondLocalGiftFlights.delete(txId),15000);
-  flyGift(myName,to,emoji,name,img,window.diamondUid||'');
+  flyGift(myName,to,emoji,name,img,window.diamondUid||'',recipientUids);
 }
 async function sendGift(emoji,cost,name,backpackName,giftMeta,img){
   cost=Math.trunc(Number(cost)||0);
   if(cost<0)return false;
   const fromBackpack=!!backpackName;
   const to=giftTo;
-  if(fromBackpack&&window.diamondBackpackStock&&diamondBackpackStock(backpackName)-(diamondBackpackReserved[backpackName]||0)<1)return toast('🎒 Esse presente acabou na Mochila'),false;
-  if(!fromBackpack&&diamondGiftAvailableCoins()<cost)return toast('❌ Moedas insuficientes: você tem '+coins.toLocaleString('pt-BR')+' e o presente custa '+cost.toLocaleString('pt-BR')),false;
   if(cost<1)return toast('🎁 Presente inválido'),false;
+  // Para Todos: cota quem recebe, debita valor x destinatarios uma
+  // unica vez e o servidor credita CADA sentado (diamantes/carisma).
+  const plan=await diamondGiftPlan(to,cost);
+  const totalCost=plan.totalCost;
+  if(!fromBackpack&&totalCost>9500000)return toast('❌ Valor alto demais para enviar para todos de uma vez'),false;
+  if(fromBackpack&&window.diamondBackpackStock&&diamondBackpackStock(backpackName)-(diamondBackpackReserved[backpackName]||0)<plan.count)
+    return toast('🎒 Precisa de '+plan.count+' desse presente na Mochila (um para cada sentado)'),false;
+  if(!fromBackpack&&diamondGiftAvailableCoins()<totalCost)
+    return toast('❌ Moedas insuficientes: você tem '+coins.toLocaleString('pt-BR')+' e '+(plan.count>1?('para '+plan.count+' sentados custa '+totalCost.toLocaleString('pt-BR')+' ('+cost.toLocaleString('pt-BR')+' x '+plan.count+')'):('o presente custa '+cost.toLocaleString('pt-BR')))),false;
   const txId=window.diamondTxId?diamondTxId('gift'):('gift_'+Date.now());
-  if(fromBackpack)diamondBackpackReserved[backpackName]=(diamondBackpackReserved[backpackName]||0)+1;
-  // Voo sai de quem envia no toque, sem esperar debito/servidor.
-  diamondLocalGiftFlight(txId,to,emoji,name,img);
+  if(fromBackpack)diamondBackpackReserved[backpackName]=(diamondBackpackReserved[backpackName]||0)+plan.count;
+  // Voo no toque, para cada destinatario confirmado na cotacao.
+  diamondLocalGiftFlight(txId,to,emoji,name,img,plan.recipients.map(r=>r.uid));
   if(typeof showBatida==='function')showBatida(emoji,fromBackpack?0:cost,name||'',false,fromBackpack?backpackName:null,cost,img);
   if(!fromBackpack){
-    try{await diamondGiftDebit(cost);}
-    catch(e){return toast(e&&e.message==='moedas-insuficientes'?'❌ Moedas insuficientes na conta':'❌ Não consegui debitar o presente. Confira a conexão.'),false;}
+    try{await diamondGiftDebit(totalCost);}
+    catch(e){
+      if(fromBackpack)diamondBackpackReserved[backpackName]=Math.max(0,(diamondBackpackReserved[backpackName]||plan.count)-plan.count);
+      return toast(e&&e.message==='moedas-insuficientes'?'❌ Moedas insuficientes na conta':'❌ Não consegui debitar o presente. Confira a conexão.'),false;
+    }
   }
   const res=await new Promise(resolve=>{
     let done=false;const fin=v=>{if(!done){done=true;resolve(v);}};
-    socket.emit('send-gift',{room:currentRoomKey,name:myName,emoji,to,cost,txId,giftName:diamondGiftWireName(name,img),giftEffect:giftMeta||null},fin);
+    socket.emit('send-gift',{room:currentRoomKey,name:myName,emoji,to,cost,totalCost,recipientCount:plan.count,txId,giftName:diamondGiftWireName(name,img),giftEffect:giftMeta||null},fin);
     setTimeout(()=>fin({error:'Sem resposta da sala'}),8000);
   });
   if(!res||res.error){
-    if(fromBackpack)diamondBackpackReserved[backpackName]=Math.max(0,(diamondBackpackReserved[backpackName]||1)-1);
-    if(!fromBackpack){try{await window.diamondTxBalance({coinsDelta:cost,txId:txId+'_refund',type:'gift-refund'});}catch(e){}}
-    toast('❌ '+((res&&res.error)||'Erro ao enviar')+(fromBackpack?', presente continua na Mochila':', moedas devolvidas'));
+    if(fromBackpack)diamondBackpackReserved[backpackName]=Math.max(0,(diamondBackpackReserved[backpackName]||plan.count)-plan.count);
+    if(!fromBackpack){try{await window.diamondTxBalance({coinsDelta:totalCost,txId:txId+'_refund',type:'gift-refund'});}catch(e){}}
+    toast('❌ '+((res&&res.error)||'Erro ao enviar')+(fromBackpack?', presentes continuam na Mochila':', moedas devolvidas'));
     return false;
   }
   if(fromBackpack){
-    diamondBackpackReserved[backpackName]=Math.max(0,(diamondBackpackReserved[backpackName]||1)-1);
-    if(window.diamondConsumeBackpackGift)diamondConsumeBackpackGift(backpackName);
+    diamondBackpackReserved[backpackName]=Math.max(0,(diamondBackpackReserved[backpackName]||plan.count)-plan.count);
+    if(window.diamondConsumeBackpackGift)for(let i=0;i<plan.count;i++)diamondConsumeBackpackGift(backpackName);
   }
-  if(window.diamondFamilyXP)diamondFamilyXP(cost,false,txId);
-  if(window.diamondBombAdd)diamondBombAdd(cost,false);
+  if(window.diamondFamilyXP)diamondFamilyXP(totalCost,false,txId,plan.recipients);
+  if(window.diamondBombAdd)diamondBombAdd(totalCost,false);
   return true;
 }
 let selectedGift=null,giftQty=1,batidaGift=null,batidaCount=0,batidaTimer=null,medalQueue=[],medalBusy=false;
@@ -2680,7 +2743,10 @@ function sendSelectedGift(){
   if(!selectedGift)return toast('🎁 Escolhe um presente primeiro');
   const g={...selectedGift};
   let qty=giftQty;
-  if(g.backpack&&window.diamondBackpackStock)qty=Math.min(qty,diamondBackpackStock(g.name));
+  if(g.backpack&&window.diamondBackpackStock){
+    let perSend=giftTo==='Todos'?diamondGiftLocalRecipients(giftTo).length:1;
+    qty=Math.min(qty,Math.floor(diamondBackpackStock(g.name)/Math.max(1,perSend)));
+  }
   if(qty<1)return toast('🎒 Esse presente acabou na Mochila');
   document.getElementById('giftPanel').style.display='none';
   for(let i=0;i<qty;i++){
@@ -2729,22 +2795,28 @@ function luckyMedal(multiplier,payout){
 }
 async function sendLuckyGift(emoji,cost,name,giftMeta,img){
   cost=Math.trunc(Number(cost)||0);
-  if(diamondGiftAvailableCoins()<cost)return toast('❌ Moedas insuficientes: você tem '+coins.toLocaleString('pt-BR')+' e o presente custa '+cost.toLocaleString('pt-BR'));
+  if(cost<1)return toast('🎁 Presente inválido');
   if(!socket.connected)return toast('❌ Sem conexão com a sala');
   const to=giftTo;
+  // Sorte Para Todos: debita valor x destinatarios uma unica vez,
+  // cada sentado credita 20% e a volta e sobre o total debitado.
+  const plan=await diamondGiftPlan(to,cost);
+  const totalCost=plan.totalCost;
+  if(totalCost>9500000)return toast('❌ Valor alto demais para enviar para todos de uma vez');
+  if(diamondGiftAvailableCoins()<totalCost)
+    return toast('❌ Moedas insuficientes: você tem '+coins.toLocaleString('pt-BR')+' e '+(plan.count>1?('para '+plan.count+' sentados custa '+totalCost.toLocaleString('pt-BR')+' ('+cost.toLocaleString('pt-BR')+' x '+plan.count+')'):('o presente custa '+cost.toLocaleString('pt-BR'))));
   const txId=window.diamondTxId?diamondTxId('lucky'):('lucky_'+Date.now());
-  diamondLocalGiftFlight(txId,to,emoji,name,img);
+  diamondLocalGiftFlight(txId,to,emoji,name,img,plan.recipients.map(r=>r.uid));
   if(window.diamondTaskProgress)diamondTaskProgress('lucky',1);showBatida(emoji,cost,name,true,null,cost,img);
-  try{await diamondGiftDebit(cost);}
+  try{await diamondGiftDebit(totalCost);}
   catch(e){return toast(e&&e.message==='moedas-insuficientes'?'❌ Moedas insuficientes na conta':'❌ Não consegui debitar o presente. Confira a conexão.');}
-  socket.emit('lucky-roll',{room:currentRoomKey,emoji,cost,to,giftName:diamondGiftWireName(name,img),giftEffect:giftMeta||null,txId,level:+localStorage.getItem('diamondLevel')||0,vip:+localStorage.getItem('vipLevel')||0},async(res)=>{
+  socket.emit('lucky-roll',{room:currentRoomKey,emoji,cost,totalCost,recipientCount:plan.count,to,giftName:diamondGiftWireName(name,img),giftEffect:giftMeta||null,txId,level:+localStorage.getItem('diamondLevel')||0,vip:+localStorage.getItem('vipLevel')||0},async(res)=>{
     if(!res||res.error){
-      try{await window.diamondTxBalance({coinsDelta:cost,txId:txId+'_refund',type:'lucky-refund'});}catch(e){}
-      if(window.diamondAdjustWealthXP)diamondAdjustWealthXP(-cost*0.091); /* ranking nao contou: sem ack */
+      try{await window.diamondTxBalance({coinsDelta:totalCost,txId:txId+'_refund',type:'lucky-refund'});}catch(e){}
       return toast('❌ '+(res&&res.error?res.error:'Erro no sorteio, moedas devolvidas'));
     }
-    if(window.diamondFamilyXP)diamondFamilyXP(cost,true,txId);
-    if(window.diamondBombAdd)diamondBombAdd(cost,true);
+    if(window.diamondFamilyXP)diamondFamilyXP(totalCost,true,txId,plan.recipients);
+    if(window.diamondBombAdd)diamondBombAdd(totalCost,true);
     if(res.payout>0){
       try{await window.diamondTxBalance({coinsDelta:res.payout,txId:txId+'_payout',type:'lucky-payout'});}catch(e){toast('⚠️ Prêmio da sorte pendente de sincronização');}
       luckyMedal(res.multiplier,res.payout);
@@ -4751,12 +4823,12 @@ window.diamondTaskProgress = function(id, amount){
   st.progress[id] = (st.progress[id] || 0) + (amount || 1);
   localStorage.setItem('familyTasks', JSON.stringify(st));
 };
-window.diamondFamilyXP = async function(coinsSpent,lucky,txId){
+window.diamondFamilyXP = async function(coinsSpent,lucky,txId,recipients){
   // Regra do Diego: presente da sorte conta 20% do custo em trofeu,
   // rankings, host e diamantes (20 moedas = 4 pontos); geral conta 100%.
   // roomGifts grava os PONTOS (coins), nao o custo cheio da sorte.
   const points=Math.floor((Number(coinsSpent)||0)*(lucky===true?0.2:1));
-  window.diamondTaskProgress('gift', 1); if(window.logRoomGift)logRoomGift(points,coinsSpent,lucky===true,txId);
+  window.diamondTaskProgress('gift', 1); if(window.logRoomGift)logRoomGift(points,coinsSpent,lucky===true,txId,recipients);
   const user = auth.currentUser; if (!user) return;
   try { await setDoc(doc(db, 'publicProfiles', user.uid), { giftSent: increment(points), updatedAt: serverTimestamp() }, { merge: true }); } catch(e) { if(window.diamondSaveError)diamondSaveError('moedas enviadas no perfil'); }
   try {
@@ -4772,23 +4844,32 @@ window.diamondFamilyXP = async function(coinsSpent,lucky,txId){
 };
 
 
-window.logRoomGift = async function(points,cost,lucky,txId){
+window.logRoomGift = async function(points,cost,lucky,txId,recipients){
   const user=auth.currentUser; if(!user)return;
-  const base={
-    room: String(window.currentRoomKey||window.currentRoom||''),
-    senderUid:user.uid, senderName:(document.getElementById('profileName')||{}).textContent||window.myName||'Usuário',
-    receiverName:String(window.giftTo||'Todos'), coins:points, points:points,
-    cost:Math.trunc(Number(cost)||0), lucky:lucky===true, txId:String(txId||''),
-    createdAt:serverTimestamp()
-  };
-  try{
-    await setDoc(doc(collection(db,'roomGifts')),Object.assign({},base,{senderPhoto:window.myPhoto?myPhoto():''}));
-  }catch(e){
-    // Regras antigas: grava so os campos basicos.
-    try{ await setDoc(doc(collection(db,'roomGifts')),{room:base.room,senderUid:base.senderUid,senderName:base.senderName,receiverName:base.receiverName,coins:base.coins,createdAt:serverTimestamp()}); }
-    catch(e2){ console.warn('Presente nao registrado:',e2); if(window.diamondSaveError)diamondSaveError('registro de presente'); }
+  // Para Todos: um registro por destinatario, com os pontos de cada
+  // um (sorte 20%, geral 100%), para o encanto/trofeu de todos
+  // contarem; a riqueza do remetente soma todos os registros.
+  const list=(Array.isArray(recipients)&&recipients.length)?recipients:[{name:String(window.giftTo||'Todos')}];
+  const perPoints=Math.floor(points/list.length);
+  const perCost=Math.floor((Number(cost)||0)/list.length);
+  for(const r of list){
+    const base={
+      room: String(window.currentRoomKey||window.currentRoom||''),
+      senderUid:user.uid, senderName:(document.getElementById('profileName')||{}).textContent||window.myName||'Usuário',
+      receiverName:String((r&&r.name)||window.giftTo||'Todos'), coins:perPoints, points:perPoints,
+      cost:perCost, lucky:lucky===true, txId:String(txId||'')+(list.length>1&&r&&r.uid?'_'+r.uid:''),
+      createdAt:serverTimestamp()
+    };
+    try{
+      await setDoc(doc(collection(db,'roomGifts')),Object.assign({},base,{senderPhoto:window.myPhoto?myPhoto():''}));
+    }catch(e){
+      // Regras antigas: grava so os campos basicos.
+      try{ await setDoc(doc(collection(db,'roomGifts')),{room:base.room,senderUid:base.senderUid,senderName:base.senderName,receiverName:base.receiverName,coins:base.coins,createdAt:serverTimestamp()}); }
+      catch(e2){ console.warn('Presente nao registrado:',e2); if(window.diamondSaveError)diamondSaveError('registro de presente'); }
+    }
   }
 };
+
 
 // ===== Bomba sincronizada (Firestore por sala/dia) + VIP com validade =====
 // Po: presente geral 1 moeda = 1 po; sorte 1 moeda = 0,1 po.
@@ -8677,9 +8758,11 @@ document.addEventListener('pointerdown',function(e){
    var isCp=window.cpGifts&&window.cpGifts.some(function(g){return g[1]===name});
    var r=original.apply(this,arguments);
    if(isCp){
-    var pts=Number(localStorage.getItem('diamondCpPoints')||0)+cost;
+    var cpCount=(typeof giftTo!=='undefined'&&giftTo==='Todos'&&window.diamondGiftLocalRecipients)?diamondGiftLocalRecipients(giftTo).length:1;
+    var cpPts=cost*cpCount;
+    var pts=Number(localStorage.getItem('diamondCpPoints')||0)+cpPts;
     localStorage.setItem('diamondCpPoints',pts);
-    toast('💑 CP +'+cost.toLocaleString('pt-BR')+' pontos para o casal!');
+    toast('💑 CP +'+cpPts.toLocaleString('pt-BR')+' pontos para o casal!');
     if(window.openCP){/* função CP ativa */}
    }
    return r;
