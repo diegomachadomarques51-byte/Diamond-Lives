@@ -2466,10 +2466,14 @@ function diamondSpawnGiftFlight(o){
   document.body.appendChild(el);
   diamondFlyEls.push(el);
 
-  // Curva diagonal ampla: nasce em quem envia e pousa em quem recebe.
+  // Arco alto igual a referencia: sai de quem envia, sobe bem no inicio
+  // e depois desce ate a cadeira de quem recebe, sem sair da tela.
   let dx=o.to.x-o.from.x,dy=o.to.y-o.from.y;
   let dist=Math.max(1,Math.hypot(dx,dy));
-  let cx=o.from.x+dx*.48,cy=o.from.y+dy*.48-Math.max(52,Math.min(105,dist*.2));
+  let lift=Math.max(152,Math.min(245,dist*.5));
+  let cx=o.from.x+dx*.34,cy=o.from.y+dy*.34-lift;
+  let safeTop=Math.max(88,o.size*.62);
+  cy=Math.max(cy,2*safeTop-(o.from.y+o.to.y)/2);
   let turn=dx<0?-7:7;
   let frames=[];
   for(let i=0;i<=10;i++){
