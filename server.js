@@ -151,7 +151,7 @@ async function firestoreGetStatus(path, token) {
     const res = await fetch(
       'https://firestore.googleapis.com/v1/projects/' + FIREBASE_PROJECT_ID +
       '/databases/(default)/documents/' + path,
-      { headers: { Authorization: 'Bearer ' + token } }
+      { headers: { Authorization: 'Bearer ' + token }, signal: AbortSignal.timeout(4000) }
     );
     if (res.status === 404) return { doc: null, missing: true };
     if (!res.ok) return { doc: null, missing: false };
@@ -177,7 +177,7 @@ async function firestorePatch(path, token, fields) {
       'https://firestore.googleapis.com/v1/projects/' + FIREBASE_PROJECT_ID +
       '/databases/(default)/documents/' + path + '?' + mask,
       { method: 'PATCH', headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ fields }) }
+        body: JSON.stringify({ fields }), signal: AbortSignal.timeout(4000) }
     );
     return res.ok;
   } catch (e) { return false; }
@@ -865,12 +865,26 @@ io.on('connection', (socket) => {
     socket.emit('seat-state', seatState(room));
   });
 
+
+  async function waitJoined(room, timeoutMs = 6000) {
+    const start = Date.now();
+    while (Date.now() - start < timeoutMs) {
+      const me = users[socket.id];
+      if (me && me.room === room) return me;
+      await new Promise(r => setTimeout(r, 120));
+    }
+    return null;
+  }
+
   socket.on('move-seat', async (payload = {}, ack) => {
     const reply = typeof ack === 'function' ? ack : () => {};
-    const me = users[socket.id];
     const room = cleanText(payload.room, 80);
     let seat = Math.floor(Number(payload.seat));
-    if (!me || me.room !== room) return reply({ error: 'Entre na sala primeiro' });
+    // join-room e assincrono (le a sala no Firestore): se o toque na
+    // cadeira chegou logo depois de entrar/reconectar, espera o
+    // registro terminar em vez de recusar ou deixar sem resposta.
+    const me = await waitJoined(room);
+    if (!me) return reply({ error: 'Entre na sala primeiro' });
     if (!Number.isFinite(seat) || seat < 0 || seat > seatCountFor(room)) return reply({ error: 'Cadeira inválida' });
     if (seat > 0) {
       const occupied = Object.entries(users).some(([id, u]) =>
@@ -881,10 +895,9 @@ io.on('connection', (socket) => {
           return reply({ error: 'Cadeira bloqueada', locked: true });
         }
         roomLocks[room] = lockedSeatsFor(room).filter(n => n !== seat);
-        if (!(await persistSeatLocks(socket, room))) {
-          roomLocks[room] = lockedSeatsFor(room).concat(seat).sort((a, b) => a - b);
-          return reply({ error: 'Não consegui salvar o assento aberto. Confira as regras do Firestore.', locked: true });
-        }
+        // Salvar o assento aberto nao pode travar o sentar: grava em
+        // segundo plano (com timeout) e a cadeira abre na hora.
+        persistSeatLocks(socket, room).catch(() => {});
         io.to(room).emit('seat-locks', { room, locked: roomLocks[room].slice() });
       }
     }
@@ -908,9 +921,9 @@ io.on('connection', (socket) => {
 
   socket.on('seat-lock-update', async (payload = {}, ack) => {
     const reply = typeof ack === 'function' ? ack : () => {};
-    const me = users[socket.id];
     const room = cleanText(payload.room, 80);
-    if (!me || me.room !== room) return reply({ error: 'Entre na sala primeiro' });
+    const me = await waitJoined(room);
+    if (!me) return reply({ error: 'Entre na sala primeiro' });
     if (!(await canManageSeats(socket, room))) {
       return reply({ error: 'Só o dono ou administrador da sala pode abrir/fechar assentos' });
     }

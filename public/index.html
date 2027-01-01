@@ -11078,19 +11078,46 @@ window.diamondPrettyChoose=async function(id,modelIdx){
       if(window.diamondTaskProgress)diamondTaskProgress('room',1);
     }
     var previous=state.mySeat;
-    var res=await emitAck('move-seat',{room:roomKey(),roomTitle:roomTitle()||'',seat:seat},3000);
+    /* Sentar nao pode depender de a conexao ja ter voltado do
+       reinicio do servidor nem do join-room ter terminado: espera
+       conectar, reentra na sala e tenta de novo sozinho. */
+    async function waitConnected(ms){
+      var t0=Date.now();
+      while(Date.now()-t0<ms){
+        if(sock&&sock.connected)return true;
+        try{if(sock&&sock.connect)sock.connect();}catch(e){}
+        await new Promise(function(r){setTimeout(r,250);});
+      }
+      return !!(sock&&sock.connected);
+    }
+    var res=null;
+    for(var attempt=0;attempt<3;attempt++){
+      await waitConnected(attempt?4000:6000);
+      if(attempt>0&&sock&&sock.connected){
+        sock.emit('join-room',{room:roomKey(),roomTitle:roomTitle()||'',name:myNameVal()||'',seat:previous||0,photo:window.myPhoto?myPhoto():'',blocked:window.getBlocked?getBlocked().map(function(b){return b.uid;}):[]});
+        await new Promise(function(r){setTimeout(r,500);});
+      }
+      res=await emitAck('move-seat',{room:roomKey(),roomTitle:roomTitle()||'',seat:seat},4000);
+      if(res&&res.ok)break;
+      if(res&&res.error&&!/Entre na sala/i.test(res.error))break;
+      /* A sala pode ter confirmado pelo broadcast mesmo sem ack. */
+      if(state.mySeat===seat){res={ok:true,seat:seat};break;}
+      if(attempt<2&&window.toast)toast('🎤 Conectando na sala...');
+    }
     if(res&&res.error){
-      if(window.toast)toast(res.locked?'🔒 Essa cadeira tá bloqueada':'Essa cadeira tá ocupada');
+      if(window.toast)toast(res.locked?'🔒 Essa cadeira tá bloqueada':res.occupied?'Essa cadeira tá ocupada':'⚠️ '+res.error);
       if(sock&&sock.connected)sock.emit('get-seat-state',{room:roomKey()});
+      if(!previous)teardownVoice();
       return;
     }
-    if(!res){
-      /* Timeout nao vira sucesso: reconcilia com o servidor e, se
-         nao estava sentado, fecha o mic que acabou de abrir. */
-      if(window.toast)toast('⚠️ Sem resposta da sala. Conferindo sua cadeira...');
-      if(!previous)teardownVoice();
-      if(sock&&sock.connected)sock.emit('get-seat-state',{room:roomKey()});
-      return;
+    if(!res||!res.ok){
+      if(state.mySeat===seat){res={ok:true,seat:seat};}
+      else{
+        if(window.toast)toast('⚠️ A sala não respondeu. Toca na cadeira de novo.');
+        if(!previous)teardownVoice();
+        if(sock&&sock.connected)sock.emit('get-seat-state',{room:roomKey()});
+        return;
+      }
     }
     if(res.adminMuted){state.adminMuted=true;window.diamondAdminMuted=true;state.muted=true;}
     if(previous&&previous!==seat){
