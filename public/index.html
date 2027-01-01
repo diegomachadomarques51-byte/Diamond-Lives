@@ -542,6 +542,8 @@ input,select{width:100%;padding:13px;border:none;border-radius:12px;margin:8px 0
 </style>
 <div id="roleTag" style="display:none;margin-top:8px"></div><div id="roleMedal" style="display:none;margin-top:8px"></div>
 <div id="ownerPanelBtn" style="display:none;margin-top:10px"><button onclick="abrirPainelOficial()" style="padding:10px 22px;border:none;border-radius:20px;background:linear-gradient(90deg,#0072ff,#9d00ff);color:#fff;font-weight:900;font-size:14px;letter-spacing:1px;box-shadow:0 0 15px rgba(0,198,255,.7);cursor:pointer">👑 PAINEL OFICIAL</button></div>
+<div id="superPanelBtn" style="display:none;margin:10px auto 0;max-width:340px"><button onclick="abrirPainelSuperAdmin()" style="position:relative;overflow:hidden;width:100%;display:flex;align-items:center;justify-content:center;gap:10px;padding:9px 18px;border:2px solid #fbbf24;border-radius:16px;background:linear-gradient(90deg,#450a0a,#991b1b 45%,#dc2626 70%,#7f1d1d);color:#fff7ed;font-weight:900;font-size:14px;letter-spacing:1.5px;box-shadow:0 0 18px rgba(220,38,38,.65),inset 0 1px 0 rgba(255,255,255,.45);cursor:pointer"><img src="/cargo-super-admin-brasao.webp" alt="" style="width:34px;height:34px;object-fit:contain;filter:drop-shadow(0 0 6px rgba(251,191,36,.9))">PAINEL SUPER ADMIN</button></div>
+<div id="managerPanelBtn" style="display:none;margin:10px auto 0;max-width:340px"><button onclick="abrirPainelManager()" style="position:relative;overflow:hidden;width:100%;display:flex;align-items:center;justify-content:center;gap:10px;padding:9px 18px;border:2px solid #fbbf24;border-radius:16px;background:linear-gradient(90deg,#172554,#1d4ed8 45%,#2563eb 70%,#172554);color:#eff6ff;font-weight:900;font-size:14px;letter-spacing:1.5px;box-shadow:0 0 18px rgba(37,99,235,.65),inset 0 1px 0 rgba(255,255,255,.45);cursor:pointer"><img src="/cargo-manager-brasao.webp" alt="" style="width:34px;height:34px;object-fit:contain;filter:drop-shadow(0 0 6px rgba(251,191,36,.9))">PAINEL MANAGER</button></div>
 <div id="painelOficial" style="display:none;position:fixed;inset:0;background:rgba(0,0,20,.85);z-index:9999;align-items:center;justify-content:center">
 <div style="background:#0b1530;border:2px solid #00c6ff;border-radius:20px;padding:24px;width:85%;max-width:340px;max-height:92vh;overflow-y:auto;text-align:center;box-shadow:0 0 30px rgba(0,198,255,.8)">
 <h2 style="color:#fff;margin:0 0 6px">👑 Painel Oficial</h2>
@@ -567,6 +569,7 @@ input,select{width:100%;padding:13px;border:none;border-radius:12px;margin:8px 0
 <button onclick="adicionarBanner()" style="display:block;width:100%;margin:8px 0;padding:13px;border:none;border-radius:12px;background:linear-gradient(90deg,#7c3aed,#db2777);color:#fff;font-weight:800">🖼️ Adicionar Banner de Anúncio</button>
 <button onclick="removerBanners()" style="display:block;width:100%;margin:8px 0;padding:13px;border:none;border-radius:12px;background:#374151;color:#fff;font-weight:800">🗑️ Remover Banners</button>
 <button onclick="openReports()" style="display:block;width:100%;margin:8px 0;padding:13px;border:none;border-radius:12px;background:linear-gradient(90deg,#92400e,#b45309);color:#fff;font-weight:800">⚠️ Denúncias e Banimentos</button>
+<button onclick="diamondAbrirPedidosAgencia()" style="display:block;width:100%;margin:8px 0;padding:13px;border:none;border-radius:12px;background:linear-gradient(90deg,#4c1d95,#a21caf);color:#fff;font-weight:800">🏢 Pedidos de Agência (3 aprovações)</button>
 <button onclick="openWithdrawOrders()" style="display:block;width:100%;margin:8px 0;padding:13px;border:none;border-radius:12px;background:linear-gradient(90deg,#0284c7,#0ea5e9);color:#fff;font-weight:800">💎 Pedidos de Saque</button>
 <button onclick="openRechargeOrders()" style="display:block;width:100%;margin:8px 0;padding:13px;border:none;border-radius:12px;background:linear-gradient(90deg,#059669,#10b981);color:#fff;font-weight:800">💰 Pedidos de Recarga Pix</button>
 <div style="margin:14px 0;padding:14px;border:2px solid #f59e0b;border-radius:16px;background:rgba(245,158,11,.08);text-align:left">
@@ -3008,7 +3011,7 @@ import {
   updatePassword, deleteUser
 } from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js';
 import {
-  getFirestore, doc, getDoc, setDoc, updateDoc, deleteDoc, collection, getDocs, query, where, limit, increment, onSnapshot, deleteField, serverTimestamp, arrayUnion, arrayRemove, runTransaction
+  getFirestore, doc, getDoc, setDoc, updateDoc, deleteDoc, collection, getDocs, query, where, limit, increment, onSnapshot, deleteField, serverTimestamp, arrayUnion, arrayRemove, runTransaction, writeBatch
 } from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js';
 
 const firebaseConfig = {
@@ -3106,7 +3109,7 @@ function diamondResetAccountMemory() {
   window.diamondRole = '';
   window.__diamondInRoom = false;
   if (window.diamondSeatState) { window.diamondSeatState.mySeat = 0; window.diamondSeatState.room = ''; }
-  for (const id of ['ownerTag', 'ownerPanelBtn', 'painelOficial']) {
+  for (const id of ['ownerTag', 'ownerPanelBtn', 'painelOficial', 'superPanelBtn', 'managerPanelBtn']) {
     const el = $(id);
     if (el) el.style.display = 'none';
   }
@@ -4402,42 +4405,7 @@ window.openAgency = async function() {
         return;
       }
     }
-    body.innerHTML = `
-      <p style="color:#ccc;line-height:1.6">Abra sua própria agência, reúna sua família de usuários e cresça junto no Black Diamond Lives.</p>
-      <input id="agencyName" placeholder="Nome da sua agência" maxlength="40" style="${inp}">
-      <button id="createAgency" style="${btn};background:linear-gradient(90deg,#b45309,#f59e0b);color:#fff">🏢 Abrir Agência</button>
-      <div style="color:#777;margin:22px 0 4px">— ou entre em uma agência —</div>
-      <input id="agencyCode" placeholder="Código de convite da agência" style="${inp}">
-      <button id="joinAgency" style="${btn};background:#26264a;color:#fff">Entrar na agência</button>
-    `;
-    body.querySelector('#createAgency').onclick = async () => {
-      const name = body.querySelector('#agencyName').value.trim();
-      if (name.length < 3) return toast('⚠️ Digita o nome da agência');
-      const code = 'AG-' + Math.random().toString(36).slice(2, 8).toUpperCase();
-      try {
-        await setDoc(doc(db, 'agencies', user.uid), {
-          name, code, ownerUid: user.uid,
-          ownerName: me.customName || me.name || user.displayName || 'Usuário',
-          members: [user.uid], points: 0, memberInfo: { [user.uid]: { name: me.customName || me.name || user.displayName || 'Usuário', appId: me.appId || '', photo: me.photo || '' } }, createdAt: serverTimestamp(), updatedAt: serverTimestamp()
-        });
-        await updateDoc(doc(db, 'users', user.uid), { agencyId: user.uid, updatedAt: serverTimestamp() });
-        toast('🎉 Agência ' + name + ' aberta!');
-        openAgency();
-      } catch (e) { console.error(e); toast('❌ Não consegui abrir a agência. Confira as regras.'); }
-    };
-    body.querySelector('#joinAgency').onclick = async () => {
-      const code = body.querySelector('#agencyCode').value.trim().toUpperCase();
-      if (!code) return toast('⚠️ Digita o código da agência');
-      try {
-        const snap = await getDocs(collection(db, 'agencies'));
-        const found = snap.docs.find(d => String(d.data().code || '').toUpperCase() === code);
-        if (!found) return toast('⚠️ Agência não encontrada com esse código');
-        await updateDoc(doc(db, 'agencies', found.id), { members: arrayUnion(user.uid), ['memberInfo.' + user.uid]: { name: me.customName || me.name || user.displayName || 'Usuário', appId: me.appId || '', photo: me.photo || '' }, updatedAt: serverTimestamp() });
-        await updateDoc(doc(db, 'users', user.uid), { agencyId: found.id, updatedAt: serverTimestamp() });
-        toast('🎉 Você entrou na agência ' + found.data().name + '!');
-        openAgency();
-      } catch (e) { console.error(e); toast('❌ Não consegui entrar. Confira as regras.'); }
-    };
+    await window.diamondAgencyRequestView(body, me, btn, inp);
   } catch (e) { console.error(e); body.innerHTML = '❌ Erro ao carregar a agência.'; }
 };
 
@@ -5209,17 +5177,381 @@ window.openReports = async function(){
     body.innerHTML=list.map(r=>'<div style="background:rgba(255,255,255,.07);border:1px solid rgba(245,158,11,.5);border-radius:16px;padding:14px;margin:10px 0;text-align:left"><b>'+esc(r.targetName)+'</b><div style="color:#fde68a;margin:6px 0">“'+esc(r.reason)+'”</div><div style="display:flex;gap:8px"><button onclick="banUser('+diamondJsArg(r.id)+','+diamondJsArg(r.targetUid)+')" style="flex:1;padding:12px;border:none;border-radius:10px;background:#7f1d1d;color:#fff;font-weight:900;cursor:pointer">🚫 Banir usuário</button><button onclick="dismissReport('+diamondJsArg(r.id)+')" style="flex:1;padding:12px;border:none;border-radius:10px;background:#374151;color:#fff;font-weight:900;cursor:pointer">Ignorar</button></div></div>').join('');
   }catch(e){console.error(e);body.textContent='Não consegui carregar. Confira as regras.';}
 };
+window.diamondBanTarget = async function(uid, publicRole){
+  const prev = (!publicRole || publicRole==='user') ? '' : publicRole;
+  await updateDoc(doc(db,'users',uid),{role:'banned',bannedFrom:prev,updatedAt:serverTimestamp()});
+  try{await updateDoc(doc(db,'publicProfiles',uid),{role:'banned',bannedFrom:prev,updatedAt:serverTimestamp()});}catch(e){}
+};
+window.diamondUnbanTarget = async function(uid, bannedFrom){
+  const restore = bannedFrom || '';
+  const payload = restore ? {role:restore,bannedFrom:'',updatedAt:serverTimestamp()}
+    : {role:deleteField(),bannedFrom:'',updatedAt:serverTimestamp()};
+  await updateDoc(doc(db,'users',uid),payload);
+  try{await updateDoc(doc(db,'publicProfiles',uid),{role:restore||'user',bannedFrom:'',updatedAt:serverTimestamp()});}catch(e){}
+};
 window.banUser = async function(reportId, uid){
   if(!confirm('Banir este usuário? Ele não conseguirá mais entrar no app.'))return;
   try{
-    await updateDoc(doc(db,'users',uid),{role:'banned',updatedAt:serverTimestamp()});
-    await updateDoc(doc(db,'reports',reportId),{status:'banned'});
+    let publicRole='';
+    try{const pp=await getDoc(doc(db,'publicProfiles',uid)); if(pp.exists())publicRole=pp.data().role||'';}catch(e){}
+    if(publicRole==='owner'||publicRole==='super_admin'){toast('🚫 Dono e Super Admin não podem ser banidos');return;}
+    await diamondBanTarget(uid,publicRole);
+    await updateDoc(doc(db,'reports',reportId),{status:'banned',resolvedBy:auth.currentUser.uid,resolvedAt:serverTimestamp()});
     toast('🚫 Usuário banido');openReports();
-  }catch(e){toast('❌ Erro ao banir');}
+  }catch(e){console.error(e);toast('❌ Erro ao banir');}
 };
 window.dismissReport = async function(reportId){
-  try{await updateDoc(doc(db,'reports',reportId),{status:'dismissed'});openReports();}catch(e){toast('❌ Erro');}
+  try{await updateDoc(doc(db,'reports',reportId),{status:'dismissed',resolvedBy:auth.currentUser.uid,resolvedAt:serverTimestamp()});openReports();}catch(e){toast('❌ Erro');}
 };
+
+/* ===== Painel Super Admin (moderacao; sem moedas/saques/cargos) =====
+   A seguranca de verdade esta nas regras do Firestore: so role
+   super_admin (lido do users/{uid}) bane/desbane, apaga sala, resolve
+   denuncia e publica aviso; dono e outro Super Admin sao intocaveis. */
+window.abrirPainelSuperAdmin = function(){
+  if(window.diamondRole!=='super_admin')return;
+  let old=document.getElementById('superAdminPanel'); if(old)old.remove();
+  const p=document.createElement('div'); p.id='superAdminPanel';
+  p.style.cssText='position:fixed;inset:0;z-index:10003;background:linear-gradient(170deg,#2a0505,#12060f 55%,#0b0b1e);color:#fff;overflow:auto;padding:18px 14px 40px';
+  const tabBtn='flex:1;padding:11px 2px;border:1px solid rgba(251,191,36,.55);border-radius:12px;background:rgba(153,27,27,.35);color:#fff7ed;font-weight:900;font-size:12px;cursor:pointer';
+  p.innerHTML='<div style="max-width:520px;margin:auto">'
+    +'<div style="display:flex;align-items:center;gap:12px"><span onclick="document.getElementById(\'superAdminPanel\').remove()" style="font-size:30px;cursor:pointer;line-height:1">‹</span>'
+    +'<img src="/cargo-super-admin-brasao.webp" alt="" style="width:52px;height:52px;object-fit:contain;filter:drop-shadow(0 0 10px rgba(220,38,38,.9))">'
+    +'<div><h2 style="margin:0;font-size:20px;letter-spacing:1px;color:#fecaca">PAINEL SUPER ADMIN</h2>'
+    +'<div style="color:#fca5a5;font-size:12px;font-weight:700">Moderação Black Diamond Lives</div></div></div>'
+    +'<div style="display:flex;gap:8px;margin:16px 0 12px">'
+    +'<button style="'+tabBtn+'" onclick="superAdminAba(\'usuarios\')">Usuários</button>'
+    +'<button style="'+tabBtn+'" onclick="superAdminAba(\'denuncias\')">Denúncias</button>'
+    +'<button style="'+tabBtn+'" onclick="superAdminAba(\'salas\')">Salas</button>'
+    +'<button style="'+tabBtn+'" onclick="superAdminAba(\'agencias\')">Agências</button>'
+    +'<button style="'+tabBtn+'" onclick="superAdminAba(\'aviso\')">Aviso</button></div>'
+    +'<div id="superAdminBody" style="text-align:center;padding:14px 0">Carregando...</div></div>';
+  document.body.appendChild(p);
+  superAdminAba('usuarios');
+};
+window.superAdminAba = function(aba){
+  if(window.diamondRole!=='super_admin')return;
+  const body=document.getElementById('superAdminBody'); if(!body)return;
+  if(aba==='usuarios')return superAdminUsuarios(body);
+  if(aba==='salas')return superAdminSalas(body);
+  if(aba==='agencias'){body.innerHTML='<div data-agency-reqs="super_admin"></div>';window.diamondLoadAgencyRequests(body.querySelector('[data-agency-reqs]'),'super_admin');return;}
+  if(aba==='denuncias'){
+    body.innerHTML='<div style="background:rgba(255,255,255,.06);border:1px solid rgba(251,191,36,.5);border-radius:16px;padding:18px">'
+      +'<p style="margin:0 0 14px;color:#fee2e2;font-weight:700">Denúncias pendentes dos usuários, com banir ou ignorar.</p>'
+      +'<button onclick="document.getElementById(\'superAdminPanel\').remove();openReports()" style="width:100%;padding:13px;border:none;border-radius:12px;background:linear-gradient(90deg,#7f1d1d,#dc2626);color:#fff;font-weight:900;cursor:pointer">Abrir denúncias</button></div>';
+    return;
+  }
+  body.innerHTML='<div style="background:rgba(255,255,255,.06);border:1px solid rgba(251,191,36,.5);border-radius:16px;padding:18px;text-align:left">'
+    +'<label style="font-weight:900;color:#fecaca">Aviso para todos os usuários</label>'
+    +'<textarea id="superAvisoTexto" maxlength="500" rows="4" placeholder="Digite o aviso..." style="display:block;width:100%;margin:10px 0;box-sizing:border-box;padding:12px;border:none;border-radius:12px;background:#fff;color:#123;font-weight:700;resize:vertical"></textarea>'
+    +'<button onclick="superAdminEnviarAviso()" style="width:100%;padding:13px;border:none;border-radius:12px;background:linear-gradient(90deg,#7f1d1d,#dc2626);color:#fff;font-weight:900;cursor:pointer">Enviar aviso</button></div>';
+};
+window.superAdminEnviarAviso = async function(){
+  if(window.diamondRole!=='super_admin')return;
+  const el=document.getElementById('superAvisoTexto');
+  const text=(el&&el.value||'').trim();
+  if(!text)return toast('Digite o aviso primeiro');
+  try{
+    await setDoc(doc(db,'announcements','current'),{text:text.slice(0,500),authorUid:auth.currentUser.uid,updatedAt:serverTimestamp()});
+    if(el)el.value='';
+    toast('Aviso enviado para todos');
+  }catch(e){console.error(e);toast('Não consegui enviar. Confira as regras.');}
+};
+const SUPER_ROLE_LABEL={owner:'DONO',super_admin:'SUPER ADMIN',admin:'ADMIN',manager:'MANAGER',reseller:'RESELLER',banned:'BANIDO',user:'Usuário'};
+async function superAdminUsuarios(body){
+  body.innerHTML='<input id="superBusca" placeholder="Buscar por nome ou ID" style="display:block;width:100%;box-sizing:border-box;padding:13px;border:none;border-radius:12px;background:#fff;color:#123;font-weight:800;margin-bottom:12px">'
+    +'<div id="superLista">Carregando usuários...</div>';
+  let users=[];
+  try{
+    const snap=await getDocs(collection(db,'publicProfiles'));
+    users=snap.docs.map(d=>({uid:d.id,...d.data()}))
+      .sort((a,b)=>String(a.name||'').localeCompare(String(b.name||'')));
+  }catch(e){console.error(e);body.querySelector('#superLista').textContent='Não consegui carregar. Confira as regras.';return;}
+  const lista=body.querySelector('#superLista');
+  const render=()=>{
+    const term=(body.querySelector('#superBusca').value||'').trim().toLowerCase();
+    const visible=users.filter(u=>!term||String(u.name||'').toLowerCase().includes(term)||String(u.appId||'').includes(term)).slice(0,100);
+    if(!visible.length){lista.innerHTML='<div style="padding:16px;color:#fca5a5;font-weight:700">Nenhum usuário encontrado</div>';return;}
+    lista.innerHTML=visible.map(u=>{
+      const role=u.role||'user';
+      const protectedUser = role==='owner'||role==='super_admin'||u.uid===auth.currentUser.uid;
+      const foto=u.photo?'<img src="'+esc(u.photo)+'" alt="" style="width:46px;height:46px;border-radius:50%;object-fit:cover;border:2px solid #fbbf24">'
+        :'<div style="width:46px;height:46px;border-radius:50%;background:linear-gradient(160deg,#7f1d1d,#450a0a);border:2px solid #fbbf24;display:flex;align-items:center;justify-content:center;font-weight:900;color:#fecaca">'+esc(String(u.name||'?').slice(0,1).toUpperCase())+'</div>';
+      let action='';
+      if(protectedUser)action='<span style="color:#fbbf24;font-size:11px;font-weight:900">'+(u.uid===auth.currentUser.uid?'VOCÊ':'PROTEGIDO')+'</span>';
+      else if(role==='banned')action='<button onclick="superAdminDesbanir('+diamondJsArg(u.uid)+','+diamondJsArg(u.bannedFrom||'')+')" style="padding:10px 14px;border:none;border-radius:10px;background:linear-gradient(90deg,#14532d,#16a34a);color:#fff;font-weight:900;cursor:pointer">Desbanir</button>';
+      else action='<button onclick="superAdminBanir('+diamondJsArg(u.uid)+','+diamondJsArg(u.name||'usuário')+','+diamondJsArg(role)+')" style="padding:10px 14px;border:none;border-radius:10px;background:linear-gradient(90deg,#7f1d1d,#dc2626);color:#fff;font-weight:900;cursor:pointer">Banir</button>';
+      return '<div style="display:flex;align-items:center;gap:12px;background:rgba(255,255,255,.06);border:1px solid rgba(251,191,36,.4);border-radius:16px;padding:12px;margin:8px 0;text-align:left">'
+        +foto+'<div style="flex:1;min-width:0"><b style="display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+esc(u.name||'Usuário')+'</b>'
+        +'<span style="color:#fca5a5;font-size:12px;font-weight:700">ID '+esc(u.appId||'—')+' • '+esc(SUPER_ROLE_LABEL[role]||role)+'</span></div>'+action+'</div>';
+    }).join('');
+  };
+  body.querySelector('#superBusca').addEventListener('input',render);
+  render();
+}
+window.superAdminBanir = async function(uid,name,role){
+  if(window.diamondRole!=='super_admin')return;
+  if(!confirm('Banir '+name+'? Ele não conseguirá mais entrar no app.'))return;
+  try{await diamondBanTarget(uid,role);toast('Usuário banido');superAdminAba('usuarios');}
+  catch(e){console.error(e);toast('Erro ao banir. Confira as regras.');}
+};
+window.superAdminDesbanir = async function(uid,bannedFrom){
+  if(window.diamondRole!=='super_admin')return;
+  if(!confirm('Desbanir este usuário? Ele volta a entrar no app.'))return;
+  try{await diamondUnbanTarget(uid,bannedFrom);toast('Usuário desbanido');superAdminAba('usuarios');}
+  catch(e){console.error(e);toast('Erro ao desbanir. Confira as regras.');}
+};
+async function superAdminSalas(body){
+  body.innerHTML='Carregando salas...';
+  try{
+    const snap=await getDocs(collection(db,'rooms'));
+    const rooms=snap.docs.map(d=>({id:d.id,...d.data()})).filter(r=>r.title)
+      .sort((a,b)=>String(a.title).localeCompare(String(b.title)));
+    if(!rooms.length){body.innerHTML='<div style="padding:16px;color:#fca5a5;font-weight:700">Nenhuma sala encontrada</div>';return;}
+    body.innerHTML=rooms.slice(0,100).map(r=>{
+      const ownerRoom=String(r.ownerAppId||'')==='000001';
+      const action=ownerRoom
+        ?'<span style="color:#fbbf24;font-size:11px;font-weight:900">SALA DO DONO</span>'
+        :'<button onclick="superAdminApagarSala('+diamondJsArg(r.id)+','+diamondJsArg(r.title)+')" style="padding:10px 14px;border:none;border-radius:10px;background:linear-gradient(90deg,#7f1d1d,#dc2626);color:#fff;font-weight:900;cursor:pointer">Apagar</button>';
+      return '<div style="display:flex;align-items:center;gap:12px;background:rgba(255,255,255,.06);border:1px solid rgba(251,191,36,.4);border-radius:16px;padding:12px;margin:8px 0;text-align:left">'
+        +'<div style="flex:1;min-width:0"><b style="display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+esc(r.title)+'</b>'
+        +'<span style="color:#fca5a5;font-size:12px;font-weight:700">Dono: '+esc(r.ownerName||'Usuário')+' • ID '+esc(r.ownerAppId||'—')+'</span></div>'+action+'</div>';
+    }).join('');
+  }catch(e){console.error(e);body.textContent='Não consegui carregar as salas. Confira as regras.';}
+}
+window.superAdminApagarSala = async function(roomId,title){
+  if(window.diamondRole!=='super_admin')return;
+  if(!confirm('Apagar a sala "'+title+'" para sempre? Ela some da página inicial de todo mundo.'))return;
+  try{
+    await deleteDoc(doc(db,'rooms',roomId));
+    toast('Sala apagada');
+    if(window.diamondLoadRooms)diamondLoadRooms();
+    superAdminAba('salas');
+  }catch(e){console.error(e);toast('Erro ao apagar. Confira as regras.');}
+};
+
+
+/* ===== Abertura de agência com 3 aprovações =====
+   Manager + Super Admin + Dono (Diego). Sem 1 das 3, não abre;
+   qualquer recusa encerra. Segurança nas regras do Firestore:
+   ninguém aprova no lugar de outro cargo nem o próprio pedido, e
+   agencies/{uid} só nasce de pedido aprovado (claim em lote). */
+const AGENCY_SLOTS=[
+ {key:'manager',field:'approvalManager',by:'managerBy',byName:'managerByName',label:'Manager',img:'/cargo-manager-brasao.webp',bg:'linear-gradient(90deg,#172554,#1d4ed8 55%,#172554)'},
+ {key:'super_admin',field:'approvalSuperAdmin',by:'superAdminBy',byName:'superAdminByName',label:'Super Admin',img:'/cargo-super-admin-brasao.webp',bg:'linear-gradient(90deg,#450a0a,#dc2626 55%,#450a0a)'},
+ {key:'owner',field:'approvalOwner',by:'ownerBy',byName:'ownerByName',label:'Dono',img:'/cargo-official-brasao.webp',bg:'linear-gradient(90deg,#2e1065,#7c3aed 55%,#2e1065)'}
+];
+function agencySlotStatus(v){return v==='approved'?['✅ Aprovado','#4ade80']:v==='rejected'?['❌ Recusado','#f87171']:['⏳ Aguardando','#fbbf24'];}
+window.diamondAgencyApprovalsHtml=function(req){
+ return '<div style="display:flex;flex-direction:column;gap:8px;margin:12px 0">'+AGENCY_SLOTS.map(function(s){
+  const st=agencySlotStatus(req[s.field]);
+  return '<div style="display:flex;align-items:center;gap:10px;background:'+s.bg+';border:1px solid rgba(251,191,36,.65);border-radius:14px;padding:8px 12px;text-align:left">'
+   +'<img src="'+s.img+'" alt="" style="width:38px;height:38px;object-fit:contain;filter:drop-shadow(0 0 6px rgba(251,191,36,.85))">'
+   +'<div style="flex:1;min-width:0"><b style="color:#fff;font-size:14px;letter-spacing:.5px">'+s.label+'</b>'
+   +'<div style="color:rgba(255,255,255,.75);font-size:11px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+esc(req[s.byName]||'')+'</div></div>'
+   +'<b style="color:'+st[1]+';font-size:13px;white-space:nowrap">'+st[0]+'</b></div>';
+ }).join('')+'</div>';
+};
+function agencyRequestCard(req,slot){
+ const slotDef=AGENCY_SLOTS.find(function(s){return s.key===slot;});
+ const canDecide=!!slotDef&&auth.currentUser&&req.uid!==auth.currentUser.uid&&req.status==='pending'&&req[slotDef.field]==='pending';
+ const foto=req.photo?'<img src="'+esc(req.photo)+'" alt="" style="width:52px;height:52px;border-radius:50%;object-fit:cover;border:2px solid #fbbf24">'
+  :'<img src="/cargo-agency-brasao.webp" alt="" style="width:52px;height:52px;object-fit:contain;filter:drop-shadow(0 0 8px rgba(251,191,36,.85))">';
+ return '<div style="background:linear-gradient(160deg,rgba(76,29,149,.55),rgba(11,11,30,.85));border:1px solid rgba(251,191,36,.6);border-radius:18px;padding:16px;margin:12px 0;text-align:left;box-shadow:0 0 18px rgba(124,58,237,.35)">'
+  +'<div style="display:flex;align-items:center;gap:12px">'+foto
+  +'<div style="flex:1;min-width:0"><b style="display:block;color:#fff;font-size:17px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+esc(req.name||'Agência')+'</b>'
+  +'<span style="color:#d8b4fe;font-size:12px;font-weight:700">Pedido de '+esc(req.ownerName||'Usuário')+' • ID '+esc(req.appId||'—')+'</span></div></div>'
+  +window.diamondAgencyApprovalsHtml(req)
+  +(canDecide
+    ?'<div style="display:flex;gap:10px"><button onclick="diamondAgencyDecide('+diamondJsArg(req.uid)+',\'approved\')" style="flex:1;padding:13px;border:none;border-radius:12px;background:linear-gradient(90deg,#14532d,#16a34a);color:#fff;font-weight:900;cursor:pointer">✅ Aprovar</button>'
+     +'<button onclick="diamondAgencyDecide('+diamondJsArg(req.uid)+',\'rejected\')" style="flex:1;padding:13px;border:none;border-radius:12px;background:linear-gradient(90deg,#7f1d1d,#dc2626);color:#fff;font-weight:900;cursor:pointer">❌ Recusar</button></div>'
+    :(slotDef&&req.status==='pending'?'<div style="color:#fbbf24;font-size:12px;font-weight:800;text-align:center">Sua aprovação já foi registrada. Aguardando os outros cargos.</div>':''))
+  +'</div>';
+}
+async function agencyApproversInfo(){
+ try{
+  const snap=await getDocs(query(collection(db,'publicProfiles'),where('role','in',['manager','super_admin','owner'])));
+  return snap.docs.map(function(d){return Object.assign({uid:d.id},d.data());});
+ }catch(e){console.warn('Aprovadores de agência:',e);return [];}
+}
+function agencyNoManagerWarn(){
+ return '<div style="background:rgba(245,158,11,.14);border:1px solid #f59e0b;border-radius:14px;padding:12px 14px;margin:12px 0;color:#fde68a;font-size:13px;font-weight:700;line-height:1.5;text-align:left">⚠️ Ainda não há nenhum Manager no app. Sem a aprovação de um Manager a agência não abre — o dono precisa promover um Manager no Painel Oficial.</div>';
+}
+window.diamondLoadAgencyRequests=async function(el,slot){
+ if(!el)return;
+ el.innerHTML='<div style="padding:16px;color:#d8b4fe;font-weight:700">Carregando pedidos de agência...</div>';
+ try{
+  const snap=await getDocs(query(collection(db,'agencyRequests'),where('status','==','pending')));
+  const reqs=snap.docs.map(function(d){return Object.assign({uid:d.id},d.data());});
+  const approvers=await agencyApproversInfo();
+  const warn=approvers.some(function(a){return a.role==='manager';})?'':agencyNoManagerWarn();
+  if(!reqs.length){el.innerHTML=warn+'<div style="padding:16px;color:#d8b4fe;font-weight:700">Nenhum pedido de agência pendente</div>';return;}
+  el.innerHTML=warn+reqs.map(function(r){return agencyRequestCard(r,slot);}).join('');
+ }catch(e){console.error(e);el.innerHTML='<div style="padding:16px;color:#fca5a5;font-weight:700">Não consegui carregar os pedidos. Confira as regras do Firestore.</div>';}
+};
+function agencyRefreshRequestLists(){
+ document.querySelectorAll('[data-agency-reqs]').forEach(function(el){window.diamondLoadAgencyRequests(el,el.dataset.agencyReqs);});
+}
+window.diamondAgencyDecide=async function(reqUid,decision){
+ const slot=AGENCY_SLOTS.find(function(s){return s.key===window.diamondRole;});
+ if(!slot||!auth.currentUser||reqUid===auth.currentUser.uid)return;
+ if(!confirm((decision==='approved'?'Aprovar':'Recusar')+' a abertura desta agência? '+(decision==='rejected'?'A recusa encerra o pedido sem criar a agência.':'Ela só abre com as 3 aprovações: Manager, Super Admin e Dono.')))return;
+ try{
+  let reqName='',finalStatus='pending';
+  await runTransaction(db,async function(tx){
+   const ref=doc(db,'agencyRequests',reqUid);
+   const snap=await tx.get(ref);
+   if(!snap.exists())throw new Error('pedido não existe');
+   const req=snap.data(); reqName=req.name||'';
+   if(req.status!=='pending'||req[slot.field]!=='pending')throw new Error('já decidido');
+   const next=Object.assign({},req); next[slot.field]=decision;
+   finalStatus=AGENCY_SLOTS.some(function(s){return next[s.field]==='rejected';})?'rejected'
+    :AGENCY_SLOTS.every(function(s){return next[s.field]==='approved';})?'approved':'pending';
+   const upd={status:finalStatus,updatedAt:serverTimestamp()};
+   upd[slot.field]=decision;
+   upd[slot.by]=auth.currentUser.uid;
+   upd[slot.byName]=String(localStorage.getItem('diamondCustomName')||localStorage.getItem('diamondName')||auth.currentUser.displayName||slot.label).slice(0,60);
+   tx.update(ref,upd);
+  });
+  toast(decision==='approved'?'✅ Aprovação registrada':'❌ Pedido recusado');
+  if(window.diamondNotify){
+   const txt=finalStatus==='approved'
+    ?'Sua agência '+reqName+' foi aprovada pelo Manager, Super Admin e Dono! Abra Perfil → Agência para entrar nela.'
+    :finalStatus==='rejected'
+     ?'Seu pedido de abertura da agência '+reqName+' foi recusado por '+slot.label+'. A agência não foi criada.'
+     :slot.label+' aprovou seu pedido de abertura da agência '+reqName+'. Faltam as outras aprovações.';
+   window.diamondNotify(reqUid,{type:'agency_request',title:'Abertura de agência',text:txt,preview:'Agência '+reqName+': '+(finalStatus==='approved'?'aprovada!':finalStatus==='rejected'?'recusada':slot.label+' aprovou'),action:'agency'});
+  }
+ }catch(e){console.error(e);toast('Não consegui registrar. Talvez já foi decidido ou confira as regras.');}
+ agencyRefreshRequestLists();
+};
+window.abrirPainelManager=function(){
+ if(window.diamondRole!=='manager')return;
+ let old=document.getElementById('managerPanel'); if(old)old.remove();
+ const p=document.createElement('div'); p.id='managerPanel';
+ p.style.cssText='position:fixed;inset:0;z-index:10003;background:linear-gradient(170deg,#0a1633,#12060f 55%,#0b0b1e);color:#fff;overflow:auto;padding:18px 14px 40px';
+ p.innerHTML='<div style="max-width:520px;margin:auto">'
+  +'<div style="display:flex;align-items:center;gap:12px"><span onclick="document.getElementById(\'managerPanel\').remove()" style="font-size:30px;cursor:pointer;line-height:1">‹</span>'
+  +'<img src="/cargo-manager-brasao.webp" alt="" style="width:52px;height:52px;object-fit:contain;filter:drop-shadow(0 0 10px rgba(59,130,246,.9))">'
+  +'<div><h2 style="margin:0;font-size:20px;letter-spacing:1px;color:#bfdbfe">PAINEL MANAGER</h2>'
+  +'<div style="color:#93c5fd;font-size:12px;font-weight:700">Pedidos de abertura de agência</div></div></div>'
+  +'<p style="color:#dbeafe;font-size:13px;line-height:1.6">A agência só abre com as 3 aprovações: <b>Manager + Super Admin + Dono</b>. Qualquer recusa encerra o pedido.</p>'
+  +'<div data-agency-reqs="manager"></div></div>';
+ document.body.appendChild(p);
+ window.diamondLoadAgencyRequests(p.querySelector('[data-agency-reqs]'),'manager');
+};
+window.diamondAbrirPedidosAgencia=function(){
+ if(window.diamondRole!=='owner')return;
+ let old=document.getElementById('agencyReqPanel'); if(old)old.remove();
+ const p=document.createElement('div'); p.id='agencyReqPanel';
+ p.style.cssText='position:fixed;inset:0;z-index:10004;background:linear-gradient(170deg,#1e0a3a,#0b0b1e 60%);color:#fff;overflow:auto;padding:18px 14px 40px';
+ p.innerHTML='<div style="max-width:520px;margin:auto">'
+  +'<div style="display:flex;align-items:center;gap:12px"><span onclick="document.getElementById(\'agencyReqPanel\').remove()" style="font-size:30px;cursor:pointer;line-height:1">‹</span>'
+  +'<img src="/cargo-agency-brasao.webp" alt="" style="width:52px;height:52px;object-fit:contain;filter:drop-shadow(0 0 10px rgba(251,191,36,.9))">'
+  +'<div><h2 style="margin:0;font-size:20px;letter-spacing:1px;color:#fde68a">PEDIDOS DE AGÊNCIA</h2>'
+  +'<div style="color:#d8b4fe;font-size:12px;font-weight:700">Aprovação do Dono • Manager + Super Admin + Dono</div></div></div>'
+  +'<div data-agency-reqs="owner"></div></div>';
+ document.body.appendChild(p);
+ window.diamondLoadAgencyRequests(p.querySelector('[data-agency-reqs]'),'owner');
+};
+/* Tela de quem ainda não tem agência: pedido, status das 3
+   aprovações, claim quando aprovado e entrar por código. */
+window.diamondAgencyRequestView=async function(body,me,btn,inp){
+ const user=auth.currentUser;
+ let req=null;
+ try{
+  const snap=await getDoc(doc(db,'agencyRequests',user.uid));
+  if(snap.exists())req=Object.assign({uid:snap.id},snap.data());
+ }catch(e){console.warn('Pedido de agência:',e);}
+ const approvers=await agencyApproversInfo();
+ const managers=approvers.filter(function(a){return a.role==='manager'&&a.uid!==user.uid;});
+ const warn=managers.length?'':agencyNoManagerWarn();
+ if(req&&req.status==='approved'){
+  body.innerHTML='<p style="color:#4ade80;font-weight:900;line-height:1.6">🎉 Pedido aprovado pelo Manager, Super Admin e Dono!<br>Abrindo sua agência...</p>'+agencyRequestCard(req,'');
+  try{
+   const batch=writeBatch(db);
+   batch.set(doc(db,'agencies',user.uid),{
+    name:req.name,code:req.code,ownerUid:user.uid,ownerName:req.ownerName,
+    members:[user.uid],points:0,
+    memberInfo:{[user.uid]:{name:req.ownerName,appId:req.appId||me.appId||'',photo:req.photo||me.photo||''}},
+    createdAt:serverTimestamp(),updatedAt:serverTimestamp()
+   });
+   batch.update(doc(db,'users',user.uid),{agencyId:user.uid,updatedAt:serverTimestamp()});
+   batch.update(doc(db,'agencyRequests',user.uid),{status:'opened',updatedAt:serverTimestamp()});
+   await batch.commit();
+   toast('🎉 Agência '+req.name+' aberta!');
+   openAgency();
+  }catch(e){
+   console.error(e);
+   body.innerHTML='<p style="color:#fca5a5;font-weight:800;line-height:1.6">Sua agência foi aprovada, mas não consegui abrir agora. Confira as regras e tente de novo.</p>'
+    +agencyRequestCard(req,'')
+    +'<button onclick="openAgency()" style="'+btn+';background:linear-gradient(90deg,#b45309,#f59e0b);color:#fff">Tentar abrir de novo</button>';
+  }
+  return;
+ }
+ let head='';
+ if(req&&req.status==='pending'){
+  head='<p style="color:#fde68a;font-weight:900;line-height:1.6">⏳ Pedido enviado! A agência só abre com as 3 aprovações.</p>'
+   +agencyRequestCard(req,'')+warn
+   +'<button id="cancelAgencyReq" style="'+btn+';background:#374151;color:#fff">Cancelar pedido</button>'
+   +'<div style="color:#777;margin:22px 0 4px">— ou entre em uma agência —</div>';
+ }else{
+  head='<p style="color:#ccc;line-height:1.6">Abra sua própria agência, reúna sua família de usuários e cresça junto no Black Diamond Lives.<br><b style="color:#fde68a">A abertura precisa de 3 aprovações: Manager, Super Admin e o Dono.</b> Sem uma delas, a agência não abre.</p>'
+   +(req&&req.status==='rejected'?'<p style="color:#fca5a5;font-weight:800;line-height:1.6">❌ Seu último pedido foi recusado. Você pode enviar um novo pedido.</p>'+agencyRequestCard(req,''):'')
+   +warn
+   +'<input id="agencyName" placeholder="Nome da sua agência" maxlength="40" value="'+esc(req&&req.status==='rejected'?(req.name||''):'')+'" style="'+inp+'">'
+   +'<button id="createAgency" style="'+btn+';background:linear-gradient(90deg,#b45309,#f59e0b);color:#fff">🏢 Enviar pedido de abertura</button>'
+   +'<div style="color:#777;margin:22px 0 4px">— ou entre em uma agência —</div>';
+ }
+ body.innerHTML=head
+  +'<input id="agencyCode" placeholder="Código de convite da agência" style="'+inp+'">'
+  +'<button id="joinAgency" style="'+btn+';background:#26264a;color:#fff">Entrar na agência</button>';
+ const cancel=body.querySelector('#cancelAgencyReq');
+ if(cancel)cancel.onclick=async function(){
+  if(!confirm('Cancelar o pedido de abertura da agência?'))return;
+  try{await deleteDoc(doc(db,'agencyRequests',user.uid));toast('Pedido cancelado');openAgency();}
+  catch(e){console.error(e);toast('❌ Não consegui cancelar. Confira as regras.');}
+ };
+ const create=body.querySelector('#createAgency');
+ if(create)create.onclick=async function(){
+  const name=body.querySelector('#agencyName').value.trim();
+  if(name.length<3)return toast('⚠️ Digita o nome da agência');
+  const code='AG-'+Math.random().toString(36).slice(2,8).toUpperCase();
+  const photo=(me.photo&&me.photo.length<=390000)?me.photo:'';
+  try{
+   await setDoc(doc(db,'agencyRequests',user.uid),{
+    uid:user.uid,name:name,code:code,
+    ownerName:me.customName||me.name||user.displayName||'Usuário',
+    appId:me.appId||'',photo:photo,status:'pending',
+    approvalManager:'pending',approvalSuperAdmin:'pending',approvalOwner:'pending',
+    managerBy:'',superAdminBy:'',ownerBy:'',
+    managerByName:'',superAdminByName:'',ownerByName:'',
+    createdAt:serverTimestamp(),updatedAt:serverTimestamp()
+   });
+   if(window.diamondNotify){
+    approvers.filter(function(a){return a.uid!==user.uid;}).forEach(function(a){
+     window.diamondNotify(a.uid,{type:'agency_request',title:'Pedido de abertura de agência',text:(me.customName||me.name||'Um usuário')+' pediu a abertura da agência '+name+'. A agência só abre com Manager, Super Admin e Dono aprovando.',preview:'Pedido de agência: '+name,action:'agency'});
+    });
+   }
+   toast('⏳ Pedido enviado! Aguardando Manager, Super Admin e Dono.');
+   openAgency();
+  }catch(e){console.error(e);toast('❌ Não consegui enviar o pedido. Confira as regras.');}
+ };
+ body.querySelector('#joinAgency').onclick=async function(){
+  const code=body.querySelector('#agencyCode').value.trim().toUpperCase();
+  if(!code)return toast('⚠️ Digita o código da agência');
+  try{
+   const snap=await getDocs(collection(db,'agencies'));
+   const found=snap.docs.find(function(d){return String(d.data().code||'').toUpperCase()===code;});
+   if(!found)return toast('⚠️ Agência não encontrada com esse código');
+   await updateDoc(doc(db,'agencies',found.id),{members:arrayUnion(user.uid),['memberInfo.'+user.uid]:{name:me.customName||me.name||user.displayName||'Usuário',appId:me.appId||'',photo:me.photo||''},updatedAt:serverTimestamp()});
+   await updateDoc(doc(db,'users',user.uid),{agencyId:found.id,updatedAt:serverTimestamp()});
+   toast('🎉 Você entrou na agência '+found.data().name+'!');
+   openAgency();
+  }catch(e){console.error(e);toast('❌ Não consegui entrar. Confira as regras.');}
+ };
+};
+
 window.openNotifications = async function(){
   const user=auth.currentUser; if(!user)return toast('Faça login primeiro');
   let old=document.getElementById('notifPanel'); if(old)old.remove();
@@ -7040,6 +7372,8 @@ onAuthStateChanged(auth, async user => {
   if (ownerTag) ownerTag.style.display = isOwner ? 'block' : 'none';
   if (typeof applyRoleVisual === 'function') applyRoleVisual(profile.role);
   if (ownerPanelBtn) ownerPanelBtn.style.display = isOwner ? 'block' : 'none';
+  const _spb=document.getElementById('superPanelBtn'); if(_spb)_spb.style.display = profile.role==='super_admin' ? 'block' : 'none';
+  const _mpb=document.getElementById('managerPanelBtn'); if(_mpb)_mpb.style.display = profile.role==='manager' ? 'block' : 'none';
   if (!isOwner) {
     const panel = $('painelOficial');
     if (panel) panel.style.display = 'none';
@@ -7059,6 +7393,10 @@ onAuthStateChanged(auth, async user => {
     if (ownerTag) ownerTag.style.display = ownerNow ? 'block' : 'none';
     if (typeof applyRoleVisual === 'function') applyRoleVisual(data.role);
     if (ownerPanelBtn) ownerPanelBtn.style.display = ownerNow ? 'block' : 'none';
+    const _spb2=document.getElementById('superPanelBtn'); if(_spb2)_spb2.style.display = data.role==='super_admin' ? 'block' : 'none';
+    const _mpb2=document.getElementById('managerPanelBtn'); if(_mpb2)_mpb2.style.display = data.role==='manager' ? 'block' : 'none';
+    if(data.role!=='super_admin'){const _sp=document.getElementById('superAdminPanel'); if(_sp)_sp.remove();}
+    if(data.role!=='manager'){const _mp=document.getElementById('managerPanel'); if(_mp)_mp.remove();}
     if (!ownerNow && $('painelOficial')) $('painelOficial').style.display = 'none';
   }, e => console.warn('Listener do perfil:', e));
   if (window.diamondAnnouncementUnsub) window.diamondAnnouncementUnsub();
