@@ -147,7 +147,19 @@ async function firestoreGet(path, token) {
   const r = await firestoreGetStatus(path, token);
   return r.doc;
 }
+let firestoreQuotaUntil = 0;
+function firestoreQuotaActive() { return Date.now() < firestoreQuotaUntil; }
+function firestoreMarkQuota(status, bodyText) {
+  if (status === 429 || /RESOURCE_EXHAUSTED|resource-exhausted/i.test(String(bodyText || ''))) {
+    // Cota diaria do Firestore acabou: servidor para de martelar e
+    // tenta de novo so depois de 30 min (reset volta sozinho).
+    firestoreQuotaUntil = Date.now() + 30 * 60000;
+    return true;
+  }
+  return false;
+}
 async function firestoreGetStatus(path, token) {
+  if (firestoreQuotaActive()) return { doc: null, missing: false, quota: true };
   try {
     const res = await fetch(
       'https://firestore.googleapis.com/v1/projects/' + FIREBASE_PROJECT_ID +
@@ -155,7 +167,12 @@ async function firestoreGetStatus(path, token) {
       { headers: { Authorization: 'Bearer ' + token }, signal: AbortSignal.timeout(4000) }
     );
     if (res.status === 404) return { doc: null, missing: true };
-    if (!res.ok) return { doc: null, missing: false };
+    if (!res.ok) {
+      let txt = '';
+      try { txt = await res.text(); } catch (e) {}
+      firestoreMarkQuota(res.status, txt);
+      return { doc: null, missing: false, quota: firestoreQuotaActive() };
+    }
     return { doc: await res.json(), missing: false };
   } catch (e) { return { doc: null, missing: false }; }
 }
@@ -172,6 +189,7 @@ async function firestorePatch(path, token, fields) {
   // pediu: as regras do Firestore decidem se ele pode (dono/gerente
   // da sala). Usado p/ assentos abertos/fechados sobreviverem a
   // restart do servidor (rooms.lockedSeats).
+  if (firestoreQuotaActive()) return false;
   try {
     const mask = Object.keys(fields).map(k => 'updateMask.fieldPaths=' + encodeURIComponent(k)).join('&');
     const res = await fetch(
@@ -180,6 +198,11 @@ async function firestorePatch(path, token, fields) {
       { method: 'PATCH', headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
         body: JSON.stringify({ fields }), signal: AbortSignal.timeout(4000) }
     );
+    if (!res.ok) {
+      let txt = '';
+      try { txt = await res.text(); } catch (e) {}
+      firestoreMarkQuota(res.status, txt);
+    }
     return res.ok;
   } catch (e) { return false; }
 }
@@ -254,21 +277,26 @@ function fieldInt(doc, name) {
 }
 // Identidade vem SOMENTE do documento users no Firestore.
 // O cliente nunca manda official/vip/role: payload e ignorado.
+const identityCache = {}; // uid -> {identity, expiresAt}
 async function loadUserIdentity(uid, token) {
+  const cached = identityCache[uid];
+  if (cached && Date.now() < cached.expiresAt) return cached.identity;
   try {
     const doc = await firestoreGet('users/' + encodeURIComponent(uid), token);
-    if (!doc) return null;
+    if (!doc) return cached ? cached.identity : null;
     const vipUntil = fieldInt(doc, 'vipUntil');
     const vipRaw = Math.min(12, Math.max(0, fieldInt(doc, 'vipLevel')));
     // VIP vale 30 dias: vencido (vipUntil no passado) nao entra na sala.
     const vip = vipUntil > 0 && vipUntil <= Date.now() ? 0 : vipRaw;
-    return {
+    const identity = {
       role: fieldString(doc, 'role'),
       vip,
       vipFx: vip1Fx(doc, vip),
       appId: fieldString(doc, 'appId'),
       name: fieldString(doc, 'name'),
     };
+    identityCache[uid] = { identity, expiresAt: Date.now() + 120000 };
+    return identity;
   } catch (e) { return null; }
 }
 
@@ -392,7 +420,7 @@ async function loadRoomMeta(room, token, fresh) {
     meta = { exists: false, error: !r.missing, ownerUid: '', title: '',
       isPrivate: false, passwordHash: '', managers: [], blacklist: [], seatCount: seatCountFor(room), lockedSeats: null };
   }
-  roomMetaCache[room] = { meta, expiresAt: Date.now() + 10000 };
+  roomMetaCache[room] = { meta, expiresAt: Date.now() + (meta.error ? 30000 : 60000) };
   if (meta.exists) roomAdmins[room] = meta.managers.slice();
   return meta;
 }

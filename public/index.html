@@ -4,6 +4,45 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <script>
+/* COTA FIRESTORE (resource-exhausted): quando a cota gratuita do dia
+   acaba, o app PARA de tentar (sem martelar), avisa claro e volta
+   sozinho no reset diario (meia-noite no horario do servidor do
+   Firebase, America/Los_Angeles). Vale para todos os usuarios. */
+(function(){
+  if(window.__diamondQuotaGuard)return; window.__diamondQuotaGuard=true;
+  function resetAt(){
+    try{
+      var now=new Date();
+      var parts=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Los_Angeles',year:'numeric',month:'2-digit',day:'2-digit',timeZoneName:'shortOffset'}).formatToParts(now);
+      var o={}; parts.forEach(function(x){o[x.type]=x.value;});
+      var m=String(o.timeZoneName||'').match(/GMT([+-]\d+)/);
+      var off=m?Number(m[1]):-8;
+      var t=Date.UTC(Number(o.year),Number(o.month)-1,Number(o.day)+1,0,5,0)-off*3600000;
+      if(t<=Date.now())t+=86400000;
+      return t;
+    }catch(e){ return Date.now()+3600000; }
+  }
+  window.diamondQuotaUntil=function(){
+    try{return Number(localStorage.getItem('diamondQuotaUntil')||0);}catch(e){return 0;}
+  };
+  window.diamondQuotaActive=function(){ return Date.now()<window.diamondQuotaUntil(); };
+  window.diamondIsQuotaError=function(e){
+    var c=String(e&&(e.code||e.message)||e||'');
+    return /resource-exhausted|cota-firestore/i.test(c);
+  };
+  window.diamondMarkQuota=function(e){
+    if(e&&!window.diamondIsQuotaError(e))return false;
+    try{localStorage.setItem('diamondQuotaUntil',String(resetAt()));}catch(_e){}
+    return true;
+  };
+  window.diamondQuotaMessage=function(){
+    var t=window.diamondQuotaUntil();
+    var quando=t?new Date(t).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}):'';
+    return '⏳ A cota gratuita do banco de dados de hoje acabou. Suas moedas estao seguras e nada foi debitado. O app volta sozinho '+(quando?('em '+quando):'depois do reset diario')+'.';
+  };
+})();
+</script>
+<script>
 /* PERF6 item6 performance: agendador unico de timers (dedupe + espalha + pausa
    com app oculto + pula varredura cuja tela esta escondida), videos de moldura
    lazy/pausados fora da tela, imagens lazy e limite de render em listas. */
@@ -2713,6 +2752,7 @@ let diamondGiftDebitPending=[],diamondGiftDebitTimer=null,diamondGiftDebitBusy=f
 let diamondGiftDebitReserved=0,diamondBackpackReserved={};
 function diamondGiftAvailableCoins(){return coins-diamondGiftDebitReserved;}
 function diamondGiftDebit(cost){
+  if(window.diamondQuotaActive&&diamondQuotaActive())return Promise.reject(new Error('cota-firestore'));
   diamondGiftDebitReserved+=cost;
   return new Promise((resolve,reject)=>{
     diamondGiftDebitPending.push({cost,resolve,reject});
@@ -2739,6 +2779,11 @@ async function diamondFlushGiftDebit(){
     batch.forEach(item=>item.resolve());
   }catch(e){
     batch.forEach(item=>item.reject(e));
+    if(window.diamondIsQuotaError&&diamondIsQuotaError(e)){
+      // Cota acabou: cancela a fila coletada sem tocar no banco de novo.
+      let rest=diamondGiftDebitPending.splice(0);
+      rest.forEach(item=>{diamondGiftDebitReserved=Math.max(0,diamondGiftDebitReserved-item.cost);item.reject(e);});
+    }
   }finally{
     diamondGiftDebitReserved=Math.max(0,diamondGiftDebitReserved-total);
     diamondGiftDebitBusy=false;
@@ -2812,11 +2857,13 @@ function diamondLocalGiftFlight(txId,to,emoji,name,img,recipientUids){
   flyGift(myName,to,emoji,name,img,window.diamondUid||'',recipientUids);
 }
 function diamondGiftDebitError(e){
+  if(window.diamondIsQuotaError&&diamondIsQuotaError(e))return window.diamondQuotaMessage?diamondQuotaMessage():'⏳ Cota do dia acabou. Nada foi debitado.';
   if(e&&e.message==='moedas-insuficientes')return '❌ Moedas insuficientes na conta';
   const code=String(e&&(e.code||e.message)||'').replace(/^firestore\//,'');
   return '❌ Não consegui debitar o presente. Confira a conexão.'+(code?' ('+code+')':'');
 }
 async function sendGift(emoji,cost,name,backpackName,giftMeta,img){
+  if(!backpackName&&window.diamondQuotaActive&&diamondQuotaActive())return toast(diamondQuotaMessage()),false;
   cost=Math.trunc(Number(cost)||0);
   if(cost<0)return false;
   const fromBackpack=!!backpackName;
@@ -2950,6 +2997,7 @@ function luckyMedal(multiplier,payout){
   next();
 }
 async function sendLuckyGift(emoji,cost,name,giftMeta,img){
+  if(window.diamondQuotaActive&&diamondQuotaActive())return toast(diamondQuotaMessage()),false;
   cost=Math.trunc(Number(cost)||0);
   if(cost<1)return toast('🎁 Presente inválido'),false;
   if(!socket.connected)return toast('❌ Sem conexão com a sala'),false;
@@ -3579,7 +3627,7 @@ const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
 const diamondPersistenceReady = setPersistence(auth, browserLocalPersistence).catch(()=>{});
 const db = getFirestore(app);
-window.diamondDb=db; window.diamondAuth=auth; window.diamondFs={collection,getDocs,doc,getDoc,setDoc,deleteDoc,onSnapshot,serverTimestamp,query,where};
+window.diamondDb=db; window.diamondAuth=auth; window.diamondFs={collection,getDocs,doc,getDoc,setDoc,deleteDoc,onSnapshot,serverTimestamp,query,where,limit};
 let confirmationResult = null;
 let recaptchaVerifier = null;
 
@@ -4077,14 +4125,23 @@ async function saveProfile(user) {
   }
   if (typeof existing.coins !== 'number') lastSyncedBalances = currentBalances();
   if (!snap.exists()) data.createdAt = serverTimestamp();
-  try { await setDoc(ref, data, { merge: true }); }
-  catch(e){ console.warn('Perfil nao salvo no Firestore:',e); if(window.diamondSaveError)diamondSaveError('perfil'); }
+  const _unchanged = snap.exists() && ['name','email','phone','photoURL','customPhoto','photo','provider','appId']
+    .every(k => data[k] === undefined || String(existing[k] || '') === String(data[k] || ''));
+  if (!_unchanged) {
+    try { await setDoc(ref, data, { merge: true }); }
+    catch(e){ if (window.diamondMarkQuota) diamondMarkQuota(e); console.warn('Perfil nao salvo no Firestore:',e); if(window.diamondSaveError)diamondSaveError('perfil'); }
+  }
     const pubBase = {
         name: diamondValidName(existing.customName) || diamondValidName(data.name) || 'Usuário Black Diamond',
         appId: data.appId || existing.appId || '',
         photo: existing.customPhoto || data.photo || '',
         updatedAt: serverTimestamp()
       };
+    const _pubSig = JSON.stringify([pubBase.name, pubBase.appId, pubBase.photo, existing.role || 'user',
+      existing.agencyId || '', (existing.settings && existing.settings.profile && existing.settings.profile.bio) || '']);
+    if (localStorage.getItem('diamondPubSig_' + user.uid) === _pubSig) {
+      return { ...existing, ...data };
+    }
     try {
       await setDoc(doc(db, 'publicProfiles', user.uid), {
         ...pubBase,
@@ -4096,7 +4153,9 @@ async function saveProfile(user) {
         crestEquipped: (existing.settings && existing.settings.myEquip && existing.settings.myEquip.brasao) || '',
         blockedUids: ((existing.settings && existing.settings.blocked) || []).map(b => (b && b.uid) || b).filter(x => typeof x === 'string')
       }, { merge: true });
+      try { localStorage.setItem('diamondPubSig_' + user.uid, _pubSig); } catch (_e) {}
     } catch(e) {
+      if (window.diamondMarkQuota) diamondMarkQuota(e);
       // Regras atuais só permitem name/appId/photo/giftSent/giftReceived/updatedAt:
       // garante nome, ID e foto públicos mesmo sem os campos extras.
       try { await setDoc(doc(db, 'publicProfiles', user.uid), pubBase, { merge: true }); } catch(_e) { if(window.diamondSaveError)diamondSaveError('perfil publico'); }
@@ -4109,7 +4168,10 @@ async function syncBalances(user) {
   // Somente leitura: Firestore é a fonte da verdade. Nunca grava saldo
   // absoluto local por cima da conta.
   if (!user || auth.currentUser?.uid !== user.uid) return;
-  const snap = await getDoc(doc(db, 'users', user.uid));
+  if (window.diamondQuotaActive && diamondQuotaActive()) return;
+  let snap;
+  try { snap = await getDoc(doc(db, 'users', user.uid)); }
+  catch (e) { if (window.diamondMarkQuota) diamondMarkQuota(e); throw e; }
   if (snap.exists()) applyRemoteBalances(snap.data());
 }
 window.diamondTxId = function(prefix) {
@@ -4125,7 +4187,44 @@ window.diamondTxBalance = function(opts) {
   diamondTxQueue = diamondTxQueue.then(run, run);
   return diamondTxQueue;
 };
+window.diamondPendingTxFlush = async function() {
+  if (window.diamondQuotaActive && diamondQuotaActive()) return;
+  let list = [];
+  try { list = JSON.parse(localStorage.getItem('diamondPendingTx') || '[]'); } catch (e) {}
+  if (!Array.isArray(list) || !list.length) return;
+  const remaining = [];
+  for (let i = 0; i < list.length; i++) {
+    const item = list[i];
+    try { await window.diamondTxBalanceOnce(Object.assign({}, item, { __noQueue: true })); }
+    catch (e) {
+      if (window.diamondIsQuotaError && diamondIsQuotaError(e)) { remaining.push.apply(remaining, list.slice(i)); break; }
+      if (!/moedas-insuficientes|diamantes-insuficientes|valor-invalido/.test(String(e && e.message || ''))) remaining.push(item);
+    }
+  }
+  try {
+    if (remaining.length) localStorage.setItem('diamondPendingTx', JSON.stringify(remaining.slice(-200)));
+    else localStorage.removeItem('diamondPendingTx');
+  } catch (e) {}
+};
+setInterval(function(){ if(window.diamondPendingTxFlush)diamondPendingTxFlush().catch(function(){}); }, 600000);
 window.diamondTxBalanceOnce = async function(opts) {
+  if (window.diamondQuotaActive && diamondQuotaActive()) {
+    // Credito (premio/reembolso/diamante) fica guardado p/ depois do
+    // reset, com o mesmo txId: o ledger impede creditar duas vezes.
+    const cd = Math.trunc(Number(opts && opts.coinsDelta) || 0);
+    const dd = Math.trunc(Number(opts && opts.diamondsDelta) || 0);
+    if (!(opts && opts.__noQueue) && (cd > 0 || dd > 0) && cd >= 0 && dd >= 0) {
+      try {
+        const list = JSON.parse(localStorage.getItem('diamondPendingTx') || '[]');
+        const txId = String((opts && opts.txId) || '');
+        if (txId && !list.some(x => x && x.txId === txId)) {
+          list.push({ coinsDelta: cd, diamondsDelta: dd, txId, type: String((opts && opts.type) || 'balance') });
+          localStorage.setItem('diamondPendingTx', JSON.stringify(list.slice(-200)));
+        }
+      } catch (e) {}
+    }
+    throw new Error('cota-firestore');
+  }
   // Sessao restaurando (reabrir app/APK): espera confirmar em vez de
   // recusar o debito na hora. Vale para presente geral, sorte e lote.
   let user = auth.currentUser;
@@ -4170,10 +4269,24 @@ window.diamondTxBalanceOnce = async function(opts) {
    break;
    } catch (e) {
      const code = String(e && (e.code || e.message) || '');
+     if (window.diamondIsQuotaError && diamondIsQuotaError(e)) {
+       diamondMarkQuota(e);
+       const cd2 = coinsDelta, dd2 = diamondsDelta;
+       if (!(opts && opts.__noQueue) && (cd2 > 0 || dd2 > 0) && cd2 >= 0 && dd2 >= 0) {
+         try {
+           const list = JSON.parse(localStorage.getItem('diamondPendingTx') || '[]');
+           if (!list.some(x => x && x.txId === txId)) {
+             list.push({ coinsDelta: cd2, diamondsDelta: dd2, txId, type });
+             localStorage.setItem('diamondPendingTx', JSON.stringify(list.slice(-200)));
+           }
+         } catch (_e) {}
+       }
+       throw new Error('cota-firestore');
+     }
      // Token vencido/permissão ou perfil ainda nao criado: renova a
      // sessao / garante o perfil e tenta DE NOVO com o MESMO txId.
      // O ledger torna a nova tentativa idempotente: nunca debita 2x.
-     if (attempt < 3 && /permission-denied|unauthenticated|conta-nao-encontrada/i.test(code)) {
+     if (attempt < 1 && /permission-denied|unauthenticated|conta-nao-encontrada/i.test(code)) {
        try { await user.getIdToken(true); } catch (_e) {}
        if (/conta-nao-encontrada/i.test(code)) {
          try { await saveProfile(user); } catch (_e) {}
@@ -4181,7 +4294,7 @@ window.diamondTxBalanceOnce = async function(opts) {
        await new Promise(r => setTimeout(r, 400 * (attempt + 1)));
        continue;
      }
-     if (attempt >= 3 || !/aborted|unavailable|deadline|internal|contention/i.test(code)) throw e;
+     if (attempt >= 2 || !/aborted|unavailable|deadline|internal|contention/i.test(code)) throw e;
      await new Promise(r => setTimeout(r, 250 * (attempt + 1)));
    }
   }
@@ -4210,9 +4323,14 @@ async function loadRealUsers(filter = '') {
   if (!window.diamondIsOwner) return;
   const select = $('destinoEnvio');
   const selected = select.value || 'eu';
-  const snap = await getDocs(collection(db, 'users'));
+  if (!filter && window._diamondRealUsersAt && Date.now() - window._diamondRealUsersAt < 60000 && realUsers.length) {
+    // reaproveita a lista ja lida; buscar de novo so com filtro/acao
+  } else {
+  window._diamondRealUsersAt = Date.now();
+  const snap = await getDocs(query(collection(db, 'users'),limit(200)));
   realUsers = snap.docs.map(d => ({ uid: d.id, ...d.data() }))
     .sort((a, b) => String(a.name || a.email || '').localeCompare(String(b.name || b.email || '')));
+  }
   const term = filter.trim().toLowerCase();
   const visible = realUsers.filter(u => u.uid !== auth.currentUser?.uid &&
     (!term || String(u.name || '').toLowerCase().includes(term) || String(u.email || '').toLowerCase().includes(term) || u.uid.toLowerCase().includes(term) || String(u.appId || '').includes(term)));
@@ -4321,6 +4439,8 @@ window.promoverUsuarioReal = async function() {
   } catch (e) { console.error(e); panelToast('❌ Não consegui promover. Confira as regras do Firestore.'); }
 };
 window.diamondLoadBanners = function() {
+  if (window._diamondBannersListening) return;
+  window._diamondBannersListening = true;
   onSnapshot(doc(db, 'banners', 'current'), snap => {
     const images = snap.exists() && Array.isArray(snap.data().images) ? snap.data().images : [];
     if (typeof renderBanners === 'function') renderBanners(images);
@@ -4414,7 +4534,7 @@ window.diamondCarregarEventos=async function(){
   const box=$('evLista'); if(!box)return;
   box.innerHTML='Carregando eventos lançados...';
   try{
-    const snap=await getDocs(collection(db,'broadcasts'));
+    const snap=await getDocs(query(collection(db,'broadcasts'),limit(50)));
     const evs=snap.docs.map(d=>Object.assign({id:d.id},d.data()))
       .filter(x=>x.type==='event').sort((a,b)=>(b.at||0)-(a.at||0)).slice(0,20);
     if(!evs.length){box.innerHTML='<div style="color:#8fd8ff">Nenhum evento lançado ainda.</div>';return;}
@@ -4596,7 +4716,7 @@ window.diamondFindMyRoomRemote = function() {
   diamondMyRoomPromise = (async () => {
     const user = auth.currentUser;
     if (!user) return null;
-    const snap = await getDocs(query(collection(db, 'rooms'), where('ownerUid', '==', user.uid)));
+    const snap = await getDocs(query(collection(db, 'rooms'), where('ownerUid', '==', user.uid), limit(5)));
     const list = snap.docs.map(d => diamondRoomMeta(d.id, d.data())).filter(r => r.title);
     if (!list.length) return null;
     list.sort((a, b) => ((b.id === user.uid) - (a.id === user.uid))
@@ -4871,8 +4991,13 @@ window.diamondResolveRoomOwner = async function(title, key) {
 
 window.diamondLoadRooms = async function() {
   if (!auth.currentUser) return;
+  if (window.diamondQuotaActive && diamondQuotaActive()) return;
+  const _now = Date.now();
+  if (window._diamondRoomsAt && _now - window._diamondRoomsAt < 60000) return;
+  if (window._diamondRoomsLoading) return;
+  window._diamondRoomsLoading = true; window._diamondRoomsAt = _now;
   try {
-    const snap = await getDocs(collection(db, 'rooms'));
+    const snap = await getDocs(query(collection(db, 'rooms'),limit(100)));
     const list = snap.docs.map(d => diamondRoomTuple(diamondRoomMeta(d.id, d.data())))
       .filter(r => r[1] && r[7]);
     if (window.applyRealRooms) applyRealRooms(list);
@@ -4882,7 +5007,8 @@ window.diamondLoadRooms = async function() {
       window._diamondRoomMigrated = true;
       diamondFindMyRoomRemote().then(mine => { if (mine) diamondLoadRooms(); }).catch(() => {});
     }
-  } catch (e) { console.warn('Não foi possível carregar as salas:', e); if (window.diamondSaveError) diamondSaveError('lista de salas'); }
+  } catch (e) { window._diamondRoomsAt = 0; if (window.diamondMarkQuota) diamondMarkQuota(e); console.warn('Não foi possível carregar as salas:', e); }
+  finally { window._diamondRoomsLoading = false; }
 };
 
 window.diamondLoadRoomCover = async function(key) {
@@ -5120,27 +5246,54 @@ window.diamondTaskProgress = function(id, amount){
   st.progress[id] = (st.progress[id] || 0) + (amount || 1);
   localStorage.setItem('familyTasks', JSON.stringify(st));
 };
-window.diamondFamilyXP = async function(coinsSpent,lucky,txId,recipients){
-  // Regra do Diego: presente da sorte conta 20% do custo em trofeu,
-  // rankings, host e diamantes (20 moedas = 4 pontos); geral conta 100%.
-  // roomGifts grava os PONTOS (coins), nao o custo cheio da sorte.
-  const points=Math.floor((Number(coinsSpent)||0)*(lucky===true?0.2:1));
-  window.diamondTaskProgress('gift', 1); if(window.logRoomGift)logRoomGift(points,coinsSpent,lucky===true,txId,recipients);
-  const user = auth.currentUser; if (!user) return;
-  try { await setDoc(doc(db, 'publicProfiles', user.uid), { giftSent: increment(points), updatedAt: serverTimestamp() }, { merge: true }); } catch(e) { if(window.diamondSaveError)diamondSaveError('moedas enviadas no perfil'); }
+let _diamondGiftPointsBuffer = 0, _diamondGiftPointsTimer = null, _diamondGiftPointsCount = 0;
+async function diamondFlushGiftPoints(){
+  _diamondGiftPointsTimer = null;
+  const points = _diamondGiftPointsBuffer; _diamondGiftPointsBuffer = 0; _diamondGiftPointsCount = 0;
+  const user = auth.currentUser; if (!user || points <= 0) return;
+  if (window.diamondQuotaActive && diamondQuotaActive()) return;
+  try { await setDoc(doc(db, 'publicProfiles', user.uid), { giftSent: increment(points), updatedAt: serverTimestamp() }, { merge: true }); }
+  catch(e) { if (window.diamondMarkQuota) diamondMarkQuota(e); return; }
   try {
     const meSnap = await getDoc(doc(db, 'users', user.uid));
     const meData = meSnap.exists() ? meSnap.data() : {};
     if (meData.agencyId) {
       try { await updateDoc(doc(db, 'agencies', meData.agencyId), { points: increment(points), updatedAt: serverTimestamp() }); } catch(e) {}
     }
-    try { const cs=await getDocs(query(collection(db,'couples'),where('members','array-contains',user.uid))); for(const d of cs.docs){ if(d.data().status==='active') await updateDoc(doc(db,'couples',d.id),{points:increment(points)}); } } catch(e) {}
-    if (!meData.familyId) return;
-    await updateDoc(doc(db, 'families', meData.familyId), { xp: increment(points), updatedAt: serverTimestamp() });
-  } catch(e) { console.error(e); }
+    try { const cs=await getDocs(query(collection(db,'couples'),where('members','array-contains',user.uid),limit(20))); for(const d of cs.docs){ if(d.data().status==='active') await updateDoc(doc(db,'couples',d.id),{points:increment(points)}); } } catch(e) {}
+    if (meData.familyId) await updateDoc(doc(db, 'families', meData.familyId), { xp: increment(points), updatedAt: serverTimestamp() });
+  } catch(e) { if (window.diamondMarkQuota) diamondMarkQuota(e); }
+}
+window.diamondFamilyXP = async function(coinsSpent,lucky,txId,recipients){
+  // Regra do Diego: presente da sorte conta 20% do custo em trofeu,
+  // rankings, host e diamantes (20 moedas = 4 pontos); geral conta 100%.
+  // roomGifts grava os PONTOS (coins), nao o custo cheio da sorte.
+  // Pontos secundarios sao AGRUPADOS: Batida nao grava 8x no banco.
+  const points=Math.floor((Number(coinsSpent)||0)*(lucky===true?0.2:1));
+  window.diamondTaskProgress('gift', 1); if(window.logRoomGift)logRoomGift(points,coinsSpent,lucky===true,txId,recipients);
+  const user = auth.currentUser; if (!user) return;
+  _diamondGiftPointsBuffer += points; _diamondGiftPointsCount++;
+  if (_diamondGiftPointsCount >= 20) { if (_diamondGiftPointsTimer) clearTimeout(_diamondGiftPointsTimer); diamondFlushGiftPoints(); }
+  else if (!_diamondGiftPointsTimer) _diamondGiftPointsTimer = setTimeout(diamondFlushGiftPoints, 15000);
 };
 
 
+let _diamondRoomGiftBuffer = {}, _diamondRoomGiftTimer = null, _diamondRoomGiftCount = 0;
+async function diamondFlushRoomGifts(){
+  _diamondRoomGiftTimer = null;
+  const items = Object.values(_diamondRoomGiftBuffer); _diamondRoomGiftBuffer = {}; _diamondRoomGiftCount = 0;
+  if (!items.length) return;
+  if (window.diamondQuotaActive && diamondQuotaActive()) return;
+  for (const base of items) {
+    try {
+      await setDoc(doc(collection(db,'roomGifts')),Object.assign({},base,{senderPhoto:window.myPhoto?myPhoto():'',createdAt:serverTimestamp()}));
+    } catch(e) {
+      if (window.diamondMarkQuota && diamondMarkQuota(e)) return;
+      try{ await setDoc(doc(collection(db,'roomGifts')),{room:base.room,senderUid:base.senderUid,senderName:base.senderName,receiverName:base.receiverName,coins:base.coins,createdAt:serverTimestamp()}); }
+      catch(e2){ if (window.diamondMarkQuota) diamondMarkQuota(e2); }
+    }
+  }
+}
 window.logRoomGift = async function(points,cost,lucky,txId,recipients){
   const user=auth.currentUser; if(!user)return;
   // Para Todos: um registro por destinatario, com os pontos de cada
@@ -5150,21 +5303,21 @@ window.logRoomGift = async function(points,cost,lucky,txId,recipients){
   const perPoints=Math.floor(points/list.length);
   const perCost=Math.floor((Number(cost)||0)/list.length);
   for(const r of list){
-    const base={
-      room: String(window.currentRoomKey||window.currentRoom||''),
+    const receiverName=String((r&&r.name)||window.giftTo||'Todos');
+    const room=String(window.currentRoomKey||window.currentRoom||'');
+    const key=room+'|'+user.uid+'|'+receiverName+'|'+(lucky===true?'sorte':'geral');
+    const cur=_diamondRoomGiftBuffer[key];
+    if(cur){ cur.coins+=perPoints; cur.points+=perPoints; cur.cost+=perCost; }
+    else _diamondRoomGiftBuffer[key]={
+      room: room,
       senderUid:user.uid, senderName:(document.getElementById('profileName')||{}).textContent||window.myName||'Usuário',
-      receiverName:String((r&&r.name)||window.giftTo||'Todos'), coins:perPoints, points:perPoints,
-      cost:perCost, lucky:lucky===true, txId:String(txId||'')+(list.length>1&&r&&r.uid?'_'+r.uid:''),
-      createdAt:serverTimestamp()
+      receiverName:receiverName, coins:perPoints, points:perPoints,
+      cost:perCost, lucky:lucky===true, txId:String(txId||'')+(list.length>1&&r&&r.uid?'_'+r.uid:'')
     };
-    try{
-      await setDoc(doc(collection(db,'roomGifts')),Object.assign({},base,{senderPhoto:window.myPhoto?myPhoto():''}));
-    }catch(e){
-      // Regras antigas: grava so os campos basicos.
-      try{ await setDoc(doc(collection(db,'roomGifts')),{room:base.room,senderUid:base.senderUid,senderName:base.senderName,receiverName:base.receiverName,coins:base.coins,createdAt:serverTimestamp()}); }
-      catch(e2){ console.warn('Presente nao registrado:',e2); if(window.diamondSaveError)diamondSaveError('registro de presente'); }
-    }
   }
+  _diamondRoomGiftCount++;
+  if (_diamondRoomGiftCount >= 20) { if (_diamondRoomGiftTimer) clearTimeout(_diamondRoomGiftTimer); diamondFlushRoomGifts(); }
+  else if (!_diamondRoomGiftTimer) _diamondRoomGiftTimer = setTimeout(diamondFlushRoomGifts, 15000);
 };
 
 
@@ -5218,6 +5371,7 @@ let diamondBombUnsub=null,diamondBombListening='';
 window.diamondBombListen=function(){
   const room=String(window.currentRoomKey||window.currentRoom||'');
   if(!room||!auth.currentUser)return;
+  if(window.diamondQuotaActive&&diamondQuotaActive())return;
   const day=diamondBombDayKey();
   const id=diamondBombDocId(room,day);
   if(diamondBombListening===id)return;
@@ -5234,14 +5388,38 @@ window.diamondBombListen=function(){
     };
     try{localStorage.setItem('diamondBombPowder',String(window.diamondBombState.powder));}catch(e){}
     diamondBombClaimPrizes(window.diamondBombState);
-  },e=>console.warn('Bomba listener:',e));
+  },e=>{if(window.diamondMarkQuota)diamondMarkQuota(e);console.warn('Bomba listener:',e);});
 };
+let _diamondBombBuffer = 0, _diamondBombTimer = null, _diamondBombCount = 0, _diamondBombRoom = '';
 window.diamondBombAdd=async function(cost,lucky){
   const user=auth.currentUser; if(!user)return;
   const room=String(window.currentRoomKey||window.currentRoom||'');
   if(!room)return;
   const add=(Number(cost)||0)*(lucky?0.1:1);
   if(add<=0)return;
+  // Po agrupado: uma transacao a cada 10s (ou 20 presentes), nao por toque.
+  if (_diamondBombRoom && _diamondBombRoom !== room && _diamondBombBuffer > 0) {
+    const prevRoom = _diamondBombRoom, prevAdd = _diamondBombBuffer;
+    _diamondBombBuffer = 0; _diamondBombCount = 0;
+    diamondBombFlush(prevRoom, prevAdd);
+  }
+  _diamondBombRoom = room; _diamondBombBuffer += add; _diamondBombCount++;
+  if (_diamondBombCount >= 20) {
+    if (_diamondBombTimer) { clearTimeout(_diamondBombTimer); _diamondBombTimer = null; }
+    const total = _diamondBombBuffer; _diamondBombBuffer = 0; _diamondBombCount = 0;
+    return diamondBombFlush(room, total);
+  }
+  if (!_diamondBombTimer) _diamondBombTimer = setTimeout(() => {
+    _diamondBombTimer = null;
+    const total = _diamondBombBuffer, r = _diamondBombRoom;
+    _diamondBombBuffer = 0; _diamondBombCount = 0;
+    if (total > 0) diamondBombFlush(r, total);
+  }, 10000);
+  return;
+};
+async function diamondBombFlush(room, add){
+  const user=auth.currentUser; if(!user||!room||!(add>0))return;
+  if(window.diamondQuotaActive&&diamondQuotaActive())return;
   const day=diamondBombDayKey();
   const ref=doc(db,'bombRooms',diamondBombDocId(room,day));
   try{
@@ -5268,9 +5446,9 @@ window.diamondBombAdd=async function(cost,lucky){
       tx.set(ref,{room:room,day:day,powder:powder,contributors:contributors,explosions:explosions,updatedAt:serverTimestamp()},{merge:true});
     });
     window.diamondBombListen();
-  }catch(e){console.warn('Bomba nao sincronizou:',e);}
+  }catch(e){if(window.diamondMarkQuota)diamondMarkQuota(e);console.warn('Bomba nao sincronizou:',e);}
 };
-setInterval(function(){if(window.diamondBombListen)diamondBombListen();},4000);
+setInterval(function(){if(window.diamondBombListen)diamondBombListen();},30000);
 
 // VIP: validade mora na conta (vipUntil). Vencido = VIP 0 em todo lugar.
 window.diamondVipAtual=function(){
@@ -5326,8 +5504,8 @@ window.openRoomRankings = async function(){
   };
   try{
     const room=String(window.currentRoomKey||window.currentRoom||'');
-    const snap=await getDocs(query(collection(db,'roomGifts'),where('room','==',room)));
-    window.roomRankGifts=[]; snap.forEach(d=>roomRankGifts.push(d.data())); const gifts=roomRankGifts; window.roomRankProfiles={}; try{const ps=await getDocs(collection(db,'publicProfiles')); ps.forEach(d=>roomRankProfiles[d.id]=d.data());}catch(e){}
+    const snap=await getDocs(query(collection(db,'roomGifts'),where('room','==',room),limit(500)));
+    window.roomRankGifts=[]; snap.forEach(d=>roomRankGifts.push(d.data())); const gifts=roomRankGifts; window.roomRankProfiles={}; try{const ps=await getDocs(query(collection(db,'publicProfiles'),limit(200))); ps.forEach(d=>roomRankProfiles[d.id]=d.data());}catch(e){}
     window.renderRoomRank=function(){
       document.getElementById('rankTabWealth').style.background=roomRankType==='riqueza'?'linear-gradient(90deg,#7c3aed,#db2777)':'#2a0a3a';
       document.getElementById('rankTabCharm').style.background=roomRankType==='encanto'?'linear-gradient(90deg,#7c3aed,#db2777)':'#2a0a3a';
@@ -5381,9 +5559,9 @@ window.openHourlyRanking = async function(){
   const body=p.querySelector('#hourRankBody');
   try{
     const room=String(window.currentRoomKey||window.currentRoom||'');
-    const snap=await getDocs(query(collection(db,'roomGifts'),where('room','==',room)));
+    const snap=await getDocs(query(collection(db,'roomGifts'),where('room','==',room),limit(500)));
     const profiles={};
-    try{const ps=await getDocs(collection(db,'publicProfiles')); ps.forEach(d=>profiles[d.id]=d.data());}catch(e){}
+    try{const ps=await getDocs(query(collection(db,'publicProfiles'),limit(200))); ps.forEach(d=>profiles[d.id]=d.data());}catch(e){}
     const totals={};
     snap.forEach(d=>{
       const g=d.data(); const t=g.createdAt&&g.createdAt.toMillis?g.createdAt.toMillis():0;
@@ -5452,7 +5630,7 @@ window.openRoomLevel=async function(){
     const rooms=Array.from(new Set([String(window.currentRoomKey||''),String(window.currentRoom||'')].filter(Boolean)));
     let recovered=0;
     for(const room of rooms){
-      const snap=await getDocs(query(collection(db,'roomGifts'),where('room','==',room)));
+      const snap=await getDocs(query(collection(db,'roomGifts'),where('room','==',room),limit(500)));
       snap.forEach(d=>{const g=d.data();const t=g.createdAt&&g.createdAt.toMillis?g.createdAt.toMillis():0;
         if(t>=monday.getTime()&&(!g.receiverName||g.receiverName==='Todos'||g.receiverName===(window.myName||'')))recovered+=Number(g.coins||0);});
     }
@@ -5520,7 +5698,7 @@ window.diamondHostAdd=function(field,amount){
   state.minutes=Math.floor((state.seconds||0)/60);
   window.diamondHostState=state;
   const now=Date.now();
-  if(field==='points'||!window._hostSaveAt||now-window._hostSaveAt>60000){window._hostSaveAt=now;diamondSaveHostWeek(state);}
+  if(!window._hostSaveAt||now-window._hostSaveAt>60000){window._hostSaveAt=now;diamondSaveHostWeek(state);}
   else{try{localStorage.setItem('diamondHostWeek',JSON.stringify(state));localStorage.setItem('hostSecondsWeek_'+state.week,String(state.seconds||0));}catch(e){}}
 };
 // Duracao real da sessao na sala: heartbeat a cada 5s, acumula segundos,
@@ -5553,9 +5731,19 @@ setInterval(function(){if(window.diamondHostTick)diamondHostTick(false);},5000);
 document.addEventListener('visibilitychange',function(){if(window.diamondHostTick)diamondHostTick(true);});
 window.addEventListener('pagehide',function(){if(window.diamondHostTick)diamondHostTick(true);});
 
+let _diamondGiftReceivedBuffer = 0, _diamondGiftReceivedTimer = null, _diamondGiftReceivedCount = 0;
 window.diamondGiftReceived = async function(amount){
   const user = auth.currentUser; if (!user) return;
-  try { await setDoc(doc(db, 'publicProfiles', user.uid), { giftReceived: increment(amount), updatedAt: serverTimestamp() }, { merge: true }); } catch(e) {}
+  _diamondGiftReceivedBuffer += Math.trunc(Number(amount) || 0); _diamondGiftReceivedCount++;
+  const flush = async () => {
+    _diamondGiftReceivedTimer = null;
+    const total = _diamondGiftReceivedBuffer; _diamondGiftReceivedBuffer = 0; _diamondGiftReceivedCount = 0;
+    if (total <= 0 || (window.diamondQuotaActive && diamondQuotaActive())) return;
+    try { await setDoc(doc(db, 'publicProfiles', user.uid), { giftReceived: increment(total), updatedAt: serverTimestamp() }, { merge: true }); }
+    catch(e) { if (window.diamondMarkQuota) diamondMarkQuota(e); }
+  };
+  if (_diamondGiftReceivedCount >= 20) { if (_diamondGiftReceivedTimer) clearTimeout(_diamondGiftReceivedTimer); flush(); }
+  else if (!_diamondGiftReceivedTimer) _diamondGiftReceivedTimer = setTimeout(flush, 15000);
 };
 
 
@@ -5579,7 +5767,7 @@ window.openCouple = async function(){
   document.body.appendChild(p);
   const body=p.querySelector('#coupleBody');
   try{
-    const snap=await getDocs(query(collection(db,'couples'),where('members','array-contains',user.uid)));
+    const snap=await getDocs(query(collection(db,'couples'),where('members','array-contains',user.uid),limit(20)));
     const mine=[]; snap.forEach(d=>mine.push({id:d.id,...d.data()}));
     const active=mine.find(c=>c.status==='active');
     const received=mine.find(c=>c.status==='pending'&&c.invitedBy!==user.uid);
@@ -5600,7 +5788,7 @@ window.inviteCouple = async function(){
   const id=document.getElementById('cpInviteId').value.trim();
   if(!id)return toast('⚠️ Digita o ID');
   try{
-    const snap=await getDocs(query(collection(db,'publicProfiles'),where('appId','==',id)));
+    const snap=await getDocs(query(collection(db,'publicProfiles'),where('appId','==',id),limit(1)));
     if(snap.empty)return toast('❌ ID não encontrado');
     const other=snap.docs[0];
     if(other.id===user.uid)return toast('⚠️ Não dá para convidar você mesmo');
@@ -5625,7 +5813,7 @@ window.breakCouple = async function(id){
 };
 window.diamondFindUidByAppId = async function(appId){
   try{
-    const snap=await getDocs(query(collection(db,'publicProfiles'),where('appId','==',String(appId))));
+    const snap=await getDocs(query(collection(db,'publicProfiles'),where('appId','==',String(appId)),limit(1)));
     return snap.empty?null:snap.docs[0].id;
   }catch(e){return null;}
 };
@@ -5658,7 +5846,7 @@ window.openPublicProfile = async function(uid){
     const snap=await getDoc(doc(db,'publicProfiles',uid));
     if(!snap.exists()){body.textContent='Perfil não encontrado.';return;}
     const u=snap.data();
-    const [fs,fsFollowing]=await Promise.all([getDocs(query(collection(db,'follows'),where('target','==',uid))),getDocs(query(collection(db,'follows'),where('follower','==',uid)))]);
+    const [fs,fsFollowing]=await Promise.all([getDocs(query(collection(db,'follows'),where('target','==',uid),limit(500))),getDocs(query(collection(db,'follows'),where('follower','==',uid),limit(500)))]);
     const _followers=[...new Set(fs.docs.map(d=>d.data().follower).filter(x=>x&&x!==uid))];
     const _following=[...new Set(fsFollowing.docs.map(d=>d.data().target).filter(x=>x&&x!==uid))];
     const _friends=_following.filter(x=>_followers.includes(x));
@@ -5773,7 +5961,7 @@ window.openUserSearch = function(prefill){
       const norm=t=>String(t||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim();
       const termo=norm(input.value);
       try{
-        const snap=await getDocs(query(collection(db,'publicProfiles'),limit(500)));
+        const snap=await getDocs(query(collection(db,'publicProfiles'),limit(200)));
         let achadoNome=null;
         snap.forEach(d=>{ if(achadoNome)return; const u=d.data(); if(u.appId&&norm(u.name).indexOf(termo)>=0)achadoNome=u; });
         if(achadoNome){input.value=String(achadoNome.appId);return buscar();}
@@ -5794,7 +5982,7 @@ window.openUserSearch = function(prefill){
     if(!achado){
       // Fallback: varre perfis publicos (limite razoavel) comparando o ID sem zeros a esquerda
       try{
-        const snap=await getDocs(query(collection(db,'publicProfiles'),limit(500)));
+        const snap=await getDocs(query(collection(db,'publicProfiles'),limit(200)));
         snap.forEach(d=>{
           if(achado)return;
           const aid=String(d.data().appId||'').trim();
@@ -5836,8 +6024,8 @@ window.openUserSearch = function(prefill){
       btn.disabled=true;btn.textContent='⏳ Sala';
       try{
         let snap;
-        try{snap=await getDocs(query(collection(db,'rooms'),where('ownerUid','==',achado.uid)));}
-        catch(e){snap=await getDocs(collection(db,'rooms'));}
+        try{snap=await getDocs(query(collection(db,'rooms'),where('ownerUid','==',achado.uid),limit(5)));}
+        catch(e){snap=await getDocs(query(collection(db,'rooms'),limit(100)));}
         const lista=snap.docs.map(d=>({id:d.id,...d.data()})).filter(r=>r.ownerUid===achado.uid&&r.title);
         lista.sort((a,b)=>((b.id===achado.uid)-(a.id===achado.uid))
           ||(((b.updatedAt&&b.updatedAt.seconds)||0)-((a.updatedAt&&a.updatedAt.seconds)||0)));
@@ -5875,7 +6063,7 @@ window.deleteMyRoom = async function(){
     await deleteDoc(doc(db,'rooms',key));
     if(ownerUid===auth.currentUser.uid){
       // Limpa copias antigas do mesmo dono (uma sala por usuario).
-      const mine=await getDocs(query(collection(db,'rooms'),where('ownerUid','==',auth.currentUser.uid)));
+      const mine=await getDocs(query(collection(db,'rooms'),where('ownerUid','==',auth.currentUser.uid),limit(5)));
       for(const d of mine.docs){ try{ await deleteDoc(doc(db,'rooms',d.id)); }catch(e){} }
     }
     toast('🗑️ Sala excluída');
@@ -5891,7 +6079,7 @@ window.openReports = async function(){
   document.body.appendChild(p);
   const body=p.querySelector('#reportsBody');
   try{
-    const snap=await getDocs(query(collection(db,'reports'),where('status','==','pending')));
+    const snap=await getDocs(query(collection(db,'reports'),where('status','==','pending'),limit(100)));
     const list=[]; snap.forEach(d=>list.push({id:d.id,...d.data()}));
     if(!list.length){body.textContent='Nenhuma denúncia pendente. 🎉';return;}
     body.innerHTML=list.map(r=>'<div style="background:rgba(255,255,255,.07);border:1px solid rgba(245,158,11,.5);border-radius:16px;padding:14px;margin:10px 0;text-align:left"><b>'+esc(r.targetName)+'</b><div style="color:#fde68a;margin:6px 0">“'+esc(r.reason)+'”</div><div style="display:flex;gap:8px"><button onclick="banUser('+diamondJsArg(r.id)+','+diamondJsArg(r.targetUid)+')" style="flex:1;padding:12px;border:none;border-radius:10px;background:#7f1d1d;color:#fff;font-weight:900;cursor:pointer">🚫 Banir usuário</button><button onclick="dismissReport('+diamondJsArg(r.id)+')" style="flex:1;padding:12px;border:none;border-radius:10px;background:#374151;color:#fff;font-weight:900;cursor:pointer">Ignorar</button></div></div>').join('');
@@ -5983,7 +6171,7 @@ async function superAdminUsuarios(body){
     +'<div id="superLista">Carregando usuários...</div>';
   let users=[];
   try{
-    const snap=await getDocs(collection(db,'publicProfiles'));
+    const snap=await getDocs(query(collection(db,'publicProfiles'),limit(200)));
     users=snap.docs.map(d=>({uid:d.id,...d.data()}))
       .sort((a,b)=>String(a.name||'').localeCompare(String(b.name||'')));
   }catch(e){console.error(e);body.querySelector('#superLista').textContent='Não consegui carregar. Confira as regras.';return;}
@@ -6024,7 +6212,7 @@ window.superAdminDesbanir = async function(uid,bannedFrom){
 async function superAdminSalas(body){
   body.innerHTML='Carregando salas...';
   try{
-    const snap=await getDocs(collection(db,'rooms'));
+    const snap=await getDocs(query(collection(db,'rooms'),limit(100)));
     const rooms=snap.docs.map(d=>({id:d.id,...d.data()})).filter(r=>r.title)
       .sort((a,b)=>String(a.title).localeCompare(String(b.title)));
     if(!rooms.length){body.innerHTML='<div style="padding:16px;color:#fca5a5;font-weight:700">Nenhuma sala encontrada</div>';return;}
@@ -6090,7 +6278,7 @@ function agencyRequestCard(req,slot){
 }
 async function agencyApproversInfo(){
  try{
-  const snap=await getDocs(query(collection(db,'publicProfiles'),where('role','in',['manager','super_admin','owner'])));
+  const snap=await getDocs(query(collection(db,'publicProfiles'),where('role','in',['manager','super_admin','owner']),limit(50)));
   return snap.docs.map(function(d){return Object.assign({uid:d.id},d.data());});
  }catch(e){console.warn('Aprovadores de agência:',e);return [];}
 }
@@ -6101,7 +6289,7 @@ window.diamondLoadAgencyRequests=async function(el,slot){
  if(!el)return;
  el.innerHTML='<div style="padding:16px;color:#d8b4fe;font-weight:700">Carregando pedidos de agência...</div>';
  try{
-  const snap=await getDocs(query(collection(db,'agencyRequests'),where('status','==','pending')));
+  const snap=await getDocs(query(collection(db,'agencyRequests'),where('status','==','pending'),limit(100)));
   const reqs=snap.docs.map(function(d){return Object.assign({uid:d.id},d.data());});
   const approvers=await agencyApproversInfo();
   const warn=approvers.some(function(a){return a.role==='manager';})?'':agencyNoManagerWarn();
@@ -6262,7 +6450,7 @@ window.diamondAgencyRequestView=async function(body,me,btn,inp){
   const code=body.querySelector('#agencyCode').value.trim().toUpperCase();
   if(!code)return toast('⚠️ Digita o código da agência');
   try{
-   const snap=await getDocs(collection(db,'agencies'));
+   const snap=await getDocs(query(collection(db,'agencies'),limit(100)));
    const found=snap.docs.find(function(d){return String(d.data().code||'').toUpperCase()===code;});
    if(!found)return toast('⚠️ Agência não encontrada com esse código');
    const batch=writeBatch(db);
@@ -6286,23 +6474,23 @@ window.openNotifications = async function(){
   document.body.appendChild(p);
   const body=p.querySelector('#notifBody'); const items=[];
   try{
-    const fs=await getDocs(query(collection(db,'follows'),where('target','==',user.uid)));
+    const fs=await getDocs(query(collection(db,'follows'),where('target','==',user.uid),limit(500)));
     const followers=[]; fs.forEach(d=>followers.push(d.data().follower));
     for(const uid of followers.slice(-20)){
       try{const pp=await getDoc(doc(db,'publicProfiles',uid)); const n=pp.exists()?pp.data().name:'Alguém'; items.push({icon:'➕',text:'<b>'+esc(n)+'</b> começou a te seguir'});}catch(e){}
     }
   }catch(e){}
   try{
-    const cs=await getDocs(query(collection(db,'chats'),where('participants','array-contains',user.uid)));
+    const cs=await getDocs(query(collection(db,'chats'),where('participants','array-contains',user.uid),limit(100)));
     cs.forEach(d=>{const c=d.data(); const msgs=c.messages||[]; const last=msgs[msgs.length-1];
       if(last&&last.from!==user.uid)items.push({icon:'💬',text:'Mensagem de <b>'+esc(c.names&&c.names[last.from]||'alguém')+'</b>: '+esc(String(last.text||'').slice(0,60))});});
   }catch(e){}
   try{
-    const rs=await getDocs(query(collection(db,'rechargeOrders'),where('uid','==',user.uid)));
+    const rs=await getDocs(query(collection(db,'rechargeOrders'),where('uid','==',user.uid),limit(100)));
     rs.forEach(d=>{const o=d.data(); if(o.status==='confirmed')items.push({icon:'💰',text:'Recarga confirmada: <b>'+Number(o.coins).toLocaleString('pt-BR')+' moedas</b>'});});
   }catch(e){}
   try{
-    const ws=await getDocs(query(collection(db,'withdrawOrders'),where('uid','==',user.uid)));
+    const ws=await getDocs(query(collection(db,'withdrawOrders'),where('uid','==',user.uid),limit(100)));
     ws.forEach(d=>{const o=d.data(); if(o.status==='paid')items.push({icon:'💎',text:'Saque concluído: <b>'+Number(o.diamonds||0).toLocaleString('pt-BR')+' diamantes enviados</b>'}); if(o.status==='rejected')items.push({icon:'💎',text:'Saque recusado: diamantes devolvidos'});});
   }catch(e){}
   body.innerHTML=items.length?items.slice(-60).reverse().map(i=> /* PERF6 limite */'<div style="background:rgba(255,255,255,.07);border:1px solid rgba(255,215,0,.3);border-radius:14px;padding:14px;margin:10px 0;text-align:left">'+i.icon+' '+i.text+'</div>').join(''):'Nenhuma notificação ainda. 🔕';
@@ -6369,7 +6557,7 @@ window.openReseller = async function(){
     if(!id||!n||n<=0)return toast('Informe ID e quantidade');
     this.disabled=true;this.textContent='Enviando...';
     try{
-      const snap=await getDocs(query(collection(db,'publicProfiles'),where('appId','==',id)));
+      const snap=await getDocs(query(collection(db,'publicProfiles'),where('appId','==',id),limit(1)));
       let targetUid=null; snap.forEach(d=>targetUid=d.id);
       if(!targetUid){this.disabled=false;this.textContent='Enviar moedas';return toast('❌ Cliente não encontrado. Ele precisa entrar no app uma vez.');}
       const me=await getDoc(doc(db,'users',user.uid));
@@ -6456,7 +6644,7 @@ window.openWithdrawOrders = async function(){
   document.body.appendChild(p);
   const body=p.querySelector('#wdOrdersBody');
   try{
-    const snap=await getDocs(query(collection(db,'withdrawOrders'),where('status','==','pending')));
+    const snap=await getDocs(query(collection(db,'withdrawOrders'),where('status','==','pending'),limit(100)));
     const list=[]; snap.forEach(d=>list.push({id:d.id,...d.data()}));
     if(!list.length){body.textContent='Nenhum saque pendente. 🎉';return;}
     body.innerHTML=list.map(o=>'<div style="background:rgba(255,255,255,.07);border:1px solid rgba(56,189,248,.5);border-radius:16px;padding:14px;margin:10px 0;text-align:left"><b>'+esc(o.name)+'</b> <span style="color:#cbb8e8">ID '+esc(o.appId||'—')+'</span><div style="margin:6px 0">💎 '+Number(o.diamonds).toLocaleString('pt-BR')+' → <b style="color:#ffd700">'+esc(window.diamondWithdrawValue(Number(o.diamonds)||0))+'</b></div><div style="background:#fff;color:#111;border-radius:10px;padding:10px;font-weight:800;word-break:break-all">Pix: '+esc(o.pixKey)+'</div><div style="display:flex;gap:8px;margin-top:10px"><button onclick="confirmWithdraw('+diamondJsArg(o.id)+','+diamondJsArg(o.uid)+','+(Number(o.diamonds)||0)+')" style="flex:1;padding:12px;border:none;border-radius:10px;background:#059669;color:#fff;font-weight:900;cursor:pointer">✅ Já paguei</button><button onclick="rejectWithdraw('+diamondJsArg(o.id)+','+diamondJsArg(o.uid)+','+(Number(o.diamonds)||0)+')" style="flex:1;padding:12px;border:none;border-radius:10px;background:#7f1d1d;color:#fff;font-weight:900;cursor:pointer">❌ Recusar e devolver</button></div></div>').join('');
@@ -6539,7 +6727,7 @@ window.openRechargeOrders = async function(){
   document.body.appendChild(p);
   const body=p.querySelector('#ordersBody');
   try{
-    const snap=await getDocs(query(collection(db,'rechargeOrders'),where('status','==','pending')));
+    const snap=await getDocs(query(collection(db,'rechargeOrders'),where('status','==','pending'),limit(100)));
     const list=[]; snap.forEach(d=>list.push({id:d.id,...d.data()}));
     if(!list.length){body.textContent='Nenhum pedido pendente. 🎉';return;}
     body.innerHTML=list.map(o=>'<div style="background:rgba(255,255,255,.07);border:1px solid rgba(255,215,0,.4);border-radius:16px;padding:14px;margin:10px 0;text-align:left"><b>'+esc(o.name)+'</b> <span style="color:#cbb8e8">ID '+esc(o.appId||'—')+'</span><div style="margin:6px 0">🪙 '+Number(o.coins).toLocaleString('pt-BR')+' moedas · <b style="color:#ffd700">'+esc(o.price)+'</b></div><div style="display:flex;gap:8px"><button onclick="confirmRecharge('+diamondJsArg(o.id)+','+diamondJsArg(o.uid)+','+(Number(o.coins)||0)+')" style="flex:1;padding:12px;border:none;border-radius:10px;background:#059669;color:#fff;font-weight:900;cursor:pointer">✅ Confirmar Pix</button><button onclick="rejectRecharge('+diamondJsArg(o.id)+')" style="flex:1;padding:12px;border:none;border-radius:10px;background:#7f1d1d;color:#fff;font-weight:900;cursor:pointer">❌ Recusar</button></div></div>').join('');
@@ -6603,7 +6791,7 @@ window.openInvoices=async function(){
     il.innerHTML='<p style="text-align:center;color:#999;margin-top:40px">Carregando...</p>';
     const user=auth.currentUser; let rows=[];
     if(user){try{
-      const rs=await getDocs(query(collection(db,'rechargeOrders'),where('uid','==',user.uid)));
+      const rs=await getDocs(query(collection(db,'rechargeOrders'),where('uid','==',user.uid),limit(100)));
       rs.forEach(d=>rows.push(Object.assign({id:d.id},d.data())));
       rows.sort((a,b)=>((b.createdAt&&b.createdAt.toMillis?b.createdAt.toMillis():0)-(a.createdAt&&a.createdAt.toMillis?a.createdAt.toMillis():0)));
     }catch(e){}}
@@ -6633,7 +6821,7 @@ window.openRanking = async function(tab){
     + '<b style="color:#ffd700">'+value+'</b></div>';
   try {
     if (tab === 'cp') {
-      const cs = await getDocs(query(collection(db,'couples'),where('status','==','active')));
+      const cs = await getDocs(query(collection(db,'couples'),where('status','==','active'),limit(100)));
       const couples=[]; cs.forEach(d=>couples.push(d.data()));
       if(!couples.length){body.innerHTML='<div style="padding:30px 10px">💑<br><br>Nenhum casal ainda. Forma o teu em Perfil → Casal (CP).</div>';return;}
       couples.sort((a,b)=>(b.points||0)-(a.points||0));
@@ -6641,7 +6829,7 @@ window.openRanking = async function(tab){
       return;
     }
     if (tab === 'familia') {
-      const snap = await getDocs(collection(db, 'families'));
+      const snap = await getDocs(query(collection(db, 'families'),limit(100)));
       const list = []; snap.forEach(d => list.push(d.data()));
       list.sort((a,b)=>(b.xp||0)-(a.xp||0));
       body.innerHTML = list.length ? list.slice(0,50).map((f,i)=>row(i,'',f.name||'Família','👑 '+(f.ownerName||'')+' · '+(f.members?f.members.length:1)+' membros',(f.xp||0).toLocaleString('pt-BR')+' XP')).join('')
@@ -6649,7 +6837,7 @@ window.openRanking = async function(tab){
       return;
     }
     const field = tab === 'riqueza' ? 'giftSent' : 'giftReceived';
-    const snap = await getDocs(collection(db, 'publicProfiles'));
+    const snap = await getDocs(query(collection(db, 'publicProfiles'),limit(200)));
     const list = []; snap.forEach(d => { const v=d.data(); if ((v[field]||0)>0) list.push(v); });
     list.sort((a,b)=>(b[field]||0)-(a[field]||0));
     const label = tab === 'riqueza' ? '🪙 moedas presenteadas' : '💎 diamantes recebidos';
@@ -6783,7 +6971,7 @@ window.openFamily = async function() {
       const code = body.querySelector('#familyCode').value.trim().toUpperCase();
       if (!code) return toast('⚠️ Digita o código da família');
       try {
-        const snap = await getDocs(collection(db, 'families'));
+        const snap = await getDocs(query(collection(db, 'families'),limit(100)));
         const found = snap.docs.find(d => String(d.data().code || '').toUpperCase() === code);
         if (!found) return toast('⚠️ Família não encontrada com esse código');
         const batch = writeBatch(db);
@@ -6836,6 +7024,7 @@ window.diamondNotify=async function(targetUid,data){
   if(!targetUid)return false;
   const item=Object.assign({id:diamondNotifId(),type:'info',title:'',text:'',at:Date.now(),read:false},data||{});
   if(auth.currentUser&&targetUid===auth.currentUser.uid)diamondSaveLocalNotif(targetUid,item);
+  if(window.diamondQuotaActive&&diamondQuotaActive())return false;
   try{
     await setDoc(doc(db,'notifications',targetUid,'items',item.id),Object.assign({},item,{createdAt:serverTimestamp()}));
     return true;
@@ -6876,17 +7065,18 @@ function diamondMergeOfficial(remote,broadcasts){
 let diamondRemoteNotifs=[], diamondBroadcasts=[];
 function diamondStartOfficialListener(){
   const u=auth.currentUser; if(!u||diamondNotifUid===u.uid)return;
+  if(window.diamondQuotaActive&&diamondQuotaActive())return;
   diamondNotifUid=u.uid;
   diamondNotifUnsubs.forEach(f=>{try{f()}catch(e){}}); diamondNotifUnsubs=[];
   diamondMergeOfficial([],[]);
   try{
-    diamondNotifUnsubs.push(onSnapshot(collection(db,'notifications',u.uid,'items'),snap=>{
+    diamondNotifUnsubs.push(onSnapshot(query(collection(db,'notifications',u.uid,'items'),limit(100)),snap=>{
       diamondRemoteNotifs=snap.docs.map(d=>Object.assign({id:d.id},d.data(),{at:d.data().at||(d.data().createdAt&&d.data().createdAt.toMillis?d.data().createdAt.toMillis():0)}));
       diamondMergeOfficial(diamondRemoteNotifs,diamondBroadcasts);
     },e=>console.warn('Listener notificações:',e)));
   }catch(e){}
   try{
-    diamondNotifUnsubs.push(onSnapshot(collection(db,'broadcasts'),snap=>{
+    diamondNotifUnsubs.push(onSnapshot(query(collection(db,'broadcasts'),limit(50)),snap=>{
       diamondBroadcasts=snap.docs.map(d=>{const x=d.data();return{id:'bc_'+d.id,type:x.type||'event',title:x.title||'Novo evento na Black Diamond',text:x.text||'',preview:x.preview||x.text||x.title||'',banner:x.banner||'',eventAt:x.eventAt||0,at:x.at||(x.createdAt&&x.createdAt.toMillis?x.createdAt.toMillis():0),action:x.action||'home'};});
       diamondMergeOfficial(diamondRemoteNotifs,diamondBroadcasts);
     },e=>console.warn('Listener broadcasts:',e)));
@@ -6903,16 +7093,18 @@ function diamondStartOfficialListener(){
     },e=>console.warn('Listener aviso oficial:',e)));
   }catch(e){}
 }
-setInterval(diamondStartOfficialListener,3000);
+setInterval(diamondStartOfficialListener,30000);
 /* Ranking de quarto de hora: nos primeiros minutos da hora, confere a hora fechada na sala atual */
 setInterval(async function(){
   try{
     const u=auth.currentUser, room=String(window.currentRoomKey||window.currentRoom||'');
     if(!u||!room||new Date().getMinutes()>5)return;
+    if(window.diamondQuotaActive&&diamondQuotaActive())return;
     const end=new Date(); end.setMinutes(0,0,0); const start=new Date(end.getTime()-3600000);
     const key='diamondHourRankNotif_'+room+'_'+start.getTime();
     if(localStorage.getItem(key))return;
-    const snap=await getDocs(query(collection(db,'roomGifts'),where('room','==',room)));
+    localStorage.setItem(key,'1'); // uma tentativa por hora, sem repetir
+    const snap=await getDocs(query(collection(db,'roomGifts'),where('room','==',room),limit(500)));
     const totals={};
     snap.forEach(d=>{const g=d.data();const t=g.createdAt&&g.createdAt.toMillis?g.createdAt.toMillis():0;
       if(t>=start.getTime()&&t<end.getTime()&&g.senderUid)totals[g.senderUid]=(totals[g.senderUid]||0)+Number(g.coins||0);});
@@ -7199,7 +7391,7 @@ window.diamondConfirmClearChats=function(){
     const user=auth.currentUser; if(!user){p.remove();return toast('Faça login primeiro');}
     let ids=window.diamondChatIdsCache||[];
     try{
-      const snap=await getDocs(query(collection(db,'chats'),where('participants','array-contains',user.uid)));
+      const snap=await getDocs(query(collection(db,'chats'),where('participants','array-contains',user.uid),limit(100)));
       ids=snap.docs.map(d=>d.id);
     }catch(e){}
     const cleared=diamondClearedChats(); const now=Date.now();
@@ -7219,7 +7411,7 @@ window.diamondLoadChats = async function() {
   if (!user || !list) return;
   list.innerHTML = diamondSystemMessagesHtml() + '<div class="msgLoading">Carregando conversas...</div>';
   try {
-    const snap = await getDocs(query(collection(db, 'chats'), where('participants', 'array-contains', user.uid)));
+    const snap = await getDocs(query(collection(db, 'chats'), where('participants', 'array-contains', user.uid), limit(100)));
     const cleared = diamondClearedChats();
     const mineAll = snap.docs.map(d => ({ id: d.id, ...d.data() }))
       .filter(c => (c.participants || []).includes(user.uid));
@@ -7261,7 +7453,7 @@ window.diamondSearchUser = async function() {
   if (!q) return toast('⚠️ Digita nome ou ID');
   box.innerHTML = '<div style="color:#aaa;padding:10px">Buscando...</div>';
   try {
-    const snap = await getDocs(collection(db, 'publicProfiles'));
+    const snap = await getDocs(query(collection(db, 'publicProfiles'),limit(200)));
     const found = snap.docs.map(d => ({ uid: d.id, ...d.data() }))
       .filter(u => u.uid !== user.uid && (String(u.name||'').toLowerCase().includes(q) || String(u.appId||'') === q));
     box.innerHTML = found.length ? found.map(u => `
@@ -7397,10 +7589,13 @@ window.sendChat = async function() {
 /* ===== Seguir usuários de verdade ===== */
 window.diamondLoadFollowCounts = async function() {
   const user = auth.currentUser; if (!user) return;
+  if (window.diamondQuotaActive && diamondQuotaActive()) return;
+  if (window._diamondFollowAt && Date.now() - window._diamondFollowAt < 60000) return;
+  window._diamondFollowAt = Date.now();
   try {
     const [followingSnap, followersSnap] = await Promise.all([
-      getDocs(query(collection(db, 'follows'), where('follower', '==', user.uid))),
-      getDocs(query(collection(db, 'follows'), where('target', '==', user.uid)))
+      getDocs(query(collection(db, 'follows'), where('follower', '==', user.uid), limit(500))),
+      getDocs(query(collection(db, 'follows'), where('target', '==', user.uid), limit(500)))
     ]);
     const following = [...new Set(followingSnap.docs.map(d => d.data().target).filter(u => u && u !== user.uid))];
     const followers = [...new Set(followersSnap.docs.map(d => d.data().follower).filter(u => u && u !== user.uid))];
@@ -7453,10 +7648,10 @@ window.diamondShowFollows = async function(kind, targetUid, targetName) {
   const body = panel.querySelector('#followBody');
   try {
     const [followingSnap, followersSnap, myFollowingSnap, profilesSnap] = await Promise.all([
-      getDocs(query(collection(db, 'follows'), where('follower', '==', uid))),
-      getDocs(query(collection(db, 'follows'), where('target', '==', uid))),
-      isMe ? Promise.resolve(null) : getDocs(query(collection(db, 'follows'), where('follower', '==', user.uid))),
-      getDocs(collection(db, 'publicProfiles'))
+      getDocs(query(collection(db, 'follows'), where('follower', '==', uid), limit(500))),
+      getDocs(query(collection(db, 'follows'), where('target', '==', uid), limit(500))),
+      isMe ? Promise.resolve(null) : getDocs(query(collection(db, 'follows'), where('follower', '==', user.uid), limit(500))),
+      getDocs(query(collection(db, 'publicProfiles'),limit(200)))
     ]);
     const following = [...new Set(followingSnap.docs.map(d => d.data().target).filter(u => u && u !== uid))];
     const followers = [...new Set(followersSnap.docs.map(d => d.data().follower).filter(u => u && u !== uid))];
@@ -7496,9 +7691,9 @@ window.diamondShowFollows = async function(kind, targetUid, targetName) {
 window.diamondSeatInvitePeople = async function() {
   const user = auth.currentUser; if (!user) return [];
   const [followingSnap, followersSnap, profilesSnap] = await Promise.all([
-    getDocs(query(collection(db, 'follows'), where('follower', '==', user.uid))),
-    getDocs(query(collection(db, 'follows'), where('target', '==', user.uid))),
-    getDocs(collection(db, 'publicProfiles'))
+    getDocs(query(collection(db, 'follows'), where('follower', '==', user.uid), limit(500))),
+    getDocs(query(collection(db, 'follows'), where('target', '==', user.uid), limit(500))),
+    getDocs(query(collection(db, 'publicProfiles'),limit(200)))
   ]);
   const following = [...new Set(followingSnap.docs.map(d => d.data().target).filter(u => u && u !== user.uid))];
   const followers = [...new Set(followersSnap.docs.map(d => d.data().follower).filter(u => u && u !== user.uid))];
@@ -7579,13 +7774,34 @@ window.diamondPublishAlbumThumbs = async function(album) {
   }
 };
 
-window.diamondSaveSettings = async function(partial) {
+let _diamondSettingsPending = null, _diamondSettingsTimer = null, _diamondSettingsWaiters = [];
+window.diamondSaveSettings = function(partial) {
+  const user = auth.currentUser;
+  if (!user) return Promise.resolve(false);
+  // Agrupa salvamentos seguidos (host, XP, equipar) numa gravacao so.
+  _diamondSettingsPending = Object.assign({}, _diamondSettingsPending || {}, partial || {});
+  const p = new Promise(resolve => _diamondSettingsWaiters.push(resolve));
+  if (!_diamondSettingsTimer) {
+    _diamondSettingsTimer = setTimeout(async () => {
+      _diamondSettingsTimer = null;
+      const merged = _diamondSettingsPending; _diamondSettingsPending = null;
+      const waiters = _diamondSettingsWaiters; _diamondSettingsWaiters = [];
+      let ok = false;
+      try { ok = await window.diamondSaveSettingsNow(merged); } catch (e) { ok = false; }
+      waiters.forEach(r => r(ok));
+    }, 3000);
+  }
+  return p;
+};
+window.diamondSaveSettingsNow = async function(partial) {
   const user = auth.currentUser;
   if (!user) return false;
+  if (window.diamondQuotaActive && diamondQuotaActive()) return false;
   const data = { updatedAt: serverTimestamp() };
   for (const [key, value] of Object.entries(partial)) data['settings.' + key] = value;
   try { await updateDoc(doc(db, 'users', user.uid), data); return true; }
   catch (e) {
+    if (window.diamondMarkQuota && diamondMarkQuota(e)) return false;
     // Documento ainda nao existe: cria ja com as preferencias aninhadas.
     try {
       const settings = {};
@@ -7852,7 +8068,7 @@ window.diamondPrettyIdUsedIds = async function(ids) {
   const used = [];
   for (let i = 0; i < list.length; i += 30) {
     const chunk = list.slice(i, i + 30);
-    const snap = await getDocs(query(collection(db, 'publicProfiles'), where('appId', 'in', chunk)));
+    const snap = await getDocs(query(collection(db, 'publicProfiles'), where('appId', 'in', chunk), limit(30)));
     snap.forEach(d => { if (d.id !== user.uid) used.push(String(d.data().appId || '')); });
   }
   return used;
@@ -8156,6 +8372,7 @@ onAuthStateChanged(auth, async user => {
       ]);
     } catch (e) {
       console.warn('Perfil ainda não carregou (tentativa ' + (attempt + 1) + '):', e);
+      if (window.diamondMarkQuota && diamondMarkQuota(e)) break;
       if (attempt < 2) await new Promise(r => setTimeout(r, 1200 * (attempt + 1)));
     }
   }
@@ -8270,11 +8487,16 @@ onAuthStateChanged(auth, async user => {
   }, e => console.warn('Listener de avisos:', e));
 
   if (balanceSyncTimer) clearInterval(balanceSyncTimer);
-  balanceSyncTimer = setInterval(() => {
-    syncBalances(user).catch(e => console.warn('Falha ao sincronizar saldos:', e));
-  }, 15000);
+  // Sem releitura de saldo a cada 15s: o listener do perfil ja atualiza
+  // moedas/diamantes. Isso era leitura paga o dia inteiro por usuario.
+  balanceSyncTimer = null;
+  if (window.diamondPendingTxFlush) setTimeout(() => diamondPendingTxFlush().catch(() => {}), 4000);
   document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'hidden') syncBalances(user).catch(() => {});
+    if (document.visibilityState !== 'visible') return;
+    const now = Date.now();
+    if (window._diamondBalanceSyncAt && now - window._diamondBalanceSyncAt < 300000) return;
+    window._diamondBalanceSyncAt = now;
+    syncBalances(user).catch(() => {});
   });
 
   const name = diamondValidName(profile.customName) || diamondValidName(profile.name) ||
@@ -11589,15 +11811,16 @@ function particles(stage,g){
 var listening=false;
 function listen(){
  if(listening||!window.diamondDb||!window.diamondUid)return;
+ if(window.diamondQuotaActive&&diamondQuotaActive())return;
  listening=true;
  var fs=window.diamondFs;
- fs.onSnapshot(fs.collection(window.diamondDb,'gifts'),function(snap){
+ fs.onSnapshot(fs.query(fs.collection(window.diamondDb,'gifts'),fs.limit(100)),function(snap){
    window.diamondCustomGifts=snap.docs.map(function(d){return Object.assign({id:d.id},d.data())})
      .sort(function(a,b){return (a.price||0)-(b.price||0)});
    renderStudioList();
- },function(e){console.warn('gifts:',e);listening=false;});
+ },function(e){console.warn('gifts:',e);if(window.diamondMarkQuota)diamondMarkQuota(e);listening=false;});
 }
-setInterval(listen,1500);
+setInterval(listen,30000);
 /* --- caixa de presentes: aba Luxo + cartões personalizados --- */
 setInterval(function(){
  var tabs=document.querySelectorAll('.gtab');if(!tabs.length)return;
@@ -12032,7 +12255,7 @@ function renderStudioList(){
  function fs(){return window.diamondFs;}
  async function supporters(uid){
   if(!uid||!fs()||!fs().query)return [];
-  var snap=await fs().getDocs(fs().query(fs().collection(window.diamondDb,'roomGifts'),fs().where('room','==',String(uid))));
+  var snap=await fs().getDocs(fs().query(fs().collection(window.diamondDb,'roomGifts'),fs().where('room','==',String(uid)),fs().limit(500)));
   var tot={};
   snap.forEach(function(d){var g=d.data();if(!g.senderUid||g.senderUid===uid)return;
    if(!tot[g.senderUid])tot[g.senderUid]={name:g.senderName||'Usuário',photo:g.senderPhoto||'',coins:0,last:0};
@@ -12095,7 +12318,7 @@ function renderStudioList(){
   try{
    var rt=box.querySelector('[data-dfx-relation-title]'),rs=box.querySelector('[data-dfx-relation-sub]'),rp=box.querySelector('[data-dfx-relation-plus]');
    if(uid&&fs()&&fs().query){
-    var cs=await fs().getDocs(fs().query(fs().collection(window.diamondDb,'couples'),fs().where('members','array-contains',uid)));
+    var cs=await fs().getDocs(fs().query(fs().collection(window.diamondDb,'couples'),fs().where('members','array-contains',uid),fs().limit(20)));
     var active=null;cs.forEach(function(d){var c=d.data();if(c.status==='active')active=c;});
     if(active&&Array.isArray(active.members)&&Array.isArray(active.names)){
      var other=active.names[active.members.indexOf(uid)===0?1:0]||'';
