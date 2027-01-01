@@ -12620,5 +12620,40 @@ function renderStudioList(){
   window.diamondShowBomb=tick;
 })();
 </script>
+
+<style>
+/* Chat abaixo das cadeiras (Diego 2027-01-01).
+   Causa: .chairs tinha flex-shrink com min-height:0; em tela curta a
+   grade encolhia no layout, mas as cadeiras continuavam desenhadas no
+   tamanho real e o chat comecava por cima/por tras das ultimas fileiras.
+   Agora a grade ocupa o tamanho real dela e quem encolhe/rola e o chat. */
+#roomPage .inner{overflow:hidden!important}
+#roomPage .chairs{flex:0 0 auto!important;min-height:max-content!important;position:relative!important;z-index:2!important;gap:7px 4px!important;margin:9px 0 3px!important}
+#roomPage .chair{min-height:0!important}
+#roomPage .chair small{display:block!important;line-height:1.15!important;margin-top:2px!important}
+#roomPage .seat-charm{margin-top:2px!important;font-size:10px!important;line-height:1.25!important}
+#roomPage .chat-tabs{flex:0 0 auto!important;position:relative!important;z-index:1!important;margin:5px 4px 5px!important}
+#roomPage #roomMsgs{flex:1 1 0!important;min-height:0!important;max-height:none!important;overflow-y:auto!important;position:relative!important;z-index:1!important;padding-bottom:2px!important}
+#roomPage .room-input-row,#roomPage .bar{flex:0 0 auto!important;position:relative!important;z-index:3!important}
+@media (max-height:720px){
+  #roomPage .inner{padding-top:6px!important}
+  #roomPage .room-stats{margin-top:5px!important}
+  #roomPage .chairs{gap:4px 4px!important;margin:6px 0 1px!important}
+  #roomPage .chair small{font-size:10px!important}
+  #roomPage .chat-tabs{margin:3px 4px 3px!important;font-size:13px!important}
+  #roomPage #roomMsgs .msg{font-size:12.5px!important;padding:6px 10px!important;margin-bottom:5px!important}
+  #roomPage .room-input-row{margin-top:5px!important}
+  #roomPage .bar{padding-top:4px!important}
+}
+@media (max-height:600px){
+  #roomPage .owner-pill .op-photo{width:32px!important;height:32px!important}
+  #roomPage .room-actions .iconbtn{width:34px!important;height:34px!important}
+  #roomPage .stat-pill{padding:3px 9px!important;font-size:11px!important}
+  #roomPage .chairs{gap:2px 4px!important}
+  #roomPage .seat-charm{font-size:9.5px!important;padding:0 6px 1px!important}
+  #roomPage .bar .iconbtn{width:40px!important;height:40px!important}
+  #roomPage .bar .gift-big,#roomPage .bar button[onclick*="toggleGifts"]{width:48px!important;height:48px!important;min-width:48px!important}
+}
+</style>
 </body>
 </html>
