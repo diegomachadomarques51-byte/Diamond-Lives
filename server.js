@@ -429,17 +429,24 @@ function giftRecipients(room, senderId, to) {
   return [];
 }
 function giftPlan(room, senderId, to, cost, payload) {
+  // Lista SEMPRE atual no momento do envio: quem acabou de sentar
+  // entra e recebe, quem desceu sai, sem erro de "destinatarios
+  // mudaram". O cliente ajusta a diferenca do debito (debita a mais
+  // ou recebe reembolso) pela resposta com a lista real.
   const recipients = giftRecipients(room, senderId, to);
   const count = recipients.length;
   const totalCost = cost * count;
-  // Cliente novo manda a cotacao (quantos recebem e total debitado).
-  // Se a sala mudou entre cotar e enviar, recusa para o cliente
-  // devolver o total e ninguem receber a menos/a mais.
-  if (payload && payload.recipientCount != null
-      && Math.floor(Number(payload.recipientCount)) !== count) return null;
-  if (payload && payload.totalCost != null
-      && Math.floor(Number(payload.totalCost)) !== totalCost) return null;
-  return { recipients, count, totalCost };
+  const quotedCount = payload && payload.recipientCount != null
+    ? Math.floor(Number(payload.recipientCount)) : count;
+  return { recipients, count, totalCost, adjusted: quotedCount !== count };
+}
+function giftPlanReply(plan) {
+  return {
+    recipientCount: plan.count,
+    totalCost: plan.totalCost,
+    adjusted: !!plan.adjusted,
+    recipients: plan.recipients.map(([, u]) => ({ uid: u.uid, name: u.name, seat: u.seat || 0 })),
+  };
 }
 function creditGift(room, senderId, senderName, to, cost, lucky, txId, targets) {
   // Presente da sorte credita 20% do valor; os demais, 100%.
@@ -954,7 +961,7 @@ io.on('connection', (socket) => {
     if (!me || me.room !== room || !emoji || !txId) return reply({ error: 'Presente inválido' });
     if (!Number.isFinite(cost) || cost < 1 || cost > 2000000) return reply({ error: 'Valor de presente inválido' });
     const plan = giftPlan(room, socket.id, to, cost, payload);
-    if (!plan || !plan.count) return reply({ error: 'Os destinatários mudaram, tente de novo' });
+    if (!plan || !plan.count) return reply({ error: 'Destinatário não está mais na cadeira' });
     io.to(room).emit('receive-gift', {
       name: me.name, emoji, to, uid: socket.user.uid, txId,
       giftName: cleanText(payload.giftName, 60), giftEffect: cleanGiftEffect(payload.giftEffect),
@@ -962,7 +969,7 @@ io.on('connection', (socket) => {
       recipientUids: plan.recipients.map(([, u]) => u.uid),
     });
     creditGift(room, socket.id, me.name, to, cost, false, txId, plan.recipients);
-    reply({ ok: true, txId, recipientCount: plan.count, totalCost: plan.totalCost });
+    reply({ ok: true, txId, ...giftPlanReply(plan) });
   });
 
   socket.on('lucky-roll', (payload = {}, ack) => {
@@ -978,7 +985,7 @@ io.on('connection', (socket) => {
       return reply({ error: 'Valor de presente inválido' });
     }
     const plan = giftPlan(room, socket.id, to, cost, payload);
-    if (!plan || !plan.count) return reply({ error: 'Os destinatários mudaram, tente de novo' });
+    if (!plan || !plan.count) return reply({ error: 'Destinatário não está mais na cadeira' });
     let roll = crypto.randomInt(1000000);
     let multiplier = 0;
     for (const [mult, weight] of LUCKY_TABLE) {
@@ -1004,7 +1011,7 @@ io.on('connection', (socket) => {
         giftName: cleanText(payload.giftName, 40),
       });
     }
-    reply({ multiplier, payout, txId, recipientCount: plan.count, totalCost: plan.totalCost });
+    reply({ multiplier, payout, txId, ...giftPlanReply(plan) });
   });
 
   socket.on('leave-room', () => {

@@ -2704,6 +2704,29 @@ function diamondGiftPlan(to,cost){
     setTimeout(()=>fin(null),1500);
   });
 }
+/* Lista real do servidor no momento do envio: quem acabou de sentar
+   entra e recebe, quem desceu sai. Ajusta o debito sozinho (debita a
+   diferenca ou reembolsa) e voa tambem para quem entrou na lista,
+   sem erro de "destinatarios mudaram". */
+async function diamondGiftSettleActual(txId,to,emoji,name,img,plan,res,fromBackpack){
+  const recipients=(res&&Array.isArray(res.recipients)&&res.recipients.length)?res.recipients:plan.recipients;
+  const count=(res&&res.recipientCount)?res.recipientCount:recipients.length;
+  const totalCost=(res&&res.totalCost!=null)?res.totalCost:plan.totalCost;
+  const before={};plan.recipients.forEach(r=>before[String(r.uid)]=1);
+  const added=recipients.filter(r=>!before[String(r.uid)]).map(r=>r.uid);
+  if(added.length&&to==='Todos'){
+    try{flyGift(myName,to,emoji,name,img,window.diamondUid||'',added);}catch(e){}
+  }
+  const diff=totalCost-plan.totalCost;
+  if(!fromBackpack&&diff>0){
+    try{await diamondGiftDebit(diff);}
+    catch(e){try{await window.diamondTxBalance({coinsDelta:-diff,txId:txId+'_adjust',type:'gift-adjust'});}catch(e2){}}
+  }
+  if(!fromBackpack&&diff<0){
+    try{await window.diamondTxBalance({coinsDelta:-diff,txId:txId+'_adjust_refund',type:'gift-adjust-refund'});}catch(e){}
+  }
+  return {count,totalCost,recipients};
+}
 function diamondLocalGiftFlight(txId,to,emoji,name,img,recipientUids){
   diamondLocalGiftFlights.add(txId);
   setTimeout(()=>diamondLocalGiftFlights.delete(txId),15000);
@@ -2747,12 +2770,13 @@ async function sendGift(emoji,cost,name,backpackName,giftMeta,img){
     toast('❌ '+((res&&res.error)||'Erro ao enviar')+(fromBackpack?', presentes continuam na Mochila':', moedas devolvidas'));
     return false;
   }
+  const actual=await diamondGiftSettleActual(txId,to,emoji,name,img,plan,res,fromBackpack);
   if(fromBackpack){
     diamondBackpackReserved[backpackName]=Math.max(0,(diamondBackpackReserved[backpackName]||plan.count)-plan.count);
-    if(window.diamondConsumeBackpackGift)for(let i=0;i<plan.count;i++)diamondConsumeBackpackGift(backpackName);
+    if(window.diamondConsumeBackpackGift)for(let i=0;i<actual.count;i++)diamondConsumeBackpackGift(backpackName);
   }
-  if(window.diamondFamilyXP)diamondFamilyXP(totalCost,false,txId,plan.recipients);
-  if(window.diamondBombAdd)diamondBombAdd(totalCost,false);
+  if(window.diamondFamilyXP)diamondFamilyXP(actual.totalCost,false,txId,actual.recipients);
+  if(window.diamondBombAdd)diamondBombAdd(actual.totalCost,false);
   return true;
 }
 let selectedGift=null,giftQty=1,batidaGift=null,batidaCount=0,batidaTimer=null,medalQueue=[],medalBusy=false;
@@ -2841,8 +2865,9 @@ async function sendLuckyGift(emoji,cost,name,giftMeta,img){
       try{await window.diamondTxBalance({coinsDelta:totalCost,txId:txId+'_refund',type:'lucky-refund'});}catch(e){}
       return toast('❌ '+(res&&res.error?res.error:'Erro no sorteio, moedas devolvidas'));
     }
-    if(window.diamondFamilyXP)diamondFamilyXP(totalCost,true,txId,plan.recipients);
-    if(window.diamondBombAdd)diamondBombAdd(totalCost,true);
+    const actual=await diamondGiftSettleActual(txId,to,emoji,name,img,plan,res,false);
+    if(window.diamondFamilyXP)diamondFamilyXP(actual.totalCost,true,txId,actual.recipients);
+    if(window.diamondBombAdd)diamondBombAdd(actual.totalCost,true);
     if(res.payout>0){
       try{await window.diamondTxBalance({coinsDelta:res.payout,txId:txId+'_payout',type:'lucky-payout'});}catch(e){toast('⚠️ Prêmio da sorte pendente de sincronização');}
       luckyMedal(res.multiplier,res.payout);
