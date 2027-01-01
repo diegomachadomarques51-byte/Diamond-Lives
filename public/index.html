@@ -2183,9 +2183,13 @@ socket.on('room-message',({name,text,uid,vip,balao})=>{
   diamondRoomAppend('<div class="msg'+(balao==='vip1'?' vip1Msg':'')+'"><b'+(vip===1?' class="vip1Name"':'')+'>'+esc(name)+':</b> '+esc(text)+'</div>');
   if(uid?uid!==window.diamondUid:name!==myName)notifyNewMessage(name,text);
 });
-socket.on('receive-gift', ({ name, emoji, to, uid, giftName, giftEffect }) => {
+socket.on('receive-gift', ({ name, emoji, to, uid, txId, giftName, giftEffect }) => {
   if(uid&&isBlocked(uid))return;
-  flyGift(name, to, emoji, giftName, giftEffect&&giftEffect.imageUrl);
+  if(txId&&typeof diamondLocalGiftFlights!=='undefined'&&diamondLocalGiftFlights.has(txId)){
+    diamondLocalGiftFlights.delete(txId);
+  }else{
+    flyGift(name, to, emoji, giftName, giftEffect&&giftEffect.imageUrl, uid);
+  }
   diamondRoomAppend(`<div class="msg">🎁 <b>${esc(name)}</b> enviou ${esc(diamondGiftCleanName(giftName)||emoji)} para <b>${esc(to)}</b></div>`);
   if(giftEffect&&window.diamondGiftEffectQueue)diamondGiftEffectQueue(name,giftEffect);
 });
@@ -2320,14 +2324,75 @@ return found;
 }
 let diamondFlyEls=[],diamondChain={},diamondComboBadges={};
 function diamondChairName(c){return String((c&&c.querySelector('small')||{}).textContent||'').trim();}
-function diamondGiftOrigin(){
-  // Origem real: botao/caixa de presentes no centro da barra inferior.
-  let btn=document.querySelector('#roomPage .bar button[data-diamond-gift-bound="1"]')
-    ||document.querySelector('#roomPage .bar button[onclick*="toggleGifts"]')
-    ||document.querySelectorAll('#roomPage .bar .iconbtn')[2];
-  let r=btn&&btn.getBoundingClientRect();
-  if(r&&r.width>0&&r.height>0)return{x:r.left+r.width/2,y:r.top+r.height/2};
-  return{x:innerWidth/2,y:innerHeight-72};
+let diamondLocalGiftFlights=new Set(),diamondSenderChips={};
+function diamondVisiblePoint(el){
+  let r=el&&el.getBoundingClientRect();
+  if(r&&r.width>0&&r.height>0&&r.bottom>0&&r.top<innerHeight&&r.right>0&&r.left<innerWidth)
+    return{x:r.left+r.width/2,y:r.top+r.height/2};
+  return null;
+}
+function diamondSenderChip(from,uid){
+  // Remetente sem cadeira e sem avatar fixo na sala: selo temporario com
+  // foto/inicial no topo, para o presente sair dele e nao da caixa.
+  let key=String(uid||from||'remetente');
+  let chip=diamondSenderChips[key];
+  if(!chip||!chip.el.isConnected){
+    let el=document.createElement('div');
+    el.className='gift-fly';
+    el.style.cssText='position:fixed;z-index:10118;width:46px;height:46px;border-radius:50%;overflow:hidden;pointer-events:none;display:flex;align-items:center;justify-content:center;background:radial-gradient(circle at 35% 28%,#7c3aed,#1e1b4b 72%);border:2.5px solid #f5c542;box-shadow:0 8px 22px rgba(0,0,0,.6),0 0 18px rgba(245,197,66,.55);color:#fff;font-size:20px;font-weight:1000;transform:translate(-50%,-50%)';
+    document.body.appendChild(el);
+    chip=diamondSenderChips[key]={el,timer:0};
+  }
+  let photo='';
+  if((uid&&uid===window.diamondUid)||(!uid&&String(from||'')===String(myName||''))){
+    try{photo=window.myPhoto?myPhoto():'';}catch(e){}
+  }
+  let initial=String(from||'?').trim().charAt(0).toUpperCase()||'?';
+  let sig=photo||initial;
+  if(chip.sig!==sig){
+    chip.sig=sig;
+    chip.el.innerHTML=photo?'<img src="'+esc(photo)+'" alt="" style="width:100%;height:100%;object-fit:cover;display:block">':esc(initial);
+  }
+  let keys=Object.keys(diamondSenderChips).filter(k=>diamondSenderChips[k].el.isConnected);
+  let idx=Math.max(0,keys.indexOf(key));
+  let stats=document.querySelector('#roomPage .room-stats');
+  let sr=stats&&stats.getBoundingClientRect();
+  let y=sr&&sr.height>0?sr.bottom+34:Math.max(118,innerHeight*.18);
+  let x=innerWidth/2+(idx-(keys.length-1)/2)*58;
+  chip.el.style.left=Math.max(30,Math.min(innerWidth-30,x))+'px';
+  chip.el.style.top=Math.max(34,Math.min(innerHeight-40,y))+'px';
+  try{chip.el.animate([
+    {transform:'translate(-50%,-50%) scale(1.22)',opacity:1},
+    {transform:'translate(-50%,-50%) scale(1)',opacity:1}
+  ],{duration:220,easing:'ease-out'});}catch(e){}
+  clearTimeout(chip.timer);
+  chip.timer=setTimeout(()=>{chip.el.remove();delete diamondSenderChips[key];},1500);
+  return{x:parseFloat(chip.el.style.left),y:parseFloat(chip.el.style.top)};
+}
+function diamondGiftOrigin(from,uid){
+  // Origem: foto/cadeira de quem envia.
+  let senderName=String(from||'').trim();
+  let chair=null;
+  document.querySelectorAll('.chair.occupied').forEach(c=>{
+    if(uid&&c.dataset.uid===uid)chair=c;
+    else if(!chair&&diamondChairName(c)===senderName)chair=c;
+  });
+  let point=chair&&diamondVisiblePoint(chair.querySelector('.seat')||chair);
+  if(point)return point;
+  // Dono da sala sem cadeira: avatar dele no topo da sala.
+  let isRoomOwner=(uid&&window.currentRoomOwnerUid&&uid===window.currentRoomOwnerUid)
+    ||(!uid&&window.currentRoomOwnerUid&&window.currentRoomOwnerUid===window.diamondUid&&senderName===String(myName||''));
+  if(isRoomOwner){
+    point=diamondVisiblePoint(document.getElementById('roomOwnerPhoto'));
+    if(point)return point;
+  }
+  // Sala minimizada: sai da janelinha da sala.
+  let mini=document.getElementById('diamondRoomMini');
+  if(mini&&getComputedStyle(mini).display!=='none'){
+    point=diamondVisiblePoint(mini);
+    if(point)return point;
+  }
+  return diamondSenderChip(from,uid);
 }
 function diamondGiftTargetPoint(chair){
   let seat=chair&&(chair.querySelector('.seat')||chair);
@@ -2401,10 +2466,10 @@ function diamondSpawnGiftFlight(o){
   document.body.appendChild(el);
   diamondFlyEls.push(el);
 
-  // Curva diagonal ampla: nasce na caixa, sobe bem visivel e pousa na foto.
+  // Curva diagonal ampla: nasce em quem envia e pousa em quem recebe.
   let dx=o.to.x-o.from.x,dy=o.to.y-o.from.y;
   let dist=Math.max(1,Math.hypot(dx,dy));
-  let cx=o.from.x+dx*.48,cy=o.from.y+dy*.48-Math.min(105,dist*.2);
+  let cx=o.from.x+dx*.48,cy=o.from.y+dy*.48-Math.max(52,Math.min(105,dist*.2));
   let turn=dx<0?-7:7;
   let frames=[];
   for(let i=0;i<=10;i++){
@@ -2436,7 +2501,7 @@ function diamondSpawnGiftFlight(o){
   }
   setTimeout(finish,o.delay+o.duration+450);
 }
-function flyGift(from,to,emoji,giftName,img){
+function flyGift(from,to,emoji,giftName,img,uid){
   let occupied=[...document.querySelectorAll('.chair.occupied')];
   let targets;
   if(to==='Todos'){
@@ -2459,18 +2524,27 @@ function flyGift(from,to,emoji,giftName,img){
   if(!chain||interval>3000)chain=diamondChain[key]={n:0,t:now};
   chain.n++;chain.t=now;
 
-  let origin=diamondGiftOrigin();
   let many=targets.length>1;
-  let rapid=chain.n>1&&interval<260;
+  // Sem fila visual: eventos que chegam em rajada (rede/lote) nao viram
+  // uma fila de voos depois que a pessoa para; so o contador acompanha.
+  if(chain.n>1&&interval<(many?130:85)){
+    if(!many){
+      let dest0=diamondGiftTargetPoint(targets[0]);
+      diamondGiftCounter(key,dest0.x,dest0.y,chain.n);
+    }
+    return;
+  }
+  let origin=diamondGiftOrigin(from,uid);
+  let rapid=chain.n>1&&interval<340;
   let baseSize=Math.max(92,Math.min(132,innerWidth*.29));
   if(many)baseSize=Math.max(68,Math.min(88,innerWidth*.21));
   else if(rapid)baseSize=Math.max(88,baseSize*.9);
-  let duration=rapid?1060:1220;
-  let cap=many?42:24;
+  let duration=rapid?720:900;
+  let cap=many?20:14;
 
   targets.forEach((chair,ti)=>{
     let dest=diamondGiftTargetPoint(chair);
-    let stagger=many?ti*38:0;
+    let stagger=many?ti*14:0;
     diamondSpawnGiftFlight({
       from:origin,to:dest,emoji,giftName,img,size:baseSize,
       delay:stagger,duration,main:true,small:many,cap
@@ -2478,7 +2552,7 @@ function flyGift(from,to,emoji,giftName,img){
     // Envio unico ganha rastro em cadeia; na Batida, os envios seguintes
     // formam a cadeia sem empilhar elementos e sem travar o celular.
     if(!many&&!rapid){
-      [112,224].forEach((delay,i)=>{
+      (interval>700?[80,160]:[80]).forEach((delay,i)=>{
         diamondSpawnGiftFlight({
           from:origin,to:dest,emoji,giftName,img,
           size:Math.round(baseSize*(i?0.54:0.74)),
@@ -2489,32 +2563,88 @@ function flyGift(from,to,emoji,giftName,img){
     if(!many)diamondGiftCounter(key,dest.x,dest.y,chain.n);
   });
 }
+
+// Debito de presentes agrupado: toques rapidos viram UM lancamento.
+// No maximo um lote debitando + um coletando; nada de fila acumulada
+// jogando presente sozinha depois que a pessoa para de tocar.
+let diamondGiftDebitPending=[],diamondGiftDebitTimer=null,diamondGiftDebitBusy=false;
+let diamondGiftDebitReserved=0,diamondBackpackReserved={};
+function diamondGiftAvailableCoins(){return coins-diamondGiftDebitReserved;}
+function diamondGiftDebit(cost){
+  diamondGiftDebitReserved+=cost;
+  return new Promise((resolve,reject)=>{
+    diamondGiftDebitPending.push({cost,resolve,reject});
+    diamondScheduleGiftDebit();
+  });
+}
+function diamondScheduleGiftDebit(){
+  if(diamondGiftDebitBusy||diamondGiftDebitTimer)return;
+  diamondGiftDebitTimer=setTimeout(diamondFlushGiftDebit,80);
+}
+async function diamondFlushGiftDebit(){
+  diamondGiftDebitTimer=null;
+  if(diamondGiftDebitBusy||!diamondGiftDebitPending.length)return;
+  let batch=[],total=0;
+  while(diamondGiftDebitPending.length&&batch.length<60
+      &&total+diamondGiftDebitPending[0].cost<=9500000){
+    let item=diamondGiftDebitPending.shift();
+    batch.push(item);total+=item.cost;
+  }
+  if(!batch.length)return;
+  diamondGiftDebitBusy=true;
+  try{
+    await window.diamondTxBalance({coinsDelta:-total,txId:window.diamondTxId?diamondTxId('giftbatch'):('giftbatch_'+Date.now()),type:'gift'});
+    batch.forEach(item=>item.resolve());
+  }catch(e){
+    batch.forEach(item=>item.reject(e));
+  }finally{
+    diamondGiftDebitReserved=Math.max(0,diamondGiftDebitReserved-total);
+    diamondGiftDebitBusy=false;
+    if(diamondGiftDebitPending.length){
+      // Lote coletado enquanto debitava: sai ja, sem esperar nova janela.
+      diamondGiftDebitTimer=setTimeout(diamondFlushGiftDebit,0);
+    }
+  }
+}
+function diamondLocalGiftFlight(txId,to,emoji,name,img){
+  diamondLocalGiftFlights.add(txId);
+  setTimeout(()=>diamondLocalGiftFlights.delete(txId),15000);
+  flyGift(myName,to,emoji,name,img,window.diamondUid||'');
+}
 async function sendGift(emoji,cost,name,backpackName,giftMeta,img){
   cost=Math.trunc(Number(cost)||0);
   if(cost<0)return false;
   const fromBackpack=!!backpackName;
-  if(fromBackpack&&window.diamondBackpackStock&&diamondBackpackStock(backpackName)<1)return toast('🎒 Esse presente acabou na Mochila'),false;
-  if(!fromBackpack&&coins<cost)return toast('❌ Moedas insuficientes: você tem '+coins.toLocaleString('pt-BR')+' e o presente custa '+cost.toLocaleString('pt-BR')),false;
+  const to=giftTo;
+  if(fromBackpack&&window.diamondBackpackStock&&diamondBackpackStock(backpackName)-(diamondBackpackReserved[backpackName]||0)<1)return toast('🎒 Esse presente acabou na Mochila'),false;
+  if(!fromBackpack&&diamondGiftAvailableCoins()<cost)return toast('❌ Moedas insuficientes: você tem '+coins.toLocaleString('pt-BR')+' e o presente custa '+cost.toLocaleString('pt-BR')),false;
   if(cost<1)return toast('🎁 Presente inválido'),false;
   const txId=window.diamondTxId?diamondTxId('gift'):('gift_'+Date.now());
+  if(fromBackpack)diamondBackpackReserved[backpackName]=(diamondBackpackReserved[backpackName]||0)+1;
+  // Voo sai de quem envia no toque, sem esperar debito/servidor.
+  diamondLocalGiftFlight(txId,to,emoji,name,img);
+  if(typeof showBatida==='function')showBatida(emoji,fromBackpack?0:cost,name||'',false,fromBackpack?backpackName:null,cost,img);
   if(!fromBackpack){
-    try{await window.diamondTxBalance({coinsDelta:-cost,txId:txId,type:'gift'});}
+    try{await diamondGiftDebit(cost);}
     catch(e){return toast(e&&e.message==='moedas-insuficientes'?'❌ Moedas insuficientes na conta':'❌ Não consegui debitar o presente. Confira a conexão.'),false;}
   }
   const res=await new Promise(resolve=>{
     let done=false;const fin=v=>{if(!done){done=true;resolve(v);}};
-    socket.emit('send-gift',{room:currentRoomKey,name:myName,emoji,to:giftTo,cost,txId,giftName:diamondGiftWireName(name,img),giftEffect:giftMeta||null},fin);
+    socket.emit('send-gift',{room:currentRoomKey,name:myName,emoji,to,cost,txId,giftName:diamondGiftWireName(name,img),giftEffect:giftMeta||null},fin);
     setTimeout(()=>fin({error:'Sem resposta da sala'}),8000);
   });
   if(!res||res.error){
+    if(fromBackpack)diamondBackpackReserved[backpackName]=Math.max(0,(diamondBackpackReserved[backpackName]||1)-1);
     if(!fromBackpack){try{await window.diamondTxBalance({coinsDelta:cost,txId:txId+'_refund',type:'gift-refund'});}catch(e){}}
     toast('❌ '+((res&&res.error)||'Erro ao enviar')+(fromBackpack?', presente continua na Mochila':', moedas devolvidas'));
     return false;
   }
-  if(fromBackpack&&window.diamondConsumeBackpackGift)diamondConsumeBackpackGift(backpackName);
+  if(fromBackpack){
+    diamondBackpackReserved[backpackName]=Math.max(0,(diamondBackpackReserved[backpackName]||1)-1);
+    if(window.diamondConsumeBackpackGift)diamondConsumeBackpackGift(backpackName);
+  }
   if(window.diamondFamilyXP)diamondFamilyXP(cost,false,txId);
   if(window.diamondBombAdd)diamondBombAdd(cost,false);
-  if(typeof showBatida==='function')showBatida(emoji,fromBackpack?0:cost,name||'',false,fromBackpack?backpackName:null,cost,img);
   return true;
 }
 let selectedGift=null,giftQty=1,batidaGift=null,batidaCount=0,batidaTimer=null,medalQueue=[],medalBusy=false;
@@ -2533,14 +2663,11 @@ function sendSelectedGift(){
   let qty=giftQty;
   if(g.backpack&&window.diamondBackpackStock)qty=Math.min(qty,diamondBackpackStock(g.name));
   if(qty<1)return toast('🎒 Esse presente acabou na Mochila');
-  let sent=0;
   document.getElementById('giftPanel').style.display='none';
-  const step=()=>{
-    const batch=Math.min(2,qty-sent);
-    for(let i=0;i<batch;i++){g.lucky?sendLuckyGift(g.emoji,g.cost,g.name,null,g.img):sendGift(g.emoji,g.cost,g.name,g.backpack?g.name:null,null,g.img);sent++;}
-    if(sent<qty)setTimeout(step,110);
-  };
-  step();
+  for(let i=0;i<qty;i++){
+    g.lucky?sendLuckyGift(g.emoji,g.cost,g.name,null,g.img)
+           :sendGift(g.emoji,g.cost,g.name,g.backpack?g.name:null,null,g.img);
+  }
 }
 function showBatida(emoji,cost,name,lucky,backpackName,backpackCost,img){
   if(!batidaGift||batidaGift.emoji!==emoji||batidaGift.cost!==cost||batidaGift.backpackName!==(backpackName||null))batidaCount=0;
@@ -2583,13 +2710,15 @@ function luckyMedal(multiplier,payout){
 }
 async function sendLuckyGift(emoji,cost,name,giftMeta,img){
   cost=Math.trunc(Number(cost)||0);
-  if(coins<cost)return toast('❌ Moedas insuficientes: você tem '+coins.toLocaleString('pt-BR')+' e o presente custa '+cost.toLocaleString('pt-BR'));
+  if(diamondGiftAvailableCoins()<cost)return toast('❌ Moedas insuficientes: você tem '+coins.toLocaleString('pt-BR')+' e o presente custa '+cost.toLocaleString('pt-BR'));
   if(!socket.connected)return toast('❌ Sem conexão com a sala');
+  const to=giftTo;
   const txId=window.diamondTxId?diamondTxId('lucky'):('lucky_'+Date.now());
-  try{await window.diamondTxBalance({coinsDelta:-cost,txId:txId,type:'lucky'});}
-  catch(e){return toast(e&&e.message==='moedas-insuficientes'?'❌ Moedas insuficientes na conta':'❌ Não consegui debitar o presente. Confira a conexão.');}
+  diamondLocalGiftFlight(txId,to,emoji,name,img);
   if(window.diamondTaskProgress)diamondTaskProgress('lucky',1);showBatida(emoji,cost,name,true,null,cost,img);
-  socket.emit('lucky-roll',{room:currentRoomKey,emoji,cost,to:giftTo,giftName:diamondGiftWireName(name,img),giftEffect:giftMeta||null,txId,level:+localStorage.getItem('diamondLevel')||0,vip:+localStorage.getItem('vipLevel')||0},async(res)=>{
+  try{await diamondGiftDebit(cost);}
+  catch(e){return toast(e&&e.message==='moedas-insuficientes'?'❌ Moedas insuficientes na conta':'❌ Não consegui debitar o presente. Confira a conexão.');}
+  socket.emit('lucky-roll',{room:currentRoomKey,emoji,cost,to,giftName:diamondGiftWireName(name,img),giftEffect:giftMeta||null,txId,level:+localStorage.getItem('diamondLevel')||0,vip:+localStorage.getItem('vipLevel')||0},async(res)=>{
     if(!res||res.error){
       try{await window.diamondTxBalance({coinsDelta:cost,txId:txId+'_refund',type:'lucky-refund'});}catch(e){}
       if(window.diamondAdjustWealthXP)diamondAdjustWealthXP(-cost*0.091); /* ranking nao contou: sem ack */
