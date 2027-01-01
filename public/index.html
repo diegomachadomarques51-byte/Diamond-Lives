@@ -11275,25 +11275,25 @@ function renderStudioList(){
  var sock=(typeof socket!=='undefined')?socket:null;
  var meta={}, known={}, attachedTrackId='', audioCtx=null, analysers={}, speakTimer=null, peerPromises={};
  var FALLBACK_ICE=[{urls:'stun:stun.l.google.com:19302'},{urls:'stun:stun1.l.google.com:19302'},{urls:'stun:stun.cloudflare.com:3478'}];
- /* TURN publico de reserva (Open Relay): sem relay, dois celulares em
-    rede movel/CGNAT nao se ouvem. Quando o Render tiver TURN proprio
-    (TURN_URLS/TURN_USERNAME/TURN_CREDENTIAL), ele substitui este. */
+ /* TURN publico SO de reserva (Open Relay): entrar na lista inicial
+    fez o ICE testar relay morto/lento e atrasou/quebrou a voz de quem
+    ja conectava direto (Diego nao ouvia ninguem). Agora a conexao
+    comeca com STUN/TURN do servidor; se falhar, o relay publico entra
+    via setConfiguration + ICE restart. TURN proprio no Render
+    (TURN_URLS/TURN_USERNAME/TURN_CREDENTIAL) continua tendo prioridade. */
  var PUBLIC_TURN=[
   {urls:'turn:openrelay.metered.ca:80',username:'openrelayproject',credential:'openrelayproject'},
   {urls:'turn:openrelay.metered.ca:443',username:'openrelayproject',credential:'openrelayproject'},
   {urls:'turn:openrelay.metered.ca:443?transport=tcp',username:'openrelayproject',credential:'openrelayproject'}];
- var icePromise=null;
+ var icePromise=null, baseIce=FALLBACK_ICE.slice();
  function iceServers(){
   if(!icePromise){
    icePromise=Promise.race([
     fetch('/ice-servers',{cache:'no-store'}).then(function(r){return r.ok?r.json():null;}).catch(function(){return null;}),
     new Promise(function(res){setTimeout(function(){res(null);},2500);})
    ]).then(function(d){
-    if(d&&Array.isArray(d.iceServers)&&d.iceServers.length){
-     var hasTurn=d.iceServers.some(function(x){return String(x&&x.urls||'').indexOf('turn')===0;});
-     return hasTurn?d.iceServers:d.iceServers.concat(PUBLIC_TURN);
-    }
-    return FALLBACK_ICE.concat(PUBLIC_TURN);
+    if(d&&Array.isArray(d.iceServers)&&d.iceServers.length)baseIce=d.iceServers;
+    return baseIce;
    });
   }
   return icePromise;
@@ -11367,17 +11367,26 @@ function renderStudioList(){
  }
  function metaOf(id){
   if(!meta[id])meta[id]={makingOffer:false,ignoreOffer:false,pending:[],retries:0,restartTimer:null,
-   polite:myId()>id};
+   polite:myId()>id,negotiationPending:false,relayTried:false};
   return meta[id];
  }
  async function negotiate(id){
   var pc=peers[id],m=metaOf(id);
-  if(!pc||pc.signalingState!=='stable'||m.makingOffer)return;
+  if(!pc||pc.signalingState==='closed')return;
+  if(pc.signalingState!=='stable'||m.makingOffer){m.negotiationPending=true;return;}
   try{
-   m.makingOffer=true;
+   m.makingOffer=true; m.negotiationPending=false;
    await pc.setLocalDescription();
    if(sock&&sock.connected)sock.emit('signal',{to:id,data:{sdp:pc.localDescription}});
-  }catch(e){}finally{m.makingOffer=false;}
+  }catch(e){m.negotiationPending=true;}finally{m.makingOffer=false;}
+ }
+ function retryWithRelay(id,pc,m){
+  if(m.relayTried)return false;
+  m.relayTried=true;
+  try{pc.setConfiguration({iceServers:baseIce.concat(PUBLIC_TURN)});}catch(e){return false;}
+  try{pc.restartIce();}catch(e){}
+  negotiate(id);
+  return true;
  }
  function ensurePeer(id,offerNow){
   if(!id||id===myId())return Promise.resolve(null);
@@ -11415,13 +11424,24 @@ function renderStudioList(){
   };
   pc.onnegotiationneeded=function(){negotiate(id);};
   pc.ontrack=function(e){
-   var stream=e.streams&&e.streams[0];
-   if(!stream)return;
+   /* CAUSA da regressao: quem senta depois liga o mic com replaceTrack
+      num transceiver criado sem stream; o ontrack do outro lado chega
+      com e.streams VAZIO. Descartar aqui = voz conectada mas muda.
+      Monta o stream a partir da faixa recebida. */
    var a=document.getElementById('audio-'+id);
    if(!a){a=document.createElement('audio');a.id='audio-'+id;a.autoplay=true;a.playsInline=true;
     var box=document.getElementById('audios'); if(box)box.appendChild(a);}
+   var stream=(e.streams&&e.streams[0])||null;
+   if(!stream){
+    stream=(a.srcObject&&a.srcObject.getAudioTracks)?a.srcObject:new MediaStream();
+    if(e.track&&!stream.getTracks().some(function(t){return t.id===e.track.id;}))stream.addTrack(e.track);
+   }
    if(a.srcObject!==stream)a.srcObject=stream;
+   if(e.track)e.track.onunmute=function(){playAudio(a);};
    playAudio(a); watchLevel(id,stream);
+  };
+  pc.onsignalingstatechange=function(){
+   if(pc.signalingState==='stable'&&m.negotiationPending)setTimeout(function(){negotiate(id);},60);
   };
   pc.onconnectionstatechange=function(){
    var st=pc.connectionState;
@@ -11431,6 +11451,7 @@ function renderStudioList(){
     m.restartTimer=setTimeout(function(){
      if(peers[id]!==pc)return;
      if(pc.connectionState==='connected')return;
+     if(retryWithRelay(id,pc,m))return; /* 1a falha: tenta via relay */
      if(m.retries>=3){
       if(window.toast&&isSeated())toast('⚠️ A voz não conectou nesta rede. Tente trocar Wi-Fi/dados móveis.');
       return;
@@ -11470,6 +11491,8 @@ function renderStudioList(){
      await pc.setLocalDescription();
      if(sock&&sock.connected)sock.emit('signal',{to:from,data:{sdp:pc.localDescription}});
     }
+    if(m.negotiationPending&&pc.signalingState==='stable')
+     setTimeout(function(){negotiate(from);},60);
    }else if(data.candidate){
     if(pc.remoteDescription){
      try{await pc.addIceCandidate(data.candidate);}catch(e){if(!m.ignoreOffer)throw e;}
@@ -11482,13 +11505,16 @@ function renderStudioList(){
   if(!track||!isSeated())return;
   track.enabled=(typeof micOn==='undefined')?true:!!micOn;
   watchLevel('__me',localStream);
-  var ids=Object.keys(known).filter(function(id){return id!==myId();});
+  var ids=Object.keys(known).concat(Object.keys(peers))
+   .filter(function(id,i,arr){return id!==myId()&&arr.indexOf(id)===i;});
   for(var i=0;i<ids.length;i++){
    var id=ids[i];
    var pc=await ensurePeer(id,false);
    if(!pc)continue;
    var sender=pc.getSenders().find(function(s){return !s.track||s.track.kind==='audio';});
    if(sender){
+    var tr=pc.getTransceivers().find(function(t){return t.sender===sender;});
+    if(tr&&(tr.direction==='recvonly'||tr.direction==='inactive'))tr.direction='sendrecv';
     if(sender.track!==track)await sender.replaceTrack(track).catch(function(){});
    }else{
     pc.addTrack(track,localStream);
@@ -11563,10 +11589,12 @@ function renderStudioList(){
     resumeAudios();
     Object.keys(peers).forEach(function(id){
      var pc=peers[id];
-     if(pc&&(pc.connectionState==='failed'||pc.connectionState==='disconnected')){
-      try{pc.restartIce();}catch(e){}
-     }
-     negotiate(id);
+     if(pc&&pc.connectionState!=='connected'){
+      if(!retryWithRelay(id,pc,metaOf(id))){
+       try{pc.restartIce();}catch(e){}
+       negotiate(id);
+      }
+     }else negotiate(id);
     });
     attachLocal(true);
     if(window.toast)toast('🎤 Tentando conectar a voz de novo...');
