@@ -4983,7 +4983,7 @@ window.openPublicProfile = async function(uid){
     const _agencyName=u.agencyId?await diamondAgencyName(u.agencyId):'';
     let _album=Array.isArray(u.albumThumbs)?u.albumThumbs.filter(x=>typeof x==='string'&&(x.indexOf('data:image')===0||x.indexOf('https://')===0)):[];
     if(!_album.length&&me&&me.uid===uid){try{const _local=JSON.parse(localStorage.getItem('diamondAlbum')||'[]');if(Array.isArray(_local))_album=_local;}catch(e){}}
-    const _avatar=u.photo?'<img src="'+esc(u.photo)+'" referrerpolicy="no-referrer" style="width:112px;height:112px;border-radius:50%;object-fit:cover;object-position:center 30%;border:4px solid #ffd700;box-shadow:0 8px 28px rgba(0,0,0,.55)">':'<div style="width:112px;height:112px;margin:0 auto;border-radius:50%;background:linear-gradient(135deg,#7c3aed,#ec4899);display:flex;align-items:center;justify-content:center;font-size:56px;border:4px solid #ffd700;box-shadow:0 8px 28px rgba(0,0,0,.55)">👤</div>';
+    const _avatar='<div data-speaking-uid="'+esc(uid)+'" style="position:relative;display:inline-block;line-height:0">'+(u.photo?'<img src="'+esc(u.photo)+'" referrerpolicy="no-referrer" style="width:112px;height:112px;border-radius:50%;object-fit:cover;object-position:center 30%;border:4px solid #ffd700;box-shadow:0 8px 28px rgba(0,0,0,.55)">':'<div style="width:112px;height:112px;margin:0 auto;border-radius:50%;background:linear-gradient(135deg,#7c3aed,#ec4899);display:flex;align-items:center;justify-content:center;font-size:56px;border:4px solid #ffd700;box-shadow:0 8px 28px rgba(0,0,0,.55)">👤</div>')+'</div>';
     body.innerHTML=(_album.length
       ?'<div id="pubAlbumHero" style="position:relative;height:300px;border-radius:24px;overflow:hidden;background:linear-gradient(160deg,#3b0764,#111827)"><div style="position:absolute;left:0;right:0;bottom:22px;z-index:4;display:flex;justify-content:center">'+_avatar+'</div></div>'
       :_avatar)
@@ -11185,7 +11185,28 @@ function renderStudioList(){
 </script>
 
 <style>
-.chair.speaking .seat-inner,.chair.speaking>img{outline:3px solid #22c55e!important;outline-offset:2px;box-shadow:0 0 0 5px rgba(34,197,94,.35),0 0 22px rgba(34,197,94,.9)!important;border-radius:50%}
+/* Roda/anel de falar (2027-01-01): gira e pulsa ao redor da foto de quem
+   esta falando de verdade (nivel real do microfone), na cadeira e no perfil. */
+@keyframes diamondSpeakSpin{to{transform:rotate(360deg)}}
+@keyframes diamondSpeakPulse{0%,100%{box-shadow:0 0 0 3px rgba(34,197,94,.45),0 0 18px rgba(34,197,94,.85),0 0 34px rgba(245,197,66,.55)}50%{box-shadow:0 0 0 6px rgba(34,197,94,.25),0 0 30px rgba(34,197,94,1),0 0 52px rgba(245,197,66,.85)}}
+.chair .seat{position:relative}
+.chair.speaking .seat::before,.diamond-speaking-ring::before{
+ content:'';position:absolute;inset:-7px;border-radius:50%;pointer-events:none;z-index:6;
+ background:conic-gradient(from 0deg,#22c55e 0deg,#a3e635 55deg,transparent 95deg,#f5c542 150deg,#fff3c4 185deg,transparent 225deg,#a855f7 285deg,#22c55e 360deg);
+ -webkit-mask:radial-gradient(farthest-side,transparent calc(100% - 6px),#000 calc(100% - 5px));
+ mask:radial-gradient(farthest-side,transparent calc(100% - 6px),#000 calc(100% - 5px));
+ animation:diamondSpeakSpin 1.15s linear infinite;
+ filter:drop-shadow(0 0 7px rgba(34,197,94,.95)) drop-shadow(0 0 13px rgba(245,197,66,.65));
+}
+.chair.speaking .seat::after,.diamond-speaking-ring::after{
+ content:'';position:absolute;inset:-3px;border-radius:50%;pointer-events:none;z-index:5;
+ border:2.5px solid rgba(74,222,128,.95);
+ animation:diamondSpeakPulse .85s ease-in-out infinite;
+}
+.diamond-speaking-ring{position:relative!important}
+#profile .avatar.diamond-speaking-ring::before,#myDetailAvatarWrap.diamond-speaking-ring::before{inset:-9px}
+#profile .avatar.diamond-speaking-ring::after,#myDetailAvatarWrap.diamond-speaking-ring::after{inset:-4px}
+@media(prefers-reduced-motion:reduce){.chair.speaking .seat::before,.diamond-speaking-ring::before{animation-duration:3s}}
 </style>
 <script>
 /* Voz da sala v2 (2027-01-01): corrige Diego x Raven nao se ouvirem.
@@ -11219,11 +11240,26 @@ function renderStudioList(){
   try{return (typeof localStream!=='undefined'&&localStream)?localStream.getAudioTracks()[0]||null:null;}catch(e){return null;}
  }
  function chairOf(id){return document.querySelector('.chair[data-user="'+id+'"]');}
+ var speakState={};
  function setSpeaking(id,on){
+  on=!!on;
+  speakState[id]=on; /* sem retorno antecipado: cadeira/perfil podem recriar falando */
   var el=id==='__me'
    ?document.querySelector('.chair.occupied[data-uid="'+(window.diamondUid||'')+'"]')
    :chairOf(id);
-  if(el)el.classList.toggle('speaking',!!on);
+  if(el)el.classList.toggle('speaking',on);
+  /* Perfil aberto: proprio (avatar + detalhe) e publico de quem fala */
+  var uid=id==='__me'?(window.diamondUid||''):((known[id]&&known[id].uid)||(el&&el.dataset.uid)||'');
+  if(id==='__me'){
+   ['#profile .avatar','#myDetailAvatarWrap'].forEach(function(sel){
+    var a=document.querySelector(sel); if(a)a.classList.toggle('diamond-speaking-ring',on);
+   });
+  }
+  if(uid){
+   document.querySelectorAll('[data-speaking-uid="'+uid+'"]').forEach(function(a){
+    a.classList.toggle('diamond-speaking-ring',on);
+   });
+  }
  }
  function watchLevel(key,stream){
   try{
@@ -11241,7 +11277,11 @@ function renderStudioList(){
       var sum=0; for(var i=0;i<buf.length;i++){var v=(buf[i]-128)/128;sum+=v*v;}
       var rms=Math.sqrt(sum/buf.length);
       var muted=(k==='__me'&&typeof micOn!=='undefined'&&!micOn);
-      setSpeaking(k,!muted&&rms>0.045);
+      /* Histerese: voz de verdade acende; silencio/ruido baixo apaga.
+         Segura ~0,5s entre palavras para a roda nao piscar. */
+      var now=Date.now();
+      if(!muted&&rms>0.045)speakState[k+'_until']=now+520;
+      setSpeaking(k,!muted&&now<(speakState[k+'_until']||0));
      });
     },180);
    }
