@@ -54,6 +54,23 @@ service cloud.firestore {
           : 'pending';
     }
 
+    // Apos sair de uma agencia: 48h para entrar em OUTRA agencia.
+    // Abrir a propria (agencyId == uid) nao tem espera.
+    // Penalidade de saida configurada pelo presidente da agencia:
+    // 200000 (padrao), 80000, 40000 ou 0. Agencia antiga sem o
+    // campo vale 200000.
+    function agencyExitPenalty(agencyId) {
+      return get(/databases/$(database)/documents/agencies/$(agencyId)).data.get('exitPenalty', 200000) in [200000, 80000, 40000, 0]
+        ? get(/databases/$(database)/documents/agencies/$(agencyId)).data.get('exitPenalty', 200000)
+        : 200000;
+    }
+
+    function agencyWaitOk(leftAt, userId, agencyId) {
+      return agencyId == userId
+        || leftAt == 0
+        || leftAt <= request.time.toMillis() - 48 * 60 * 60 * 1000;
+    }
+
     function validRecharge(coins, price) {
       return (coins == 23000 && (price == 'R$ 4,29' || price == 'R$ 3,30 (revenda)'))
         || (coins == 46000 && (price == 'R$ 8,58' || price == 'R$ 6,60 (revenda)'))
@@ -149,6 +166,63 @@ service cloud.firestore {
           && (request.resource.data.get('agencyId', '') == resource.data.get('agencyId', '')
             || request.resource.data.get('agencyId', '') == ''
             || existsAfter(/databases/$(database)/documents/agencies/$(request.resource.data.agencyId)))
+          // Entrar em outra agencia respeita a espera de 48h apos sair;
+          // abrir a propria (agencyId == uid) nao tem espera.
+          && (request.resource.data.get('agencyId', '') == resource.data.get('agencyId', '')
+            || request.resource.data.get('agencyId', '') == ''
+            || agencyWaitOk(resource.data.get('agencyLeftAt', 0), userId, request.resource.data.get('agencyId', '')))
+          // Sair voluntariamente de agencia onde ainda e membro: so com
+          // taxa de 200.000 debitada no ledger ou liberacao do dono,
+          // marcando agencyLeftAt/agencyLeftFrom na mesma transacao.
+          // Limpar vinculo de quem ja foi removido/dissolvido nao cobra.
+          && (
+            !(resource.data.get('agencyId', '') != ''
+              && request.resource.data.get('agencyId', '') == ''
+              && exists(/databases/$(database)/documents/agencies/$(resource.data.get('agencyId', '')))
+              && userId in get(/databases/$(database)/documents/agencies/$(resource.data.get('agencyId', ''))).data.members)
+            || (
+              request.resource.data.get('agencyLeftFrom', '') == resource.data.get('agencyId', '')
+              && request.resource.data.get('agencyLeftAt', 0) is int
+              && request.resource.data.get('agencyLeftAt', 0) >= request.time.toMillis() - 300000
+              && request.resource.data.get('agencyLeftAt', 0) <= request.time.toMillis() + 300000
+              && !(userId in getAfter(/databases/$(database)/documents/agencies/$(resource.data.get('agencyId', ''))).data.members)
+              && (
+                (
+                  (userId in get(/databases/$(database)/documents/agencies/$(resource.data.get('agencyId', ''))).data.get('leaveFreeUids', [])
+                    || agencyExitPenalty(resource.data.get('agencyId', '')) == 0)
+                  && !(userId in getAfter(/databases/$(database)/documents/agencies/$(resource.data.get('agencyId', ''))).data.get('leaveFreeUids', []))
+                  && request.resource.data.get('coins', 0) == resource.data.get('coins', 0)
+                )
+                || (
+                  agencyExitPenalty(resource.data.get('agencyId', '')) > 0
+                  && !(userId in get(/databases/$(database)/documents/agencies/$(resource.data.get('agencyId', ''))).data.get('leaveFreeUids', []))
+                  && request.resource.data.get('coins', 0)
+                       == resource.data.get('coins', 0) - agencyExitPenalty(resource.data.get('agencyId', ''))
+                  && request.resource.data.get('lastLedgerId', '') is string
+                  && request.resource.data.get('lastLedgerId', '').size() >= 8
+                  && existsAfter(/databases/$(database)/documents/users/$(userId)/ledger/$(request.resource.data.lastLedgerId))
+                  && getAfter(/databases/$(database)/documents/users/$(userId)/ledger/$(request.resource.data.lastLedgerId)).data.type == 'agency-leave-fee'
+                  && getAfter(/databases/$(database)/documents/users/$(userId)/ledger/$(request.resource.data.lastLedgerId)).data.coinsDelta
+                       == -agencyExitPenalty(resource.data.get('agencyId', ''))
+                  && getAfter(/databases/$(database)/documents/users/$(userId)/ledger/$(request.resource.data.lastLedgerId)).data.diamondsDelta == 0
+                  && getAfter(/databases/$(database)/documents/users/$(userId)/ledger/$(request.resource.data.lastLedgerId)).data.targetUid
+                       == get(/databases/$(database)/documents/agencies/$(resource.data.get('agencyId', ''))).data.ownerUid
+                  // Penalidade entra na carteira do presidente na
+                  // mesma transacao, com historico dos dois lados.
+                  && getAfter(/databases/$(database)/documents/users/$(get(/databases/$(database)/documents/agencies/$(resource.data.get('agencyId', ''))).data.ownerUid)).data.get('coins', 0)
+                       == get(/databases/$(database)/documents/users/$(get(/databases/$(database)/documents/agencies/$(resource.data.get('agencyId', ''))).data.ownerUid)).data.get('coins', 0)
+                          + agencyExitPenalty(resource.data.get('agencyId', ''))
+                )
+              )
+            )
+          )
+          // agencyLeftAt/From nao se forja: so muda na saida voluntaria acima.
+          && (
+            !request.resource.data.diff(resource.data).affectedKeys().hasAny(['agencyLeftAt', 'agencyLeftFrom'])
+            || (resource.data.get('agencyId', '') != ''
+              && request.resource.data.get('agencyId', '') == ''
+              && request.resource.data.get('agencyLeftFrom', '') == resource.data.get('agencyId', ''))
+          )
           && request.resource.data.get('coins', 0) >= 0
           && request.resource.data.get('diamonds', 0) >= 0
           && (
@@ -199,7 +273,8 @@ service cloud.firestore {
           && (request.resource.data.get('agencyId', '') == resource.data.get('agencyId', '')
             || request.resource.data.get('agencyId', '') == ''
             || (existsAfter(/databases/$(database)/documents/agencies/$(request.resource.data.agencyId))
-              && userId in getAfter(/databases/$(database)/documents/agencies/$(request.resource.data.agencyId)).data.members))
+              && userId in getAfter(/databases/$(database)/documents/agencies/$(request.resource.data.agencyId)).data.members
+              && agencyWaitOk(resource.data.get('agencyLeftAt', 0), userId, request.resource.data.get('agencyId', ''))))
         )
         || (
           // Aprovador (Manager/Super Admin/Dono) finalizando agencia
@@ -224,7 +299,8 @@ service cloud.firestore {
             .hasOnly(['agencyId', 'updatedAt'])
           && (request.resource.data.get('agencyId', '') == ''
             || (existsAfter(/databases/$(database)/documents/agencies/$(request.resource.data.agencyId))
-              && userId in getAfter(/databases/$(database)/documents/agencies/$(request.resource.data.agencyId)).data.members))
+              && userId in getAfter(/databases/$(database)/documents/agencies/$(request.resource.data.agencyId)).data.members
+              && agencyWaitOk(resource.data.get('agencyLeftAt', 0), userId, request.resource.data.get('agencyId', ''))))
         )
         || (
           // Super Admin so bane/desbane: nao toca saldo, cargo de
@@ -251,6 +327,31 @@ service cloud.firestore {
           )
         )
         || (
+          // Presidente recebendo a penalidade de saida: so o credito
+          // exato, na mesma transacao em que o membro sai pagando.
+          request.auth.uid != userId
+          && request.resource.data.diff(resource.data).affectedKeys()
+            .hasOnly(['coins', 'lastLedgerId', 'updatedAt'])
+          && exists(/databases/$(database)/documents/agencies/$(userId))
+          && get(/databases/$(database)/documents/agencies/$(userId)).data.ownerUid == userId
+          && request.auth.uid in get(/databases/$(database)/documents/agencies/$(userId)).data.members
+          && !(request.auth.uid in getAfter(/databases/$(database)/documents/agencies/$(userId)).data.members)
+          && !(request.auth.uid in get(/databases/$(database)/documents/agencies/$(userId)).data.get('leaveFreeUids', []))
+          && agencyExitPenalty(userId) > 0
+          && request.resource.data.get('coins', 0)
+               == resource.data.get('coins', 0) + agencyExitPenalty(userId)
+          && request.resource.data.get('lastLedgerId', '') is string
+          && request.resource.data.get('lastLedgerId', '').size() >= 8
+          && existsAfter(/databases/$(database)/documents/users/$(userId)/ledger/$(request.resource.data.lastLedgerId))
+          && getAfter(/databases/$(database)/documents/users/$(userId)/ledger/$(request.resource.data.lastLedgerId)).data.type == 'agency-leave-fee-received'
+          && getAfter(/databases/$(database)/documents/users/$(userId)/ledger/$(request.resource.data.lastLedgerId)).data.coinsDelta
+               == agencyExitPenalty(userId)
+          && getAfter(/databases/$(database)/documents/users/$(userId)/ledger/$(request.resource.data.lastLedgerId)).data.targetUid
+               == request.auth.uid
+          && getAfter(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('agencyId', '') == ''
+          && getAfter(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('agencyLeftFrom', '') == userId
+        )
+        || (
           get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('role', '') == 'reseller'
           && request.resource.data.diff(resource.data).affectedKeys()
             .hasOnly(['coins', 'lastLedgerId', 'updatedAt'])
@@ -266,7 +367,14 @@ service cloud.firestore {
 
       match /ledger/{txId} {
         allow read: if signedIn() && (request.auth.uid == userId || isOwner());
-        allow create: if notBanned() && (request.auth.uid == userId || isOwner())
+        allow create: if notBanned() && (request.auth.uid == userId || isOwner()
+          || (request.resource.data.type == 'agency-leave-fee-received'
+            && request.resource.data.targetUid == request.auth.uid
+            && exists(/databases/$(database)/documents/agencies/$(userId))
+            && get(/databases/$(database)/documents/agencies/$(userId)).data.ownerUid == userId
+            && request.auth.uid in get(/databases/$(database)/documents/agencies/$(userId)).data.members
+            && !(request.auth.uid in getAfter(/databases/$(database)/documents/agencies/$(userId)).data.members)
+            && request.resource.data.coinsDelta == agencyExitPenalty(userId)))
           && request.resource.data.keys().hasOnly(['type', 'coinsDelta', 'diamondsDelta', 'coinsAfter', 'diamondsAfter', 'targetUid', 'orderId', 'vipLevel', 'vipUntil', 'createdAt'])
           && request.resource.data.type is string
           && request.resource.data.coinsDelta is int
@@ -280,6 +388,14 @@ service cloud.firestore {
             && request.resource.data.coinsDelta == -[300000, 3000000, 6000000, 12000000, 24000000, 30000000, 40000000, 60000000, 90000000, 130000000, 180000000, 250000000][request.resource.data.vipLevel - 1]
             && request.resource.data.vipUntil is int
             && request.resource.data.vipUntil > request.time.toMillis()
+          ))
+          && (request.resource.data.type != 'agency-leave-fee' || (
+            request.resource.data.coinsDelta in [-200000, -80000, -40000]
+            && request.resource.data.diamondsDelta == 0
+          ))
+          && (request.resource.data.type != 'agency-leave-fee-received' || (
+            request.resource.data.coinsDelta in [200000, 80000, 40000]
+            && request.resource.data.diamondsDelta == 0
           ))
           && (request.resource.data.type != 'exchange' || (
             request.resource.data.diamondsDelta < 0
@@ -536,7 +652,8 @@ service cloud.firestore {
       allow create: if notBanned()
         && agencyId == request.resource.data.ownerUid
         && (request.auth.uid == agencyId || (isAgencyApprover() && request.auth.uid != agencyId))
-        && request.resource.data.keys().hasOnly(['name', 'code', 'ownerUid', 'ownerName', 'members', 'viceLeaderUid', 'points', 'memberInfo', 'photo', 'country', 'roomType', 'referrerId', 'agencyNumericId', 'createdAt', 'updatedAt'])
+        && request.resource.data.keys().hasOnly(['name', 'code', 'ownerUid', 'ownerName', 'members', 'viceLeaderUid', 'leaveFreeUids', 'points', 'exitPenalty', 'memberInfo', 'photo', 'country', 'roomType', 'referrerId', 'agencyNumericId', 'createdAt', 'updatedAt'])
+        && request.resource.data.get('leaveFreeUids', []) == []
         && request.resource.data.name is string
         && request.resource.data.name.size() >= 3
         && request.resource.data.name.size() <= 20
@@ -552,6 +669,7 @@ service cloud.firestore {
         && request.resource.data.members == [agencyId]
         && request.resource.data.get('viceLeaderUid', '') == ''
         && request.resource.data.points == 0
+        && request.resource.data.get('exitPenalty', 200000) == 200000
         && request.resource.data.memberInfo is map
         && exists(/databases/$(database)/documents/agencyRequests/$(agencyId))
         && (get(/databases/$(database)/documents/agencyRequests/$(agencyId)).data.status == 'approved'
@@ -590,7 +708,8 @@ service cloud.firestore {
             // Super Admin nao tem esta funcao.
             (isOwner() || isManager())
             && request.resource.data.diff(resource.data).affectedKeys()
-              .hasOnly(['members', 'memberInfo', 'viceLeaderUid', 'updatedAt'])
+              .hasOnly(['members', 'memberInfo', 'viceLeaderUid', 'leaveFreeUids', 'updatedAt'])
+            && request.resource.data.get('leaveFreeUids', []) is list
             && request.resource.data.members is list
             && resource.data.ownerUid in request.resource.data.members
             && request.resource.data.get('viceLeaderUid', '') is string
@@ -602,10 +721,12 @@ service cloud.firestore {
             // Dono da agencia.
             resource.data.ownerUid == request.auth.uid
             && request.resource.data.diff(resource.data).affectedKeys()
-              .hasOnly(['name', 'members', 'viceLeaderUid', 'points', 'memberInfo', 'authPhone', 'authEmail', 'authAddress', 'verified', 'updatedAt'])
-            && request.resource.data.name is string
-            && request.resource.data.name.size() >= 3
-            && request.resource.data.name.size() <= 40
+              .hasOnly(['name', 'members', 'viceLeaderUid', 'leaveFreeUids', 'points', 'exitPenalty', 'memberInfo', 'authPhone', 'authEmail', 'authAddress', 'verified', 'updatedAt'])
+            && request.resource.data.get('exitPenalty', 200000) in [200000, 80000, 40000, 0]
+            // Nome da agencia nao muda depois de aberta.
+            && request.resource.data.name == resource.data.name
+            && request.resource.data.get('leaveFreeUids', []) is list
+            && request.resource.data.get('leaveFreeUids', []).size() <= 1000
             && request.resource.data.members is list
             && request.auth.uid in request.resource.data.members
             && request.resource.data.get('viceLeaderUid', '') is string
@@ -614,13 +735,45 @@ service cloud.firestore {
                 && request.resource.data.get('viceLeaderUid', '') != request.auth.uid))
           )
           || (
-            // Membro saindo: remove so a si mesmo.
+            // Membro saindo: remove so a si mesmo, pagando a taxa de
+            // 200.000 (ledger na mesma transacao) ou liberado pelo dono
+            // (leaveFreeUids), marcando a espera de 48h no proprio user.
             request.auth.uid in resource.data.members
             && resource.data.ownerUid != request.auth.uid
             && !(request.auth.uid in request.resource.data.members)
             && request.resource.data.members.size() == resource.data.members.size() - 1
             && request.resource.data.diff(resource.data).affectedKeys()
-              .hasOnly(['members', 'memberInfo', 'viceLeaderUid', 'updatedAt'])
+              .hasOnly(['members', 'memberInfo', 'viceLeaderUid', 'leaveFreeUids', 'updatedAt'])
+            && !(request.auth.uid in request.resource.data.get('leaveFreeUids', []))
+            && getAfter(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('agencyId', '') == ''
+            && getAfter(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('agencyLeftFrom', '') == agencyId
+            && getAfter(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('agencyLeftAt', 0) is int
+            && getAfter(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('agencyLeftAt', 0) >= request.time.toMillis() - 300000
+            && getAfter(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('agencyLeftAt', 0) <= request.time.toMillis() + 300000
+            && (
+              (
+                (request.auth.uid in resource.data.get('leaveFreeUids', [])
+                  || agencyExitPenalty(agencyId) == 0)
+                && getAfter(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('coins', 0)
+                     == get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('coins', 0)
+              )
+              || (
+                agencyExitPenalty(agencyId) > 0
+                && !(request.auth.uid in resource.data.get('leaveFreeUids', []))
+                && getAfter(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('coins', 0)
+                     == get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('coins', 0)
+                        - agencyExitPenalty(agencyId)
+                && getAfter(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('lastLedgerId', '') is string
+                && getAfter(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('lastLedgerId', '').size() >= 8
+                && existsAfter(/databases/$(database)/documents/users/$(request.auth.uid)/ledger/$(getAfter(/databases/$(database)/documents/users/$(request.auth.uid)).data.lastLedgerId))
+                && getAfter(/databases/$(database)/documents/users/$(request.auth.uid)/ledger/$(getAfter(/databases/$(database)/documents/users/$(request.auth.uid)).data.lastLedgerId)).data.type == 'agency-leave-fee'
+                && getAfter(/databases/$(database)/documents/users/$(request.auth.uid)/ledger/$(getAfter(/databases/$(database)/documents/users/$(request.auth.uid)).data.lastLedgerId)).data.coinsDelta
+                     == -agencyExitPenalty(agencyId)
+                && getAfter(/databases/$(database)/documents/users/$(resource.data.ownerUid)).data.get('coins', 0)
+                     == get(/databases/$(database)/documents/users/$(resource.data.ownerUid)).data.get('coins', 0)
+                        + agencyExitPenalty(agencyId)
+              )
+            )
             && (resource.data.get('viceLeaderUid', '') != request.auth.uid
               || request.resource.data.get('viceLeaderUid', '') == '')
             && (resource.data.get('viceLeaderUid', '') == request.auth.uid
@@ -637,13 +790,13 @@ service cloud.firestore {
             && request.resource.data.members.size() == resource.data.members.size() - 1
             && request.resource.data.get('viceLeaderUid', '') == resource.data.get('viceLeaderUid', '')
             && request.resource.data.diff(resource.data).affectedKeys()
-              .hasOnly(['members', 'memberInfo', 'updatedAt'])
+              .hasOnly(['members', 'memberInfo', 'leaveFreeUids', 'updatedAt'])
           )
           || (
             // Membro somando pontos de presente (removido nao soma).
             request.auth.uid in resource.data.members
             && request.resource.data.diff(resource.data).affectedKeys()
-              .hasOnly(['points', 'updatedAt'])
+              .hasOnly(['points', 'weekPoints', 'memberInfo', 'updatedAt'])
             && request.resource.data.points is number
             && request.resource.data.points >= resource.data.get('points', 0)
             && request.resource.data.points <= resource.data.get('points', 0) + 10000000
@@ -660,6 +813,7 @@ service cloud.firestore {
             && exists(/databases/$(database)/documents/agencyJoinRequests/$(request.auth.uid))
             && get(/databases/$(database)/documents/agencyJoinRequests/$(request.auth.uid)).data.status == 'approved'
             && get(/databases/$(database)/documents/agencyJoinRequests/$(request.auth.uid)).data.agencyId == agencyId
+            && agencyWaitOk(get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('agencyLeftAt', 0), request.auth.uid, agencyId)
             && getAfter(/databases/$(database)/documents/agencyJoinRequests/$(request.auth.uid)).data.status == 'joined'
           )
           )
@@ -714,6 +868,7 @@ service cloud.firestore {
         && request.resource.data.decidedBy == ''
         && request.resource.data.decidedByName == ''
         && get(/databases/$(database)/documents/users/$(requestId)).data.get('agencyId', '') == ''
+        && agencyWaitOk(get(/databases/$(database)/documents/users/$(requestId)).data.get('agencyLeftAt', 0), requestId, request.resource.data.agencyId)
         && exists(/databases/$(database)/documents/agencies/$(request.resource.data.agencyId))
         && get(/databases/$(database)/documents/agencies/$(request.resource.data.agencyId)).data.code == request.resource.data.code
         && get(/databases/$(database)/documents/agencies/$(request.resource.data.agencyId)).data.name == request.resource.data.agencyName
@@ -758,6 +913,7 @@ service cloud.firestore {
           && request.resource.data.photo is string
           && request.resource.data.photo.size() <= 400000
           && get(/databases/$(database)/documents/users/$(requestId)).data.get('agencyId', '') == ''
+          && agencyWaitOk(get(/databases/$(database)/documents/users/$(requestId)).data.get('agencyLeftAt', 0), requestId, request.resource.data.agencyId)
           && exists(/databases/$(database)/documents/agencies/$(request.resource.data.agencyId))
           && get(/databases/$(database)/documents/agencies/$(request.resource.data.agencyId)).data.code == request.resource.data.code
           && get(/databases/$(database)/documents/agencies/$(request.resource.data.agencyId)).data.name == request.resource.data.agencyName
@@ -810,6 +966,7 @@ service cloud.firestore {
           && request.resource.data.name.size() >= 3
           && request.resource.data.name.size() <= 20
           && request.resource.data.get('agencyPhoto', '') is string
+          && request.resource.data.get('agencyPhoto', '').size() >= 100
           && request.resource.data.get('agencyPhoto', '').size() <= 400000
           && request.resource.data.get('country', '') is string
           && request.resource.data.get('country', '').size() >= 2

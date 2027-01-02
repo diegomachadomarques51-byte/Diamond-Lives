@@ -5323,7 +5323,11 @@ window.openAgency = async function() {
         const canManageAg = isOwnerAg || isViceAg;
         panel.style.background = '#f4f6fb'; panel.style.color = '#171733'; panel.style.padding = '0';
         const points = ag.points || 0;
-        const commission = Math.floor(points * 0.05);
+        const weekKey = window.diamondAgencyWeekKey ? window.diamondAgencyWeekKey() : '';
+        const weekPoints = (ag.weekPoints && Number(ag.weekPoints[weekKey])) || 0;
+        const weekDollars = Math.floor(weekPoints / 60000);
+        const commission = Math.floor(weekPoints * 0.05);
+        const exitPenalty = [200000,80000,40000,0].includes(Number(ag.exitPenalty)) ? Number(ag.exitPenalty) : 200000;
         const memberCount = (ag.members || []).length;
         const guildLevels = [0,10000,50000,150000,400000,1000000,2500000,5000000];
         let guildLv = 1; guildLevels.forEach((n,i)=>{ if(points>=n) guildLv=i+1; });
@@ -5333,27 +5337,28 @@ window.openAgency = async function() {
         body.style.textAlign = 'left'; body.style.padding = '0';
         body.innerHTML = `
           <div style="background:linear-gradient(160deg,#7c3aed,#4c1d95);color:#fff;padding:18px 18px 64px;border-radius:0 0 28px 28px">
-            <div style="display:inline-block;background:rgba(255,255,255,.22);border-radius:99px;padding:7px 14px;font-size:13px">💎 Pontos da agência sobem com os presentes dos membros</div>
+            <div style="display:inline-block;background:rgba(255,255,255,.22);border-radius:99px;padding:7px 14px;font-size:13px">💎 Dica: 60.000 pontos = US$ 1 (600.000 = US$ 10)</div>
           </div>
           <div style="padding:0 16px 26px;margin-top:-46px">
             <div style="background:#fff;border-radius:20px;padding:20px;box-shadow:0 8px 28px rgba(30,20,80,.14)">
               <div style="display:flex;gap:14px;align-items:flex-start">
                 <div style="flex:1">
-                  <div style="font-size:15px;color:#333">💎 Total de pontos ganhos pela agência:</div>
-                  <div style="font-size:38px;font-weight:900;margin:6px 0">+${points.toLocaleString('pt-BR')}</div>
+                  <div style="font-size:15px;color:#333">💎 Total de pontos ganhos pela agência esta semana:</div>
+                  <div style="font-size:38px;font-weight:900;margin:6px 0">+${weekPoints.toLocaleString('pt-BR')} <span style="font-size:20px;color:#666">(US$ ${weekDollars.toLocaleString('pt-BR')})</span></div>
+                  <div style="color:#888;font-size:13px">Pontos no total: ${points.toLocaleString('pt-BR')} • contagem semanal a partir desta atualização</div>
                   <div style="color:#888;font-size:13px">${esc(ag.name)} ${isOwnerAg?'👑 Dono':isViceAg?'⭐ Vice-líder':''} • ID da agência ${esc(ag.agencyNumericId||'—')} • Código ${esc(ag.code || '')}</div>
                 </div>
                 ${me.photo ? `<img src="${esc(me.photo)}" style="width:74px;height:74px;border-radius:50%;object-fit:cover;border:3px solid #ede9fe">` : '<div style="font-size:64px">🏢</div>'}
               </div>
               <div style="display:flex;border-top:1px solid #eee;margin-top:16px;padding-top:16px">
                 <div style="flex:1"><div style="color:#666;font-size:14px">Pontos de comissão estimados</div><div style="font-size:28px;font-weight:900;margin-top:6px">${commission.toLocaleString('pt-BR')}</div></div>
-                <div style="flex:1;border-left:1px solid #eee;padding-left:18px"><div style="color:#666;font-size:14px">Número de membros</div><div style="font-size:28px;font-weight:900;margin-top:6px">${memberCount}</div></div>
+                <div style="flex:1;border-left:1px solid #eee;padding-left:18px"><div style="color:#666;font-size:14px">Número de funcionários</div><div style="font-size:28px;font-weight:900;margin-top:6px">${memberCount}</div></div>
               </div>
             </div>
             <div style="background:linear-gradient(160deg,#241243,#0b0b1e);border:2px solid #d8a7b1;border-radius:20px;padding:18px;margin:18px 0;color:#fff;text-align:center">
-              <div style="font-size:20px;color:#f9a8d4">Nível da agência <b style="color:#ffd54f">Lv.${guildLv}</b> 🎁</div>
+              <div style="font-size:20px;color:#f9a8d4">Nível da guilda <b style="color:#ffd54f">Lv.${guildLv}</b> 🎁</div>
               <div style="height:10px;background:#3b2a55;border-radius:99px;margin:14px 0;overflow:hidden"><div style="height:100%;width:${guildPct}%;background:linear-gradient(90deg,#db2777,#f59e0b)"></div></div>
-              <div style="color:#ddd;font-size:13px">${nextGuild ? 'Faltam '+(nextGuild-points).toLocaleString('pt-BR')+' pontos para o nível '+(guildLv+1) : 'Nível máximo da agência 🏆'}</div>
+              <div style="color:#ddd;font-size:13px">${nextGuild ? 'Faltam '+(nextGuild-points).toLocaleString('pt-BR')+' pontos para o nível '+(guildLv+1)+' da agência' : 'Nível máximo da guilda 🏆'}</div>
             </div>
             ${row('👤💰','Renda do membro','','agIncome')}
             ${row('👥⚙️','Gerenciamento de membros','','agMembers')}
@@ -5371,18 +5376,68 @@ window.openAgency = async function() {
           body.querySelector('#agBack').onclick = openAgency;
         };
         body.querySelector('#agIncome').onclick = () => {
-          subView('Renda do membro', memberList.map(m=>`<div style="display:flex;align-items:center;gap:12px;background:#fff;border-radius:16px;padding:14px;margin:10px 0">${m.photo?`<img src="${esc(m.photo)}" style="width:48px;height:48px;border-radius:50%;object-fit:cover">`:'<span style="font-size:34px">👤</span>'}<div style="flex:1"><b>${esc(m.name)}</b><div style="color:#888;font-size:12px">ID ${esc(m.appId||'—')}</div></div><b>💎 ${(m.points||0).toLocaleString('pt-BR')}</b></div>`).join('') + '<p style="color:#888;font-size:13px;line-height:1.5">Os pontos de cada membro sobem quando ele recebe presentes. A comissão estimada da agência é 5% dos pontos.</p>');
+          const byWeek = [...memberList].sort((a,b)=>(((b.weekPoints||{})[weekKey]||0)-((a.weekPoints||{})[weekKey]||0)));
+          subView('Renda do membro', byWeek.map(m=>`<div style="display:flex;align-items:center;gap:12px;background:#fff;border-radius:16px;padding:14px;margin:10px 0">${m.photo?`<img src="${esc(m.photo)}" style="width:48px;height:48px;border-radius:50%;object-fit:cover">`:'<span style="font-size:34px">👤</span>'}<div style="flex:1"><b>${esc(m.name)}</b><div style="color:#888;font-size:12px">ID ${esc(m.appId||'—')} • total 💎 ${(m.points||0).toLocaleString('pt-BR')}</div></div><div style="text-align:right"><b>💎 ${(((m.weekPoints||{})[weekKey]||0)).toLocaleString('pt-BR')}</b><div style="color:#888;font-size:12px">esta semana</div></div></div>`).join('') + '<p style="color:#888;font-size:13px;line-height:1.5">Pontos reais dos presentes enviados por cada membro (sorte conta 20%, geral 100%). A comissão estimada da agência é 5% dos pontos da semana. A contagem semanal e por membro começa nesta atualização.</p>');
         };
         body.querySelector('#agMembers').onclick = () => {
           const roleBadge = m => m.uid===ag.ownerUid
-            ? '<span style="background:linear-gradient(90deg,#172554,#0284c7);color:#fff;border-radius:99px;padding:3px 9px;font-size:11px;font-weight:900">👑 DONO</span>'
+            ? '<span style="background:linear-gradient(90deg,#172554,#0284c7);color:#fff;border-radius:99px;padding:3px 9px;font-size:11px;font-weight:900">👑 Presidente</span>'
             : (ag.viceLeaderUid||'')===m.uid
               ? '<span style="background:linear-gradient(90deg,#052e16,#16a34a);color:#fff;border-radius:99px;padding:3px 9px;font-size:11px;font-weight:900">⭐ VICE-LÍDER</span>' : '';
-          subView('Gestão de Membros', `<div style="font-size:18px;margin-bottom:12px"><b>Membros: ${memberCount}</b></div>`
-            + (isOwnerAg ? '<p style="color:#666;line-height:1.5">Você pode nomear um vice-líder entre os membros. Ele aprova entradas e ajuda na gestão diária, sem apagar a agência, trocar o nome, remover você ou nomear outro vice-líder.</p>' : isViceAg ? '<p style="color:#666;line-height:1.5">Você é o vice-líder: pode aprovar entradas e remover membros comuns. Não pode apagar a agência, trocar o nome, remover o dono ou nomear outro vice-líder.</p>' : '')
-            + memberList.map(m=>`<div style="display:flex;align-items:center;gap:12px;background:#fff;border-radius:16px;padding:14px;margin:10px 0">${m.photo?`<img src="${esc(m.photo)}" style="width:48px;height:48px;border-radius:50%;object-fit:cover">`:'<span style="font-size:34px">👤</span>'}<div style="flex:1;min-width:0"><b>${esc(m.name)}</b> ${roleBadge(m)}<div style="color:#888;font-size:12px">ID ${esc(m.appId||'—')}</div></div><div style="display:flex;flex-direction:column;gap:7px">${isOwnerAg && m.uid!==user.uid ? ((ag.viceLeaderUid||'')===m.uid
-              ? `<button data-unvice="${esc(m.uid)}" style="background:#374151;color:#fff;border:none;border-radius:10px;padding:9px 12px;font-weight:800;cursor:pointer">Remover vice</button>`
-              : `<button data-vice="${esc(m.uid)}" style="background:linear-gradient(90deg,#052e16,#16a34a);color:#fff;border:none;border-radius:10px;padding:9px 12px;font-weight:800;cursor:pointer">⭐ Nomear vice</button>`) : ''}${canManageAg && m.uid!==user.uid && m.uid!==ag.ownerUid ? `<button data-remove="${esc(m.uid)}" style="background:#e11d48;color:#fff;border:none;border-radius:10px;padding:9px 12px;font-weight:800;cursor:pointer">Remover</button>`:''}</div></div>`).join(''));
+          const joinDate = m => m.joinedAt ? new Date(m.joinedAt).toLocaleDateString('pt-BR') : 'antes do registro';
+          const memberRow = m => `<div data-member-row data-search="${esc(((m.name||'')+' '+(m.appId||'')).toLowerCase())}" style="display:flex;align-items:center;gap:12px;background:#fff;border-radius:16px;padding:14px;margin:10px 0">${m.photo?`<img src="${esc(m.photo)}" style="width:52px;height:52px;border-radius:50%;object-fit:cover">`:'<span style="font-size:38px">👤</span>'}<div style="flex:1;min-width:0"><b>${esc(m.name)}</b> ${roleBadge(m)}<div style="color:#888;font-size:12px">ID ${esc(m.appId||'—')}</div><div style="color:#aaa;font-size:12px">Data de adesão: ${joinDate(m)}</div>${isOwnerAg && m.uid!==user.uid ? `<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:7px">${(ag.viceLeaderUid||'')===m.uid
+              ? `<button data-unvice="${esc(m.uid)}" style="background:#374151;color:#fff;border:none;border-radius:8px;padding:6px 10px;font-size:12px;font-weight:800;cursor:pointer">Remover vice</button>`
+              : `<button data-vice="${esc(m.uid)}" style="background:linear-gradient(90deg,#052e16,#16a34a);color:#fff;border:none;border-radius:8px;padding:6px 10px;font-size:12px;font-weight:800;cursor:pointer">⭐ Nomear vice</button>`}${(ag.leaveFreeUids||[]).includes(m.uid)
+              ? `<button data-leavefree="${esc(m.uid)}" data-free="1" style="background:#14532d;color:#fff;border:none;border-radius:8px;padding:6px 10px;font-size:12px;font-weight:800;cursor:pointer">✅ Saída sem penalidade liberada</button>`
+              : `<button data-leavefree="${esc(m.uid)}" data-free="0" style="background:#065f46;color:#fff;border:none;border-radius:8px;padding:6px 10px;font-size:12px;font-weight:800;cursor:pointer">Liberar saída sem penalidade</button>`}</div>` : ''}</div>${canManageAg && m.uid!==user.uid && m.uid!==ag.ownerUid ? `<button data-remove="${esc(m.uid)}" style="background:#e11d48;color:#fff;border:none;border-radius:10px;padding:9px 14px;font-weight:800;cursor:pointer">Remover</button>`:''}</div>`;
+          subView('Gestão de Sócios',
+            `<button id="agPenalty" ${isOwnerAg?'':'disabled'} style="display:flex;align-items:center;width:100%;text-align:left;background:#fff;border:none;border-radius:16px;padding:17px 18px;margin:0 0 14px;font-size:16px;color:#171733;cursor:${isOwnerAg?'pointer':'default'};box-shadow:0 2px 10px rgba(30,20,80,.06)"><span style="flex:1">Penalidade de saída de membro</span><b style="color:#7c3aed">🪙 ${exitPenalty.toLocaleString('pt-BR')}</b>${isOwnerAg?'<span style="color:#bbb;font-size:22px;margin-left:8px">›</span>':''}</button>`
+            + `<div style="font-size:18px;margin-bottom:10px"><b>Membros: ${memberCount}</b></div>`
+            + `<input id="agMemberSearch" placeholder="🔎 Pesquisar por ID ou Nick" style="display:block;width:100%;box-sizing:border-box;margin:0 0 6px;padding:14px;border:1px solid #e5e7eb;border-radius:14px;font-size:15px;background:#fff">`
+            + (isOwnerAg ? '<p style="color:#666;line-height:1.5;font-size:13px">Toque na penalidade para escolher o valor. Quem sair por vontade própria paga esse valor em moedas direto na sua carteira. Você também pode liberar um membro para sair sem penalidade.</p>' : isViceAg ? '<p style="color:#666;line-height:1.5;font-size:13px">Você é o vice-líder: pode aprovar entradas e remover membros comuns. A penalidade de saída só o presidente altera.</p>' : '')
+            + memberList.map(memberRow).join('')
+            + '<p id="agMemberNone" style="display:none;color:#888;text-align:center;padding:18px 0">Nenhum membro encontrado.</p>');
+          const searchInp = body.querySelector('#agMemberSearch');
+          if (searchInp) searchInp.oninput = () => {
+            const term = searchInp.value.trim().toLowerCase();
+            let shown = 0;
+            body.querySelectorAll('[data-member-row]').forEach(r => {
+              const ok = !term || (r.dataset.search || '').includes(term);
+              r.style.display = ok ? 'flex' : 'none'; if (ok) shown++;
+            });
+            body.querySelector('#agMemberNone').style.display = shown ? 'none' : 'block';
+          };
+          const penaltyBtn = body.querySelector('#agPenalty');
+          if (penaltyBtn && isOwnerAg) penaltyBtn.onclick = () => {
+            let chosen = exitPenalty;
+            const modal = document.createElement('div');
+            modal.style.cssText = 'position:fixed;inset:0;z-index:10001;background:rgba(10,8,30,.62);display:flex;align-items:center;justify-content:center;padding:20px';
+            const opt = v => `<button data-penalty="${v}" style="border:none;border-radius:99px;padding:11px 20px;font-size:16px;font-weight:900;cursor:pointer;background:${v===chosen?'#7c3aed':'#f3f4f6'};color:${v===chosen?'#fff':'#171733'}">🪙 ${v.toLocaleString('pt-BR')}</button>`;
+            modal.innerHTML = `<div style="background:#fff;border-radius:20px;padding:24px;max-width:400px;width:100%;color:#171733">
+              <h3 style="margin:0 0 18px;text-align:center">Penalidade de saída de membro</h3>
+              <div style="display:flex;flex-wrap:wrap;gap:12px;justify-content:center">${[200000,80000,40000,0].map(opt).join('')}</div>
+              <p style="color:#888;line-height:1.6;font-size:14px;margin:20px 0">Membros que voluntariamente saem da agência precisam pagar ao presidente da agência danos liquidados. O valor entra em moedas na carteira do presidente.</p>
+              <div style="display:flex;gap:12px"><button id="penaltyCancel" style="flex:1;padding:15px;border:none;border-radius:14px;background:#f3f4f6;font-size:16px;font-weight:800;cursor:pointer">Cancelar</button><button id="penaltyOk" style="flex:1;padding:15px;border:none;border-radius:14px;background:#7c3aed;color:#fff;font-size:16px;font-weight:900;cursor:pointer">Confirmar</button></div>
+            </div>`;
+            document.body.appendChild(modal);
+            modal.querySelectorAll('[data-penalty]').forEach(b => { b.onclick = () => {
+              chosen = Number(b.dataset.penalty);
+              modal.querySelectorAll('[data-penalty]').forEach(x => {
+                const on = Number(x.dataset.penalty) === chosen;
+                x.style.background = on ? '#7c3aed' : '#f3f4f6'; x.style.color = on ? '#fff' : '#171733';
+              });
+            };});
+            modal.querySelector('#penaltyCancel').onclick = () => modal.remove();
+            modal.onclick = e => { if (e.target === modal) modal.remove(); };
+            modal.querySelector('#penaltyOk').onclick = async () => {
+              try {
+                await updateDoc(doc(db,'agencies',me.agencyId),{exitPenalty:chosen,updatedAt:serverTimestamp()});
+                modal.remove();
+                toast('✅ Penalidade de saída: 🪙 ' + chosen.toLocaleString('pt-BR'));
+                openAgency();
+              } catch(e) { console.error(e); toast('❌ Confira as regras do Firestore'); }
+            };
+          };
           body.querySelectorAll('[data-vice]').forEach(btn=>{ btn.onclick = async () => {
             if(!confirm('Nomear este membro como vice-líder da agência?')) return;
             try{
@@ -5399,10 +5454,18 @@ window.openAgency = async function() {
               toast('Vice-líder removido'); openAgency();
             }catch(e){ console.error(e); toast('❌ Confira as regras do Firestore'); }
           };});
-          body.querySelectorAll('[data-remove]').forEach(btn=>{ btn.onclick = async () => {
-            if(!confirm('Remover este membro da agência?')) return;
+          body.querySelectorAll('[data-leavefree]').forEach(btn=>{ btn.onclick = async () => {
+            const liberar = btn.dataset.free !== '1';
+            if(!confirm(liberar ? 'Liberar este membro para sair sem pagar a penalidade?' : 'Cancelar a liberação de saída sem penalidade deste membro?')) return;
             try{
-              const upd={members:arrayRemove(btn.dataset.remove),updatedAt:serverTimestamp()};
+              await updateDoc(doc(db,'agencies',me.agencyId),{leaveFreeUids: liberar ? arrayUnion(btn.dataset.leavefree) : arrayRemove(btn.dataset.leavefree),updatedAt:serverTimestamp()});
+              toast(liberar ? '✅ Saída sem penalidade liberada' : 'Liberação cancelada'); openAgency();
+            }catch(e){ console.error(e); toast('❌ Confira as regras do Firestore'); }
+          };});
+          body.querySelectorAll('[data-remove]').forEach(btn=>{ btn.onclick = async () => {
+            if(!confirm('Remover este membro da agência? Ele não paga penalidade nem entra na espera de 48h.')) return;
+            try{
+              const upd={members:arrayRemove(btn.dataset.remove),leaveFreeUids:arrayRemove(btn.dataset.remove),updatedAt:serverTimestamp()};
               if(isOwnerAg && (ag.viceLeaderUid||'')===btn.dataset.remove) upd.viceLeaderUid='';
               await updateDoc(doc(db,'agencies',me.agencyId),upd);
               if(window.diamondAgencyInfoCache) delete window.diamondAgencyInfoCache[me.agencyId];
@@ -5440,7 +5503,7 @@ window.openAgency = async function() {
           const inp2 = 'display:block;width:100%;box-sizing:border-box;margin:8px 0 16px;padding:15px;border:1px solid #ddd;border-radius:14px;font-size:16px;background:#fff';
           subView('Autenticação do agente', `
             <p style="color:#666;line-height:1.6;text-align:center">Preencha os dados do responsável pela agência.</p>
-            <label>Nome da agência</label><input id="authAgName" value="${esc(ag.name||'')}" style="${inp2}">
+            <label>Nome da agência (não muda depois)</label><input id="authAgName" value="${esc(ag.name||'')}" disabled style="${inp2};background:#f3f4f6;color:#666">
             <label>Telefone</label><input id="authPhone" value="${esc(ag.authPhone||'')}" placeholder="DDD + número" style="${inp2}">
             <label>E-mail</label><input id="authEmail" value="${ag.authEmail||me.email||''}" style="${inp2}">
             <label>Endereço</label><input id="authAddress" value="${esc(ag.authAddress||'')}" placeholder="Rua, número, cidade" style="${inp2}">
@@ -5448,7 +5511,6 @@ window.openAgency = async function() {
           `);
           body.querySelector('#saveAgAuth').onclick = async () => {
             const data = {
-              name: body.querySelector('#authAgName').value.trim() || ag.name,
               authPhone: body.querySelector('#authPhone').value.trim(),
               authEmail: body.querySelector('#authEmail').value.trim(),
               authAddress: body.querySelector('#authAddress').value.trim(),
@@ -5461,10 +5523,84 @@ window.openAgency = async function() {
         };
         const leave = body.querySelector('#leaveAgency');
         if (leave) leave.onclick = async () => {
-          if (!confirm('Sair da agência ' + ag.name + '?')) return;
-          await updateDoc(doc(db, 'agencies', me.agencyId), isViceAg ? { members: arrayRemove(user.uid), viceLeaderUid:'', updatedAt: serverTimestamp() } : { members: arrayRemove(user.uid), updatedAt: serverTimestamp() });
-          await updateDoc(doc(db, 'users', user.uid), { agencyId: deleteField(), updatedAt: serverTimestamp() });
-          toast('Você saiu da agência'); openAgency();
+          const agencyId = me.agencyId;
+          const free = (ag.leaveFreeUids || []).includes(user.uid) || exitPenalty === 0;
+          const msg = free
+            ? 'Sair da agência ' + ag.name + '? Sua saída é sem penalidade. Depois de sair, você espera 48h para entrar em outra agência (abrir a sua própria não tem espera).'
+            : 'Sair da agência ' + ag.name + '? A penalidade de saída é ' + exitPenalty.toLocaleString('pt-BR') + ' moedas, pagas uma única vez ao presidente da agência. Depois de sair, você espera 48h para entrar em outra agência (abrir a sua própria não tem espera).';
+          if (!confirm(msg)) return;
+          if (leave.disabled) return;
+          leave.disabled = true;
+          const leftAt = Date.now();
+          const txId = window.diamondTxId ? window.diamondTxId('agency_leave') : ('agency_leave_' + leftAt);
+          try {
+            const result = await runTransaction(db, async tx => {
+              const agRef = doc(db, 'agencies', agencyId);
+              const userRef = doc(db, 'users', user.uid);
+              const agSnap = await tx.get(agRef);
+              const userSnap = await tx.get(userRef);
+              if (!agSnap.exists() || !userSnap.exists()) throw new Error('agencia-nao-existe');
+              const cur = agSnap.data();
+              const meData = userSnap.data();
+              if (cur.ownerUid === user.uid) throw new Error('dono-nao-sai');
+              if (!(cur.members || []).includes(user.uid)) throw new Error('ja-saiu');
+              const penalty = [200000,80000,40000,0].includes(Number(cur.exitPenalty)) ? Number(cur.exitPenalty) : 200000;
+              const isFree = (cur.leaveFreeUids || []).includes(user.uid) || penalty === 0;
+              const coins = Math.trunc(Number(meData.coins) || 0);
+              if (!isFree && coins < penalty) throw new Error('moedas-insuficientes');
+              let presidentData = null;
+              if (!isFree) {
+                const presSnap = await tx.get(doc(db, 'users', cur.ownerUid));
+                if (!presSnap.exists()) throw new Error('presidente-nao-existe');
+                presidentData = presSnap.data();
+              }
+              const agUpd = {
+                members: (cur.members || []).filter(uid => uid !== user.uid),
+                leaveFreeUids: (cur.leaveFreeUids || []).filter(uid => uid !== user.uid),
+                updatedAt: serverTimestamp()
+              };
+              if ((cur.viceLeaderUid || '') === user.uid) agUpd.viceLeaderUid = '';
+              agUpd['memberInfo.' + user.uid] = deleteField();
+              tx.update(agRef, agUpd);
+              const userUpd = { agencyId: deleteField(), agencyLeftAt: leftAt, agencyLeftFrom: agencyId, updatedAt: serverTimestamp() };
+              if (!isFree) {
+                userUpd.coins = coins - penalty;
+                userUpd.lastLedgerId = txId;
+                tx.set(doc(db, 'users', user.uid, 'ledger', txId), {
+                  type: 'agency-leave-fee', coinsDelta: -penalty, diamondsDelta: 0,
+                  coinsAfter: coins - penalty, diamondsAfter: Math.trunc(Number(meData.diamonds) || 0),
+                  targetUid: cur.ownerUid,
+                  createdAt: serverTimestamp()
+                });
+                // Penalidade entra na carteira do presidente, uma vez,
+                // com historico dos dois lados na mesma transacao.
+                const presCoins = Math.trunc(Number(presidentData.coins) || 0);
+                const presTxId = txId + '_recv';
+                tx.update(doc(db, 'users', cur.ownerUid), {
+                  coins: presCoins + penalty, lastLedgerId: presTxId, updatedAt: serverTimestamp()
+                });
+                tx.set(doc(db, 'users', cur.ownerUid, 'ledger', presTxId), {
+                  type: 'agency-leave-fee-received', coinsDelta: penalty, diamondsDelta: 0,
+                  coinsAfter: presCoins + penalty, diamondsAfter: Math.trunc(Number(presidentData.diamonds) || 0),
+                  targetUid: user.uid,
+                  createdAt: serverTimestamp()
+                });
+              }
+              tx.update(userRef, userUpd);
+              return { free: isFree, penalty: isFree ? 0 : penalty, coins: isFree ? coins : coins - penalty };
+            });
+            if (window.diamondMyProfile) { window.diamondMyProfile.agencyId = ''; window.diamondMyProfile.agencyLeftAt = leftAt; }
+            if (typeof applyRemoteBalances === 'function') applyRemoteBalances({ coins: result.coins });
+            if (window.diamondPublicSyncSoon) diamondPublicSyncSoon();
+            toast(result.free ? '🚪 Você saiu da agência sem penalidade. Nova agência só depois de 48h.' : '🚪 Você saiu da agência. Penalidade de ' + result.penalty.toLocaleString('pt-BR') + ' moedas paga ao presidente. Nova agência só depois de 48h.');
+            openAgency();
+          } catch (e) {
+            console.error(e);
+            leave.disabled = false;
+            toast(String(e && e.message) === 'moedas-insuficientes'
+              ? '⚠️ Moedas insuficientes para a penalidade de saída. Peça ao presidente da agência para liberar sua saída sem penalidade.'
+              : '❌ Não consegui sair agora. Confira a conexão e as regras, e tente de novo.');
+          }
         };
         return;
       }
@@ -5498,6 +5634,12 @@ window.diamondTaskProgress = function(id, amount){
   st.progress[id] = (st.progress[id] || 0) + (amount || 1);
   localStorage.setItem('familyTasks', JSON.stringify(st));
 };
+window.diamondAgencyWeekKey = function(d){
+  const dt = d ? new Date(d) : new Date();
+  const day = (dt.getDay() + 6) % 7; // segunda = 0
+  dt.setDate(dt.getDate() - day);
+  return 's' + dt.getFullYear() + String(dt.getMonth()+1).padStart(2,'0') + String(dt.getDate()).padStart(2,'0');
+};
 let _diamondGiftPointsBuffer = 0, _diamondGiftPointsTimer = null, _diamondGiftPointsCount = 0;
 async function diamondFlushGiftPoints(){
   _diamondGiftPointsTimer = null;
@@ -5510,7 +5652,14 @@ async function diamondFlushGiftPoints(){
     const meSnap = await getDoc(doc(db, 'users', user.uid));
     const meData = meSnap.exists() ? meSnap.data() : {};
     if (meData.agencyId) {
-      try { await updateDoc(doc(db, 'agencies', meData.agencyId), { points: increment(points), updatedAt: serverTimestamp() }); } catch(e) {}
+      try {
+        const wk = window.diamondAgencyWeekKey();
+        const agUpd = { points: increment(points), updatedAt: serverTimestamp() };
+        agUpd['weekPoints.' + wk] = increment(points);
+        agUpd['memberInfo.' + user.uid + '.points'] = increment(points);
+        agUpd['memberInfo.' + user.uid + '.weekPoints.' + wk] = increment(points);
+        await updateDoc(doc(db, 'agencies', meData.agencyId), agUpd);
+      } catch(e) {}
     }
     try { const cs=await getDocs(query(collection(db,'couples'),where('members','array-contains',user.uid),limit(20))); for(const d of cs.docs){ if(d.data().status==='active') await updateDoc(doc(db,'couples',d.id),{points:increment(points)}); } } catch(e) {}
     if (meData.familyId) await updateDoc(doc(db, 'families', meData.familyId), { xp: increment(points), updatedAt: serverTimestamp() });
@@ -6660,7 +6809,7 @@ window.abrirPainelManager=function(){
 window.diamondAbrirPedidosAgencia=function(){if(window.diamondAbrirGestaoAgencias)return window.diamondAbrirGestaoAgencias();};
 /* Tela de quem ainda não tem agência: pedido, status das 3
    aprovações, claim quando aprovado e entrar por código. */
-window.diamondAgencyRequestView=async function(body,me,btn,inp){
+window.diamondAgencyRequestView=window.diamondAgencyRequestView||async function(body,me,btn,inp){
  const user=auth.currentUser;
  let req=null;
  try{
@@ -9475,7 +9624,7 @@ setInterval(function(){
 },2500);
 </script>
 <script>/* Versao nova sem cache velho: limpa caches 1x por versao e atualiza o SW */
-(function(){var V='2027-01-02-agencia-cria-sozinha';try{
+(function(){var V='2027-01-02-agencia-socios-penalidade';try{
  if(localStorage.getItem('diamondAppVersion')!==V){localStorage.setItem('diamondAppVersion',V);
   if(window.caches)caches.keys().then(function(ks){ks.forEach(function(k){caches.delete(k)})}).catch(function(){});
  }
@@ -14535,7 +14684,7 @@ window.diamondAgencyRequestView=async function(body,me,btn,inp){
   try{
    var jbatch=fs().writeBatch(db());
    var jupd={members:fs().arrayUnion(user.uid),updatedAt:fs().serverTimestamp()};
-   jupd['memberInfo.'+user.uid]={name:me.customName||me.name||user.displayName||'Usuário',appId:me.appId||'',photo:me.photo||''};
+   jupd['memberInfo.'+user.uid]={name:me.customName||me.name||user.displayName||'Usuário',appId:me.appId||'',photo:me.photo||'',joinedAt:Date.now()};
    jbatch.update(fs().doc(db(),'agencies',joinReq.agencyId),jupd);
    jbatch.update(fs().doc(db(),'users',user.uid),{agencyId:joinReq.agencyId,updatedAt:fs().serverTimestamp()});
    jbatch.update(fs().doc(db(),'agencyJoinRequests',user.uid),{status:'joined',updatedAt:fs().serverTimestamp()});
@@ -14554,18 +14703,25 @@ window.diamondAgencyRequestView=async function(body,me,btn,inp){
   return;
  }
  var statusHtml='';
+ var agencyLeftAt=Number(me.agencyLeftAt)||0;
+ var agencyWaitUntil=agencyLeftAt?agencyLeftAt+48*60*60*1000:0;
+ var agencyWaiting=agencyWaitUntil>Date.now();
+ var agencyWaitHours=agencyWaiting?Math.ceil((agencyWaitUntil-Date.now())/(60*60*1000)):0;
+ if(agencyWaiting){
+  statusHtml+='<div style="background:rgba(245,158,11,.14);border:1px solid #f59e0b;border-radius:16px;padding:14px;margin:12px 0;text-align:left"><b style="color:#fde68a">⏳ Espera de 48h para entrar em outra agência</b><div style="color:#e9d5ff;font-size:13px;line-height:1.7;margin-top:6px">Você saiu de uma agência há pouco. Faltam cerca de '+agencyWaitHours+'h para poder juntar-se a outra. Abrir a sua própria agência não tem espera: toque no botão +.</div></div>';
+ }
  if(joinReq&&joinReq.status==='pending'){
-  statusHtml='<div style="background:rgba(59,130,246,.14);border:1px solid #3b82f6;border-radius:16px;padding:14px;margin:12px 0;text-align:left"><b style="color:#bfdbfe">⏳ Pedido de entrada enviado: '+esc(joinReq.agencyName||'Agência')+'</b><div style="color:#e9d5ff;font-size:13px;line-height:1.7;margin-top:6px">O dono ou o vice-líder da agência pode aprovar sua entrada.</div><button id="cancelJoinReq" style="'+btn+';background:#374151;color:#fff">Cancelar pedido de entrada</button></div>';
+  statusHtml+='<div style="background:rgba(59,130,246,.14);border:1px solid #3b82f6;border-radius:16px;padding:14px;margin:12px 0;text-align:left"><b style="color:#bfdbfe">⏳ Pedido de entrada enviado: '+esc(joinReq.agencyName||'Agência')+'</b><div style="color:#e9d5ff;font-size:13px;line-height:1.7;margin-top:6px">O dono ou o vice-líder da agência pode aprovar sua entrada.</div><button id="cancelJoinReq" style="'+btn+';background:#374151;color:#fff">Cancelar pedido de entrada</button></div>';
  }else if(joinReq&&joinReq.status==='rejected'){
-  statusHtml='<p style="color:#fca5a5;font-weight:800">❌ Seu último pedido de entrada foi recusado. Você pode pedir de novo.</p>';
+  statusHtml+='<p style="color:#fca5a5;font-weight:800">❌ Seu último pedido de entrada foi recusado. Você pode pedir de novo.</p>';
  }
  if(req&&req.status==='pending'){
-  statusHtml='<div style="background:rgba(245,158,11,.14);border:1px solid #f59e0b;border-radius:16px;padding:14px;margin:12px 0;text-align:left">'
+  statusHtml+='<div style="background:rgba(245,158,11,.14);border:1px solid #f59e0b;border-radius:16px;padding:14px;margin:12px 0;text-align:left">'
    +'<b style="color:#fde68a">⏳ Solicitação enviada: '+esc(req.name)+'</b>'
    +'<div style="color:#e9d5ff;font-size:13px;line-height:1.7;margin-top:6px">Aprovação única: qualquer um entre Dono, Manager e Super Admin aprovando já abre sua agência.</div>'
    +'<button id="cancelAgencyReq" style="'+btn+';background:#374151;color:#fff">Cancelar solicitação</button></div>';
  }else if(req&&req.status==='rejected'){
-  statusHtml='<p style="color:#fca5a5;font-weight:800">❌ Sua última solicitação foi recusada. Você pode enviar uma nova.</p>';
+  statusHtml+='<p style="color:#fca5a5;font-weight:800">❌ Sua última solicitação foi recusada. Você pode enviar uma nova.</p>';
  }
  body.style.textAlign='left';
  body.innerHTML=statusHtml
@@ -14582,7 +14738,7 @@ window.diamondAgencyRequestView=async function(body,me,btn,inp){
    return '<div style="display:flex;align-items:center;gap:12px;background:rgba(255,255,255,.07);border-radius:16px;padding:12px;margin:10px 0">'
     +(a.photo?'<img src="'+esc(a.photo)+'" style="width:52px;height:52px;border-radius:14px;object-fit:cover">':'<span style="font-size:38px">🏢</span>')
     +'<div style="flex:1;min-width:0"><b style="display:block;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+esc(a.name||'Agência')+'</b><span style="color:#cbb8e8;font-size:12px">ID '+esc(a.agencyNumericId||'—')+' • '+esc(a.country||'')+' • '+(a.members?a.members.length:0)+' membros</span></div>'
-    +'<button data-join="'+esc(a.id)+'" style="border:none;border-radius:99px;padding:11px 20px;background:linear-gradient(90deg,#059669,#10b981);color:#fff;font-weight:900;cursor:pointer">Juntar</button></div>';
+    +'<button data-join="'+esc(a.id)+'" '+(agencyWaiting?'disabled ':'')+'style="border:none;border-radius:99px;padding:11px 20px;background:'+(agencyWaiting?'#4b5563':'linear-gradient(90deg,#059669,#10b981)')+';color:#fff;font-weight:900;cursor:'+(agencyWaiting?'not-allowed':'pointer')+'">'+(agencyWaiting?'⏳ 48h':'Juntar')+'</button></div>';
   }).join(''):'<p style="color:#d8b4fe;font-weight:700;text-align:center;padding:16px">Nenhuma agência encontrada.</p>';
   listEl.querySelectorAll('[data-join]').forEach(function(b){b.onclick=function(){joinAgency(b.dataset.join)};});
  }
@@ -14590,6 +14746,7 @@ window.diamondAgencyRequestView=async function(body,me,btn,inp){
  body.querySelector('#agencySearch').oninput=function(){renderList(this.value)};
  async function joinAgency(agencyId){
   var ag=agencies.find(function(a){return a.id===agencyId});if(!ag)return;
+  if(agencyWaiting)return toast2('⏳ Você saiu de uma agência há pouco: faltam cerca de '+agencyWaitHours+'h para entrar em outra. Abrir a sua própria não tem espera.');
   if(joinReq&&joinReq.status==='pending')return toast2('⏳ Você já tem um pedido de entrada aguardando aprovação');
   if(!confirm('Pedir entrada na agência '+ag.name+'? O dono ou o vice-líder precisa aprovar.'))return;
   try{
@@ -14649,6 +14806,7 @@ window.diamondAgencyRequestView=async function(body,me,btn,inp){
    var fPhoto=form.querySelector('#agPhoto').files[0];
    var fFront=form.querySelector('#agDocFront').files[0];
    var fBack=form.querySelector('#agDocBack').files[0];
+   if(!fPhoto)return toast2('⚠️ Envia a foto da agência');
    if(!fFront||!fBack)return toast2('⚠️ Envia a frente e o verso do documento');
    var btnSubmit=this;btnSubmit.disabled=true;btnSubmit.textContent='Enviando...';
    try{
@@ -14827,8 +14985,8 @@ var SLOTS={manager:{field:'approvalManager',by:'managerBy',byName:'managerByName
 function anyApproved(r){return r&&(r.approvalManager==='approved'||r.approvalSuperAdmin==='approved'||r.approvalOwner==='approved')}
 window.diamondAgencyAnyApproved=anyApproved;
 function agencyData(req,uid,numericId){
- var info={};info[uid]={name:req.ownerName||'Usuário',appId:req.appId||'',photo:req.photo||''};
- return {name:req.name,code:req.code,agencyNumericId:numericId||'',ownerUid:uid,ownerName:req.ownerName||'Usuário',members:[uid],viceLeaderUid:'',points:0,photo:req.agencyPhoto||'',country:req.country||'',roomType:req.roomType||'Voice room',referrerId:req.referrerId||'',memberInfo:info,createdAt:fs().serverTimestamp(),updatedAt:fs().serverTimestamp()};
+ var info={};info[uid]={name:req.ownerName||'Usuário',appId:req.appId||'',photo:req.photo||'',joinedAt:Date.now()};
+ return {name:req.name,code:req.code,agencyNumericId:numericId||'',ownerUid:uid,ownerName:req.ownerName||'Usuário',members:[uid],viceLeaderUid:'',leaveFreeUids:[],points:0,exitPenalty:200000,photo:req.agencyPhoto||'',country:req.country||'',roomType:req.roomType||'Voice room',referrerId:req.referrerId||'',memberInfo:info,createdAt:fs().serverTimestamp(),updatedAt:fs().serverTimestamp()};
 }
 /* ID proprio visivel da agencia (6 digitos), alem do codigo de convite.
    Reserva em agencyIds/{id}: doc so nasce uma vez, entao nao duplica.
@@ -15047,17 +15205,22 @@ window.diamondAgencyAddMember=async function(agencyId){
   if(ps.empty)return toast2('⚠️ Usuário não encontrado com esse ID');
   var uid=ps.docs[0].id,prof=ps.docs[0].data();
   if(prof.agencyId)return toast2('⚠️ Esse usuário já está em uma agência');
+  if(window.diamondRole==='owner'){
+   var targetSnap=await fs().getDoc(fs().doc(db(),'users',uid));
+   var leftAt=targetSnap.exists()?(Number(targetSnap.data().agencyLeftAt)||0):0;
+   if(leftAt&&leftAt+48*60*60*1000>Date.now()&&agencyId!==uid)return toast2('⏳ Esse usuário saiu de uma agência há pouco e ainda está na espera de 48h para entrar em outra.');
+  }
   var ag=(agenciesCache||[]).find(function(a){return a.id===agencyId});
   if(!confirm('Adicionar '+(prof.name||'usuário')+' (ID '+appId+') à agência '+((ag&&ag.name)||'')+'?'))return;
   var batch=fs().writeBatch(db());
   var upd={members:fs().arrayUnion(uid),updatedAt:fs().serverTimestamp()};
-  upd['memberInfo.'+uid]={name:prof.name||'Usuário',appId:appId,photo:(prof.photo&&prof.photo.length<=390000)?prof.photo:''};
+  upd['memberInfo.'+uid]={name:prof.name||'Usuário',appId:appId,photo:(prof.photo&&prof.photo.length<=390000)?prof.photo:'',joinedAt:Date.now()};
   batch.update(fs().doc(db(),'agencies',agencyId),upd);
   batch.update(fs().doc(db(),'users',uid),{agencyId:agencyId,updatedAt:fs().serverTimestamp()});
   batch.update(fs().doc(db(),'publicProfiles',uid),{agencyId:agencyId,updatedAt:fs().serverTimestamp()});
   await batch.commit();
   toast2('✅ Membro adicionado');window.diamondLoadAgenciesPanel(true);
- }catch(e){console.error(e);toast2('Não consegui adicionar. Confira as regras novas.')}
+ }catch(e){console.error(e);toast2('Não consegui adicionar. Confira as regras novas e se o usuário não está na espera de 48h.')}
 };
 window.diamondAgencyRemoveMember=async function(agencyId,uid){
  if(window.diamondRole!=='owner'&&window.diamondRole!=='manager')return;
@@ -15066,7 +15229,7 @@ window.diamondAgencyRemoveMember=async function(agencyId,uid){
  if(!confirm('Retirar este membro da agência '+((ag&&ag.name)||'')+'?'))return;
  try{
   var batch=fs().writeBatch(db());
-  var upd={members:fs().arrayRemove(uid),updatedAt:fs().serverTimestamp()};
+  var upd={members:fs().arrayRemove(uid),leaveFreeUids:fs().arrayRemove(uid),updatedAt:fs().serverTimestamp()};
   upd['memberInfo.'+uid]=fs().deleteField();
   if(ag&&ag.viceLeaderUid===uid)upd.viceLeaderUid='';
   batch.update(fs().doc(db(),'agencies',agencyId),upd);
