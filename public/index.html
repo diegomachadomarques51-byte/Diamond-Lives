@@ -626,7 +626,7 @@ input,select{width:100%;padding:13px;border:none;border-radius:12px;margin:8px 0
 <button onclick="adicionarBanner()" style="display:block;width:100%;margin:8px 0;padding:13px;border:none;border-radius:12px;background:linear-gradient(90deg,#7c3aed,#db2777);color:#fff;font-weight:800">🖼️ Adicionar Banner de Anúncio</button>
 <button onclick="removerBanners()" style="display:block;width:100%;margin:8px 0;padding:13px;border:none;border-radius:12px;background:#374151;color:#fff;font-weight:800">🗑️ Remover Banners</button>
 <button onclick="openReports()" style="display:block;width:100%;margin:8px 0;padding:13px;border:none;border-radius:12px;background:linear-gradient(90deg,#92400e,#b45309);color:#fff;font-weight:800">⚠️ Denúncias e Banimentos</button>
-<button onclick="diamondAbrirGestaoAgencias()" style="display:block;width:100%;margin:8px 0;padding:13px;border:none;border-radius:12px;background:linear-gradient(90deg,#4c1d95,#a21caf);color:#fff;font-weight:800">🏢 Gestão de Agências (aprovar, dissolver, membros)</button>
+<button onclick="diamondAbrirGestaoAgencias()" style="display:block;width:100%;margin:8px 0;padding:13px;border:none;border-radius:12px;background:linear-gradient(90deg,#4c1d95,#a21caf);color:#fff;font-weight:800">Gestão de Agências (aprovar, dissolver, membros)</button>
 <button onclick="openWithdrawOrders()" style="display:block;width:100%;margin:8px 0;padding:13px;border:none;border-radius:12px;background:linear-gradient(90deg,#0284c7,#0ea5e9);color:#fff;font-weight:800">💎 Pedidos de Saque</button>
 <button onclick="diamondAbrirMetas()" style="display:block;width:100%;margin:8px 0;padding:13px;border:none;border-radius:12px;background:linear-gradient(90deg,#b45309,#f59e0b);color:#fff;font-weight:800">🎯 Metas dos usuários (compra de terça)</button>
 <button onclick="openRechargeOrders()" style="display:block;width:100%;margin:8px 0;padding:13px;border:none;border-radius:12px;background:linear-gradient(90deg,#059669,#10b981);color:#fff;font-weight:800">💰 Pedidos de Recarga Pix</button>
@@ -5297,8 +5297,8 @@ window.openAgency = async function() {
   let old = document.getElementById('agencyPanel'); if (old) old.remove();
   const panel = document.createElement('div');
   panel.id = 'agencyPanel';
-  panel.style.cssText = 'position:fixed;inset:0;z-index:9998;background:linear-gradient(170deg,#171733,#0b0b1e);color:#fff;overflow:auto;padding:18px';
-  panel.innerHTML = '<div style="max-width:480px;margin:auto"><span onclick="document.getElementById(\'agencyPanel\').remove()" style="font-size:28px;cursor:pointer">‹</span><h2 style="text-align:center">🏢 Agência</h2><div id="agencyBody" style="text-align:center;padding:30px 0">Carregando...</div></div>';
+  panel.style.cssText = 'position:fixed;inset:0;z-index:9998;background:radial-gradient(90% 45% at 50% 0%,rgba(168,85,247,.5),transparent 65%),linear-gradient(170deg,#1b0f38,#070714 70%);color:#fff;overflow:auto;padding:18px';
+  panel.innerHTML = '<div style="max-width:480px;margin:auto"><span onclick="document.getElementById(\'agencyPanel\').remove()" style="font-size:28px;cursor:pointer">‹</span><div style="text-align:center;margin-top:-34px"><img src="/cargo-agency-brasao.webp" style="width:74px;height:74px;object-fit:contain;filter:drop-shadow(0 0 18px rgba(251,191,36,.75))"><h2 style="margin:2px 0 0;font-size:27px;background:linear-gradient(90deg,#fde68a,#f59e0b,#fff7cc);-webkit-background-clip:text;background-clip:text;color:transparent">Agência</h2><div style="color:#c4b5fd;font-size:12px;font-weight:800;letter-spacing:2px">BLACK DIAMOND LIVES</div></div><div id="agencyBody" style="text-align:center;padding:30px 0">Carregando...</div></div>';
   document.body.appendChild(panel);
   const body = panel.querySelector('#agencyBody');
   const btn = 'display:block;width:100%;margin:10px 0;padding:15px;border:none;border-radius:14px;font-size:16px;font-weight:900;cursor:pointer';
@@ -5348,7 +5348,7 @@ window.openAgency = async function() {
                   <div style="color:#888;font-size:13px">Pontos no total: ${points.toLocaleString('pt-BR')} • contagem semanal a partir desta atualização</div>
                   <div style="color:#888;font-size:13px">${esc(ag.name)} ${isOwnerAg?'👑 Dono':isViceAg?'⭐ Vice-líder':''} • ID da agência ${esc(ag.agencyNumericId||'—')} • Código ${esc(ag.code || '')}</div>
                 </div>
-                ${me.photo ? `<img src="${esc(me.photo)}" style="width:74px;height:74px;border-radius:50%;object-fit:cover;border:3px solid #ede9fe">` : '<div style="font-size:64px">🏢</div>'}
+                <img src="${esc(ag.photo||me.photo||'/cargo-agency-brasao.webp')}" style="width:78px;height:78px;border-radius:22px;object-fit:cover;border:3px solid #fbbf24;box-shadow:0 0 22px rgba(245,158,11,.55);background:#1b0f38">
               </div>
               <div style="display:flex;border-top:1px solid #eee;margin-top:16px;padding-top:16px">
                 <div style="flex:1"><div style="color:#666;font-size:14px">Pontos de comissão estimados</div><div style="font-size:28px;font-weight:900;margin-top:6px">${commission.toLocaleString('pt-BR')}</div></div>
@@ -6765,7 +6765,7 @@ window.abrirPainelManager=function(){
   +'<div><h2 style="margin:0;font-size:20px;letter-spacing:1px;color:#bfdbfe">PAINEL MANAGER</h2>'
   +'<div style="color:#93c5fd;font-size:12px;font-weight:700">Pedidos de abertura de agência</div></div></div>'
   +'<p style="color:#dbeafe;font-size:13px;line-height:1.6">Aprovação única: <b>qualquer um</b> entre Dono, Manager e Super Admin aprovando já abre a agência. Qualquer recusa encerra o pedido.</p>'
-  +'<button onclick="diamondAbrirGestaoAgencias()" style="display:block;width:100%;margin:8px 0;padding:13px;border:none;border-radius:12px;background:linear-gradient(90deg,#172554,#2563eb);color:#fff;font-weight:900;cursor:pointer">🏢 Gestão de Agências (dissolver, adicionar/remover membros)</button>'
+  +'<button onclick="diamondAbrirGestaoAgencias()" style="display:block;width:100%;margin:8px 0;padding:13px;border:none;border-radius:12px;background:linear-gradient(90deg,#172554,#2563eb);color:#fff;font-weight:900;cursor:pointer">Gestão de Agências (dissolver, adicionar/remover membros)</button>'
   +'<div data-agency-reqs="manager"></div></div>';
  document.body.appendChild(p);
  window.diamondLoadAgencyRequests(p.querySelector('[data-agency-reqs]'),'manager');
@@ -6844,7 +6844,7 @@ window.diamondAgencyRequestView=window.diamondAgencyRequestView||async function(
    +(req&&req.status==='rejected'?'<p style="color:#fca5a5;font-weight:800;line-height:1.6">❌ Seu último pedido foi recusado. Você pode enviar um novo pedido.</p>'+agencyRequestCard(req,''):'')
    +warn
    +'<input id="agencyName" placeholder="Nome da sua agência" maxlength="40" value="'+esc(req&&req.status==='rejected'?(req.name||''):'')+'" style="'+inp+'">'
-   +'<button id="createAgency" style="'+btn+';background:linear-gradient(90deg,#b45309,#f59e0b);color:#fff">🏢 Enviar pedido de abertura</button>'
+   +'<button id="createAgency" style="'+btn+';background:linear-gradient(90deg,#b45309,#f59e0b);color:#fff">Enviar pedido de abertura</button>'
    +'<div style="color:#777;margin:22px 0 4px">— ou entre em uma agência —</div>';
  }
  body.innerHTML=head
@@ -7300,7 +7300,7 @@ window.openFamily = async function() {
     const meSnap = await getDoc(doc(db, 'users', user.uid));
     const me = meSnap.exists() ? meSnap.data() : {};
     if (!me.agencyId) {
-      body.innerHTML = '<p style="color:#ccc;line-height:1.6">Para criar ou entrar em uma família, primeiro você precisa estar em uma <b>agência</b>.</p><button onclick="document.getElementById(\'familyPanel\').remove();openAgency()" style="' + btn + ';background:linear-gradient(90deg,#b45309,#f59e0b);color:#fff">🏢 Ir para Agência</button>';
+      body.innerHTML = '<p style="color:#ccc;line-height:1.6">Para criar ou entrar em uma família, primeiro você precisa estar em uma <b>agência</b>.</p><button onclick="document.getElementById(\'familyPanel\').remove();openAgency()" style="' + btn + ';background:linear-gradient(90deg,#b45309,#f59e0b);color:#fff">Ir para Agência</button>';
       return;
     }
     if (me.familyId) {
@@ -12797,7 +12797,7 @@ function renderStudioList(){
    try{var ms=JSON.parse(localStorage.getItem('medalSlots')||'[]');medalName=(ms&&ms[0])||'';}catch(e){}}
   return '<div class="dfx">'
    +'<div class="dfxBand dfxAgency" data-dfx="agency" onclick="diamondFaixaAgency(this)">'
-   +pic('/cargo-agency-brasao.webp','','🏢')
+   +pic(o.agencyPhoto||'/cargo-agency-brasao.webp','dfxAgencyPic','💎')
    +'<div class="dfxTxt"><div class="dfxTitle" data-dfx-agency-name>'+esc(agencyName||(self?'Minha Agência':'Agência'))+'</div>'
    +'<div class="dfxSub" data-dfx-agency-sub>'+(self?'Toque para abrir sua agência':'Carregando...')+'</div></div><div class="dfxArrow">›</div></div>'
    +'<div class="dfxBand dfxSupport" data-dfx="support" onclick="diamondFaixaSupport(this)">'
@@ -12819,7 +12819,7 @@ function renderStudioList(){
   try{return box?JSON.parse(box.dataset.dfxCtx):{};}catch(e){return {};}}
  window.diamondFaixaAgency=function(el){var c=ctxOf(el);
   if(c.self&&window.openAgency)openAgency();
-  else if(window.toast)toast(c.agencyName?('🏢 '+c.agencyName):'Sem agência ainda');};
+  else if(window.toast)toast(c.agencyName?c.agencyName:'Sem agência ainda');};
  window.diamondFaixaRelation=function(el){var c=ctxOf(el);
   if(c.self&&window.openCouple)openCouple();
   else if(window.toast)toast(c.relation?('💖 Relação com '+c.relation):'Ainda sem relação íntima');};
@@ -12877,7 +12877,7 @@ function renderStudioList(){
    if(agencyId&&fs()&&fs().getDoc){
     var snap=await fs().getDoc(fs().doc(window.diamondDb,'agencies',agencyId));
     if(snap.exists()){var ag=snap.data();ctx.agencyName=ag.name||ctx.agencyName;ctx.agencyCode=self?(ag.code||''):'';ctx.agencyNumericId=ag.agencyNumericId||'';if(!ctx.agencyNumericId&&window.diamondEnsureAgencyId){try{ctx.agencyNumericId=await window.diamondEnsureAgencyId({id:agencyId,agencyNumericId:''});}catch(e){}}setCtx();
-     if(nameEl)nameEl.textContent=ctx.agencyName||'Agência';
+     if(nameEl)nameEl.textContent=ctx.agencyName||'Agência';var pe=box.querySelector('.dfxAgencyPic');if(pe)pe.innerHTML='<img src="'+esc(ag.photo||'/cargo-agency-brasao.webp')+'" referrerpolicy="no-referrer" alt="">';
      var members=Array.isArray(ag.members)?ag.members.length:null;
      if(subEl)subEl.textContent=(agencyId===uid?'Dono da agência':(ag.viceLeaderUid||'')===uid?'⭐ Vice-líder da agência':'Membro da agência')
       +(ctx.agencyNumericId?' • ID '+ctx.agencyNumericId:'')+(self&&ctx.agencyCode?' • Código '+ctx.agencyCode:'')
@@ -12911,19 +12911,8 @@ function renderStudioList(){
    }
   }catch(e){if(window.diamondMarkQuota)diamondMarkQuota(e);}
  };
- /* faixas também na página do perfil próprio, acima do menu */
- function renderProfileFaixas(){
-  var prof=document.getElementById('profile');if(!prof)return;
-  var menu=document.getElementById('perfilMenuFinal');if(!menu)return;
-  var box=document.getElementById('profileFaixas');
-  var key=(me().uid||'')+'|'+(me().agencyId||'')+'|'+myName()+'|'+((window.diamondQuotaActive&&diamondQuotaActive())?'cota':'ok');
-  if(!box){box=document.createElement('div');box.id='profileFaixas';box.style.margin='14px 0 4px';
-   menu.parentNode.insertBefore(box,menu);}
-  if(box.dataset.key!==key){box.dataset.key=key;
-   box.innerHTML=window.diamondFaixasHtml({self:true});
-   window.diamondLoadFaixas(box,{self:true});}
- }
- setTimeout(renderProfileFaixas,900);setInterval(renderProfileFaixas,3000);
+ /* faixas só no detalhe/perfil ao clicar */
+ (function(){var o=document.getElementById('profileFaixas');if(o)o.remove();})();
 })();
 </script>
 <style>
@@ -14615,7 +14604,7 @@ window.diamondAbrirMetas=async function(){
    +(r.list.length?r.list.map(function(u){
      return '<div style="display:flex;align-items:center;gap:12px;background:rgba(255,255,255,.07);border:1px solid rgba(251,191,36,.45);border-radius:16px;padding:12px;margin:10px 0">'
       +(u.photo?'<img src="'+esc(u.photo)+'" referrerpolicy="no-referrer" style="width:48px;height:48px;border-radius:50%;object-fit:cover;border:2px solid #fbbf24">':'<span style="font-size:34px">👤</span>')
-      +'<div style="flex:1;min-width:0"><b style="display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+esc(u.name)+'</b><span style="color:#cbb8e8;font-size:12px">ID '+esc(u.appId||'—')+' • 💎 '+fmt(u.diamonds)+'</span></div>'
+      +'<div style="flex:1;min-width:0"><b style="display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+esc(u.name)+'</b><span style="color:#fde68a;font-size:12.5px;font-weight:800">ID '+esc(u.appId||'—')+' • 💎 '+fmt(u.diamonds)+'</span></div>'
       +'<div style="text-align:right"><b style="color:#fde68a;font-size:18px">'+u.metas+' meta'+(u.metas>1?'s':'')+'</b><div style="color:#a7f3d0;font-size:12px;font-weight:800">R$ '+fmt(u.metas*58)+'</div></div></div>';
    }).join(''):'<p style="color:#d8b4fe;font-weight:700;text-align:center;padding:20px">Nenhum usuário com meta completa ainda.</p>');
  }catch(e){console.error(e);body.innerHTML='<p style="color:#fca5a5;font-weight:700">Não consegui carregar. Confira a conexão/cota e tente de novo.</p>';}
@@ -14725,9 +14714,9 @@ window.diamondAgencyRequestView=async function(body,me,btn,inp){
  }
  body.style.textAlign='left';
  body.innerHTML=statusHtml
-  +'<div style="display:flex;align-items:center;gap:10px;margin:8px 0 12px"><input id="agencySearch" placeholder="Buscar por ID ou nick da agência" style="'+inp+';flex:1;margin:0"><button id="agencyCreateBtn" title="Criar agência" style="width:52px;height:52px;flex:none;border:none;border-radius:50%;background:linear-gradient(135deg,#7c3aed,#db2777);color:#fff;font-size:30px;font-weight:900;cursor:pointer">+</button></div>'
+  +'<div style="display:flex;align-items:center;gap:10px;margin:8px 0 12px"><input id="agencySearch" placeholder="Buscar por ID ou nick da agência" style="'+inp+';flex:1;margin:0;background:rgba(255,255,255,.08);color:#fff;border:1.5px solid rgba(251,191,36,.65)"><button id="agencyCreateBtn" title="Criar agência" style="width:56px;height:56px;flex:none;border:2px solid #fde68a;border-radius:50%;background:radial-gradient(circle at 32% 25%,#f0abfc,#a21caf 48%,#4c1d95);color:#fff;font-size:32px;box-shadow:0 0 24px rgba(217,70,239,.65);font-weight:900;cursor:pointer">+</button></div>'
   +'<div id="agencyList" style="color:#d8b4fe;font-weight:700;padding:10px 0">Carregando agências...</div>'
-  +'<div id="agencyForm" style="display:none;background:rgba(255,255,255,.06);border:1px solid rgba(251,191,36,.5);border-radius:18px;padding:16px;margin-top:14px"></div>';
+  +'<div id="agencyForm" style="display:none;background:radial-gradient(90% 32% at 50% 0%,rgba(217,70,239,.32),transparent 65%),linear-gradient(165deg,rgba(76,29,149,.88),rgba(10,8,32,.97) 62%);border:1.5px solid rgba(251,191,36,.78);border-radius:24px;padding:20px 17px;box-shadow:0 18px 44px rgba(0,0,0,.5);margin-top:14px"></div>';
  var listEl=body.querySelector('#agencyList');
  var agencies=[];
  try{agencies=await loadAgencies();}catch(e){listEl.textContent='Não consegui carregar as agências agora.';}
@@ -14735,10 +14724,10 @@ window.diamondAgencyRequestView=async function(body,me,btn,inp){
   term=String(term||'').trim().toLowerCase();
   var vis=agencies.filter(function(a){return !term||String(a.name||'').toLowerCase().indexOf(term)>=0||String(a.code||'').toLowerCase().indexOf(term)>=0||String(a.agencyNumericId||'').indexOf(term)>=0||String(a.ownerName||'').toLowerCase().indexOf(term)>=0});
   listEl.innerHTML=vis.length?vis.map(function(a){
-   return '<div style="display:flex;align-items:center;gap:12px;background:rgba(255,255,255,.07);border-radius:16px;padding:12px;margin:10px 0">'
-    +(a.photo?'<img src="'+esc(a.photo)+'" style="width:52px;height:52px;border-radius:14px;object-fit:cover">':'<span style="font-size:38px">🏢</span>')
+   return '<div style="display:flex;align-items:center;gap:12px;background:radial-gradient(90% 160% at 0% 0%,rgba(217,70,239,.35),transparent 48%),linear-gradient(105deg,rgba(76,29,149,.92),rgba(23,13,51,.96) 58%,rgba(120,53,15,.75));border:1.5px solid rgba(251,191,36,.72);border-radius:20px;padding:13px;margin:11px 0;box-shadow:0 12px 30px rgba(0,0,0,.42)">'
+    +'<img src="'+esc(a.photo||'/cargo-agency-brasao.webp')+'" referrerpolicy="no-referrer" style="width:64px;height:64px;flex:none;border-radius:18px;object-fit:cover;border:2.5px solid #fbbf24;box-shadow:0 0 18px rgba(245,158,11,.65);background:#160b31">'
     +'<div style="flex:1;min-width:0"><b style="display:block;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+esc(a.name||'Agência')+'</b><span style="color:#cbb8e8;font-size:12px">ID '+esc(a.agencyNumericId||'—')+' • '+esc(a.country||'')+' • '+(a.members?a.members.length:0)+' membros</span></div>'
-    +'<button data-join="'+esc(a.id)+'" '+(agencyWaiting?'disabled ':'')+'style="border:none;border-radius:99px;padding:11px 20px;background:'+(agencyWaiting?'#4b5563':'linear-gradient(90deg,#059669,#10b981)')+';color:#fff;font-weight:900;cursor:'+(agencyWaiting?'not-allowed':'pointer')+'">'+(agencyWaiting?'⏳ 48h':'Juntar')+'</button></div>';
+    +'<button data-join="'+esc(a.id)+'" '+(agencyWaiting?'disabled ':'')+'style="border:1.5px solid rgba(255,255,255,.55);border-radius:99px;padding:12px 21px;box-shadow:0 8px 20px rgba(5,150,105,.45);background:'+(agencyWaiting?'#4b5563':'linear-gradient(90deg,#059669,#10b981)')+';color:#fff;font-weight:900;cursor:'+(agencyWaiting?'not-allowed':'pointer')+'">'+(agencyWaiting?'⏳ 48h':'Juntar')+'</button></div>';
   }).join(''):'<p style="color:#d8b4fe;font-weight:700;text-align:center;padding:16px">Nenhuma agência encontrada.</p>';
   listEl.querySelectorAll('[data-join]').forEach(function(b){b.onclick=function(){joinAgency(b.dataset.join)};});
  }
@@ -14781,19 +14770,20 @@ window.diamondAgencyRequestView=async function(body,me,btn,inp){
   if(req&&req.status==='pending')return toast2('⏳ Você já tem uma solicitação aguardando aprovação');
   form.style.display='block';
   var lbl='display:block;color:#fde68a;font-weight:800;font-size:13px;margin:12px 0 2px';
-  form.innerHTML='<h3 style="margin:0 0 4px;color:#fff;text-align:center">🏢 Criar agência</h3>'
+  form.innerHTML='<div style="text-align:center"><img src="/cargo-agency-brasao.webp" style="width:82px;height:82px;object-fit:contain;filter:drop-shadow(0 0 20px rgba(251,191,36,.8))"><h3 style="margin:2px 0 4px;font-size:24px;background:linear-gradient(90deg,#fde68a,#f59e0b,#fff7cc);-webkit-background-clip:text;background-clip:text;color:transparent">Criar agência</h3></div>'
    +'<p style="color:#cbb8e8;font-size:12px;line-height:1.6;text-align:center">A solicitação vai para o Dono, o Manager e o Super Admin. Qualquer um aprovando já abre a agência; qualquer recusa encerra. Documento só os aprovadores veem.</p>'
-   +'<label style="'+lbl+'">Foto da agência</label><input id="agPhoto" type="file" accept="image/*" style="'+inp+'">'
+   +'<label style="'+lbl+'">Foto da agência</label><label for="agPhoto" style="display:flex;align-items:center;gap:13px;background:linear-gradient(105deg,rgba(255,255,255,.11),rgba(255,255,255,.045));border:1.5px dashed rgba(251,191,36,.85);border-radius:18px;padding:12px;margin:8px 0 4px;cursor:pointer"><img id="agPhotoPrev" src="/cargo-agency-brasao.webp" style="width:54px;height:54px;flex:none;border-radius:15px;object-fit:cover;border:2px solid #fbbf24;background:#160b31"><span style="flex:1;min-width:0"><b id="agPhotoName" style="display:block;color:#fff;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">Toque para escolher a imagem</b><span style="color:#fde68a;font-size:12px;font-weight:800">Galeria do aparelho</span></span><span style="color:#fde68a;font-size:24px;font-weight:900">›</span></label><input id="agPhoto" type="file" accept="image/*" style="display:none">'
    +'<label style="'+lbl+'">Nome da agência (até 20 caracteres, não muda depois)</label><input id="agName" maxlength="20" placeholder="Nome da agência" style="'+inp+'">'
    +'<label style="'+lbl+'">País</label><input id="agCountry" maxlength="40" placeholder="Ex: Brasil" style="'+inp+'">'
    +'<label style="'+lbl+'">Tipo</label><select id="agType" style="'+inp+'"><option>Voice room</option><option>Video room</option></select>'
-   +'<label style="'+lbl+'">Documento (frente)</label><input id="agDocFront" type="file" accept="image/*" style="'+inp+'">'
-   +'<label style="'+lbl+'">Documento (verso)</label><input id="agDocBack" type="file" accept="image/*" style="'+inp+'">'
+   +'<label style="'+lbl+'">Documento (frente)</label><label for="agDocFront" style="display:flex;align-items:center;gap:13px;background:linear-gradient(105deg,rgba(255,255,255,.11),rgba(255,255,255,.045));border:1.5px dashed rgba(251,191,36,.85);border-radius:18px;padding:12px;margin:8px 0 4px;cursor:pointer"><img id="agDocFrontPrev" src="/cargo-agency-brasao.webp" style="width:54px;height:54px;flex:none;border-radius:15px;object-fit:cover;border:2px solid #fbbf24;background:#160b31"><span style="flex:1;min-width:0"><b id="agDocFrontName" style="display:block;color:#fff;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">Toque para escolher a imagem</b><span style="color:#fde68a;font-size:12px;font-weight:800">Galeria do aparelho</span></span><span style="color:#fde68a;font-size:24px;font-weight:900">›</span></label><input id="agDocFront" type="file" accept="image/*" style="display:none">'
+   +'<label style="'+lbl+'">Documento (verso)</label><label for="agDocBack" style="display:flex;align-items:center;gap:13px;background:linear-gradient(105deg,rgba(255,255,255,.11),rgba(255,255,255,.045));border:1.5px dashed rgba(251,191,36,.85);border-radius:18px;padding:12px;margin:8px 0 4px;cursor:pointer"><img id="agDocBackPrev" src="/cargo-agency-brasao.webp" style="width:54px;height:54px;flex:none;border-radius:15px;object-fit:cover;border:2px solid #fbbf24;background:#160b31"><span style="flex:1;min-width:0"><b id="agDocBackName" style="display:block;color:#fff;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">Toque para escolher a imagem</b><span style="color:#fde68a;font-size:12px;font-weight:800">Galeria do aparelho</span></span><span style="color:#fde68a;font-size:24px;font-weight:900">›</span></label><input id="agDocBack" type="file" accept="image/*" style="display:none">'
    +'<label style="'+lbl+'">Telefone</label><input id="agPhone" maxlength="25" placeholder="DDD + número" style="'+inp+'">'
    +'<label style="'+lbl+'">Endereço</label><input id="agAddress" maxlength="160" placeholder="Rua, número, cidade" style="'+inp+'">'
    +'<label style="'+lbl+'">E-mail</label><input id="agEmail" type="email" maxlength="80" placeholder="seu@email.com" value="'+esc(me.email||user.email||'')+'" style="'+inp+'">'
    +'<label style="'+lbl+'">ID do referenciador (opcional)</label><input id="agReferrer" maxlength="20" placeholder="ID de quem indicou" style="'+inp+'">'
    +'<button id="agSubmit" style="'+btn+';background:linear-gradient(90deg,#b45309,#f59e0b);color:#fff">Enviar avaliação</button>';
+  ['agPhoto','agDocFront','agDocBack'].forEach(function(fid){var fi=form.querySelector('#'+fid);fi.onchange=function(){var f=fi.files&&fi.files[0];if(!f)return;var pv=form.querySelector('#'+fid+'Prev'),nm=form.querySelector('#'+fid+'Name');if(nm)nm.textContent=f.name;try{if(pv)pv.src=URL.createObjectURL(f);}catch(e){}};});
   form.scrollIntoView({behavior:'smooth'});
   form.querySelector('#agSubmit').onclick=async function(){
    var name=form.querySelector('#agName').value.trim();
@@ -14855,7 +14845,7 @@ window.diamondLoadAgencyRequests=async function(el,slot){
    function st(v){return v==='approved'?'✅':v==='rejected'?'❌':'⏳'}
    return '<div style="background:linear-gradient(160deg,rgba(76,29,149,.55),rgba(11,11,30,.9));border:1px solid rgba(251,191,36,.6);border-radius:18px;padding:16px;margin:12px 0;text-align:left">'
     +'<div style="display:flex;gap:12px;align-items:center">'
-    +(r.agencyPhoto?'<img src="'+esc(r.agencyPhoto)+'" style="width:56px;height:56px;border-radius:14px;object-fit:cover;border:2px solid #fbbf24">':'<span style="font-size:40px">🏢</span>')
+    +(r.agencyPhoto?'<img src="'+esc(r.agencyPhoto)+'" style="width:56px;height:56px;border-radius:14px;object-fit:cover;border:2px solid #fbbf24">':'<img src="/cargo-agency-brasao.webp" style="width:56px;height:56px;border-radius:14px;object-fit:cover;border:2px solid #fbbf24">')
     +'<div style="flex:1;min-width:0"><b style="color:#fff;font-size:17px">'+esc(r.name||'Agência')+'</b><div style="color:#d8b4fe;font-size:12px;font-weight:700">Pedido de '+esc(r.ownerName||'Usuário')+' • ID '+esc(r.appId||'—')+'</div></div></div>'
     +'<div style="color:#e9d5ff;font-size:13px;line-height:1.8;margin:10px 0">'
     +'🌎 '+esc(r.country||'—')+' • '+esc(r.roomType||'Voice room')+'<br>'
@@ -15134,7 +15124,7 @@ window.diamondLoadAgencyRequests=async function(el,slot){
    function st(v){return v==='approved'?'✅ Aprovado':v==='rejected'?'❌ Recusado':'⏳ Aguardando'}
    return '<div style="background:linear-gradient(160deg,rgba(76,29,149,.55),rgba(11,11,30,.9));border:1px solid rgba(251,191,36,.6);border-radius:18px;padding:16px;margin:12px 0;text-align:left">'
     +'<div style="display:flex;gap:12px;align-items:center">'
-    +(r.agencyPhoto?'<img src="'+esc(r.agencyPhoto)+'" style="width:56px;height:56px;border-radius:14px;object-fit:cover;border:2px solid #fbbf24">':(r.photo?'<img src="'+esc(r.photo)+'" style="width:56px;height:56px;border-radius:50%;object-fit:cover;border:2px solid #fbbf24">':'<span style="font-size:40px">🏢</span>'))
+    +(r.agencyPhoto?'<img src="'+esc(r.agencyPhoto)+'" style="width:56px;height:56px;border-radius:14px;object-fit:cover;border:2px solid #fbbf24">':(r.photo?'<img src="'+esc(r.photo)+'" style="width:56px;height:56px;border-radius:50%;object-fit:cover;border:2px solid #fbbf24">':'<img src="/cargo-agency-brasao.webp" style="width:56px;height:56px;border-radius:14px;object-fit:cover;border:2px solid #fbbf24">'))
     +'<div style="flex:1;min-width:0"><b style="color:#fff;font-size:17px">'+esc(r.name||'Agência')+'</b><div style="color:#d8b4fe;font-size:12px;font-weight:700">Pedido de '+esc(r.ownerName||'Usuário')+' • ID '+esc(r.appId||'—')+'</div></div></div>'
     +'<div style="color:#e9d5ff;font-size:13px;line-height:1.8;margin:10px 0">'
     +(r.country?'🌎 '+esc(r.country)+' • '+esc(r.roomType||'Voice room')+'<br>':'')
@@ -15181,7 +15171,7 @@ function renderAgencies(el,list){
   }).join('');
   return '<div style="background:linear-gradient(160deg,rgba(76,29,149,.5),rgba(11,11,30,.9));border:1px solid rgba(251,191,36,.55);border-radius:18px;padding:16px;margin:12px 0;text-align:left">'
    +'<div style="display:flex;gap:12px;align-items:center">'
-   +(a.photo?'<img src="'+esc(a.photo)+'" style="width:54px;height:54px;border-radius:14px;object-fit:cover;border:2px solid #fbbf24">':'<span style="font-size:38px">🏢</span>')
+   +(a.photo?'<img src="'+esc(a.photo)+'" style="width:54px;height:54px;border-radius:14px;object-fit:cover;border:2px solid #fbbf24">':'<img src="/cargo-agency-brasao.webp" style="width:54px;height:54px;border-radius:14px;object-fit:cover;border:2px solid #fbbf24">')
    +'<div style="flex:1;min-width:0"><b style="color:#fff;font-size:17px">'+esc(a.name||'Agência')+'</b><div style="color:#d8b4fe;font-size:12px;font-weight:700">ID da agência '+esc(a.agencyNumericId||'—')+' • Líder: '+esc(a.ownerName||'Usuário')+' • '+members.length+' membro(s)'+(a.code?' • Código '+esc(a.code):'')+'</div></div></div>'
    +'<div style="margin-top:10px">'+rows+'</div>'
    +'<div style="display:flex;gap:8px;margin-top:10px"><input id="addMember-'+esc(a.id)+'" placeholder="ID do usuário para adicionar" inputmode="numeric" style="flex:1;min-width:0;padding:12px;border:none;border-radius:12px;background:#fff;color:#123;font-weight:800;box-sizing:border-box">'
@@ -15280,7 +15270,7 @@ window.diamondAbrirGestaoAgencias=function(){
   +'<div style="color:#d8b4fe;font-size:12px;font-weight:700">Dissolver e membros: só Dono e Manager</div></div></div>'
   +'<div style="display:flex;gap:8px;margin:16px 0 6px">'
   +'<button id="agencyTabBtnPedidos" onclick="diamondAgencyTab(\'pedidos\')">📥 Pedidos</button>'
-  +'<button id="agencyTabBtnCriadas" onclick="diamondAgencyTab(\'criadas\')">🏢 Agências criadas</button></div>'
+  +'<button id="agencyTabBtnCriadas" onclick="diamondAgencyTab(\'criadas\')">Agências criadas</button></div>'
   +'<div id="agencyTabPedidos"><div data-agency-reqs="'+role+'"></div></div>'
   +'<div id="agencyTabCriadas" style="display:none"><div id="agenciesPanelList"></div></div></div>';
  document.body.appendChild(p);
