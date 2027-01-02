@@ -626,8 +626,9 @@ input,select{width:100%;padding:13px;border:none;border-radius:12px;margin:8px 0
 <button onclick="adicionarBanner()" style="display:block;width:100%;margin:8px 0;padding:13px;border:none;border-radius:12px;background:linear-gradient(90deg,#7c3aed,#db2777);color:#fff;font-weight:800">🖼️ Adicionar Banner de Anúncio</button>
 <button onclick="removerBanners()" style="display:block;width:100%;margin:8px 0;padding:13px;border:none;border-radius:12px;background:#374151;color:#fff;font-weight:800">🗑️ Remover Banners</button>
 <button onclick="openReports()" style="display:block;width:100%;margin:8px 0;padding:13px;border:none;border-radius:12px;background:linear-gradient(90deg,#92400e,#b45309);color:#fff;font-weight:800">⚠️ Denúncias e Banimentos</button>
-<button onclick="diamondAbrirPedidosAgencia()" style="display:block;width:100%;margin:8px 0;padding:13px;border:none;border-radius:12px;background:linear-gradient(90deg,#4c1d95,#a21caf);color:#fff;font-weight:800">🏢 Pedidos de Agência (3 aprovações)</button>
+<button onclick="diamondAbrirPedidosAgencia()" style="display:block;width:100%;margin:8px 0;padding:13px;border:none;border-radius:12px;background:linear-gradient(90deg,#4c1d95,#a21caf);color:#fff;font-weight:800">🏢 Pedidos de Agência (aprovação única)</button>
 <button onclick="openWithdrawOrders()" style="display:block;width:100%;margin:8px 0;padding:13px;border:none;border-radius:12px;background:linear-gradient(90deg,#0284c7,#0ea5e9);color:#fff;font-weight:800">💎 Pedidos de Saque</button>
+<button onclick="diamondAbrirMetas()" style="display:block;width:100%;margin:8px 0;padding:13px;border:none;border-radius:12px;background:linear-gradient(90deg,#b45309,#f59e0b);color:#fff;font-weight:800">🎯 Metas dos usuários (compra de terça)</button>
 <button onclick="openRechargeOrders()" style="display:block;width:100%;margin:8px 0;padding:13px;border:none;border-radius:12px;background:linear-gradient(90deg,#059669,#10b981);color:#fff;font-weight:800">💰 Pedidos de Recarga Pix</button>
 <div style="margin:14px 0;padding:14px;border:2px solid #f59e0b;border-radius:16px;background:rgba(245,158,11,.08);text-align:left">
 <h3 style="color:#fde68a;margin:0 0 10px;text-align:center">🎉 Lançar evento</h3>
@@ -1107,9 +1108,9 @@ p.innerHTML=`
 </div>
 <div style="background:#fff;border-radius:16px;padding:18px;margin-top:16px">
 <h3 style="margin:0 0 6px">🔄 Câmbio</h3>
-<p style="color:#888;font-size:13px;margin:0 0 12px">Troque diamantes por moedas. Taxa: 1 💎 = 1 🪙. A troca fica registrada no Assistant das Mensagens.</p>
-<div style="display:flex;gap:10px"><input id="exAmount" type="number" placeholder="Quantidade" style="flex:1;border:1px solid #ddd;border-radius:10px;padding:12px;font-size:15px"><button onclick="exchangePoints()" style="background:#7b2ff7;color:#fff;border:none;border-radius:10px;padding:12px 18px;font-weight:bold;cursor:pointer">Trocar</button></div>
-</div>
+<p style="color:#888;font-size:13px;margin:0 0 12px">Troque diamantes por moedas. Taxa: 3.079 💎 = 2.419 🪙. A troca fica registrada no livro da conta.</p>
+<div style="display:flex;gap:10px"><input id="exAmount" type="number" inputmode="numeric" placeholder="Quantidade" oninput="diamondExchangePreview(this.value)" style="flex:1;border:1px solid #ddd;border-radius:10px;padding:12px;font-size:15px"><button onclick="exchangePoints()" style="background:#7b2ff7;color:#fff;border:none;border-radius:10px;padding:12px 18px;font-weight:bold;cursor:pointer">Trocar</button></div>
+<div id="exPreview" style="color:#0369a1;font-weight:900;margin-top:10px"></div></div>
 <div style="background:#fff;border-radius:16px;padding:18px;margin-top:16px">
 <h3 style="margin:0 0 6px">🏧 Saque</h3>
 <p style="color:#888;font-size:13px;margin:0 0 12px">600.000 diamantes = US$ 10,00 (R$ 58,00 · dólar fixo R$ 5,80)</p>
@@ -1122,15 +1123,7 @@ p.innerHTML=`
 </div>`;
 document.body.appendChild(p);
 }
-function exchangePoints(){
-let n=parseInt(document.getElementById('exAmount').value);
-if(!n||n<=0)return toast('⚠️ Digite a quantidade');
-if(n>getPoints())return toast('⚠️ Diamantes insuficientes');
-setPoints(getPoints()-n);
-let c=document.querySelector('.coinVal');
-if(c)c.textContent=parseInt(c.textContent)+n;
-toast('✅ '+n+' diamantes viraram '+n+' moedas');
-}
+function exchangePoints(){ if(window.diamondExchangePoints) return window.diamondExchangePoints(); }
 function requestWithdraw(tipo){
 let n=parseInt(document.getElementById('wdAmount').value);
 if(!n||n<10)return toast('⚠️ Saque mínimo de 10 diamantes');
@@ -1820,8 +1813,8 @@ el=el.parentElement;
 },true);
 let vipSel=1;
 const VIPS=[
-[1,'Urso','🐻',190000],[2,'Lobo','🐺',500000],[3,'Cavalo','🐴',3000000],
-[4,'Tigre','🐯',8000000],[5,'Leão','🦁',15000000],[6,'Dragão','🐉',25000000],
+[1,'Urso','🐻',300000],[2,'Lobo','🐺',3000000],[3,'Cavalo','🐴',6000000],
+[4,'Tigre','🐯',12000000],[5,'Leão','🦁',24000000],[6,'Dragão','🐉',30000000],
 [7,'Águia','🦅',40000000],[8,'Leopardo','🐆',60000000],[9,'Unicórnio','🦄',90000000],
 [10,'Rei','👑',130000000],[11,'Diamante','💎',180000000],[12,'Black Diamond','👑💎',250000000]
 ];
@@ -2401,7 +2394,7 @@ function diamondRoomAppend(html){
 }
 socket.on('room-message',({name,text,uid,vip,balao})=>{
   if(uid&&isBlocked(uid))return;
-  diamondRoomAppend('<div class="msg'+(balao==='vip1'?' vip1Msg':'')+'"><b'+(vip===1?' class="vip1Name"':'')+'>'+esc(name)+':</b> '+esc(text)+'</div>');
+  diamondRoomAppend('<div class="msg'+(balao?' vipLuxMsg':'')+'"><b'+(vip>=1&&vip<=6?' class="vipLuxName"':'')+'>'+esc(name)+':</b> '+esc(text)+'</div>');
   if(uid?uid!==window.diamondUid:name!==myName)notifyNewMessage(name,text);
 });
 socket.on('receive-gift', ({ name, emoji, to, uid, txId, giftName, giftEffect, recipientUids }) => {
@@ -2436,7 +2429,7 @@ document.body.appendChild(d);
 function pickEmoji(e){let i=document.getElementById('roomInput')||document.querySelector('#room input');if(i){i.value+=e;i.focus();}let d=document.getElementById('emojiPicker');if(d)d.remove();}
 function sendRoomMsg(){const i=document.getElementById('roomInput');if(!i.value.trim())return;
   if(window.diamondTaskProgress)diamondTaskProgress('msg',1);
-  var _fxHint='';try{var _eq=JSON.parse(localStorage.getItem('myEquip')||'{}');var _vip=window.diamondVipAtual?diamondVipAtual():(+localStorage.getItem('vipLevel')||0);_fxHint=_vip+':'+(_vip>=1&&_eq.balloon==='Balão VIP1'?'1':'0');}catch(e){}
+  var _fxHint='';try{var _eq=JSON.parse(localStorage.getItem('myEquip')||'{}');var _vip=window.diamondVipAtual?diamondVipAtual():(+localStorage.getItem('vipLevel')||0);_fxHint=_vip+':'+(_vip>=1&&_eq.balloon==='Balão VIP'+Math.min(6,_vip)?'1':'0');}catch(e){}
   socket.emit('room-message',{room:currentRoomKey,name:myName,text:i.value,fxHint:_fxHint});i.value='';}
 
 const giftList=[["🎄","Feliz Natal",5999],["🎄","Árvore de Natal",9999],["🎅","Votos de Natal",16999],["⛄","Boneco de Neve",23999],["🎂","Feliz Aniversário",32999],["🎉","Aniversário",89999],["🗡️","Magic Dagger",1300],["👠","Heels",3150],["🥂","Champagne",3800],["⚔️","Curved Blade",4600],["🎁","Music Box",7360],["🍰","Dessert Table",8800],["👑","Golden Crown",9880],["🪄","Magic Carpet",10500],["🥩","Truffle Steak",12600],["🕌","Mosque",15000],["👑","Royal Crown",19800],["🧿","Amulet",22500],["🥮","Baklava",25500],["🍯","Honey Crisp",25500],["☕","Teacup",31600],["⌚","Luxury Watch",33000],["🌙","Starry Bloom",42500],["🌯","Shawarma",48000],["🐉","Gold Dragon",53000],["🏎️","Golden Sports",63000],["💰","Treasure Chest",75000],["🤴","Big Spender",79000],["🏖️","Seaside Noble",83500],["🗝️","Secret Key",92000],["🦁","Golden Lion",126000],["👸","Golden Lady",155000],["🐎","Steed",162000],["⛵","Treasure Boat",228000],["👗","Dream Dress",268885],["🦁","Lion Prestige",300000],["🏰","Diamond Castle",325000],["🐆","Leopard Lady",536885],["🏜️","Desert Princess",755000],["👑","Commander",1228000]];
@@ -3786,7 +3779,7 @@ const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
 const diamondPersistenceReady = setPersistence(auth, browserLocalPersistence).catch(()=>{});
 const db = getFirestore(app);
-window.diamondDb=db; window.diamondAuth=auth; window.diamondFs={collection,getDocs,doc,getDoc,setDoc,deleteDoc,onSnapshot,serverTimestamp,query,where,limit};
+window.diamondDb=db; window.diamondAuth=auth; window.diamondFs={collection,getDocs,doc,getDoc,setDoc,updateDoc,deleteDoc,onSnapshot,serverTimestamp,query,where,limit,arrayUnion,arrayRemove,writeBatch,runTransaction,increment,deleteField};
 let confirmationResult = null;
 let recaptchaVerifier = null;
 
@@ -5324,6 +5317,8 @@ window.openAgency = async function() {
         toast('🚪 Você não faz mais parte dessa agência');
       } else if (ag) {
         const isOwnerAg = ag.ownerUid === user.uid;
+        const isViceAg = !isOwnerAg && (ag.viceLeaderUid||'') === user.uid;
+        const canManageAg = isOwnerAg || isViceAg;
         panel.style.background = '#f4f6fb'; panel.style.color = '#171733'; panel.style.padding = '0';
         const points = ag.points || 0;
         const commission = Math.floor(points * 0.05);
@@ -5344,7 +5339,7 @@ window.openAgency = async function() {
                 <div style="flex:1">
                   <div style="font-size:15px;color:#333">💎 Total de pontos ganhos pela agência:</div>
                   <div style="font-size:38px;font-weight:900;margin:6px 0">+${points.toLocaleString('pt-BR')}</div>
-                  <div style="color:#888;font-size:13px">${esc(ag.name)} ${isOwnerAg?'👑':''} • Código ${esc(ag.code || '')}</div>
+                  <div style="color:#888;font-size:13px">${esc(ag.name)} ${isOwnerAg?'👑 Dono':isViceAg?'⭐ Vice-líder':''} • Código ${esc(ag.code || '')}</div>
                 </div>
                 ${me.photo ? `<img src="${esc(me.photo)}" style="width:74px;height:74px;border-radius:50%;object-fit:cover;border:3px solid #ede9fe">` : '<div style="font-size:64px">🏢</div>'}
               </div>
@@ -5360,6 +5355,7 @@ window.openAgency = async function() {
             </div>
             ${row('👤💰','Renda do membro','','agIncome')}
             ${row('👥⚙️','Gerenciamento de membros','','agMembers')}
+            ${canManageAg ? row('📥','Pedidos de entrada','','agJoinRequests') : ''}
             ${row('👤➕','Convite de membro','','agInvite')}
             ${row('👨‍👩‍👧','Família da Agência','','agFamily')}
             ${isOwnerAg ? row('📋','Autenticação de dados do agente', ag.verified ? '<span style="color:#16a34a;font-weight:700">Verificado</span>' : '<span style="color:#f59e0b;font-weight:700">Pendente</span>','agAuth') : ''}
@@ -5376,15 +5372,63 @@ window.openAgency = async function() {
           subView('Renda do membro', memberList.map(m=>`<div style="display:flex;align-items:center;gap:12px;background:#fff;border-radius:16px;padding:14px;margin:10px 0">${m.photo?`<img src="${esc(m.photo)}" style="width:48px;height:48px;border-radius:50%;object-fit:cover">`:'<span style="font-size:34px">👤</span>'}<div style="flex:1"><b>${esc(m.name)}</b><div style="color:#888;font-size:12px">ID ${esc(m.appId||'—')}</div></div><b>💎 ${(m.points||0).toLocaleString('pt-BR')}</b></div>`).join('') + '<p style="color:#888;font-size:13px;line-height:1.5">Os pontos de cada membro sobem quando ele recebe presentes. A comissão estimada da agência é 5% dos pontos.</p>');
         };
         body.querySelector('#agMembers').onclick = () => {
-          subView('Gestão de Membros', `<div style="font-size:18px;margin-bottom:12px"><b>Membros: ${memberCount}</b></div>` + memberList.map(m=>`<div style="display:flex;align-items:center;gap:12px;background:#fff;border-radius:16px;padding:14px;margin:10px 0">${m.photo?`<img src="${esc(m.photo)}" style="width:48px;height:48px;border-radius:50%;object-fit:cover">`:'<span style="font-size:34px">👤</span>'}<div style="flex:1"><b>${esc(m.name)}</b> ${m.uid===ag.ownerUid?'👑':''}<div style="color:#888;font-size:12px">ID ${esc(m.appId||'—')}</div></div>${isOwnerAg && m.uid!==user.uid ? `<button data-remove="${esc(m.uid)}" style="background:#e11d48;color:#fff;border:none;border-radius:10px;padding:10px 16px;font-weight:800;cursor:pointer">Remover</button>`:''}</div>`).join(''));
-          body.querySelectorAll('[data-remove]').forEach(b=>{ b.onclick = async () => {
+          const roleBadge = m => m.uid===ag.ownerUid
+            ? '<span style="background:linear-gradient(90deg,#172554,#0284c7);color:#fff;border-radius:99px;padding:3px 9px;font-size:11px;font-weight:900">👑 DONO</span>'
+            : (ag.viceLeaderUid||'')===m.uid
+              ? '<span style="background:linear-gradient(90deg,#052e16,#16a34a);color:#fff;border-radius:99px;padding:3px 9px;font-size:11px;font-weight:900">⭐ VICE-LÍDER</span>' : '';
+          subView('Gestão de Membros', `<div style="font-size:18px;margin-bottom:12px"><b>Membros: ${memberCount}</b></div>`
+            + (isOwnerAg ? '<p style="color:#666;line-height:1.5">Você pode nomear um vice-líder entre os membros. Ele aprova entradas e ajuda na gestão diária, sem apagar a agência, trocar o nome, remover você ou nomear outro vice-líder.</p>' : isViceAg ? '<p style="color:#666;line-height:1.5">Você é o vice-líder: pode aprovar entradas e remover membros comuns. Não pode apagar a agência, trocar o nome, remover o dono ou nomear outro vice-líder.</p>' : '')
+            + memberList.map(m=>`<div style="display:flex;align-items:center;gap:12px;background:#fff;border-radius:16px;padding:14px;margin:10px 0">${m.photo?`<img src="${esc(m.photo)}" style="width:48px;height:48px;border-radius:50%;object-fit:cover">`:'<span style="font-size:34px">👤</span>'}<div style="flex:1;min-width:0"><b>${esc(m.name)}</b> ${roleBadge(m)}<div style="color:#888;font-size:12px">ID ${esc(m.appId||'—')}</div></div><div style="display:flex;flex-direction:column;gap:7px">${isOwnerAg && m.uid!==user.uid ? ((ag.viceLeaderUid||'')===m.uid
+              ? `<button data-unvice="${esc(m.uid)}" style="background:#374151;color:#fff;border:none;border-radius:10px;padding:9px 12px;font-weight:800;cursor:pointer">Remover vice</button>`
+              : `<button data-vice="${esc(m.uid)}" style="background:linear-gradient(90deg,#052e16,#16a34a);color:#fff;border:none;border-radius:10px;padding:9px 12px;font-weight:800;cursor:pointer">⭐ Nomear vice</button>`) : ''}${canManageAg && m.uid!==user.uid && m.uid!==ag.ownerUid ? `<button data-remove="${esc(m.uid)}" style="background:#e11d48;color:#fff;border:none;border-radius:10px;padding:9px 12px;font-weight:800;cursor:pointer">Remover</button>`:''}</div></div>`).join(''));
+          body.querySelectorAll('[data-vice]').forEach(btn=>{ btn.onclick = async () => {
+            if(!confirm('Nomear este membro como vice-líder da agência?')) return;
+            try{
+              await updateDoc(doc(db,'agencies',me.agencyId),{viceLeaderUid:btn.dataset.vice,updatedAt:serverTimestamp()});
+              if(window.diamondAgencyInfoCache) delete window.diamondAgencyInfoCache[me.agencyId];
+              toast('⭐ Vice-líder nomeado'); openAgency();
+            }catch(e){ console.error(e); toast('❌ Confira as regras do Firestore'); }
+          };});
+          body.querySelectorAll('[data-unvice]').forEach(btn=>{ btn.onclick = async () => {
+            if(!confirm('Remover o vice-líder desta agência?')) return;
+            try{
+              await updateDoc(doc(db,'agencies',me.agencyId),{viceLeaderUid:'',updatedAt:serverTimestamp()});
+              if(window.diamondAgencyInfoCache) delete window.diamondAgencyInfoCache[me.agencyId];
+              toast('Vice-líder removido'); openAgency();
+            }catch(e){ console.error(e); toast('❌ Confira as regras do Firestore'); }
+          };});
+          body.querySelectorAll('[data-remove]').forEach(btn=>{ btn.onclick = async () => {
             if(!confirm('Remover este membro da agência?')) return;
-            await updateDoc(doc(db,'agencies',me.agencyId),{members:arrayRemove(b.dataset.remove),updatedAt:serverTimestamp()});
-            toast('Membro removido'); openAgency();
+            try{
+              const upd={members:arrayRemove(btn.dataset.remove),updatedAt:serverTimestamp()};
+              if(isOwnerAg && (ag.viceLeaderUid||'')===btn.dataset.remove) upd.viceLeaderUid='';
+              await updateDoc(doc(db,'agencies',me.agencyId),upd);
+              if(window.diamondAgencyInfoCache) delete window.diamondAgencyInfoCache[me.agencyId];
+              toast('Membro removido'); openAgency();
+            }catch(e){ console.error(e); toast('❌ Confira as regras do Firestore'); }
           };});
         };
+        const joinReqBtn = body.querySelector('#agJoinRequests');
+        if (joinReqBtn) joinReqBtn.onclick = async () => {
+          subView('Pedidos de entrada', '<p style="color:#666">Carregando pedidos...</p>');
+          try{
+            const snap=await getDocs(query(collection(db,'agencyJoinRequests'),where('agencyId','==',me.agencyId),where('status','==','pending'),limit(50)));
+            const reqs=snap.docs.map(d=>({uid:d.id,...d.data()}));
+            subView('Pedidos de entrada', reqs.length ? reqs.map(r=>`<div style="display:flex;align-items:center;gap:12px;background:#fff;border-radius:16px;padding:14px;margin:10px 0">${r.photo?`<img src="${esc(r.photo)}" style="width:48px;height:48px;border-radius:50%;object-fit:cover">`:'<span style="font-size:34px">👤</span>'}<div style="flex:1;min-width:0"><b>${esc(r.name||'Usuário')}</b><div style="color:#888;font-size:12px">ID ${esc(r.appId||'—')}</div></div><div style="display:flex;flex-direction:column;gap:7px"><button data-join-ok="${esc(r.uid)}" style="background:#16a34a;color:#fff;border:none;border-radius:10px;padding:9px 12px;font-weight:800;cursor:pointer">✅ Aprovar</button><button data-join-no="${esc(r.uid)}" style="background:#e11d48;color:#fff;border:none;border-radius:10px;padding:9px 12px;font-weight:800;cursor:pointer">❌ Recusar</button></div></div>`).join('')
+              : '<p style="color:#666;text-align:center;padding:24px 0">Nenhum pedido de entrada pendente.</p>');
+            const decide=async (uid,status)=>{
+              try{
+                await updateDoc(doc(db,'agencyJoinRequests',uid),{status:status,decidedBy:user.uid,decidedByName:me.customName||me.name||user.displayName||(isOwnerAg?'Dono':'Vice-líder'),updatedAt:serverTimestamp()});
+                if(window.diamondNotify) window.diamondNotify(uid,{type:'agency_join',title:'Entrada na agência',text:status==='approved'?'Seu pedido para entrar na agência '+ag.name+' foi aprovado! Abra Perfil → Agência para entrar.':'Seu pedido para entrar na agência '+ag.name+' foi recusado.',preview:'Agência '+ag.name+': '+(status==='approved'?'entrada aprovada':'entrada recusada'),action:'agency'});
+                toast(status==='approved'?'✅ Entrada aprovada':'❌ Entrada recusada'); openAgency();
+              }catch(e){ console.error(e); toast('❌ Confira as regras do Firestore'); }
+            };
+            body.querySelectorAll('[data-join-ok]').forEach(btn=>{btn.onclick=()=>decide(btn.dataset.joinOk,'approved');});
+            body.querySelectorAll('[data-join-no]').forEach(btn=>{btn.onclick=()=>decide(btn.dataset.joinNo,'rejected');});
+          }catch(e){ console.error(e); subView('Pedidos de entrada','<p style="color:#e11d48">Não consegui carregar os pedidos. Confira as regras do Firestore.</p>'); }
+        };
         body.querySelector('#agInvite').onclick = () => {
-          subView('Convite de membro', `<div style="background:#fff;border-radius:18px;padding:22px;text-align:center"><div style="color:#888">Código de convite da agência</div><div style="font-size:30px;font-weight:900;letter-spacing:1px;margin:12px 0">${esc(ag.code||'')}</div><p style="color:#888;line-height:1.6">Envie este código para o usuário. Ele entra em Perfil → Agência → Entrar na agência e cola o código.</p><button id="copyAgCode" style="background:linear-gradient(90deg,#7c3aed,#db2777);color:#fff;border:none;border-radius:14px;padding:15px 26px;font-size:16px;font-weight:900;cursor:pointer">📋 Copiar código</button></div>`);
+          subView('Convite de membro', `<div style="background:#fff;border-radius:18px;padding:22px;text-align:center"><div style="color:#888">Código de convite da agência</div><div style="font-size:30px;font-weight:900;letter-spacing:1px;margin:12px 0">${esc(ag.code||'')}</div><p style="color:#888;line-height:1.6">Envie este código para o usuário. Ele pede entrada em Perfil → Agência. O dono ou o vice-líder aprova o pedido.</p><button id="copyAgCode" style="background:linear-gradient(90deg,#7c3aed,#db2777);color:#fff;border:none;border-radius:14px;padding:15px 26px;font-size:16px;font-weight:900;cursor:pointer">📋 Copiar código</button></div>`);
           body.querySelector('#copyAgCode').onclick = async () => { try{ await navigator.clipboard.writeText(ag.code||''); toast('✅ Código copiado'); }catch(e){ toast(ag.code||''); } };
         };
         body.querySelector('#agFamily').onclick = () => openFamily();
@@ -5416,7 +5460,7 @@ window.openAgency = async function() {
         const leave = body.querySelector('#leaveAgency');
         if (leave) leave.onclick = async () => {
           if (!confirm('Sair da agência ' + ag.name + '?')) return;
-          await updateDoc(doc(db, 'agencies', me.agencyId), { members: arrayRemove(user.uid), updatedAt: serverTimestamp() });
+          await updateDoc(doc(db, 'agencies', me.agencyId), isViceAg ? { members: arrayRemove(user.uid), viceLeaderUid:'', updatedAt: serverTimestamp() } : { members: arrayRemove(user.uid), updatedAt: serverTimestamp() });
           await updateDoc(doc(db, 'users', user.uid), { agencyId: deleteField(), updatedAt: serverTimestamp() });
           toast('Você saiu da agência'); openAgency();
         };
@@ -6024,9 +6068,21 @@ window.diamondFindUidByAppId = async function(appId){
   }catch(e){return null;}
 };
 
+window.diamondAgencyInfoCache = window.diamondAgencyInfoCache || {};
+window.diamondAgencyInfo = async function(agencyId){
+  if(!agencyId) return null;
+  const cached=window.diamondAgencyInfoCache[agencyId];
+  if(cached && Date.now()-cached.at<60000) return cached.info;
+  try{
+    const snap=await getDoc(doc(db,'agencies',agencyId));
+    const info=snap.exists()?{name:snap.data().name||'',ownerUid:snap.data().ownerUid||'',viceLeaderUid:snap.data().viceLeaderUid||''}:null;
+    window.diamondAgencyInfoCache[agencyId]={at:Date.now(),info:info};
+    return info;
+  }catch(e){ return cached?cached.info:null; }
+};
 window.diamondAgencyName = async function(agencyId){
-  if(!agencyId) return '';
-  try{ const snap=await getDoc(doc(db,'agencies',agencyId)); return snap.exists()?(snap.data().name||''):''; }catch(e){ return ''; }
+  const info=await window.diamondAgencyInfo(agencyId);
+  return info?(info.name||''):'';
 };
 window.diamondLoadRoomOwnerHeader = async function(ownerUid){
   const ph=document.getElementById('roomOwnerPhoto');
@@ -6063,7 +6119,8 @@ window.openPublicProfile = async function(uid){
       +(typeof u.giftSent==='number'&&window.levelBadge?window.levelBadge(window.diamondWealthLevelFromXP?window.diamondWealthLevelFromXP(u.giftSent):_lvl(u.giftSent,1000),32):'')
       +(typeof u.giftReceived==='number'&&window.charmBadge?window.charmBadge(window.diamondCharmLevelFromXP?window.diamondCharmLevelFromXP(u.giftReceived):_lvl(u.giftReceived,800),32):'')
       +''; /* OFICIAL vai na linha das TAGs */
-    const _agencyName=u.agencyId?await diamondAgencyName(u.agencyId):'';
+    const _agencyInfo=u.agencyId&&window.diamondAgencyInfo?await diamondAgencyInfo(u.agencyId):null;
+    const _agencyName=_agencyInfo?(_agencyInfo.name||''):'';
     let _album=Array.isArray(u.albumThumbs)?u.albumThumbs.filter(x=>typeof x==='string'&&(x.indexOf('data:image')===0||x.indexOf('https://')===0)):[];
     if(!_album.length&&me&&me.uid===uid){try{const _local=JSON.parse(localStorage.getItem('diamondAlbum')||'[]');if(Array.isArray(_local))_album=_local;}catch(e){}}
     /* Moldura no perfil publico: equipada sincronizada (frameEquipped) ou,
@@ -6086,7 +6143,7 @@ window.openPublicProfile = async function(uid){
       +(function(){var crestFiles={'Brasão OFFICIAL':'/cargo-official-brasao.webp','Brasão SUPER ADMIN':'/cargo-super-admin-brasao.webp','Brasão ADMIN':'/cargo-admin-brasao.webp','Brasão MANAGER':'/cargo-manager-brasao.webp','Brasão AGENCY':'/cargo-agency-brasao.webp','Brasão BD':'/cargo-bd-brasao.webp','Brasão Lobo Lv.1':'/nivel-lobo-1-brasao.webp','Brasão Lobo Lv.10':'/nivel-lobo-10-brasao.webp','Brasão Lobo Lv.20':'/nivel-lobo-20-brasao.webp','Brasão Lobo Lv.30':'/nivel-lobo-30-brasao.webp','Brasão Lobo Lv.40':'/nivel-lobo-40-brasao.webp'};var cf=crestFiles[u.crestEquipped];return cf?'<div style="text-align:center;margin:8px 0 2px"><img src="'+cf+'" alt="'+esc(u.crestEquipped)+'" title="'+esc(u.crestEquipped)+'" style="width:84px;height:84px;object-fit:contain;filter:drop-shadow(0 0 14px rgba(246,211,101,.65))"></div>':'';})()
       +(_badges?'<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;justify-content:center;margin:14px 0">'+_badges+'</div>':'')
       +((_vip>=1&&u.medalEquipped==='Medalha VIP1')?'<div style="text-align:center;margin:2px 0 10px"><img src="/vip1-item-medalha.webp" alt="Medalha VIP1" title="Medalha VIP1" style="width:72px;height:72px;object-fit:cover;border-radius:16px;box-shadow:0 0 22px rgba(245,158,11,.75)"><div style="color:#fde68a;font-weight:900;font-size:13px;margin-top:3px">🏅 Medalha VIP1 · Urso</div></div>':'')
-      +'<div id="pubTagsRow" style="display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin:4px 0 14px">'+(window.diamondPlaquesHtml?window.diamondPlaquesHtml({uid:uid,role:u.role,vip:_vip,agencyId:u.agencyId,agencyName:_agencyName}):'')+'</div>'
+      +'<div id="pubTagsRow" style="display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin:4px 0 14px">'+(window.diamondPlaquesHtml?window.diamondPlaquesHtml({uid:uid,role:u.role,vip:_vip,agencyId:u.agencyId,agencyName:_agencyName,agencyViceLeader:!!(_agencyInfo&&_agencyInfo.viceLeaderUid===uid)}):'')+'</div>'
       +'<div style="display:flex;justify-content:space-around;margin:24px 0 10px;text-align:center;background:rgba(255,255,255,.06);border-radius:18px;padding:16px 6px"><div onclick="diamondShowFollows(\'friends\','+diamondJsArg(uid)+','+diamondJsArg(u.name||'Usuário')+')" style="cursor:pointer;flex:1"><b>'+_friends.length+'</b><br><small style="color:#cbb8e8">Amigos</small></div><div onclick="diamondShowFollows(\'following\','+diamondJsArg(uid)+','+diamondJsArg(u.name||'Usuário')+')" style="cursor:pointer;flex:1"><b>'+_following.length+'</b><br><small style="color:#cbb8e8">Seguir</small></div><div onclick="diamondShowFollows(\'followers\','+diamondJsArg(uid)+','+diamondJsArg(u.name||'Usuário')+')" style="cursor:pointer;flex:1"><b>'+_followers.length+'</b><br><small style="color:#cbb8e8">Fãs</small></div></div>'
       +'<div id="pubFaixas" style="text-align:left;margin:14px 0 4px">'+(window.diamondFaixasHtml?window.diamondFaixasHtml({uid:uid,name:u.name||'Usuário',photo:u.photo||'',agencyId:u.agencyId||'',agencyName:_agencyName,self:!!(me&&me.uid===uid)}):'')+'</div>'
       +'<div style="display:flex;justify-content:space-around;margin:10px 0 24px;text-align:center"><div><b>'+Number(u.giftSent||0).toLocaleString('pt-BR')+'</b><br><small style="color:#cbb8e8">Moedas enviadas</small></div><div><b>'+Number(u.giftReceived||0).toLocaleString('pt-BR')+'</b><br><small style="color:#cbb8e8">Diamantes recebidos</small></div></div>'
@@ -6449,8 +6506,8 @@ window.superAdminApagarSala = async function(roomId,title){
 };
 
 
-/* ===== Abertura de agência com 3 aprovações =====
-   Manager + Super Admin + Dono (Diego). Sem 1 das 3, não abre;
+/* ===== Abertura de agência com aprovação única =====
+   Qualquer um dos 3 (Manager, Super Admin ou Dono/Diego) aprovando já abre;
    qualquer recusa encerra. Segurança nas regras do Firestore:
    ninguém aprova no lugar de outro cargo nem o próprio pedido, e
    agencies/{uid} só nasce de pedido aprovado (claim em lote). */
@@ -6483,7 +6540,7 @@ function agencyRequestCard(req,slot){
   +(canDecide
     ?'<div style="display:flex;gap:10px"><button onclick="diamondAgencyDecide('+diamondJsArg(req.uid)+',\'approved\')" style="flex:1;padding:13px;border:none;border-radius:12px;background:linear-gradient(90deg,#14532d,#16a34a);color:#fff;font-weight:900;cursor:pointer">✅ Aprovar</button>'
      +'<button onclick="diamondAgencyDecide('+diamondJsArg(req.uid)+',\'rejected\')" style="flex:1;padding:13px;border:none;border-radius:12px;background:linear-gradient(90deg,#7f1d1d,#dc2626);color:#fff;font-weight:900;cursor:pointer">❌ Recusar</button></div>'
-    :(slotDef&&req.status==='pending'?'<div style="color:#fbbf24;font-size:12px;font-weight:800;text-align:center">Sua aprovação já foi registrada. Aguardando os outros cargos.</div>':''))
+    :(slotDef&&req.status==='pending'?'<div style="color:#fbbf24;font-size:12px;font-weight:800;text-align:center">Este pedido já foi decidido por você.</div>':''))
   +'</div>';
 }
 async function agencyApproversInfo(){
@@ -6493,7 +6550,7 @@ async function agencyApproversInfo(){
  }catch(e){console.warn('Aprovadores de agência:',e);return [];}
 }
 function agencyNoManagerWarn(){
- return '<div style="background:rgba(245,158,11,.14);border:1px solid #f59e0b;border-radius:14px;padding:12px 14px;margin:12px 0;color:#fde68a;font-size:13px;font-weight:700;line-height:1.5;text-align:left">⚠️ Ainda não há nenhum Manager no app. Sem a aprovação de um Manager a agência não abre — o dono precisa promover um Manager no Painel Oficial.</div>';
+ return '<div style="background:rgba(245,158,11,.14);border:1px solid #f59e0b;border-radius:14px;padding:12px 14px;margin:12px 0;color:#fde68a;font-size:13px;font-weight:700;line-height:1.5;text-align:left">ℹ️ Aprovação única: qualquer um dos cargos (Dono, Manager ou Super Admin) aprovando já abre a agência.</div>';
 }
 window.diamondLoadAgencyRequests=async function(el,slot){
  if(!el)return;
@@ -6502,7 +6559,7 @@ window.diamondLoadAgencyRequests=async function(el,slot){
   const snap=await getDocs(query(collection(db,'agencyRequests'),where('status','==','pending'),limit(100)));
   const reqs=snap.docs.map(function(d){return Object.assign({uid:d.id},d.data());});
   const approvers=await agencyApproversInfo();
-  const warn=approvers.some(function(a){return a.role==='manager';})?'':agencyNoManagerWarn();
+  const warn='';
   if(!reqs.length){el.innerHTML=warn+'<div style="padding:16px;color:#d8b4fe;font-weight:700">Nenhum pedido de agência pendente</div>';return;}
   el.innerHTML=warn+reqs.map(function(r){return agencyRequestCard(r,slot);}).join('');
  }catch(e){console.error(e);el.innerHTML='<div style="padding:16px;color:#fca5a5;font-weight:700">Não consegui carregar os pedidos. Confira as regras do Firestore.</div>';}
@@ -6513,7 +6570,7 @@ function agencyRefreshRequestLists(){
 window.diamondAgencyDecide=async function(reqUid,decision){
  const slot=AGENCY_SLOTS.find(function(s){return s.key===window.diamondRole;});
  if(!slot||!auth.currentUser||reqUid===auth.currentUser.uid)return;
- if(!confirm((decision==='approved'?'Aprovar':'Recusar')+' a abertura desta agência? '+(decision==='rejected'?'A recusa encerra o pedido sem criar a agência.':'Ela só abre com as 3 aprovações: Manager, Super Admin e Dono.')))return;
+ if(!confirm((decision==='approved'?'Aprovar':'Recusar')+' a abertura desta agência? '+(decision==='rejected'?'A recusa encerra o pedido sem criar a agência.':'Sua aprovação é única: a agência já fica aprovada, sem esperar os outros cargos.')))return;
  try{
   let reqName='',finalStatus='pending';
   await runTransaction(db,async function(tx){
@@ -6523,21 +6580,21 @@ window.diamondAgencyDecide=async function(reqUid,decision){
    const req=snap.data(); reqName=req.name||'';
    if(req.status!=='pending'||req[slot.field]!=='pending')throw new Error('já decidido');
    const next=Object.assign({},req); next[slot.field]=decision;
-   finalStatus=AGENCY_SLOTS.some(function(s){return next[s.field]==='rejected';})?'rejected'
-    :AGENCY_SLOTS.every(function(s){return next[s.field]==='approved';})?'approved':'pending';
+   finalStatus=AGENCY_SLOTS.some(function(s){return next[s.field]==='approved';})?'approved'
+    :AGENCY_SLOTS.some(function(s){return next[s.field]==='rejected';})?'rejected':'pending';
    const upd={status:finalStatus,updatedAt:serverTimestamp()};
    upd[slot.field]=decision;
    upd[slot.by]=auth.currentUser.uid;
    upd[slot.byName]=String(localStorage.getItem('diamondCustomName')||localStorage.getItem('diamondName')||auth.currentUser.displayName||slot.label).slice(0,60);
    tx.update(ref,upd);
   });
-  toast(decision==='approved'?'✅ Aprovação registrada':'❌ Pedido recusado');
+  toast(decision==='approved'?'✅ Agência aprovada':'❌ Pedido recusado');
   if(window.diamondNotify){
    const txt=finalStatus==='approved'
-    ?'Sua agência '+reqName+' foi aprovada pelo Manager, Super Admin e Dono! Abra Perfil → Agência para entrar nela.'
+    ?'Sua agência '+reqName+' foi aprovada por '+slot.label+'! Abra Perfil → Agência para entrar nela.'
     :finalStatus==='rejected'
      ?'Seu pedido de abertura da agência '+reqName+' foi recusado por '+slot.label+'. A agência não foi criada.'
-     :slot.label+' aprovou seu pedido de abertura da agência '+reqName+'. Faltam as outras aprovações.';
+     :slot.label+' aprovou seu pedido de abertura da agência '+reqName+'.';
    window.diamondNotify(reqUid,{type:'agency_request',title:'Abertura de agência',text:txt,preview:'Agência '+reqName+': '+(finalStatus==='approved'?'aprovada!':finalStatus==='rejected'?'recusada':slot.label+' aprovou'),action:'agency'});
   }
  }catch(e){console.error(e);toast('Não consegui registrar. Talvez já foi decidido ou confira as regras.');}
@@ -6553,7 +6610,7 @@ window.abrirPainelManager=function(){
   +'<img src="/cargo-manager-brasao.webp" alt="" style="width:52px;height:52px;object-fit:contain;filter:drop-shadow(0 0 10px rgba(59,130,246,.9))">'
   +'<div><h2 style="margin:0;font-size:20px;letter-spacing:1px;color:#bfdbfe">PAINEL MANAGER</h2>'
   +'<div style="color:#93c5fd;font-size:12px;font-weight:700">Pedidos de abertura de agência</div></div></div>'
-  +'<p style="color:#dbeafe;font-size:13px;line-height:1.6">A agência só abre com as 3 aprovações: <b>Manager + Super Admin + Dono</b>. Qualquer recusa encerra o pedido.</p>'
+  +'<p style="color:#dbeafe;font-size:13px;line-height:1.6">Aprovação única: <b>qualquer um</b> entre Dono, Manager e Super Admin aprovando já abre a agência. Qualquer recusa encerra o pedido.</p>'
   +'<div data-agency-reqs="manager"></div></div>';
  document.body.appendChild(p);
  window.diamondLoadAgencyRequests(p.querySelector('[data-agency-reqs]'),'manager');
@@ -6567,7 +6624,7 @@ window.diamondAbrirPedidosAgencia=function(){
   +'<div style="display:flex;align-items:center;gap:12px"><span onclick="document.getElementById(\'agencyReqPanel\').remove()" style="font-size:30px;cursor:pointer;line-height:1">‹</span>'
   +'<img src="/cargo-agency-brasao.webp" alt="" style="width:52px;height:52px;object-fit:contain;filter:drop-shadow(0 0 10px rgba(251,191,36,.9))">'
   +'<div><h2 style="margin:0;font-size:20px;letter-spacing:1px;color:#fde68a">PEDIDOS DE AGÊNCIA</h2>'
-  +'<div style="color:#d8b4fe;font-size:12px;font-weight:700">Aprovação do Dono • Manager + Super Admin + Dono</div></div></div>'
+  +'<div style="color:#d8b4fe;font-size:12px;font-weight:700">Aprovação única • Dono, Manager ou Super Admin</div></div></div>'
   +'<div data-agency-reqs="owner"></div></div>';
  document.body.appendChild(p);
  window.diamondLoadAgencyRequests(p.querySelector('[data-agency-reqs]'),'owner');
@@ -6583,14 +6640,14 @@ window.diamondAgencyRequestView=async function(body,me,btn,inp){
  }catch(e){console.warn('Pedido de agência:',e);}
  const approvers=await agencyApproversInfo();
  const managers=approvers.filter(function(a){return a.role==='manager'&&a.uid!==user.uid;});
- const warn=managers.length?'':agencyNoManagerWarn();
+ const warn='';
  if(req&&req.status==='approved'){
-  body.innerHTML='<p style="color:#4ade80;font-weight:900;line-height:1.6">🎉 Pedido aprovado pelo Manager, Super Admin e Dono!<br>Abrindo sua agência...</p>'+agencyRequestCard(req,'');
+  body.innerHTML='<p style="color:#4ade80;font-weight:900;line-height:1.6">🎉 Pedido aprovado!<br>Abrindo sua agência...</p>'+agencyRequestCard(req,'');
   try{
    const batch=writeBatch(db);
    batch.set(doc(db,'agencies',user.uid),{
     name:req.name,code:req.code,ownerUid:user.uid,ownerName:req.ownerName,
-    members:[user.uid],points:0,
+    members:[user.uid],viceLeaderUid:'',points:0,
     memberInfo:{[user.uid]:{name:req.ownerName,appId:req.appId||me.appId||'',photo:req.photo||me.photo||''}},
     createdAt:serverTimestamp(),updatedAt:serverTimestamp()
    });
@@ -6610,12 +6667,12 @@ window.diamondAgencyRequestView=async function(body,me,btn,inp){
  }
  let head='';
  if(req&&req.status==='pending'){
-  head='<p style="color:#fde68a;font-weight:900;line-height:1.6">⏳ Pedido enviado! A agência só abre com as 3 aprovações.</p>'
+  head='<p style="color:#fde68a;font-weight:900;line-height:1.6">⏳ Pedido enviado! Qualquer um dos cargos (Dono, Manager ou Super Admin) pode aprovar.</p>'
    +agencyRequestCard(req,'')+warn
    +'<button id="cancelAgencyReq" style="'+btn+';background:#374151;color:#fff">Cancelar pedido</button>'
    +'<div style="color:#777;margin:22px 0 4px">— ou entre em uma agência —</div>';
  }else{
-  head='<p style="color:#ccc;line-height:1.6">Abra sua própria agência, reúna sua família de usuários e cresça junto no Black Diamond Lives.<br><b style="color:#fde68a">A abertura precisa de 3 aprovações: Manager, Super Admin e o Dono.</b> Sem uma delas, a agência não abre.</p>'
+  head='<p style="color:#ccc;line-height:1.6">Abra sua própria agência, reúna sua família de usuários e cresça junto no Black Diamond Lives.<br><b style="color:#fde68a">A abertura tem aprovação única: Dono, Manager ou Super Admin.</b> Qualquer um aprovando já abre; qualquer recusa encerra.</p>'
    +(req&&req.status==='rejected'?'<p style="color:#fca5a5;font-weight:800;line-height:1.6">❌ Seu último pedido foi recusado. Você pode enviar um novo pedido.</p>'+agencyRequestCard(req,''):'')
    +warn
    +'<input id="agencyName" placeholder="Nome da sua agência" maxlength="40" value="'+esc(req&&req.status==='rejected'?(req.name||''):'')+'" style="'+inp+'">'
@@ -6624,7 +6681,7 @@ window.diamondAgencyRequestView=async function(body,me,btn,inp){
  }
  body.innerHTML=head
   +'<input id="agencyCode" placeholder="Código de convite da agência" style="'+inp+'">'
-  +'<button id="joinAgency" style="'+btn+';background:#26264a;color:#fff">Entrar na agência</button>';
+  +'<button id="joinAgency" style="'+btn+';background:#26264a;color:#fff">Pedir entrada na agência</button>';
  const cancel=body.querySelector('#cancelAgencyReq');
  if(cancel)cancel.onclick=async function(){
   if(!confirm('Cancelar o pedido de abertura da agência?'))return;
@@ -6649,10 +6706,10 @@ window.diamondAgencyRequestView=async function(body,me,btn,inp){
    });
    if(window.diamondNotify){
     approvers.filter(function(a){return a.uid!==user.uid;}).forEach(function(a){
-     window.diamondNotify(a.uid,{type:'agency_request',title:'Pedido de abertura de agência',text:(me.customName||me.name||'Um usuário')+' pediu a abertura da agência '+name+'. A agência só abre com Manager, Super Admin e Dono aprovando.',preview:'Pedido de agência: '+name,action:'agency'});
+     window.diamondNotify(a.uid,{type:'agency_request',title:'Pedido de abertura de agência',text:(me.customName||me.name||'Um usuário')+' pediu a abertura da agência '+name+'. Qualquer um dos cargos aprovando já abre a agência.',preview:'Pedido de agência: '+name,action:'agency'});
     });
    }
-   toast('⏳ Pedido enviado! Aguardando Manager, Super Admin e Dono.');
+   toast('⏳ Pedido enviado! Aguardando aprovação de qualquer um dos cargos.');
    openAgency();
   }catch(e){console.error(e);toast('❌ Não consegui enviar o pedido. Confira as regras.');}
  };
@@ -6663,13 +6720,13 @@ window.diamondAgencyRequestView=async function(body,me,btn,inp){
    const snap=await getDocs(query(collection(db,'agencies'),limit(100)));
    const found=snap.docs.find(function(d){return String(d.data().code||'').toUpperCase()===code;});
    if(!found)return toast('⚠️ Agência não encontrada com esse código');
-   const batch=writeBatch(db);
-   batch.set(doc(db,'agencyJoinProofs',user.uid),{uid:user.uid,agencyId:found.id,code:code,createdAt:serverTimestamp()});
-   batch.update(doc(db,'agencies',found.id),{members:arrayUnion(user.uid),['memberInfo.'+user.uid]:{name:me.customName||me.name||user.displayName||'Usuário',appId:me.appId||'',photo:me.photo||''},updatedAt:serverTimestamp()});
-   batch.update(doc(db,'users',user.uid),{agencyId:found.id,updatedAt:serverTimestamp()});
-   await batch.commit();
-   if(window.diamondPublicSyncSoon)diamondPublicSyncSoon();
-   toast('🎉 Você entrou na agência '+found.data().name+'!');
+   await setDoc(doc(db,'agencyJoinRequests',user.uid),{
+    uid:user.uid,agencyId:found.id,agencyName:found.data().name||'',code:code,
+    name:me.customName||me.name||user.displayName||'Usuário',appId:me.appId||'',
+    photo:(me.photo&&me.photo.length<=390000)?me.photo:'',
+    status:'pending',decidedBy:'',decidedByName:'',
+    createdAt:serverTimestamp(),updatedAt:serverTimestamp()});
+   toast('⏳ Pedido enviado! Aguardando dono ou vice-líder aprovar.');
    openAgency();
   }catch(e){console.error(e);toast('❌ Não consegui entrar. Confira as regras.');}
  };
@@ -6747,14 +6804,15 @@ window.openReseller = async function(){
   let old=document.getElementById('resellerPanel'); if(old)old.remove();
   const p=document.createElement('div'); p.id='resellerPanel';
   p.style.cssText='position:fixed;inset:0;z-index:10002;background:linear-gradient(170deg,#2a0a3a,#0b0b1e);color:#fff;overflow:auto;padding:18px';
-  const packs=[[23000,'3,30'],[46000,'6,60'],[92000,'13,00'],[138000,'19,50'],[184000,'25,90'],[230000,'32,40'],[276000,'38,80'],[322000,'45,20'],[368000,'51,70'],[414000,'58,20'],[460000,'64,60'],[552000,'77,50'],[782000,'110,00'],[928000,'129,00'],[1150000,'161,40'],[1564000,'219,50'],[2300000,'322,80'],[4600000,'645,50'],[9200000,'1.290,00']];
+  const stockPacks=[[3484848,'R$ 500,00 (estoque revendedor)','500,00','650,00','150,00'],[6969697,'R$ 1.000,00 (estoque revendedor)','1.000,00','1.300,00','300,00'],[13939394,'R$ 2.000,00 (estoque revendedor)','2.000,00','2.600,00','600,00']];
+  const stockCards=stockPacks.map(pk=>'<div style="background:rgba(255,255,255,.07);border:1px solid #ffd700;border-radius:16px;padding:16px;margin:10px 0;text-align:left"><div style="font-size:22px">🪙 <b>'+pk[0].toLocaleString('pt-BR')+' moedas</b></div><div style="margin:8px 0;color:#e9d5ff">Você paga: <b style="color:#ffd700">R$ '+pk[2]+'</b><br>Vendendo tudo: <b>R$ '+pk[3]+'</b><br>Seu lucro: <b style="color:#4ade80">R$ '+pk[4]+' (30%)</b></div><button onclick="openPixOrder('+pk[0]+',\''+pk[1]+'\')" style="width:100%;padding:14px;border:none;border-radius:12px;background:linear-gradient(90deg,#b45309,#f59e0b);color:#fff;font-size:16px;font-weight:900;cursor:pointer">Comprar estoque via Pix</button></div>').join('');
   let body='<div style="max-width:480px;margin:auto"><span onclick="document.getElementById(\'resellerPanel\').remove()" style="font-size:28px;cursor:pointer">‹</span><h2 style="text-align:center">🏪 Revendedor Oficial</h2>';
   if(role!=='reseller'&&role!=='owner'){
-    body+='<div style="background:rgba(255,215,0,.1);border:1px solid #ffd700;border-radius:16px;padding:20px;text-align:center"><p>Compre moedas com preço de revenda e venda para seus clientes com lucro.</p><p style="color:#cbb8e8">Para virar revendedor oficial, fale com a administração:</p><b style="font-size:20px">WhatsApp 011 95859-1518</b></div>';
+    body+='<div style="background:rgba(255,215,0,.1);border:1px solid #ffd700;border-radius:16px;padding:20px;text-align:center"><p>Compre estoque de moedas a partir de <b>R$ 500</b> e venda para seus clientes com <b>30% de lucro</b>.</p><p style="color:#cbb8e8">Para virar revendedor oficial, fale com a administração:</p><b style="font-size:20px">WhatsApp 011 95859-1518</b></div><h3 style="margin:22px 0 4px">📦 Estoque de revendedor</h3><p style="color:#cbb8e8;font-size:13px">Valor mínimo: R$ 500. Só revendedor oficial compra estoque.</p>'+stockCards.replace(/<button[^>]*>Comprar estoque via Pix<\/button>/g,'');
   }else{
-    body+='<p style="text-align:center;color:#cbb8e8">Preço de revenda · Pix para a chave oficial</p><div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px">'
-    +packs.map(pk=>'<button onclick="openPixOrder('+pk[0]+',\'R$ '+pk[1]+' (revenda)\')" style="background:rgba(255,255,255,.07);border:1px solid #ffd700;border-radius:14px;padding:14px 4px;color:#fff;cursor:pointer"><div style="font-size:20px">🪙</div><b>'+pk[0].toLocaleString('pt-BR')+'</b><div style="color:#ffd700;font-size:13px;margin-top:4px">R$ '+pk[1]+'</div></button>').join('')
-    +'</div><h3 style="margin:24px 0 8px">📤 Enviar moedas para cliente</h3>'
+    body+='<p style="text-align:center;color:#cbb8e8">Estoque mínimo R$ 500 · Pix para a chave oficial · moedas liberadas após confirmação, sem fiado</p><h3 style="margin:18px 0 4px">📦 Comprar estoque</h3>'
+    +stockCards
+    +'<h3 style="margin:24px 0 8px">📤 Enviar moedas para cliente</h3>'
     +'<input id="rsClientId" placeholder="ID do cliente" inputmode="numeric" style="display:block;width:100%;margin:8px 0;padding:14px;border:none;border-radius:12px;font-size:16px;box-sizing:border-box">'
     +'<input id="rsAmount" type="number" placeholder="Quantidade de moedas" style="display:block;width:100%;margin:8px 0;padding:14px;border:none;border-radius:12px;font-size:16px;box-sizing:border-box">'
     +'<button id="rsSend" style="width:100%;padding:15px;border:none;border-radius:12px;background:linear-gradient(90deg,#b45309,#f59e0b);color:#fff;font-size:16px;font-weight:900;cursor:pointer">Enviar moedas</button>'
@@ -6792,7 +6850,7 @@ window.openReseller = async function(){
   };
 };
 window.DIAMOND_RECHARGE_PACKS=[[23000,'R$ 4,29','R$ 3,30 (revenda)'],[46000,'R$ 8,58','R$ 6,60 (revenda)'],[92000,'R$ 16,90','R$ 13,00 (revenda)'],[138000,'R$ 25,35','R$ 19,50 (revenda)'],[184000,'R$ 33,67','R$ 25,90 (revenda)'],[230000,'R$ 42,12','R$ 32,40 (revenda)'],[276000,'R$ 50,44','R$ 38,80 (revenda)'],[322000,'R$ 58,76','R$ 45,20 (revenda)'],[368000,'R$ 67,21','R$ 51,70 (revenda)'],[414000,'R$ 75,66','R$ 58,20 (revenda)'],[460000,'R$ 83,98','R$ 64,60 (revenda)'],[552000,'R$ 100,75','R$ 77,50 (revenda)'],[782000,'R$ 143,00','R$ 110,00 (revenda)'],[928000,'R$ 167,70','R$ 129,00 (revenda)'],[1150000,'R$ 209,82','R$ 161,40 (revenda)'],[1564000,'R$ 285,35','R$ 219,50 (revenda)'],[2300000,'R$ 419,64','R$ 322,80 (revenda)'],[4600000,'R$ 839,15','R$ 645,50 (revenda)'],[9200000,'R$ 1.677,00','R$ 1.290,00 (revenda)']];
-window.diamondValidRecharge=function(coins,price){return window.DIAMOND_RECHARGE_PACKS.some(pk=>pk[0]===Number(coins)&&(pk[1]===price||pk[2]===price));};
+window.DIAMOND_STOCK_PACKS=[[3484848,'R$ 500,00 (estoque revendedor)',500,650,150],[6969697,'R$ 1.000,00 (estoque revendedor)',1000,1300,300],[13939394,'R$ 2.000,00 (estoque revendedor)',2000,2600,600]];window.diamondStockPack=function(coins,price){return window.DIAMOND_STOCK_PACKS.find(pk=>pk[0]===Number(coins)&&pk[1]===price)||null;};window.diamondValidRecharge=function(coins,price){return window.DIAMOND_RECHARGE_PACKS.some(pk=>pk[0]===Number(coins)&&(pk[1]===price||pk[2]===price))||!!window.diamondStockPack(coins,price);};
 window.diamondWithdrawCents=function(n){return Math.round(Number(n)*29/3000);};
 window.diamondWithdrawValue=function(n){return 'R$ '+(window.diamondWithdrawCents(n)/100).toFixed(2).replace('.',',');};
 window.diamondValidPix=function(pix){
@@ -6902,11 +6960,13 @@ window.openPixOrder = function(coinsAmount, price){
   let old=document.getElementById('pixPanel'); if(old)old.remove();
   const p=document.createElement('div'); p.id='pixPanel';
   p.style.cssText='position:fixed;inset:0;z-index:10002;background:linear-gradient(170deg,#2a0a3a,#0b0b1e);color:#fff;overflow:auto;padding:18px';
-  p.innerHTML='<div style="max-width:440px;margin:auto;text-align:center"><span onclick="document.getElementById(\'pixPanel\').remove()" style="float:left;font-size:28px;cursor:pointer">‹</span><h2>💰 Recarga via Pix</h2>'
+  const stockPk=window.diamondStockPack?window.diamondStockPack(coinsAmount,price):null;
+  p.innerHTML='<div style="max-width:440px;margin:auto;text-align:center"><span onclick="document.getElementById(\'pixPanel\').remove()" style="float:left;font-size:28px;cursor:pointer">‹</span><h2>'+(stockPk?'📦 Estoque de revendedor via Pix':'💰 Recarga via Pix')+'</h2>'
   +'<div style="background:rgba(255,215,0,.12);border:1px solid #ffd700;border-radius:18px;padding:22px;margin:18px 0"><div style="font-size:34px">🪙</div><b style="font-size:26px">'+coinsAmount.toLocaleString('pt-BR')+' moedas</b><div style="color:#ffd700;font-size:22px;font-weight:900;margin-top:6px">'+price+'</div></div>'
   +'<p>Faça o Pix para a chave abaixo (CPF · Caixa Econômica Federal):</p>'
   +'<div style="background:#fff;color:#111;border-radius:14px;padding:16px;font-size:24px;font-weight:900;letter-spacing:1px">87168766287</div>'
   +'<button onclick="navigator.clipboard&&navigator.clipboard.writeText(\'87168766287\');toast(\'✅ Chave Pix copiada\')" style="width:100%;margin:12px 0;padding:14px;border:none;border-radius:12px;background:#374151;color:#fff;font-weight:800;cursor:pointer">📋 Copiar chave Pix</button>'
+  +(stockPk?'<p style="color:#cbb8e8">Vendendo todo o estoque você recebe <b>R$ '+stockPk[3].toLocaleString('pt-BR',{minimumFractionDigits:2})+'</b> e lucra <b style="color:#4ade80">R$ '+stockPk[4].toLocaleString('pt-BR',{minimumFractionDigits:2})+' (30%)</b>. Sem fiado: o estoque só cai após a confirmação do Pix no Painel Oficial.</p>':'')
   +'<p style="color:#cbb8e8">Depois de pagar, toque no botão abaixo. Suas moedas são liberadas após a confirmação do pagamento.</p>'
   +'<button id="pixPaidBtn" style="width:100%;padding:16px;border:none;border-radius:14px;background:linear-gradient(90deg,#059669,#10b981);color:#fff;font-size:17px;font-weight:900;cursor:pointer">✅ Já paguei</button>'
   +'<p style="color:#cbb8e8;font-size:13px">Dúvidas: WhatsApp 011 95859-1518</p></div>';
@@ -6922,11 +6982,12 @@ window.openPixOrder = function(coinsAmount, price){
         const [me,lockSnap]=await Promise.all([tx.get(userRef),tx.get(lockRef)]);
         if(lockSnap.exists())throw new Error('recarga-pendente');
         const md=me.exists()?me.data():{};
+        if(stockPk&&md.role!=='reseller'&&md.role!=='owner')throw new Error('estoque-so-revendedor');
         tx.set(lockRef,{uid:user.uid,kind:'recharge',orderId:orderRef.id,createdAt:serverTimestamp()});
         tx.set(orderRef,{uid:user.uid,name:md.customName||md.name||user.displayName||'Usuário',appId:md.appId||'',coins:coinsAmount,price:price,status:'pending',createdAt:serverTimestamp()});
       });
       p.innerHTML='<div style="max-width:440px;margin:80px auto;text-align:center"><div style="font-size:60px">✅</div><h2>Pedido enviado!</h2><p style="color:#cbb8e8">Assim que o pagamento for confirmado, suas '+coinsAmount.toLocaleString('pt-BR')+' moedas caem na sua conta.</p><button onclick="document.getElementById(\'pixPanel\').remove()" style="width:100%;padding:15px;border:none;border-radius:12px;background:linear-gradient(90deg,#b45309,#f59e0b);color:#fff;font-weight:900;cursor:pointer">Voltar</button></div>';
-    }catch(e){console.error(e);this.disabled=false;this.textContent='✅ Já paguei';toast(e&&e.message==='recarga-pendente'?'⚠️ Você já tem este pacote em análise. Aguarde a confirmação.':'❌ Não consegui enviar. Confira as regras.');}
+    }catch(e){console.error(e);this.disabled=false;this.textContent='✅ Já paguei';toast(e&&e.message==='recarga-pendente'?'⚠️ Você já tem este pacote em análise. Aguarde a confirmação.':e&&e.message==='estoque-so-revendedor'?'⚠️ Estoque só para revendedor oficial. Fale com a administração no WhatsApp 011 95859-1518.':'❌ Não consegui enviar. Confira as regras.');}
   };
 };
 window.openRechargeOrders = async function(){
@@ -6940,7 +7001,7 @@ window.openRechargeOrders = async function(){
     const snap=await getDocs(query(collection(db,'rechargeOrders'),where('status','==','pending'),limit(100)));
     const list=[]; snap.forEach(d=>list.push({id:d.id,...d.data()}));
     if(!list.length){body.textContent='Nenhum pedido pendente. 🎉';return;}
-    body.innerHTML=list.map(o=>'<div style="background:rgba(255,255,255,.07);border:1px solid rgba(255,215,0,.4);border-radius:16px;padding:14px;margin:10px 0;text-align:left"><b>'+esc(o.name)+'</b> <span style="color:#cbb8e8">ID '+esc(o.appId||'—')+'</span><div style="margin:6px 0">🪙 '+Number(o.coins).toLocaleString('pt-BR')+' moedas · <b style="color:#ffd700">'+esc(o.price)+'</b></div><div style="display:flex;gap:8px"><button onclick="confirmRecharge('+diamondJsArg(o.id)+','+diamondJsArg(o.uid)+','+(Number(o.coins)||0)+')" style="flex:1;padding:12px;border:none;border-radius:10px;background:#059669;color:#fff;font-weight:900;cursor:pointer">✅ Confirmar Pix</button><button onclick="rejectRecharge('+diamondJsArg(o.id)+')" style="flex:1;padding:12px;border:none;border-radius:10px;background:#7f1d1d;color:#fff;font-weight:900;cursor:pointer">❌ Recusar</button></div></div>').join('');
+    body.innerHTML=list.map(o=>'<div style="background:rgba(255,255,255,.07);border:1px solid rgba(255,215,0,.4);border-radius:16px;padding:14px;margin:10px 0;text-align:left">'+(window.diamondStockPack&&window.diamondStockPack(o.coins,o.price)?'<div style="color:#4ade80;font-weight:900;margin-bottom:6px">📦 ESTOQUE DE REVENDEDOR</div>':'')+'<b>'+esc(o.name)+'</b> <span style="color:#cbb8e8">ID '+esc(o.appId||'—')+'</span><div style="margin:6px 0">🪙 '+Number(o.coins).toLocaleString('pt-BR')+' moedas · <b style="color:#ffd700">'+esc(o.price)+'</b></div><div style="display:flex;gap:8px"><button onclick="confirmRecharge('+diamondJsArg(o.id)+','+diamondJsArg(o.uid)+','+(Number(o.coins)||0)+')" style="flex:1;padding:12px;border:none;border-radius:10px;background:#059669;color:#fff;font-weight:900;cursor:pointer">✅ Confirmar Pix</button><button onclick="rejectRecharge('+diamondJsArg(o.id)+')" style="flex:1;padding:12px;border:none;border-radius:10px;background:#7f1d1d;color:#fff;font-weight:900;cursor:pointer">❌ Recusar</button></div></div>').join('');
   }catch(e){console.error(e);body.textContent='Não consegui carregar. Confira as regras.';}
 };
 window.confirmRecharge = async function(orderId){
@@ -9058,7 +9119,7 @@ window.previewFloat=function(img,name){
 window.backpackCat='frame';
 window.openBackpack=function(){
   var old=document.getElementById('backpackScreen'); if(old)old.remove();
-  var cats=[['frame','Moldura de perfil'],['vehicle','Veículo virtual'],['voice','Efeito de falando'],['balloon','Balão de chat'],['float','Efeito flutuante na tela'],['brasao','Brasão'],['entrada','Entrada'],['medal','Medalha']];
+  var cats=[['frame','Moldura de perfil'],['vehicle','Veículo virtual'],['voice','Efeito de falando'],['balloon','Balão de chat'],['float','Efeito flutuante na tela'],['brasao','Brasão'],['entrada','Entrada'],['medal','Medalha'],['cartao','Cartão VIP'],['tag','TAG VIP']];
   var owned=window.diamondNormalizeOwnedList?diamondNormalizeOwnedList(window.diamondSafeParse(localStorage.getItem('diamondOwned')||'[]',[])):[];
   var equip={}; try{equip=JSON.parse(localStorage.getItem('myEquip')||'{}');}catch(e){}
   if(!equip||typeof equip!=='object'||Array.isArray(equip))equip={};
@@ -9131,7 +9192,7 @@ window.backpackArt=function(rawO,cat){
   cat=cat||o.cat||'';
   if(cat==='entrance')cat='entrada';
   if(o.cat==='gift'&&o.icon&&o.icon.charAt(0)==='/')return o.icon;
-  var vip1Art={'Moldura VIP1':'/vip1-moldura.webp','Entrada VIP1':'/vip1-item-entrada.webp','Balão VIP1':'/vip1-item-balao.webp','Medalha VIP1':'/vip1-item-medalha.webp','Veículo VIP1':'/vip1-item-veiculo.webp'};
+  var vip1Art={'Moldura VIP1':'/vip1-moldura-luxo.webp','Moldura VIP2':'/vip2-moldura-luxo.webp','Moldura VIP3':'/vip3-moldura-luxo.webp','Moldura VIP4':'/vip4-moldura-luxo.webp','Moldura VIP5':'/vip5-moldura-luxo.webp','Moldura VIP6':'/vip6-moldura-luxo.webp','Entrada VIP1':'/vip1-item-entrada.webp','Balão VIP1':'/vip1-item-balao.webp','Medalha VIP1':'/vip1-item-medalha.webp','Veículo VIP1':'/vip1-item-veiculo.webp'};
   if(vip1Art[o.name])return vip1Art[o.name];
   if(o.name==='Moldura NEW')return '/moldura-new.webp';
   var _lobo=o.name.match(/Entrada Lobo Lv\.(\d+)/);
@@ -10288,11 +10349,11 @@ window.diamondFrameFitData={
  'Moldura Lobo Lv.20':[30,46],'Moldura Lobo Lv.30':[30,46],'Moldura Lobo Lv.40':[30,46],
  'Moldura NEW':[38,52],'Moldura VIP1':[38,52],'Moldura OFFICIAL':[51,45],'Moldura SUPER ADMIN':[50,47],'Moldura ADMIN':[51,46],'Moldura MANAGER':[49,48],'Moldura AGENCY':[53,49],'Moldura BD':[49,48],'Moldura SUPER ADMIN TESTE':[44,47],'Moldura ADMIN TESTE':[48,46],'__oficial':[51,45]
 };
-window.diamondFrameFiles={'Moldura do Rei':'/moldura-rei.webm','Moldura King':'/moldura-king.webm','Moldura Cavaleiro Roxo':'/moldura-cavaleiro.webm','Moldura Fênix Dourada':'/moldura-fenix.webm','Moldura Manager':'/moldura-manager.webm','Moldura Coroa Dourada':'/moldura-luxo-01.webm','Moldura Coração Rosa':'/moldura-luxo-02.webm','Moldura Louros Dourados':'/moldura-luxo-03.webm','Moldura Rosa e Azul':'/moldura-luxo-04.webm','Moldura Flores Roxas':'/moldura-luxo-05.webm','Moldura Lua Dourada':'/moldura-luxo-06.webm','Moldura Cristal Rosa':'/moldura-luxo-07.webm','Moldura Asas Douradas':'/moldura-luxo-08.webm','Moldura Lobo Lv.1':'/nivel-lobo-1-moldura.webm','Moldura Lobo Lv.10':'/nivel-lobo-10-moldura.webm','Moldura Lobo Lv.20':'/nivel-lobo-20-moldura.webm','Moldura Lobo Lv.30':'/nivel-lobo-30-moldura.webm','Moldura Lobo Lv.40':'/nivel-lobo-40-moldura.webm','Moldura NEW':'/moldura-new.webp','Moldura VIP1':'/vip1-moldura.webm','Moldura OFFICIAL':'/cargo-official-moldura.webm','Moldura SUPER ADMIN':'/cargo-super-admin-moldura.webm','Moldura ADMIN':'/cargo-admin-moldura.webm','Moldura MANAGER':'/cargo-manager-moldura.webm','Moldura AGENCY':'/cargo-agency-moldura.webm','Moldura BD':'/cargo-bd-moldura.webm','Moldura SUPER ADMIN TESTE':'/cargo-super-admin-teste-moldura.webm','Moldura ADMIN TESTE':'/cargo-admin-teste-moldura.webm'};
+window.diamondFrameFiles={'Moldura do Rei':'/moldura-rei.webm','Moldura King':'/moldura-king.webm','Moldura Cavaleiro Roxo':'/moldura-cavaleiro.webm','Moldura Fênix Dourada':'/moldura-fenix.webm','Moldura Manager':'/moldura-manager.webm','Moldura Coroa Dourada':'/moldura-luxo-01.webm','Moldura Coração Rosa':'/moldura-luxo-02.webm','Moldura Louros Dourados':'/moldura-luxo-03.webm','Moldura Rosa e Azul':'/moldura-luxo-04.webm','Moldura Flores Roxas':'/moldura-luxo-05.webm','Moldura Lua Dourada':'/moldura-luxo-06.webm','Moldura Cristal Rosa':'/moldura-luxo-07.webm','Moldura Asas Douradas':'/moldura-luxo-08.webm','Moldura Lobo Lv.1':'/nivel-lobo-1-moldura.webm','Moldura Lobo Lv.10':'/nivel-lobo-10-moldura.webm','Moldura Lobo Lv.20':'/nivel-lobo-20-moldura.webm','Moldura Lobo Lv.30':'/nivel-lobo-30-moldura.webm','Moldura Lobo Lv.40':'/nivel-lobo-40-moldura.webm','Moldura NEW':'/moldura-new.webp','Moldura VIP1':'/vip1-moldura-luxo.webm','Moldura VIP2':'/vip2-moldura-luxo.webm','Moldura VIP3':'/vip3-moldura-luxo.webm','Moldura VIP4':'/vip4-moldura-luxo.webm','Moldura VIP5':'/vip5-moldura-luxo.webm','Moldura VIP6':'/vip6-moldura-luxo.webm','Moldura OFFICIAL':'/cargo-official-moldura.webm','Moldura SUPER ADMIN':'/cargo-super-admin-moldura.webm','Moldura ADMIN':'/cargo-admin-moldura.webm','Moldura MANAGER':'/cargo-manager-moldura.webm','Moldura AGENCY':'/cargo-agency-moldura.webm','Moldura BD':'/cargo-bd-moldura.webm','Moldura SUPER ADMIN TESTE':'/cargo-super-admin-teste-moldura.webm','Moldura ADMIN TESTE':'/cargo-admin-teste-moldura.webm'};
 /* Fallback sem preto: aparelhos/WebView que nao renderizam transparencia
    de video VP9 mostram quadrado preto. Cada moldura animada tem WebP
    transparente (frame do video com alpha) com brilho CSS. */
-window.diamondFrameFallbacks={'Moldura do Rei':'/moldura-rei.webp','Moldura King':'/moldura-king.webp','Moldura Cavaleiro Roxo':'/moldura-cavaleiro.webp','Moldura Fênix Dourada':'/moldura-fenix.webp','Moldura Manager':'/moldura-manager.webp','Moldura Coroa Dourada':'/moldura-luxo-01.webp','Moldura Coração Rosa':'/moldura-luxo-02.webp','Moldura Louros Dourados':'/moldura-luxo-03.webp','Moldura Rosa e Azul':'/moldura-luxo-04.webp','Moldura Flores Roxas':'/moldura-luxo-05.webp','Moldura Lua Dourada':'/moldura-luxo-06.webp','Moldura Cristal Rosa':'/moldura-luxo-07.webp','Moldura Asas Douradas':'/moldura-luxo-08.webp','Moldura Lobo Lv.1':'/nivel-lobo-1-moldura.webp','Moldura Lobo Lv.10':'/nivel-lobo-10-moldura.webp','Moldura Lobo Lv.20':'/nivel-lobo-20-moldura.webp','Moldura Lobo Lv.30':'/nivel-lobo-30-moldura.webp','Moldura Lobo Lv.40':'/nivel-lobo-40-moldura.webp','Moldura NEW':'/moldura-new.webp','Moldura VIP1':'/vip1-moldura.webp','Moldura OFFICIAL':'/cargo-official-moldura.webp','Moldura SUPER ADMIN':'/cargo-super-admin-moldura.webp','Moldura ADMIN':'/cargo-admin-moldura.webp','Moldura MANAGER':'/cargo-manager-moldura.webp','Moldura AGENCY':'/cargo-agency-moldura.webp','Moldura BD':'/cargo-bd-moldura.webp','Moldura SUPER ADMIN TESTE':'/cargo-super-admin-teste-moldura.webp','Moldura ADMIN TESTE':'/cargo-admin-teste-moldura.webp','__oficial':'/cargo-official-moldura.webp'};
+window.diamondFrameFallbacks={'Moldura do Rei':'/moldura-rei.webp','Moldura King':'/moldura-king.webp','Moldura Cavaleiro Roxo':'/moldura-cavaleiro.webp','Moldura Fênix Dourada':'/moldura-fenix.webp','Moldura Manager':'/moldura-manager.webp','Moldura Coroa Dourada':'/moldura-luxo-01.webp','Moldura Coração Rosa':'/moldura-luxo-02.webp','Moldura Louros Dourados':'/moldura-luxo-03.webp','Moldura Rosa e Azul':'/moldura-luxo-04.webp','Moldura Flores Roxas':'/moldura-luxo-05.webp','Moldura Lua Dourada':'/moldura-luxo-06.webp','Moldura Cristal Rosa':'/moldura-luxo-07.webp','Moldura Asas Douradas':'/moldura-luxo-08.webp','Moldura Lobo Lv.1':'/nivel-lobo-1-moldura.webp','Moldura Lobo Lv.10':'/nivel-lobo-10-moldura.webp','Moldura Lobo Lv.20':'/nivel-lobo-20-moldura.webp','Moldura Lobo Lv.30':'/nivel-lobo-30-moldura.webp','Moldura Lobo Lv.40':'/nivel-lobo-40-moldura.webp','Moldura NEW':'/moldura-new.webp','Moldura VIP1':'/vip1-moldura-luxo.webp','Moldura OFFICIAL':'/cargo-official-moldura.webp','Moldura SUPER ADMIN':'/cargo-super-admin-moldura.webp','Moldura ADMIN':'/cargo-admin-moldura.webp','Moldura MANAGER':'/cargo-manager-moldura.webp','Moldura AGENCY':'/cargo-agency-moldura.webp','Moldura BD':'/cargo-bd-moldura.webp','Moldura SUPER ADMIN TESTE':'/cargo-super-admin-teste-moldura.webp','Moldura ADMIN TESTE':'/cargo-admin-teste-moldura.webp','__oficial':'/cargo-official-moldura.webp'};
 window.diamondNoVideoAlpha=function(){
  try{if(localStorage.getItem('diamondNoVideoAlpha')==='1')return true;}catch(e){}
  /* WebView de reserva do APK (UA com "; wv)"): nao compoe alpha de video */
@@ -10403,7 +10464,7 @@ setInterval(function(){
   return;
  }
  var eq={}; try{eq=JSON.parse(localStorage.getItem('myEquip')||'{}');}catch(e){}
- var animadas=['Moldura do Rei','Moldura King','Moldura Cavaleiro Roxo','Moldura Fênix Dourada','Moldura Manager','Moldura Coroa Dourada','Moldura Coração Rosa','Moldura Louros Dourados','Moldura Rosa e Azul','Moldura Flores Roxas','Moldura Lua Dourada','Moldura Cristal Rosa','Moldura Asas Douradas','Moldura Lobo Lv.1','Moldura Lobo Lv.10','Moldura Lobo Lv.20','Moldura Lobo Lv.30','Moldura Lobo Lv.40','Moldura NEW','Moldura VIP1','Moldura OFFICIAL','Moldura SUPER ADMIN','Moldura ADMIN','Moldura MANAGER','Moldura AGENCY','Moldura BD','Moldura SUPER ADMIN TESTE','Moldura ADMIN TESTE'];
+ var animadas=['Moldura do Rei','Moldura King','Moldura Cavaleiro Roxo','Moldura Fênix Dourada','Moldura Manager','Moldura Coroa Dourada','Moldura Coração Rosa','Moldura Louros Dourados','Moldura Rosa e Azul','Moldura Flores Roxas','Moldura Lua Dourada','Moldura Cristal Rosa','Moldura Asas Douradas','Moldura Lobo Lv.1','Moldura Lobo Lv.10','Moldura Lobo Lv.20','Moldura Lobo Lv.30','Moldura Lobo Lv.40','Moldura NEW','Moldura VIP1','Moldura VIP2','Moldura VIP3','Moldura VIP4','Moldura VIP5','Moldura VIP6','Moldura OFFICIAL','Moldura SUPER ADMIN','Moldura ADMIN','Moldura MANAGER','Moldura AGENCY','Moldura BD','Moldura SUPER ADMIN TESTE','Moldura ADMIN TESTE'];
  if(animadas.indexOf(eq.frame)>=0){document.querySelectorAll('#oficialFrame').forEach(function(el){el.remove()});return;}
  var _of=document.getElementById('oficialFrame');
  if(_of&&window.diamondNoVideoAlpha&&window.diamondNoVideoAlpha()&&_of.tagName==='VIDEO'){_of.remove();_of=null;}
@@ -10453,7 +10514,7 @@ setInterval(function(){
    equip.frame='';
   }
   if(oficial&&window.diamondRole!=='owner'){oficial.remove();oficial=null;}
-  var frameFiles={'Moldura do Rei':'/moldura-rei.webm','Moldura King':'/moldura-king.webm','Moldura Cavaleiro Roxo':'/moldura-cavaleiro.webm','Moldura Fênix Dourada':'/moldura-fenix.webm','Moldura Manager':'/moldura-manager.webm','Moldura Coroa Dourada':'/moldura-luxo-01.webm','Moldura Coração Rosa':'/moldura-luxo-02.webm','Moldura Louros Dourados':'/moldura-luxo-03.webm','Moldura Rosa e Azul':'/moldura-luxo-04.webm','Moldura Flores Roxas':'/moldura-luxo-05.webm','Moldura Lua Dourada':'/moldura-luxo-06.webm','Moldura Cristal Rosa':'/moldura-luxo-07.webm','Moldura Asas Douradas':'/moldura-luxo-08.webm','Moldura Lobo Lv.1':'/nivel-lobo-1-moldura.webm','Moldura Lobo Lv.10':'/nivel-lobo-10-moldura.webm','Moldura Lobo Lv.20':'/nivel-lobo-20-moldura.webm','Moldura Lobo Lv.30':'/nivel-lobo-30-moldura.webm','Moldura Lobo Lv.40':'/nivel-lobo-40-moldura.webm','Moldura NEW':'/moldura-new.webp','Moldura VIP1':'/vip1-moldura.webm','Moldura OFFICIAL':'/cargo-official-moldura.webm','Moldura SUPER ADMIN':'/cargo-super-admin-moldura.webm','Moldura ADMIN':'/cargo-admin-moldura.webm','Moldura MANAGER':'/cargo-manager-moldura.webm','Moldura AGENCY':'/cargo-agency-moldura.webm','Moldura BD':'/cargo-bd-moldura.webm','Moldura SUPER ADMIN TESTE':'/cargo-super-admin-teste-moldura.webm','Moldura ADMIN TESTE':'/cargo-admin-teste-moldura.webm'};
+  var frameFiles={'Moldura do Rei':'/moldura-rei.webm','Moldura King':'/moldura-king.webm','Moldura Cavaleiro Roxo':'/moldura-cavaleiro.webm','Moldura Fênix Dourada':'/moldura-fenix.webm','Moldura Manager':'/moldura-manager.webm','Moldura Coroa Dourada':'/moldura-luxo-01.webm','Moldura Coração Rosa':'/moldura-luxo-02.webm','Moldura Louros Dourados':'/moldura-luxo-03.webm','Moldura Rosa e Azul':'/moldura-luxo-04.webm','Moldura Flores Roxas':'/moldura-luxo-05.webm','Moldura Lua Dourada':'/moldura-luxo-06.webm','Moldura Cristal Rosa':'/moldura-luxo-07.webm','Moldura Asas Douradas':'/moldura-luxo-08.webm','Moldura Lobo Lv.1':'/nivel-lobo-1-moldura.webm','Moldura Lobo Lv.10':'/nivel-lobo-10-moldura.webm','Moldura Lobo Lv.20':'/nivel-lobo-20-moldura.webm','Moldura Lobo Lv.30':'/nivel-lobo-30-moldura.webm','Moldura Lobo Lv.40':'/nivel-lobo-40-moldura.webm','Moldura NEW':'/moldura-new.webp','Moldura VIP1':'/vip1-moldura-luxo.webm','Moldura VIP2':'/vip2-moldura-luxo.webm','Moldura VIP3':'/vip3-moldura-luxo.webm','Moldura VIP4':'/vip4-moldura-luxo.webm','Moldura VIP5':'/vip5-moldura-luxo.webm','Moldura VIP6':'/vip6-moldura-luxo.webm','Moldura OFFICIAL':'/cargo-official-moldura.webm','Moldura SUPER ADMIN':'/cargo-super-admin-moldura.webm','Moldura ADMIN':'/cargo-admin-moldura.webm','Moldura MANAGER':'/cargo-manager-moldura.webm','Moldura AGENCY':'/cargo-agency-moldura.webm','Moldura BD':'/cargo-bd-moldura.webm','Moldura SUPER ADMIN TESTE':'/cargo-super-admin-teste-moldura.webm','Moldura ADMIN TESTE':'/cargo-admin-teste-moldura.webm'};
   if(frameFiles[equip.frame]&&av){
    document.querySelectorAll('#oficialFrame').forEach(function(el){el.remove()});
    var frameFallbacks=window.diamondFrameFallbacks||{};
@@ -12439,7 +12500,7 @@ function renderStudioList(){
   'Brasão BD':['BD','bd','linear-gradient(90deg,#172554,#2563eb 55%,#172554)'],
   'Brasão SUPER ADMIN TESTE':['SUPER ADMIN TESTE','super-admin-teste','linear-gradient(90deg,#450a0a,#2563eb 55%,#450a0a)'],
   'Brasão ADMIN TESTE':['ADMIN TESTE','admin-teste','linear-gradient(90deg,#2e1065,#2563eb 55%,#2e1065)']};
- var agencyName='', agencyFor='';
+ var agencyName='', agencyFor='', agencyViceUid='';
  function esc(t){return String(t||'').replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
  function plaque(label,slug,bg){
   return '<span class="perfilTag" style="background:'+bg+'"><span class="ptTxt">'+esc(label)+'</span></span>';
@@ -12462,10 +12523,12 @@ function renderStudioList(){
   if(eq.brasao&&EQ[eq.brasao])add(EQ[eq.brasao][0],EQ[eq.brasao][1],EQ[eq.brasao][2]);
   if(me.agencyId){
    var owner=me.agencyId===me.uid;
-   if(agencyFor!==me.agencyId&&window.diamondAgencyName){agencyFor=me.agencyId;
-    window.diamondAgencyName(me.agencyId).then(function(n){agencyName=n||'';render(true);}).catch(function(){});}
-   add(owner?'AGENCY OWNER':'AGENCY','agency',owner
+   if(agencyFor!==me.agencyId&&window.diamondAgencyInfo){agencyFor=me.agencyId;
+    window.diamondAgencyInfo(me.agencyId).then(function(info){agencyName=info?(info.name||''):'';agencyViceUid=info?(info.viceLeaderUid||''):'';render(true);}).catch(function(){});}
+   var vice=!owner&&agencyViceUid&&agencyViceUid===me.uid;
+   add(owner?'AGENCY OWNER':vice?'VICE-LÍDER':'AGENCY','agency',owner
     ?'linear-gradient(90deg,#172554,#0284c7 55%,#172554)'
+    :vice?'linear-gradient(90deg,#052e16,#16a34a 55%,#052e16)'
     :'linear-gradient(90deg,#052e16,#16a34a 55%,#052e16)');
    if(agencyName&&agencyName.length<=26)add(agencyName,'agency','linear-gradient(90deg,#052e16,#059669 55%,#052e16)');
   }
@@ -12487,7 +12550,9 @@ function renderStudioList(){
   if(ROLE[o.role])add(ROLE[o.role][0],ROLE[o.role][1],ROLE[o.role][2]);
   if(o.agencyId){
    var owner=o.agencyId===o.uid;
-   add(owner?'AGENCY OWNER':'AGENCY','agency',owner?'linear-gradient(90deg,#172554,#0284c7 55%,#172554)':'linear-gradient(90deg,#052e16,#16a34a 55%,#052e16)');
+   var cachedInfo=(window.diamondAgencyInfoCache&&window.diamondAgencyInfoCache[o.agencyId])?window.diamondAgencyInfoCache[o.agencyId].info:null;
+   var vice=!owner&&(o.agencyViceLeader===true||o.viceLeaderUid===o.uid||(cachedInfo&&cachedInfo.viceLeaderUid===o.uid));
+   add(owner?'AGENCY OWNER':vice?'VICE-LÍDER':'AGENCY','agency',owner?'linear-gradient(90deg,#172554,#0284c7 55%,#172554)':'linear-gradient(90deg,#052e16,#16a34a 55%,#052e16)');
    if(o.agencyName&&o.agencyName.length<=26)add(o.agencyName,'agency','linear-gradient(90deg,#052e16,#059669 55%,#052e16)');
   }
   if(+o.vip>0)add('VIP '+(+o.vip),'bd','linear-gradient(90deg,#451a03,#f59e0b 55%,#451a03)');
@@ -12638,7 +12703,7 @@ function renderStudioList(){
     if(snap.exists()){var ag=snap.data();ctx.agencyName=ag.name||ctx.agencyName;ctx.agencyCode=self?(ag.code||''):'';setCtx();
      if(nameEl)nameEl.textContent=ctx.agencyName||'Agência';
      var members=Array.isArray(ag.members)?ag.members.length:null;
-     if(subEl)subEl.textContent=(agencyId===uid?'Dono da agência':'Membro da agência')
+     if(subEl)subEl.textContent=(agencyId===uid?'Dono da agência':(ag.viceLeaderUid||'')===uid?'⭐ Vice-líder da agência':'Membro da agência')
       +(self&&ctx.agencyCode?' • Código '+ctx.agencyCode:'')
       +(members!=null?' • '+members+' membro'+(members===1?'':'s'):'')
       +(typeof ag.points==='number'?' • '+Number(ag.points).toLocaleString('pt-BR')+' pontos':'');
@@ -12717,7 +12782,7 @@ function renderStudioList(){
   return{
    entrada:eq.entrada==='Entrada VIP1'&&ownedValid('Entrada VIP1'),
    veiculo:eq.vehicle==='Veículo VIP1'&&ownedValid('Veículo VIP1'),
-   balao:eq.balloon==='Balão VIP1'&&ownedValid('Balão VIP1'),
+   balao:eq.balloon==='Balão VIP'+Math.min(6,vip)&&ownedValid('Balão VIP1'),
    medalha:eq.medal==='Medalha VIP1'&&ownedValid('Medalha VIP1')
   };
  }
@@ -13425,7 +13490,7 @@ function renderStudioList(){
     try{
       var eq=JSON.parse(localStorage.getItem('myEquip')||'{}');
       var vip=window.diamondVipAtual?diamondVipAtual():(+localStorage.getItem('vipLevel')||0);
-      return vip+':'+(vip>=1&&eq.balloon==='Balão VIP1'?'1':'0');
+      return vip+':'+(vip>=1&&eq.balloon==='Balão VIP'+Math.min(6,vip)?'1':'0');
     }catch(e){return '';}
   }
   function rejoinRoom(){
@@ -14166,6 +14231,12 @@ function renderStudioList(){
    +(me&&me!==uid?'<div style="display:flex;flex-direction:column;gap:10px"><button id="pubMsg" style="width:100%;padding:17px;border:none;border-radius:14px;background:linear-gradient(90deg,#059669,#10b981);color:#fff;font-weight:900;font-size:17px;cursor:pointer">💬 Enviar mensagem</button><button id="pubFollow" style="width:100%;padding:14px;border:none;border-radius:12px;background:'+(following?'#26264a':'linear-gradient(90deg,#7c3aed,#db2777)')+';color:#fff;font-weight:900;cursor:pointer">'+(following?'✅ Seguindo':'➕ Seguir')+'</button></div>':'')
    +'</div></div>';
   document.body.appendChild(p);
+  if(u.agencyId&&window.diamondAgencyInfo){
+   window.diamondAgencyInfo(u.agencyId).then(function(info){
+    var row=p.querySelector('#pubTagsRow');
+    if(row&&info&&window.diamondPlaquesHtml)row.innerHTML=diamondPlaquesHtml({uid:uid,role:u.role,vip:vip,agencyId:u.agencyId,agencyName:info.name||u.agencyName||'',agencyViceLeader:info.viceLeaderUid===uid});
+   }).catch(function(){});
+  }
   p.querySelector('#pubClose').onclick=function(){p.remove()};
   var msg=p.querySelector('#pubMsg');
   if(msg)msg.onclick=function(){p.remove();if(window.diamondStartChat)diamondStartChat(uid,u.name||'Usuário',u.photo||'',u.appId||'');};
@@ -14321,5 +14392,399 @@ function renderStudioList(){
  bindOwn();setInterval(bindOwn,2500);
 })();
 </script>
+<style>
+.vipLuxName{background:linear-gradient(90deg,#f59e0b,#fff7cc,#f59e0b);-webkit-background-clip:text;background-clip:text;color:transparent!important;font-weight:900}
+#roomMsgs .msg.vipLuxMsg{border:1px solid #fbbf24!important;background:linear-gradient(90deg,rgba(69,26,3,.92),rgba(124,58,237,.88))!important;color:#fff!important;border-radius:16px!important;padding:12px 16px!important}
+@keyframes vipLuxFloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-8px)}}
+</style>
+<script>
+/* DIAMOND_HOJE_COMPLETA: metas, conversao, agencia formato video, VIP1-6 luxo */
+(function(){
+"use strict";
+function esc(t){return String(t==null?'':t).replace(/[&<>\"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
+function fs(){return window.diamondFs} function db(){return window.diamondDb} function auth(){return window.diamondAuth}
+function fmt(n){return Number(n||0).toLocaleString('pt-BR')}
+function toast2(t){if(window.toast)toast(t);else alert(t)}
+
+/* ---------- 1) Metas no Painel Oficial (1 leitura, cache 60s) ---------- */
+var metasCache=null,metasAt=0;
+window.diamondMetasCalc=function(users){
+ var list=(users||[]).map(function(u){var d=Math.max(0,Math.floor(Number(u.diamonds)||0));return{uid:u.uid,name:u.customName||u.name||u.email||'Usuário',appId:u.appId||'',photo:u.customPhoto||u.photo||'',diamonds:d,metas:Math.floor(d/600000),resto:d%600000}}).filter(function(u){return u.metas>=1}).sort(function(a,b){return b.metas-a.metas||b.diamonds-a.diamonds});
+ var total=list.reduce(function(a,u){return a+u.metas},0);
+ return{list:list,totalMetas:total,totalReais:total*58,moedasVender:Math.ceil(total*58/4.29*23000)};
+};
+window.diamondAbrirMetas=async function(){
+ if(!window.diamondIsOwner)return;
+ var old=document.getElementById('metasPanel');if(old)old.remove();
+ var p=document.createElement('div');p.id='metasPanel';
+ p.style.cssText='position:fixed;inset:0;z-index:10005;background:linear-gradient(170deg,#1e0a3a,#0b0b1e 60%);color:#fff;overflow:auto;padding:18px 14px 40px;font-family:sans-serif';
+ p.innerHTML='<div style="max-width:520px;margin:auto"><div style="display:flex;align-items:center;gap:12px"><span onclick="document.getElementById(\'metasPanel\').remove()" style="font-size:30px;cursor:pointer">‹</span><div><h2 style="margin:0;font-size:20px;color:#fde68a">🎯 METAS DOS USUÁRIOS</h2><div style="color:#d8b4fe;font-size:12px;font-weight:700">Compra de metas das terças • 600.000 diamantes = 1 meta = R$ 58</div></div></div><div id="metasBody" style="margin-top:16px">Carregando...</div></div>';
+ document.body.appendChild(p);
+ var body=p.querySelector('#metasBody');
+ try{
+  if(!metasCache||Date.now()-metasAt>60000){
+   var snap=await fs().getDocs(fs().query(fs().collection(db(),'users'),fs().limit(200)));
+   metasCache=snap.docs.map(function(d){return Object.assign({uid:d.id},d.data())});metasAt=Date.now();
+  }
+  var r=window.diamondMetasCalc(metasCache);
+  body.innerHTML='<div style="background:linear-gradient(160deg,rgba(180,83,9,.5),rgba(11,11,30,.9));border:1px solid #f59e0b;border-radius:18px;padding:16px;text-align:center">'
+   +'<div style="font-size:15px;color:#fde68a;font-weight:800">Total para levantar pra terça</div>'
+   +'<div style="font-size:34px;font-weight:900;margin:6px 0">R$ '+fmt(r.totalReais)+',00</div>'
+   +'<div style="color:#e9d5ff;font-size:13px;line-height:1.6">'+r.totalMetas+' meta(s) de '+r.list.length+' usuário(s)<br>Vendendo moedas no preço da plataforma: cerca de <b>'+fmt(r.moedasVender)+' moedas</b></div></div>'
+   +(r.list.length?r.list.map(function(u){
+     return '<div style="display:flex;align-items:center;gap:12px;background:rgba(255,255,255,.07);border:1px solid rgba(251,191,36,.45);border-radius:16px;padding:12px;margin:10px 0">'
+      +(u.photo?'<img src="'+esc(u.photo)+'" referrerpolicy="no-referrer" style="width:48px;height:48px;border-radius:50%;object-fit:cover;border:2px solid #fbbf24">':'<span style="font-size:34px">👤</span>')
+      +'<div style="flex:1;min-width:0"><b style="display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+esc(u.name)+'</b><span style="color:#cbb8e8;font-size:12px">ID '+esc(u.appId||'—')+' • 💎 '+fmt(u.diamonds)+'</span></div>'
+      +'<div style="text-align:right"><b style="color:#fde68a;font-size:18px">'+u.metas+' meta'+(u.metas>1?'s':'')+'</b><div style="color:#a7f3d0;font-size:12px;font-weight:800">R$ '+fmt(u.metas*58)+'</div></div></div>';
+   }).join(''):'<p style="color:#d8b4fe;font-weight:700;text-align:center;padding:20px">Nenhum usuário com meta completa ainda.</p>');
+ }catch(e){console.error(e);body.innerHTML='<p style="color:#fca5a5;font-weight:700">Não consegui carregar. Confira a conexão/cota e tente de novo.</p>';}
+};
+
+/* ---------- 2) Conversao 3.079 = 2.419 ---------- */
+window.diamondExchangeRate=function(n){n=Math.floor(Number(n)||0);return n>0?Math.floor(n*2419/3079):0};
+window.diamondExchangePreview=function(v){
+ var el=document.getElementById('exPreview');if(!el)return;
+ var n=Math.floor(Number(v)||0);
+ el.textContent=n>0?('= '+fmt(window.diamondExchangeRate(n))+' Coins'):'';
+};
+var exchanging=false;
+window.diamondExchangePoints=async function(){
+ if(exchanging)return;
+ var input=document.getElementById('exAmount');
+ var n=Math.floor(Number(input&&input.value)||0);
+ var coins=window.diamondExchangeRate(n);
+ if(!n||n<=0)return toast2('⚠️ Digite a quantidade');
+ if(coins<=0)return toast2('⚠️ Quantidade pequena demais para virar moeda');
+ if(typeof getPoints==='function'&&n>getPoints())return toast2('⚠️ Diamantes insuficientes');
+ if(!confirm('Trocar '+fmt(n)+' diamantes por '+fmt(coins)+' moedas?'))return;
+ exchanging=true;
+ try{
+  var r=await window.diamondTxBalance({coinsDelta:coins,diamondsDelta:-n,txId:window.diamondTxId('exchange'),type:'exchange'});
+  if(input)input.value='';window.diamondExchangePreview('');
+  toast2('✅ '+fmt(n)+' diamantes viraram '+fmt(coins)+' moedas');
+  if(typeof openPoint==='function')openPoint();
+ }catch(e){
+  toast2(String(e&&e.message)==='diamantes-insuficientes'?'⚠️ Diamantes insuficientes':'❌ Não consegui trocar. Confira conexão/cota e tente de novo.');
+ }finally{exchanging=false;}
+};
+
+/* ---------- 3) Agencia formato do video ---------- */
+function compressImg(file,maxSide,quality){
+ return new Promise(function(resolve,reject){
+  if(!file)return resolve('');
+  var reader=new FileReader();
+  reader.onload=function(){
+   var img=new Image();
+   img.onload=function(){
+    var scale=Math.min(1,maxSide/Math.max(img.width,img.height));
+    var c=document.createElement('canvas');
+    c.width=Math.max(1,Math.round(img.width*scale));c.height=Math.max(1,Math.round(img.height*scale));
+    c.getContext('2d').drawImage(img,0,0,c.width,c.height);
+    resolve(c.toDataURL('image/jpeg',quality));
+   };img.onerror=reject;img.src=reader.result;
+  };reader.onerror=reject;reader.readAsDataURL(file);
+ });
+}
+var agencyListCache=null,agencyListAt=0;
+async function loadAgencies(){
+ if(agencyListCache&&Date.now()-agencyListAt<60000)return agencyListCache;
+ var snap=await fs().getDocs(fs().query(fs().collection(db(),'agencies'),fs().limit(100)));
+ agencyListCache=snap.docs.map(function(d){return Object.assign({id:d.id},d.data())});
+ agencyListAt=Date.now();return agencyListCache;
+}
+window.diamondAgencyRequestView=async function(body,me,btn,inp){
+ var user=auth().currentUser;if(!user)return;
+ var req=null,joinReq=null;
+ try{var snap=await fs().getDoc(fs().doc(db(),'agencyRequests',user.uid));if(snap.exists())req=Object.assign({uid:snap.id},snap.data());}catch(e){}
+ try{var jsnap=await fs().getDoc(fs().doc(db(),'agencyJoinRequests',user.uid));if(jsnap.exists())joinReq=Object.assign({uid:jsnap.id},jsnap.data());}catch(e){}
+ if(joinReq&&joinReq.status==='approved'){
+  body.innerHTML='<p style="color:#4ade80;font-weight:900;line-height:1.6">🎉 Entrada aprovada pelo dono ou vice-líder!<br>Entrando na agência '+esc(joinReq.agencyName||'')+'...</p>';
+  try{
+   var jbatch=fs().writeBatch(db());
+   var jupd={members:fs().arrayUnion(user.uid),updatedAt:fs().serverTimestamp()};
+   jupd['memberInfo.'+user.uid]={name:me.customName||me.name||user.displayName||'Usuário',appId:me.appId||'',photo:me.photo||''};
+   jbatch.update(fs().doc(db(),'agencies',joinReq.agencyId),jupd);
+   jbatch.update(fs().doc(db(),'users',user.uid),{agencyId:joinReq.agencyId,updatedAt:fs().serverTimestamp()});
+   jbatch.update(fs().doc(db(),'agencyJoinRequests',user.uid),{status:'joined',updatedAt:fs().serverTimestamp()});
+   await jbatch.commit();agencyListCache=null;
+   if(window.diamondAgencyInfoCache)delete window.diamondAgencyInfoCache[joinReq.agencyId];
+   toast2('🎉 Você entrou na agência '+(joinReq.agencyName||'')+'!');openAgency();
+  }catch(e){console.error(e);body.innerHTML='<p style="color:#fca5a5;font-weight:800">Sua entrada foi aprovada, mas não consegui entrar agora. Confira as regras e tente de novo.</p><button onclick="openAgency()" style="'+btn+';background:linear-gradient(90deg,#b45309,#f59e0b);color:#fff">Tentar entrar de novo</button>';}
+  return;
+ }
+ if(req&&req.status==='approved'){
+  body.innerHTML='<p style="color:#4ade80;font-weight:900;line-height:1.6">🎉 Pedido aprovado!<br>Abrindo sua agência...</p>';
+  try{
+   var batch=fs().writeBatch(db());
+   batch.set(fs().doc(db(),'agencies',user.uid),{name:req.name,code:req.code,ownerUid:user.uid,ownerName:req.ownerName,members:[user.uid],viceLeaderUid:'',points:0,photo:req.agencyPhoto||'',country:req.country||'',roomType:req.roomType||'Voice room',referrerId:req.referrerId||'',memberInfo:(function(){var o={};o[user.uid]={name:req.ownerName,appId:req.appId||me.appId||'',photo:me.photo||''};return o})(),createdAt:fs().serverTimestamp(),updatedAt:fs().serverTimestamp()});
+   batch.update(fs().doc(db(),'users',user.uid),{agencyId:user.uid,updatedAt:fs().serverTimestamp()});
+   batch.update(fs().doc(db(),'agencyRequests',user.uid),{status:'opened',updatedAt:fs().serverTimestamp()});
+   batch.set(fs().doc(db(),'agencyCodes',req.code),{agencyId:user.uid,ownerUid:user.uid,createdAt:fs().serverTimestamp()});
+   await batch.commit();toast2('🎉 Agência '+req.name+' aberta!');openAgency();
+  }catch(e){console.error(e);body.innerHTML='<p style="color:#fca5a5;font-weight:800">Sua agência foi aprovada, mas não consegui abrir agora. Confira as regras e tente de novo.</p><button onclick="openAgency()" style="'+btn+';background:linear-gradient(90deg,#b45309,#f59e0b);color:#fff">Tentar abrir de novo</button>';}
+  return;
+ }
+ var statusHtml='';
+ if(joinReq&&joinReq.status==='pending'){
+  statusHtml='<div style="background:rgba(59,130,246,.14);border:1px solid #3b82f6;border-radius:16px;padding:14px;margin:12px 0;text-align:left"><b style="color:#bfdbfe">⏳ Pedido de entrada enviado: '+esc(joinReq.agencyName||'Agência')+'</b><div style="color:#e9d5ff;font-size:13px;line-height:1.7;margin-top:6px">O dono ou o vice-líder da agência pode aprovar sua entrada.</div><button id="cancelJoinReq" style="'+btn+';background:#374151;color:#fff">Cancelar pedido de entrada</button></div>';
+ }else if(joinReq&&joinReq.status==='rejected'){
+  statusHtml='<p style="color:#fca5a5;font-weight:800">❌ Seu último pedido de entrada foi recusado. Você pode pedir de novo.</p>';
+ }
+ if(req&&req.status==='pending'){
+  statusHtml='<div style="background:rgba(245,158,11,.14);border:1px solid #f59e0b;border-radius:16px;padding:14px;margin:12px 0;text-align:left">'
+   +'<b style="color:#fde68a">⏳ Solicitação enviada: '+esc(req.name)+'</b>'
+   +'<div style="color:#e9d5ff;font-size:13px;line-height:1.7;margin-top:6px">Aprovação única: qualquer um entre Dono, Manager e Super Admin aprovando já abre sua agência.</div>'
+   +'<button id="cancelAgencyReq" style="'+btn+';background:#374151;color:#fff">Cancelar solicitação</button></div>';
+ }else if(req&&req.status==='rejected'){
+  statusHtml='<p style="color:#fca5a5;font-weight:800">❌ Sua última solicitação foi recusada. Você pode enviar uma nova.</p>';
+ }
+ body.style.textAlign='left';
+ body.innerHTML=statusHtml
+  +'<div style="display:flex;align-items:center;gap:10px;margin:8px 0 12px"><input id="agencySearch" placeholder="Buscar por ID ou nick da agência" style="'+inp+';flex:1;margin:0"><button id="agencyCreateBtn" title="Criar agência" style="width:52px;height:52px;flex:none;border:none;border-radius:50%;background:linear-gradient(135deg,#7c3aed,#db2777);color:#fff;font-size:30px;font-weight:900;cursor:pointer">+</button></div>'
+  +'<div id="agencyList" style="color:#d8b4fe;font-weight:700;padding:10px 0">Carregando agências...</div>'
+  +'<div id="agencyForm" style="display:none;background:rgba(255,255,255,.06);border:1px solid rgba(251,191,36,.5);border-radius:18px;padding:16px;margin-top:14px"></div>';
+ var listEl=body.querySelector('#agencyList');
+ var agencies=[];
+ try{agencies=await loadAgencies();}catch(e){listEl.textContent='Não consegui carregar as agências agora.';}
+ function renderList(term){
+  term=String(term||'').trim().toLowerCase();
+  var vis=agencies.filter(function(a){return !term||String(a.name||'').toLowerCase().indexOf(term)>=0||String(a.code||'').toLowerCase().indexOf(term)>=0||String(a.ownerName||'').toLowerCase().indexOf(term)>=0});
+  listEl.innerHTML=vis.length?vis.map(function(a){
+   return '<div style="display:flex;align-items:center;gap:12px;background:rgba(255,255,255,.07);border-radius:16px;padding:12px;margin:10px 0">'
+    +(a.photo?'<img src="'+esc(a.photo)+'" style="width:52px;height:52px;border-radius:14px;object-fit:cover">':'<span style="font-size:38px">🏢</span>')
+    +'<div style="flex:1;min-width:0"><b style="display:block;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+esc(a.name||'Agência')+'</b><span style="color:#cbb8e8;font-size:12px">'+esc(a.country||'')+' • '+(a.members?a.members.length:0)+' membros</span></div>'
+    +'<button data-join="'+esc(a.id)+'" style="border:none;border-radius:99px;padding:11px 20px;background:linear-gradient(90deg,#059669,#10b981);color:#fff;font-weight:900;cursor:pointer">Juntar</button></div>';
+  }).join(''):'<p style="color:#d8b4fe;font-weight:700;text-align:center;padding:16px">Nenhuma agência encontrada.</p>';
+  listEl.querySelectorAll('[data-join]').forEach(function(b){b.onclick=function(){joinAgency(b.dataset.join)};});
+ }
+ renderList('');
+ body.querySelector('#agencySearch').oninput=function(){renderList(this.value)};
+ async function joinAgency(agencyId){
+  var ag=agencies.find(function(a){return a.id===agencyId});if(!ag)return;
+  if(joinReq&&joinReq.status==='pending')return toast2('⏳ Você já tem um pedido de entrada aguardando aprovação');
+  if(!confirm('Pedir entrada na agência '+ag.name+'? O dono ou o vice-líder precisa aprovar.'))return;
+  try{
+   await fs().setDoc(fs().doc(db(),'agencyJoinRequests',user.uid),{
+    uid:user.uid,agencyId:agencyId,agencyName:ag.name||'',code:ag.code||'',
+    name:me.customName||me.name||user.displayName||'Usuário',appId:me.appId||'',
+    photo:(me.photo&&me.photo.length<=390000)?me.photo:'',
+    status:'pending',decidedBy:'',decidedByName:'',
+    createdAt:fs().serverTimestamp(),updatedAt:fs().serverTimestamp()});
+   if(window.diamondNotify){
+    [ag.ownerUid,ag.viceLeaderUid].filter(function(uid,i,arr){return uid&&uid!==user.uid&&arr.indexOf(uid)===i;}).forEach(function(uid){
+     window.diamondNotify(uid,{type:'agency_join',title:'Pedido de entrada na agência',text:(me.customName||me.name||'Um usuário')+' pediu para entrar na agência '+ag.name+'. Você pode aprovar em Perfil → Agência → Pedidos de entrada.',preview:'Pedido de entrada: '+ag.name,action:'agency'});
+    });
+   }
+   toast2('⏳ Pedido enviado! Aguardando dono ou vice-líder aprovar.');openAgency();
+  }catch(e){console.error(e);toast2('❌ Não consegui pedir entrada. Confira as regras.');}
+ }
+ var cancel=body.querySelector('#cancelAgencyReq');
+ if(cancel)cancel.onclick=async function(){
+  if(!confirm('Cancelar a solicitação?'))return;
+  try{await fs().deleteDoc(fs().doc(db(),'agencyRequests',user.uid));toast2('Solicitação cancelada');openAgency();}
+  catch(e){toast2('❌ Não consegui cancelar. Confira as regras.');}
+ };
+ var cancelJoin=body.querySelector('#cancelJoinReq');
+ if(cancelJoin)cancelJoin.onclick=async function(){
+  if(!confirm('Cancelar o pedido de entrada?'))return;
+  try{await fs().deleteDoc(fs().doc(db(),'agencyJoinRequests',user.uid));toast2('Pedido de entrada cancelado');openAgency();}
+  catch(e){toast2('❌ Não consegui cancelar. Confira as regras.');}
+ };
+ var form=body.querySelector('#agencyForm');
+ body.querySelector('#agencyCreateBtn').onclick=function(){
+  if(req&&req.status==='pending')return toast2('⏳ Você já tem uma solicitação aguardando aprovação');
+  form.style.display='block';
+  var lbl='display:block;color:#fde68a;font-weight:800;font-size:13px;margin:12px 0 2px';
+  form.innerHTML='<h3 style="margin:0 0 4px;color:#fff;text-align:center">🏢 Criar agência</h3>'
+   +'<p style="color:#cbb8e8;font-size:12px;line-height:1.6;text-align:center">A solicitação vai para o Dono, o Manager e o Super Admin. Qualquer um aprovando já abre a agência; qualquer recusa encerra. Documento só os aprovadores veem.</p>'
+   +'<label style="'+lbl+'">Foto da agência</label><input id="agPhoto" type="file" accept="image/*" style="'+inp+'">'
+   +'<label style="'+lbl+'">Nome da agência (até 20 caracteres, não muda depois)</label><input id="agName" maxlength="20" placeholder="Nome da agência" style="'+inp+'">'
+   +'<label style="'+lbl+'">País</label><input id="agCountry" maxlength="40" placeholder="Ex: Brasil" style="'+inp+'">'
+   +'<label style="'+lbl+'">Tipo</label><select id="agType" style="'+inp+'"><option>Voice room</option><option>Video room</option></select>'
+   +'<label style="'+lbl+'">Documento (frente)</label><input id="agDocFront" type="file" accept="image/*" style="'+inp+'">'
+   +'<label style="'+lbl+'">Documento (verso)</label><input id="agDocBack" type="file" accept="image/*" style="'+inp+'">'
+   +'<label style="'+lbl+'">Telefone</label><input id="agPhone" maxlength="25" placeholder="DDD + número" style="'+inp+'">'
+   +'<label style="'+lbl+'">Endereço</label><input id="agAddress" maxlength="160" placeholder="Rua, número, cidade" style="'+inp+'">'
+   +'<label style="'+lbl+'">E-mail</label><input id="agEmail" type="email" maxlength="80" placeholder="seu@email.com" value="'+esc(me.email||user.email||'')+'" style="'+inp+'">'
+   +'<label style="'+lbl+'">ID do referenciador (opcional)</label><input id="agReferrer" maxlength="20" placeholder="ID de quem indicou" style="'+inp+'">'
+   +'<button id="agSubmit" style="'+btn+';background:linear-gradient(90deg,#b45309,#f59e0b);color:#fff">Enviar avaliação</button>';
+  form.scrollIntoView({behavior:'smooth'});
+  form.querySelector('#agSubmit').onclick=async function(){
+   var name=form.querySelector('#agName').value.trim();
+   var country=form.querySelector('#agCountry').value.trim();
+   var phone=form.querySelector('#agPhone').value.trim();
+   var address=form.querySelector('#agAddress').value.trim();
+   var email=form.querySelector('#agEmail').value.trim();
+   if(name.length<3)return toast2('⚠️ Digita o nome da agência');
+   if(!country||!phone||!address||!email)return toast2('⚠️ Preenche país, telefone, endereço e e-mail');
+   var fPhoto=form.querySelector('#agPhoto').files[0];
+   var fFront=form.querySelector('#agDocFront').files[0];
+   var fBack=form.querySelector('#agDocBack').files[0];
+   if(!fFront||!fBack)return toast2('⚠️ Envia a frente e o verso do documento');
+   var btnSubmit=this;btnSubmit.disabled=true;btnSubmit.textContent='Enviando...';
+   try{
+    var agencyPhoto=await compressImg(fPhoto,360,0.72);
+    var docFront=await compressImg(fFront,640,0.62);
+    var docBack=await compressImg(fBack,640,0.62);
+    if(docFront.length>340000||docBack.length>340000)throw new Error('documento-grande');
+    var code='AG-'+Math.random().toString(36).slice(2,8).toUpperCase();
+    await fs().setDoc(fs().doc(db(),'agencyRequests',user.uid),{
+     uid:user.uid,name:name,code:code,
+     ownerName:me.customName||me.name||user.displayName||'Usuário',
+     appId:me.appId||'',photo:(me.photo&&me.photo.length<=390000)?me.photo:'',
+     agencyPhoto:agencyPhoto,country:country,roomType:form.querySelector('#agType').value,
+     docFront:docFront,docBack:docBack,phone:phone,address:address,email:email,
+     referrerId:form.querySelector('#agReferrer').value.trim(),
+     status:'pending',approvalManager:'pending',approvalSuperAdmin:'pending',approvalOwner:'pending',
+     managerBy:'',superAdminBy:'',ownerBy:'',managerByName:'',superAdminByName:'',ownerByName:'',
+     createdAt:fs().serverTimestamp(),updatedAt:fs().serverTimestamp()});
+    try{
+     var snapA=await fs().getDocs(fs().query(fs().collection(db(),'publicProfiles'),fs().where('role','in',['manager','super_admin','owner']),fs().limit(50)));
+     snapA.docs.forEach(function(d){
+      if(d.id!==user.uid&&window.diamondNotify)window.diamondNotify(d.id,{type:'agency_request',title:'Pedido de abertura de agência',text:(me.customName||me.name||'Um usuário')+' pediu a abertura da agência '+name+'. Qualquer um dos cargos aprovando já abre a agência.',preview:'Pedido de agência: '+name,action:'agency'});
+     });
+    }catch(e){}
+    toast2('⏳ Solicitação enviada! Aguardando aprovação de qualquer um dos cargos.');
+    openAgency();
+   }catch(e){
+    console.error(e);btnSubmit.disabled=false;btnSubmit.textContent='Enviar avaliação';
+    toast2(String(e&&e.message)==='documento-grande'?'⚠️ Foto do documento muito grande, tenta outra':'❌ Não consegui enviar. Confira as regras.');
+   }
+  };
+ };
+};
+/* aprovadores veem formulario completo + documentos */
+window.diamondLoadAgencyRequests=async function(el,slot){
+ if(!el)return;
+ el.innerHTML='<div style="padding:16px;color:#d8b4fe;font-weight:700">Carregando pedidos de agência...</div>';
+ try{
+  var snap=await fs().getDocs(fs().query(fs().collection(db(),'agencyRequests'),fs().where('status','==','pending'),fs().limit(100)));
+  var reqs=snap.docs.map(function(d){return Object.assign({uid:d.id},d.data())});
+  var warn='<div style="background:rgba(59,130,246,.14);border:1px solid #3b82f6;border-radius:14px;padding:12px 14px;margin:12px 0;color:#bfdbfe;font-size:13px;font-weight:700;line-height:1.5">ℹ️ Aprovação única: qualquer um dos cargos (Dono, Manager ou Super Admin) aprovando já abre a agência. Qualquer recusa encerra.</div>';
+  if(!reqs.length){el.innerHTML=warn+'<div style="padding:16px;color:#d8b4fe;font-weight:700">Nenhum pedido de agência pendente</div>';return;}
+  var field={manager:'approvalManager',super_admin:'approvalSuperAdmin',owner:'approvalOwner'}[slot];
+  el.innerHTML=warn+reqs.map(function(r){
+   var can=field&&auth().currentUser&&r.uid!==auth().currentUser.uid&&r[field]==='pending';
+   function st(v){return v==='approved'?'✅':v==='rejected'?'❌':'⏳'}
+   return '<div style="background:linear-gradient(160deg,rgba(76,29,149,.55),rgba(11,11,30,.9));border:1px solid rgba(251,191,36,.6);border-radius:18px;padding:16px;margin:12px 0;text-align:left">'
+    +'<div style="display:flex;gap:12px;align-items:center">'
+    +(r.agencyPhoto?'<img src="'+esc(r.agencyPhoto)+'" style="width:56px;height:56px;border-radius:14px;object-fit:cover;border:2px solid #fbbf24">':'<span style="font-size:40px">🏢</span>')
+    +'<div style="flex:1;min-width:0"><b style="color:#fff;font-size:17px">'+esc(r.name||'Agência')+'</b><div style="color:#d8b4fe;font-size:12px;font-weight:700">Pedido de '+esc(r.ownerName||'Usuário')+' • ID '+esc(r.appId||'—')+'</div></div></div>'
+    +'<div style="color:#e9d5ff;font-size:13px;line-height:1.8;margin:10px 0">'
+    +'🌎 '+esc(r.country||'—')+' • '+esc(r.roomType||'Voice room')+'<br>'
+    +'📞 '+esc(r.phone||'—')+'<br>✉️ '+esc(r.email||'—')+'<br>🏠 '+esc(r.address||'—')
+    +(r.referrerId?'<br>👤 Referenciador: '+esc(r.referrerId):'')
+    +'<br>'+st(r.approvalManager)+' Manager &nbsp; '+st(r.approvalSuperAdmin)+' Super Admin &nbsp; '+st(r.approvalOwner)+' Dono</div>'
+    +((r.docFront||r.docBack)?'<div style="display:flex;gap:10px;margin:10px 0">'
+      +(r.docFront?'<div style="flex:1"><div style="color:#fde68a;font-size:12px;font-weight:800;margin-bottom:4px">Documento (frente)</div><img src="'+esc(r.docFront)+'" style="width:100%;border-radius:12px"></div>':'')
+      +(r.docBack?'<div style="flex:1"><div style="color:#fde68a;font-size:12px;font-weight:800;margin-bottom:4px">Documento (verso)</div><img src="'+esc(r.docBack)+'" style="width:100%;border-radius:12px"></div>':'')
+      +'</div>':'')
+    +(can?'<div style="display:flex;gap:10px"><button onclick="diamondAgencyDecide(\''+esc(r.uid)+'\',\'approved\')" style="flex:1;padding:13px;border:none;border-radius:12px;background:linear-gradient(90deg,#14532d,#16a34a);color:#fff;font-weight:900;cursor:pointer">✅ Aprovar</button><button onclick="diamondAgencyDecide(\''+esc(r.uid)+'\',\'rejected\')" style="flex:1;padding:13px;border:none;border-radius:12px;background:linear-gradient(90deg,#7f1d1d,#dc2626);color:#fff;font-weight:900;cursor:pointer">❌ Recusar</button></div>'
+      :'<div style="color:#fbbf24;font-size:12px;font-weight:800;text-align:center">Este pedido já foi decidido por você.</div>')
+    +'</div>';
+  }).join('');
+ }catch(e){console.error(e);el.innerHTML='<div style="padding:16px;color:#fca5a5;font-weight:700">Não consegui carregar os pedidos. Confira as regras do Firestore.</div>';}
+};
+
+/* ---------- 4) Loja VIP1-6 luxo ---------- */
+var VIP_LUX={
+ 1:{name:'Urso',price:300000,color:'#b45309',color2:'#f59e0b',bg:'linear-gradient(180deg,#451a03,#120826)'},
+ 2:{name:'Lobo',price:3000000,color:'#065f46',color2:'#10b981',bg:'linear-gradient(180deg,#022c22,#120826)'},
+ 3:{name:'Cavalo',price:6000000,color:'#1e3a8a',color2:'#3b82f6',bg:'linear-gradient(180deg,#172554,#120826)'},
+ 4:{name:'Tigre',price:12000000,color:'#7f1d1d',color2:'#ef4444',bg:'linear-gradient(180deg,#450a0a,#120826)'},
+ 5:{name:'Leão',price:24000000,color:'#14532d',color2:'#eab308',bg:'linear-gradient(180deg,#052e16,#120826)'},
+ 6:{name:'Dragão',price:30000000,color:'#713f12',color2:'#facc15',bg:'linear-gradient(180deg,#422006,#120826)'}
+};
+window.DIAMOND_VIP_LUX=VIP_LUX;
+function vipAtual2(){try{return window.diamondVipAtual?diamondVipAtual():(+localStorage.getItem('vipLevel')||0)}catch(e){return 0}}
+var origGrant=window.grantVipItems;
+window.grantVipItems=function(vip,untilMs){
+ if(vip>=1&&vip<=6){
+  var items=[
+   {cat:'frame',name:'Moldura VIP'+vip,icon:'/vip'+vip+'-moldura-luxo.webp',color:VIP_LUX[vip].color2,days:30},
+   {cat:'entrada',name:'Entrada VIP'+vip,icon:'/vip'+vip+'.webp',color:VIP_LUX[vip].color2,days:30},
+   {cat:'balloon',name:'Balão VIP'+vip,icon:'/vip'+vip+'.webp',color:VIP_LUX[vip].color2,days:30},
+   {cat:'medal',name:'Medalha VIP'+vip,icon:'/vip'+vip+'.webp',color:VIP_LUX[vip].color2,days:30},
+   {cat:'vehicle',name:'Veículo VIP'+vip,icon:'/vip'+vip+'.webp',color:VIP_LUX[vip].color2,days:30},
+   {cat:'cartao',name:'Cartão VIP'+vip,icon:'/vip'+vip+'.webp',color:VIP_LUX[vip].color2,days:30},
+   {cat:'tag',name:'TAG VIP'+vip,icon:'/vip'+vip+'.webp',color:VIP_LUX[vip].color2,days:30},
+   {cat:'brasao',name:'Brasão VIP'+vip,icon:'/vip'+vip+'.webp',color:VIP_LUX[vip].color2,days:30}
+  ];
+  var owned=[];try{owned=JSON.parse(localStorage.getItem('diamondOwned')||'[]')}catch(e){}
+  items.forEach(function(it){
+   it.until=Number(untilMs)>Date.now()?Number(untilMs):Date.now()+30*864e5;
+   it.date=new Date().toLocaleString('pt-BR');it.vip=vip;
+   owned=owned.filter(function(o){return o.name!==it.name});owned.unshift(it);
+  });
+  localStorage.setItem('diamondOwned',JSON.stringify(owned));
+  var eq={};try{eq=JSON.parse(localStorage.getItem('myEquip')||'{}')}catch(e){}
+  eq.frame='Moldura VIP'+vip;eq.entrada='Entrada VIP'+vip;eq.balloon='Balão VIP'+vip;
+  eq.medal='Medalha VIP'+vip;eq.vehicle='Veículo VIP'+vip;eq.cartao='Cartão VIP'+vip;
+  eq.tag='TAG VIP'+vip;eq.brasao='Brasão VIP'+vip;
+  localStorage.setItem('myEquip',JSON.stringify(eq));
+  if(typeof myEquip!=='undefined'){Object.keys(myEquip).forEach(function(k){delete myEquip[k]});Object.assign(myEquip,eq);}
+  localStorage.setItem('vipFrameEquipped',String(vip));
+  if(window.diamondSaveSettings)diamondSaveSettings({shopOwned:owned,myEquip:eq,vipFrame:vip});
+  if(window.diamondVip1SyncSoon)setTimeout(window.diamondVip1SyncSoon,600);
+  return;
+ }
+ if(origGrant)origGrant(vip,untilMs);
+};
+var origOpenVIP=window.openVIP;
+window.openVIP=function(sel){
+ var atual=vipAtual2();
+ var chosen=(sel>=1&&sel<=12)?sel:(atual>=1&&atual<=6?atual:1);
+ if(chosen>6){if(origOpenVIP)return origOpenVIP(chosen);return;}
+ try{vipSel=chosen;}catch(e){}
+ var v=VIP_LUX[chosen];
+ var old=document.getElementById('vipScreen');if(old)old.remove();
+ var d=document.createElement('div');d.id='vipScreen';
+ d.style.cssText='position:fixed;inset:0;z-index:9999;overflow-y:auto;background:#0b0620;color:#fff;font-family:sans-serif';
+ var tabs=[1,2,3,4,5,6].map(function(n){
+  return '<button onclick="openVIP('+n+')" style="flex:none;background:'+(n===chosen?'linear-gradient(90deg,'+VIP_LUX[n].color+','+VIP_LUX[n].color2+')':'rgba(255,255,255,.07)')+';border:1px solid '+VIP_LUX[n].color2+';border-radius:99px;color:#fff;font-weight:900;padding:10px 18px;margin:4px;cursor:pointer">'+(n===atual?'● ':'')+'VIP '+n+'</button>';
+ }).join('');
+ var photo='';try{photo=window.myPhoto?myPhoto():(localStorage.getItem('diamondPhoto')||'')}catch(e){}
+ var myName2='';try{myName2=localStorage.getItem('diamondCustomName')||localStorage.getItem('diamondName')||'Você'}catch(e){}
+ var tiles=[['Moldura VIP','asas batendo'],['Efeito de entrada','sala inteira'],['Balão de chat','visto por todos'],['Medalha VIP','no perfil'],['Veículo VIP','ao entrar'],['Cartão pessoal','luxo'],['TAG VIP'+chosen,'no perfil'],['Brasão VIP','animado'],['Nome especial','dourado']]
+  .map(function(t){return '<div style="background:rgba(255,255,255,.08);border:1px solid '+v.color2+'66;border-radius:14px;padding:14px 6px;text-align:center"><img src="/vip'+chosen+'.webp" style="width:54px;height:54px;border-radius:50%;object-fit:cover;animation:vipLuxFloat 3s ease-in-out infinite"><div style="font-size:12px;font-weight:800;margin-top:6px">'+t[0]+'</div><div style="font-size:11px;color:#d8b4fe">'+t[1]+'</div></div>'}).join('');
+ var privs=[['Anti-expulsão',3],['Anti-silêncio',4],['Presentes VIP'+chosen,1],['Chat privado',1],['Não ser seguido',5],['Visita anônima',5]]
+  .map(function(t){var ok=chosen>=t[1];return '<div style="background:rgba(255,255,255,.07);border-radius:14px;padding:14px 4px;text-align:center;opacity:'+(ok?'1':'.45')+'"><div style="font-size:24px">'+(ok?'✅':'🔒')+'</div><div style="font-size:12px;margin-top:4px">'+t[0]+'</div></div>'}).join('');
+ d.innerHTML='<div style="max-width:480px;margin:0 auto;padding-bottom:120px">'
+  +'<div style="display:flex;align-items:center;padding:12px 16px"><button onclick="document.getElementById(\'vipScreen\').remove()" style="background:none;border:none;color:#fff;font-size:28px;cursor:pointer">‹</button><b style="margin:0 auto;font-size:20px">👑 Loja VIP</b><span style="width:28px"></span></div>'
+  +'<div style="background:radial-gradient(ellipse at 50% 25%,'+v.color2+'66,transparent 62%),'+v.bg+';text-align:center;padding:8px 14px 24px;border-radius:0 0 26px 26px">'
+  +'<div style="display:flex;overflow-x:auto;justify-content:flex-start;padding:4px 0 10px">'+tabs+'</div>'
+  +'<div style="position:relative;width:min(72vw,300px);height:min(72vw,300px);margin:0 auto">'
+  +(photo?'<img src="'+esc(photo)+'" referrerpolicy="no-referrer" style="position:absolute;inset:19%;width:62%;height:62%;border-radius:50%;object-fit:cover">':'<div style="position:absolute;inset:19%;border-radius:50%;background:linear-gradient(135deg,#7597de,#b26bff);display:flex;align-items:center;justify-content:center;font-size:64px">👤</div>')
+  +'<video src="/vip'+chosen+'-moldura-luxo.webm" poster="/vip'+chosen+'-moldura-luxo.webp" autoplay loop muted playsinline style="position:absolute;inset:0;width:100%;height:100%;object-fit:contain;pointer-events:none" onerror="this.outerHTML=\'<img src=&quot;/vip'+chosen+'-moldura-luxo.webp&quot; style=&quot;position:absolute;inset:0;width:100%;height:100%;object-fit:contain;pointer-events:none&quot;>\'"></video>'
+  +'</div>'
+  +'<img src="/vip'+chosen+'.webp" style="width:92px;height:92px;border-radius:50%;object-fit:cover;border:3px solid '+v.color2+';box-shadow:0 0 34px '+v.color2+';animation:vipLuxFloat 3s ease-in-out infinite;margin-top:6px">'
+  +'<div style="margin-top:10px"><span style="display:inline-block;background:linear-gradient(90deg,#111,'+v.color+','+v.color2+','+v.color+',#111);border:2px solid #fde68a;border-radius:99px;padding:8px 26px;font-weight:900;letter-spacing:2px">👑 VIP '+chosen+' · '+v.name+'</span></div>'
+  +'<div style="margin:14px auto 0;max-width:360px;background:linear-gradient(135deg,'+v.color+',#111 70%);border:2px solid '+v.color2+';border-radius:18px;padding:14px;text-align:left;box-shadow:0 12px 34px rgba(0,0,0,.55)">'
+  +'<div style="display:flex;align-items:center;gap:12px">'
+  +(photo?'<img src="'+esc(photo)+'" referrerpolicy="no-referrer" style="width:52px;height:52px;border-radius:50%;object-fit:cover;border:2px solid #fde68a">':'<span style="font-size:40px">👤</span>')
+  +'<div style="flex:1;min-width:0"><b class="vipLuxName" style="font-size:17px">'+esc(myName2)+'</b><div style="margin-top:4px"><span style="background:linear-gradient(90deg,'+v.color+','+v.color2+');border:1px solid #fde68a;border-radius:99px;padding:2px 12px;font-size:11px;font-weight:900;letter-spacing:1px">👑 VIP '+chosen+'</span></div></div>'
+  +'<img src="/vip'+chosen+'.webp" style="width:48px;height:48px;border-radius:50%;object-fit:cover"></div>'
+  +'<div style="color:#fde68a;font-size:12px;font-weight:800;margin-top:10px">Cartão pessoal VIP '+chosen+' • Black Diamond Lives</div></div>'
+  +'<div style="margin-top:14px;background:rgba(0,0,0,.45);border:1px solid '+v.color2+';border-radius:99px;padding:10px;font-weight:800">'+(atual>=chosen?'✅ VIP ativado':'🔒 Ainda não ativado')+'</div>'
+  +'</div>'
+  +'<div style="background:'+v.bg+';border-radius:24px;margin:16px;padding:18px"><h3 style="text-align:center;margin:0 0 16px">🪽 Efeito Privilégio 🪽</h3><div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px">'+tiles+'</div></div>'
+  +'<div style="background:'+v.bg+';border-radius:24px;margin:16px;padding:18px"><h3 style="text-align:center;margin:0 0 16px">👑 Mais Privilégios</h3><div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px">'+privs+'</div></div>'
+  +'<div style="position:fixed;left:50%;transform:translateX(-50%);bottom:14px;width:min(94vw,460px);background:#111;border:2px solid #d4af37;border-radius:99px;display:flex;align-items:center;padding:6px;color:#fff;z-index:2"><b style="flex:1;text-align:center">🪙 '+fmt(v.price)+' /30 DIAS</b><button onclick="buyVIP()" style="background:linear-gradient(90deg,#b45309,#fde68a);border:none;border-radius:99px;padding:14px 30px;font-weight:900;cursor:pointer">'+(atual===chosen?'Renovar VIP':'Entrar VIP')+'</button></div>'
+  +'</div>';
+ document.body.appendChild(d);
+};
+/* TAG + brasao VIP no perfil proprio */
+setInterval(function(){
+ var vip=vipAtual2();if(vip<1||vip>6)return;
+ var host=document.getElementById('roleTag');if(!host||host.querySelector('[data-vip-lux-tag]'))return;
+ var v=VIP_LUX[vip];
+ var span=document.createElement('span');span.dataset.vipLuxTag='1';
+ span.style.cssText='display:inline-flex;align-items:center;gap:7px;margin:4px;background:linear-gradient(90deg,'+v.color+','+v.color2+');border:1.5px solid #fde68a;border-radius:99px;padding:4px 14px 4px 5px;font-weight:900;font-size:12px;letter-spacing:1px;color:#fff';
+ span.innerHTML='<img src="/vip'+vip+'.webp" style="width:24px;height:24px;border-radius:50%;object-fit:cover">👑 VIP '+vip;
+ host.appendChild(span);host.style.display='block';
+},2500);
+})();
+</script>
+
 </body>
 </html>

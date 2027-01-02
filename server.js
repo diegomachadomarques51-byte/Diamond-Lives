@@ -237,12 +237,15 @@ function mapFieldInt(fields, name) {
 // (settings.shopOwned). O cliente nao manda nivel nem item: forjar no
 // aparelho nao cria entrada/balao/veiculo/medalha para os outros.
 // Item vencido ou desequipado = efeito desligado.
-const VIP1_ITEMS = {
-  entrada: ['entrada', 'Entrada VIP1'],
-  veiculo: ['vehicle', 'Veículo VIP1'],
-  balao: ['balloon', 'Balão VIP1'],
-  medalha: ['medal', 'Medalha VIP1'],
-};
+function vipItemsFor(vip) {
+  const n = Math.min(6, Math.max(1, vip || 1));
+  return {
+    entrada: ['entrada', 'Entrada VIP' + n],
+    veiculo: ['vehicle', 'Veículo VIP' + n],
+    balao: ['balloon', 'Balão VIP' + n],
+    medalha: ['medal', 'Medalha VIP' + n],
+  };
+}
 function vip1Fx(doc, vip) {
   const fx = { entrada: false, veiculo: false, balao: false, medalha: false };
   if (!doc || vip < 1) return fx;
@@ -255,9 +258,10 @@ function vip1Fx(doc, vip) {
   const ownedValues = ownedField && ownedField.arrayValue && Array.isArray(ownedField.arrayValue.values)
     ? ownedField.arrayValue.values : null;
   const now = Date.now();
-  for (const key of Object.keys(VIP1_ITEMS)) {
-    const cat = VIP1_ITEMS[key][0];
-    const itemName = VIP1_ITEMS[key][1];
+  const VIP_ITEMS = vipItemsFor(vip);
+  for (const key of Object.keys(VIP_ITEMS)) {
+    const cat = VIP_ITEMS[key][0];
+    const itemName = VIP_ITEMS[key][1];
     if (mapFieldString(equip, cat) !== itemName) continue;
     if (ownedValues === null) { fx[key] = true; continue; } // legado sem lista sincronizada
     fx[key] = ownedValues.some(v => {
@@ -1095,6 +1099,10 @@ io.on('connection', (socket) => {
     if (meta.managers.includes(targetUid) && !isRoomOwner(socket, room, meta) && !isStaff(socket)) {
       return reply({ error: 'Administrador da sala não expulsa outro administrador' });
     }
+    const targetUser = Object.values(users).find(u => u.room === room && u.uid === targetUid);
+    if (targetUser && (targetUser.vip || 0) >= 3 && socket.user.role !== 'owner' && !isRoomOwner(socket, room, meta)) {
+      return reply({ error: 'VIP3+ tem anti-expulsão: só o dono da sala ou do app expulsa' });
+    }
     let kicked = 0;
     for (const [id, u] of Object.entries(users)) {
       if (u.room === room && u.uid === targetUid && kickFromRoom(id, 'kicked')) kicked++;
@@ -1165,6 +1173,10 @@ io.on('connection', (socket) => {
     }
     if (meta.managers.includes(targetUid) && !isRoomOwner(socket, room, meta) && !isStaff(socket)) {
       return reply({ error: 'Administrador da sala não modera outro administrador' });
+    }
+    const targetMod = Object.values(users).find(u => u.room === room && u.uid === targetUid);
+    if (targetMod && (targetMod.vip || 0) >= 4 && action !== 'unmute' && socket.user.role !== 'owner' && !isRoomOwner(socket, room, meta)) {
+      return reply({ error: 'VIP4+ tem anti-silêncio: só o dono da sala ou do app modera' });
     }
     let done = 0;
     for (const [id, u] of Object.entries(users)) {
@@ -1290,7 +1302,7 @@ io.on('connection', (socket) => {
     const msg = {
       name: cur.name, text, uid: socket.user.uid,
       vip: cur.vip || 0,
-      balao: cur.vip >= 1 && curFx.balao ? 'vip1' : '',
+      balao: cur.vip >= 1 && curFx.balao ? 'vip' + Math.min(6, cur.vip) : '',
       nomeEspecial: cur.vip === 1,
     };
     if (clientMsgId) {
