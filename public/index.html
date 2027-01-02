@@ -9020,7 +9020,7 @@ setInterval(function(){
   if(!vipItems.length){if(box)box.remove();return;}
   if(!box){box=document.createElement('div');box.id='myVipItems';host.after(box);}
   var html='<div style="background:#fff;border-radius:18px;padding:14px;margin:14px 0;box-shadow:0 4px 18px rgba(0,0,0,.06)"><b>👑 Meus itens VIP'+vip+'</b><div style="display:flex;gap:10px;overflow-x:auto;margin-top:12px">'
-    +vipItems.map(function(o){return '<div style="flex:none;text-align:center;width:84px"><img src="/vip'+o.vip+'.webp" style="width:64px;height:64px;border-radius:50%;object-fit:cover;animation:vipFloat 3s ease-in-out infinite"><div style="font-size:11px;color:#374151;margin-top:4px">'+esc(o.name)+'</div></div>';}).join('')
+    +vipItems.map(function(o){return '<div style="flex:none;text-align:center;width:84px"><img src="'+(window.backpackArt?backpackArt(o,o.cat):(o.icon||'/vip'+o.vip+'.webp'))+'" style="width:76px;height:64px;object-fit:contain;animation:vipFloat 3s ease-in-out infinite"><div style="font-size:11px;color:#374151;margin-top:4px">'+esc(o.name)+'</div></div>';}).join('')
     +'</div></div>';
   if(box.innerHTML!==html)box.innerHTML=html;
 },1500);
@@ -9192,8 +9192,9 @@ window.backpackArt=function(rawO,cat){
   cat=cat||o.cat||'';
   if(cat==='entrance')cat='entrada';
   if(o.cat==='gift'&&o.icon&&o.icon.charAt(0)==='/')return o.icon;
-  var vip1Art={'Moldura VIP1':'/vip1-moldura-luxo.webp','Moldura VIP2':'/vip2-moldura-luxo.webp','Moldura VIP3':'/vip3-moldura-luxo.webp','Moldura VIP4':'/vip4-moldura-luxo.webp','Moldura VIP5':'/vip5-moldura-luxo.webp','Moldura VIP6':'/vip6-moldura-luxo.webp','Entrada VIP1':'/vip1-item-entrada.webp','Balão VIP1':'/vip1-item-balao.webp','Medalha VIP1':'/vip1-item-medalha.webp','Veículo VIP1':'/vip1-item-veiculo.webp'};
-  if(vip1Art[o.name])return vip1Art[o.name];
+  var vipItem=o.name.match(/^(Moldura|Entrada|Balão|Medalha|Veículo|Cartão|TAG|Brasão|Nome especial) VIP([1-6])$/);
+  if(vipItem){var slug={'Moldura':'moldura','Entrada':'entrada','Balão':'balao','Medalha':'medalha','Veículo':'veiculo','Cartão':'cartao','TAG':'tag','Brasão':'brasao','Nome especial':'nome'}[vipItem[1]];
+   return vipItem[1]==='Moldura'?'/vip'+vipItem[2]+'-moldura-luxo.webp':'/vip'+vipItem[2]+'-item-'+slug+'.webp';}
   if(o.name==='Moldura NEW')return '/moldura-new.webp';
   var _lobo=o.name.match(/Entrada Lobo Lv\.(\d+)/);
   if(_lobo)return '/nivel-lobo-'+_lobo[1]+'-brasao.webp';
@@ -14702,13 +14703,14 @@ window.grantVipItems=function(vip,untilMs){
  if(vip>=1&&vip<=6){
   var items=[
    {cat:'frame',name:'Moldura VIP'+vip,icon:'/vip'+vip+'-moldura-luxo.webp',color:VIP_LUX[vip].color2,days:30},
-   {cat:'entrada',name:'Entrada VIP'+vip,icon:'/vip'+vip+'.webp',color:VIP_LUX[vip].color2,days:30},
-   {cat:'balloon',name:'Balão VIP'+vip,icon:'/vip'+vip+'.webp',color:VIP_LUX[vip].color2,days:30},
-   {cat:'medal',name:'Medalha VIP'+vip,icon:'/vip'+vip+'.webp',color:VIP_LUX[vip].color2,days:30},
-   {cat:'vehicle',name:'Veículo VIP'+vip,icon:'/vip'+vip+'.webp',color:VIP_LUX[vip].color2,days:30},
-   {cat:'cartao',name:'Cartão VIP'+vip,icon:'/vip'+vip+'.webp',color:VIP_LUX[vip].color2,days:30},
-   {cat:'tag',name:'TAG VIP'+vip,icon:'/vip'+vip+'.webp',color:VIP_LUX[vip].color2,days:30},
-   {cat:'brasao',name:'Brasão VIP'+vip,icon:'/vip'+vip+'.webp',color:VIP_LUX[vip].color2,days:30}
+   {cat:'entrada',name:'Entrada VIP'+vip,icon:'/vip'+vip+'-item-entrada.webp',color:VIP_LUX[vip].color2,days:30},
+   {cat:'balloon',name:'Balão VIP'+vip,icon:'/vip'+vip+'-item-balao.webp',color:VIP_LUX[vip].color2,days:30},
+   {cat:'medal',name:'Medalha VIP'+vip,icon:'/vip'+vip+'-item-medalha.webp',color:VIP_LUX[vip].color2,days:30},
+   {cat:'vehicle',name:'Veículo VIP'+vip,icon:'/vip'+vip+'-item-veiculo.webp',color:VIP_LUX[vip].color2,days:30},
+   {cat:'cartao',name:'Cartão VIP'+vip,icon:'/vip'+vip+'-item-cartao.webp',color:VIP_LUX[vip].color2,days:30},
+   {cat:'tag',name:'TAG VIP'+vip,icon:'/vip'+vip+'-item-tag.webp',color:VIP_LUX[vip].color2,days:30},
+   {cat:'brasao',name:'Brasão VIP'+vip,icon:'/vip'+vip+'-item-brasao.webp',color:VIP_LUX[vip].color2,days:30},
+   {cat:'nome',name:'Nome especial VIP'+vip,icon:'/vip'+vip+'-item-nome.webp',color:VIP_LUX[vip].color2,days:30}
   ];
   var owned=[];try{owned=JSON.parse(localStorage.getItem('diamondOwned')||'[]')}catch(e){}
   items.forEach(function(it){
@@ -14720,7 +14722,7 @@ window.grantVipItems=function(vip,untilMs){
   var eq={};try{eq=JSON.parse(localStorage.getItem('myEquip')||'{}')}catch(e){}
   eq.frame='Moldura VIP'+vip;eq.entrada='Entrada VIP'+vip;eq.balloon='Balão VIP'+vip;
   eq.medal='Medalha VIP'+vip;eq.vehicle='Veículo VIP'+vip;eq.cartao='Cartão VIP'+vip;
-  eq.tag='TAG VIP'+vip;eq.brasao='Brasão VIP'+vip;
+  eq.tag='TAG VIP'+vip;eq.brasao='Brasão VIP'+vip;eq.nome='Nome especial VIP'+vip;
   localStorage.setItem('myEquip',JSON.stringify(eq));
   if(typeof myEquip!=='undefined'){Object.keys(myEquip).forEach(function(k){delete myEquip[k]});Object.assign(myEquip,eq);}
   localStorage.setItem('vipFrameEquipped',String(vip));
@@ -14745,8 +14747,8 @@ window.openVIP=function(sel){
  }).join('');
  var photo='';try{photo=window.myPhoto?myPhoto():(localStorage.getItem('diamondPhoto')||'')}catch(e){}
  var myName2='';try{myName2=localStorage.getItem('diamondCustomName')||localStorage.getItem('diamondName')||'Você'}catch(e){}
- var tiles=[['Moldura VIP','asas batendo'],['Efeito de entrada','sala inteira'],['Balão de chat','visto por todos'],['Medalha VIP','no perfil'],['Veículo VIP','ao entrar'],['Cartão pessoal','luxo'],['TAG VIP'+chosen,'no perfil'],['Brasão VIP','animado'],['Nome especial','dourado']]
-  .map(function(t){return '<div style="background:rgba(255,255,255,.08);border:1px solid '+v.color2+'66;border-radius:14px;padding:14px 6px;text-align:center"><img src="/vip'+chosen+'.webp" style="width:54px;height:54px;border-radius:50%;object-fit:cover;animation:vipLuxFloat 3s ease-in-out infinite"><div style="font-size:12px;font-weight:800;margin-top:6px">'+t[0]+'</div><div style="font-size:11px;color:#d8b4fe">'+t[1]+'</div></div>'}).join('');
+ var tiles=[['tag','Título VIP','plaquinha oval'],['moldura','Moldura exclusiva','asas batendo'],['entrada','Show de entrada','incrível'],['cartao','Cartão Distinto','luxo'],['balao','Bolha de bate-papo','visto por todos'],['medalha','Medalha VIP','no perfil'],['veiculo','Carro raro','ao entrar'],['brasao','Brasão VIP','animado'],['nome','Nome especial','dourado']]
+  .map(function(t){return '<div style="background:rgba(0,0,0,.38);border:1px solid '+v.color2+'66;border-radius:14px;padding:12px 6px;text-align:center"><img src="/vip'+chosen+'-item-'+t[0]+'.webp" alt="'+t[1]+' VIP'+chosen+'" style="width:100%;height:72px;object-fit:contain;animation:vipLuxFloat 3s ease-in-out infinite"><div style="font-size:12px;font-weight:800;margin-top:6px">'+t[1]+'</div><div style="font-size:11px;color:#d8b4fe">'+t[2]+'</div></div>'}).join('');
  var privs=[['Anti-expulsão',3],['Anti-silêncio',4],['Presentes VIP'+chosen,1],['Chat privado',1],['Não ser seguido',5],['Visita anônima',5]]
   .map(function(t){var ok=chosen>=t[1];return '<div style="background:rgba(255,255,255,.07);border-radius:14px;padding:14px 4px;text-align:center;opacity:'+(ok?'1':'.45')+'"><div style="font-size:24px">'+(ok?'✅':'🔒')+'</div><div style="font-size:12px;margin-top:4px">'+t[0]+'</div></div>'}).join('');
  d.innerHTML='<div style="max-width:480px;margin:0 auto;padding-bottom:120px">'
@@ -14757,13 +14759,13 @@ window.openVIP=function(sel){
   +(photo?'<img src="'+esc(photo)+'" referrerpolicy="no-referrer" style="position:absolute;inset:19%;width:62%;height:62%;border-radius:50%;object-fit:cover">':'<div style="position:absolute;inset:19%;border-radius:50%;background:linear-gradient(135deg,#7597de,#b26bff);display:flex;align-items:center;justify-content:center;font-size:64px">👤</div>')
   +'<video src="/vip'+chosen+'-moldura-luxo.webm" poster="/vip'+chosen+'-moldura-luxo.webp" autoplay loop muted playsinline style="position:absolute;inset:0;width:100%;height:100%;object-fit:contain;pointer-events:none" onerror="this.outerHTML=\'<img src=&quot;/vip'+chosen+'-moldura-luxo.webp&quot; style=&quot;position:absolute;inset:0;width:100%;height:100%;object-fit:contain;pointer-events:none&quot;>\'"></video>'
   +'</div>'
-  +'<img src="/vip'+chosen+'.webp" style="width:92px;height:92px;border-radius:50%;object-fit:cover;border:3px solid '+v.color2+';box-shadow:0 0 34px '+v.color2+';animation:vipLuxFloat 3s ease-in-out infinite;margin-top:6px">'
+  +'<img src="/vip'+chosen+'-item-brasao.webp" alt="Brasão VIP'+chosen+'" style="width:150px;height:150px;object-fit:contain;filter:drop-shadow(0 0 24px '+v.color2+');animation:vipLuxFloat 3s ease-in-out infinite;margin-top:6px">'
   +'<div style="margin-top:10px"><span style="display:inline-block;background:linear-gradient(90deg,#111,'+v.color+','+v.color2+','+v.color+',#111);border:2px solid #fde68a;border-radius:99px;padding:8px 26px;font-weight:900;letter-spacing:2px">👑 VIP '+chosen+' · '+v.name+'</span></div>'
   +'<div style="margin:14px auto 0;max-width:360px;background:linear-gradient(135deg,'+v.color+',#111 70%);border:2px solid '+v.color2+';border-radius:18px;padding:14px;text-align:left;box-shadow:0 12px 34px rgba(0,0,0,.55)">'
   +'<div style="display:flex;align-items:center;gap:12px">'
   +(photo?'<img src="'+esc(photo)+'" referrerpolicy="no-referrer" style="width:52px;height:52px;border-radius:50%;object-fit:cover;border:2px solid #fde68a">':'<span style="font-size:40px">👤</span>')
   +'<div style="flex:1;min-width:0"><b class="vipLuxName" style="font-size:17px">'+esc(myName2)+'</b><div style="margin-top:4px"><span style="background:linear-gradient(90deg,'+v.color+','+v.color2+');border:1px solid #fde68a;border-radius:99px;padding:2px 12px;font-size:11px;font-weight:900;letter-spacing:1px">👑 VIP '+chosen+'</span></div></div>'
-  +'<img src="/vip'+chosen+'.webp" style="width:48px;height:48px;border-radius:50%;object-fit:cover"></div>'
+  +'<img src="/vip'+chosen+'-item-cartao.webp" alt="Cartão VIP'+chosen+'" style="width:48px;height:64px;object-fit:contain;border-radius:8px"></div>'
   +'<div style="color:#fde68a;font-size:12px;font-weight:800;margin-top:10px">Cartão pessoal VIP '+chosen+' • Black Diamond Lives</div></div>'
   +'<div style="margin-top:14px;background:rgba(0,0,0,.45);border:1px solid '+v.color2+';border-radius:99px;padding:10px;font-weight:800">'+(atual>=chosen?'✅ VIP ativado':'🔒 Ainda não ativado')+'</div>'
   +'</div>'
@@ -14780,7 +14782,7 @@ setInterval(function(){
  var v=VIP_LUX[vip];
  var span=document.createElement('span');span.dataset.vipLuxTag='1';
  span.style.cssText='display:inline-flex;align-items:center;gap:7px;margin:4px;background:linear-gradient(90deg,'+v.color+','+v.color2+');border:1.5px solid #fde68a;border-radius:99px;padding:4px 14px 4px 5px;font-weight:900;font-size:12px;letter-spacing:1px;color:#fff';
- span.innerHTML='<img src="/vip'+vip+'.webp" style="width:24px;height:24px;border-radius:50%;object-fit:cover">👑 VIP '+vip;
+ span.innerHTML='<img src="/vip'+vip+'-item-tag.webp" alt="TAG VIP'+vip+'" style="height:26px;object-fit:contain">';
  host.appendChild(span);host.style.display='block';
 },2500);
 })();
