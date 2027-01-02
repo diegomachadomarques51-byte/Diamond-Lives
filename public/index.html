@@ -626,7 +626,7 @@ input,select{width:100%;padding:13px;border:none;border-radius:12px;margin:8px 0
 <button onclick="adicionarBanner()" style="display:block;width:100%;margin:8px 0;padding:13px;border:none;border-radius:12px;background:linear-gradient(90deg,#7c3aed,#db2777);color:#fff;font-weight:800">🖼️ Adicionar Banner de Anúncio</button>
 <button onclick="removerBanners()" style="display:block;width:100%;margin:8px 0;padding:13px;border:none;border-radius:12px;background:#374151;color:#fff;font-weight:800">🗑️ Remover Banners</button>
 <button onclick="openReports()" style="display:block;width:100%;margin:8px 0;padding:13px;border:none;border-radius:12px;background:linear-gradient(90deg,#92400e,#b45309);color:#fff;font-weight:800">⚠️ Denúncias e Banimentos</button>
-<button onclick="diamondAbrirPedidosAgencia()" style="display:block;width:100%;margin:8px 0;padding:13px;border:none;border-radius:12px;background:linear-gradient(90deg,#4c1d95,#a21caf);color:#fff;font-weight:800">🏢 Gestão de Agências (aprovar, dissolver, membros)</button>
+<button onclick="diamondAbrirGestaoAgencias()" style="display:block;width:100%;margin:8px 0;padding:13px;border:none;border-radius:12px;background:linear-gradient(90deg,#4c1d95,#a21caf);color:#fff;font-weight:800">🏢 Gestão de Agências (aprovar, dissolver, membros)</button>
 <button onclick="openWithdrawOrders()" style="display:block;width:100%;margin:8px 0;padding:13px;border:none;border-radius:12px;background:linear-gradient(90deg,#0284c7,#0ea5e9);color:#fff;font-weight:800">💎 Pedidos de Saque</button>
 <button onclick="diamondAbrirMetas()" style="display:block;width:100%;margin:8px 0;padding:13px;border:none;border-radius:12px;background:linear-gradient(90deg,#b45309,#f59e0b);color:#fff;font-weight:800">🎯 Metas dos usuários (compra de terça)</button>
 <button onclick="openRechargeOrders()" style="display:block;width:100%;margin:8px 0;padding:13px;border:none;border-radius:12px;background:linear-gradient(90deg,#059669,#10b981);color:#fff;font-weight:800">💰 Pedidos de Recarga Pix</button>
@@ -6557,7 +6557,7 @@ async function agencyApproversInfo(){
 function agencyNoManagerWarn(){
  return '<div style="background:rgba(245,158,11,.14);border:1px solid #f59e0b;border-radius:14px;padding:12px 14px;margin:12px 0;color:#fde68a;font-size:13px;font-weight:700;line-height:1.5;text-align:left">ℹ️ Aprovação única: qualquer um dos cargos (Dono, Manager ou Super Admin) aprovando já abre a agência.</div>';
 }
-window.diamondLoadAgencyRequests=async function(el,slot){
+window.diamondLoadAgencyRequests=window.diamondLoadAgencyRequests||async function(el,slot){
  if(!el)return;
  el.innerHTML='<div style="padding:16px;color:#d8b4fe;font-weight:700">Carregando pedidos de agência...</div>';
  try{
@@ -6572,7 +6572,7 @@ window.diamondLoadAgencyRequests=async function(el,slot){
 function agencyRefreshRequestLists(){
  document.querySelectorAll('[data-agency-reqs]').forEach(function(el){window.diamondLoadAgencyRequests(el,el.dataset.agencyReqs);});
 }
-window.diamondAgencyDecide=async function(reqUid,decision){
+window.diamondAgencyDecide=window.diamondAgencyDecide||async function(reqUid,decision){
  const slot=AGENCY_SLOTS.find(function(s){return s.key===window.diamondRole;});
  if(!slot||!auth.currentUser||reqUid===auth.currentUser.uid)return;
  if(!confirm((decision==='approved'?'Aprovar':'Recusar')+' a abertura desta agência? '+(decision==='rejected'?'A recusa encerra o pedido sem criar a agência.':'Sua aprovação é única: a agência já fica aprovada, sem esperar os outros cargos.')))return;
@@ -6616,6 +6616,7 @@ window.abrirPainelManager=function(){
   +'<div><h2 style="margin:0;font-size:20px;letter-spacing:1px;color:#bfdbfe">PAINEL MANAGER</h2>'
   +'<div style="color:#93c5fd;font-size:12px;font-weight:700">Pedidos de abertura de agência</div></div></div>'
   +'<p style="color:#dbeafe;font-size:13px;line-height:1.6">Aprovação única: <b>qualquer um</b> entre Dono, Manager e Super Admin aprovando já abre a agência. Qualquer recusa encerra o pedido.</p>'
+  +'<button onclick="diamondAbrirGestaoAgencias()" style="display:block;width:100%;margin:8px 0;padding:13px;border:none;border-radius:12px;background:linear-gradient(90deg,#172554,#2563eb);color:#fff;font-weight:900;cursor:pointer">🏢 Gestão de Agências (dissolver, adicionar/remover membros)</button>'
   +'<div data-agency-reqs="manager"></div></div>';
  document.body.appendChild(p);
  window.diamondLoadAgencyRequests(p.querySelector('[data-agency-reqs]'),'manager');
@@ -6656,20 +6657,7 @@ window.abrirPainelManager=function(){
   }catch(e){console.error('Checar agência aprovada',e);toast('❌ Não consegui conferir agências aprovadas ('+((e&&e.code)||(e&&e.message)||'erro')+').');}
  },1500);
 })();
-window.diamondAbrirPedidosAgencia=function(){
- if(window.diamondRole!=='owner')return;
- let old=document.getElementById('agencyReqPanel'); if(old)old.remove();
- const p=document.createElement('div'); p.id='agencyReqPanel';
- p.style.cssText='position:fixed;inset:0;z-index:10004;background:linear-gradient(170deg,#1e0a3a,#0b0b1e 60%);color:#fff;overflow:auto;padding:18px 14px 40px';
- p.innerHTML='<div style="max-width:520px;margin:auto">'
-  +'<div style="display:flex;align-items:center;gap:12px"><span onclick="document.getElementById(\'agencyReqPanel\').remove()" style="font-size:30px;cursor:pointer;line-height:1">‹</span>'
-  +'<img src="/cargo-agency-brasao.webp" alt="" style="width:52px;height:52px;object-fit:contain;filter:drop-shadow(0 0 10px rgba(251,191,36,.9))">'
-  +'<div><h2 style="margin:0;font-size:20px;letter-spacing:1px;color:#fde68a">PEDIDOS DE AGÊNCIA</h2>'
-  +'<div style="color:#d8b4fe;font-size:12px;font-weight:700">Aprovação única • Dono, Manager ou Super Admin</div></div></div>'
-  +'<div data-agency-reqs="owner"></div></div>';
- document.body.appendChild(p);
- window.diamondLoadAgencyRequests(p.querySelector('[data-agency-reqs]'),'owner');
-};
+window.diamondAbrirPedidosAgencia=function(){if(window.diamondAbrirGestaoAgencias)return window.diamondAbrirGestaoAgencias();};
 /* Tela de quem ainda não tem agência: pedido, status das 3
    aprovações, claim quando aprovado e entrar por código. */
 window.diamondAgencyRequestView=async function(body,me,btn,inp){
@@ -15050,7 +15038,7 @@ async function clearUserAgency(batch,uid){
  if(pp.exists())batch.update(fs().doc(db(),'publicProfiles',uid),{agencyId:'',updatedAt:fs().serverTimestamp()});
 }
 window.diamondAgencyAddMember=async function(agencyId){
- if(window.diamondRole!=='owner')return;
+ if(window.diamondRole!=='owner'&&window.diamondRole!=='manager')return;
  var inp=document.getElementById('addMember-'+agencyId);
  var appId=String(inp&&inp.value||'').trim();
  if(!appId)return toast2('⚠️ Digita o ID do usuário');
@@ -15058,9 +15046,7 @@ window.diamondAgencyAddMember=async function(agencyId){
   var ps=await fs().getDocs(fs().query(fs().collection(db(),'publicProfiles'),fs().where('appId','==',appId),fs().limit(1)));
   if(ps.empty)return toast2('⚠️ Usuário não encontrado com esse ID');
   var uid=ps.docs[0].id,prof=ps.docs[0].data();
-  var us=await fs().getDoc(fs().doc(db(),'users',uid));
-  if(!us.exists())return toast2('⚠️ Usuário não encontrado');
-  if(us.data().agencyId)return toast2('⚠️ Esse usuário já está em uma agência');
+  if(prof.agencyId)return toast2('⚠️ Esse usuário já está em uma agência');
   var ag=(agenciesCache||[]).find(function(a){return a.id===agencyId});
   if(!confirm('Adicionar '+(prof.name||'usuário')+' (ID '+appId+') à agência '+((ag&&ag.name)||'')+'?'))return;
   var batch=fs().writeBatch(db());
@@ -15074,7 +15060,7 @@ window.diamondAgencyAddMember=async function(agencyId){
  }catch(e){console.error(e);toast2('Não consegui adicionar. Confira as regras novas.')}
 };
 window.diamondAgencyRemoveMember=async function(agencyId,uid){
- if(window.diamondRole!=='owner')return;
+ if(window.diamondRole!=='owner'&&window.diamondRole!=='manager')return;
  var ag=(agenciesCache||[]).find(function(a){return a.id===agencyId});
  if(ag&&uid===ag.ownerUid)return toast2('⚠️ O líder não pode ser retirado; dissolva a agência se for o caso');
  if(!confirm('Retirar este membro da agência '+((ag&&ag.name)||'')+'?'))return;
@@ -15090,7 +15076,7 @@ window.diamondAgencyRemoveMember=async function(agencyId,uid){
  }catch(e){console.error(e);toast2('Não consegui retirar. Confira as regras novas.')}
 };
 window.diamondAgencyDissolve=async function(agencyId){
- if(window.diamondRole!=='owner')return;
+ if(window.diamondRole!=='owner'&&window.diamondRole!=='manager')return;
  var ag=(agenciesCache||[]).find(function(a){return a.id===agencyId});
  if(!ag)return;
  if(!confirm('Dissolver a agência '+ag.name+'? Todos os membros saem e ela deixa de existir.'))return;
@@ -15106,8 +15092,21 @@ window.diamondAgencyDissolve=async function(agencyId){
   toast2('✅ Agência dissolvida');window.diamondLoadAgenciesPanel(true);refreshReqLists();
  }catch(e){console.error(e);toast2('Não consegui dissolver. Confira as regras novas.')}
 };
-window.diamondAbrirPedidosAgencia=function(){
- if(window.diamondRole!=='owner')return;
+window.diamondAgencyTab=function(tab){
+ var req=document.getElementById('agencyTabPedidos'),cri=document.getElementById('agencyTabCriadas');
+ var bReq=document.getElementById('agencyTabBtnPedidos'),bCri=document.getElementById('agencyTabBtnCriadas');
+ if(!req||!cri)return;
+ var on='flex:1;padding:13px 4px;border:2px solid #fbbf24;border-radius:14px;background:linear-gradient(90deg,#7c3aed,#db2777);color:#fff;font-weight:900;font-size:14px;cursor:pointer';
+ var off='flex:1;padding:13px 4px;border:1px solid rgba(251,191,36,.5);border-radius:14px;background:rgba(255,255,255,.07);color:#e9d5ff;font-weight:900;font-size:14px;cursor:pointer';
+ req.style.display=tab==='pedidos'?'block':'none';
+ cri.style.display=tab==='criadas'?'block':'none';
+ if(bReq)bReq.style.cssText=tab==='pedidos'?on:off;
+ if(bCri)bCri.style.cssText=tab==='criadas'?on:off;
+ if(tab==='criadas'&&window.diamondLoadAgenciesPanel)window.diamondLoadAgenciesPanel(false);
+};
+window.diamondAbrirGestaoAgencias=function(){
+ var role=window.diamondRole;
+ if(role!=='owner'&&role!=='manager')return;
  var old=document.getElementById('agencyReqPanel');if(old)old.remove();
  var p=document.createElement('div');p.id='agencyReqPanel';
  p.style.cssText='position:fixed;inset:0;z-index:10004;background:linear-gradient(170deg,#1e0a3a,#0b0b1e 60%);color:#fff;overflow:auto;padding:18px 14px 40px;font-family:sans-serif';
@@ -15115,13 +15114,18 @@ window.diamondAbrirPedidosAgencia=function(){
   +'<div style="display:flex;align-items:center;gap:12px"><span onclick="document.getElementById(\'agencyReqPanel\').remove()" style="font-size:30px;cursor:pointer;line-height:1">‹</span>'
   +'<img src="/cargo-agency-brasao.webp" alt="" style="width:52px;height:52px;object-fit:contain;filter:drop-shadow(0 0 10px rgba(251,191,36,.9))">'
   +'<div><h2 style="margin:0;font-size:20px;letter-spacing:1px;color:#fde68a">GESTÃO DE AGÊNCIAS</h2>'
-  +'<div style="color:#d8b4fe;font-size:12px;font-weight:700">Aprovar, dissolver, adicionar e retirar membros</div></div></div>'
-  +'<h3 style="color:#fde68a;margin:20px 0 4px">📥 Pedidos de abertura</h3><div data-agency-reqs="owner"></div>'
-  +'<h3 style="color:#fde68a;margin:24px 0 4px">🏢 Agências criadas</h3><div id="agenciesPanelList"></div></div>';
+  +'<div style="color:#d8b4fe;font-size:12px;font-weight:700">Dissolver e membros: só Dono e Manager</div></div></div>'
+  +'<div style="display:flex;gap:8px;margin:16px 0 6px">'
+  +'<button id="agencyTabBtnPedidos" onclick="diamondAgencyTab(\'pedidos\')">📥 Pedidos</button>'
+  +'<button id="agencyTabBtnCriadas" onclick="diamondAgencyTab(\'criadas\')">🏢 Agências criadas</button></div>'
+  +'<div id="agencyTabPedidos"><div data-agency-reqs="'+role+'"></div></div>'
+  +'<div id="agencyTabCriadas" style="display:none"><div id="agenciesPanelList"></div></div></div>';
  document.body.appendChild(p);
- window.diamondLoadAgencyRequests(p.querySelector('[data-agency-reqs]'),'owner');
+ window.diamondAgencyTab('pedidos');
+ window.diamondLoadAgencyRequests(p.querySelector('[data-agency-reqs]'),role);
  window.diamondLoadAgenciesPanel(false);
 };
+window.diamondAbrirPedidosAgencia=window.diamondAbrirGestaoAgencias;
 })();
 </script>
 

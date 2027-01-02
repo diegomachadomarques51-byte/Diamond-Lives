@@ -21,6 +21,11 @@ service cloud.firestore {
 
     // Super Admin: moderacao (banir/desbanir, apagar sala, denuncias,
     // aviso). Sem moedas/saques/cargos/banners/eventos/Estudio.
+    function isManager() {
+      return signedIn()
+        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('role', '') == 'manager';
+    }
+
     function isSuperAdmin() {
       return signedIn()
         && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('role', '') == 'super_admin';
@@ -210,6 +215,18 @@ service cloud.firestore {
           && getAfter(/databases/$(database)/documents/agencyRequests/$(userId)).data.status == 'opened'
         )
         || (
+          // Manager (gestao de agencias, igual ao dono): so liga ou
+          // desliga agencyId de um usuario, sem tocar saldo nem cargo.
+          // Super Admin NAO tem esta funcao.
+          isManager()
+          && request.auth.uid != userId
+          && request.resource.data.diff(resource.data).affectedKeys()
+            .hasOnly(['agencyId', 'updatedAt'])
+          && (request.resource.data.get('agencyId', '') == ''
+            || (existsAfter(/databases/$(database)/documents/agencies/$(request.resource.data.agencyId))
+              && userId in getAfter(/databases/$(database)/documents/agencies/$(request.resource.data.agencyId)).data.members))
+        )
+        || (
           // Super Admin so bane/desbane: nao toca saldo, cargo de
           // ninguem, dono nem outro Super Admin, nem a si mesmo.
           // Banir guarda o cargo anterior; desbanir restaura esse
@@ -282,13 +299,15 @@ service cloud.firestore {
       // role/bannedFrom, e o valor tem que bater com o users/{uid}.
       allow update: if (isOwner() || isSuperAdmin() || isAgencyApprover())
         && request.resource.data.diff(resource.data).affectedKeys()
-          .hasOnly(['role', 'bannedFrom', 'agencyId', 'updatedAt'])
+          .hasOnly(['role', 'bannedFrom', 'agencyId', 'photo', 'updatedAt'])
         && (isOwner() || isSuperAdmin()
           || request.resource.data.diff(resource.data).affectedKeys()
-            .hasOnly(['agencyId', 'updatedAt']))
+            .hasOnly(['agencyId', 'photo', 'updatedAt']))
         && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['agencyId'])
           || ((isOwner() || isAgencyApprover())
             && request.resource.data.get('agencyId', '') == getAfter(/databases/$(database)/documents/users/$(userId)).data.get('agencyId', '')))
+        && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['photo'])
+          || request.resource.data.get('photo', '') == get(/databases/$(database)/documents/agencyRequests/$(userId)).data.get('photo', ''))
         && request.resource.data.get('bannedFrom', '') is string
         && request.resource.data.get('bannedFrom', '').size() <= 20
         && (
@@ -567,8 +586,9 @@ service cloud.firestore {
           )
           || (
           (
-            // Dono do app (Painel Oficial): adicionar/retirar membro.
-            isOwner()
+            // Dono do app ou Manager: adicionar/retirar membro.
+            // Super Admin nao tem esta funcao.
+            (isOwner() || isManager())
             && request.resource.data.diff(resource.data).affectedKeys()
               .hasOnly(['members', 'memberInfo', 'viceLeaderUid', 'updatedAt'])
             && request.resource.data.members is list
@@ -644,7 +664,7 @@ service cloud.firestore {
           )
           )
         );
-      allow delete: if signedIn() && (resource.data.ownerUid == request.auth.uid || isOwner());
+      allow delete: if signedIn() && (isOwner() || isManager());
     }
 
     // Prova de entrada na agencia: o proprio usuario grava o codigo
@@ -761,7 +781,7 @@ service cloud.firestore {
         && getAfter(/databases/$(database)/documents/agencies/$(request.resource.data.agencyId)).data.code == code;
       allow update: if false;
       allow delete: if signedIn()
-        && (resource.data.ownerUid == request.auth.uid || isOwner());
+        && (isOwner() || isManager());
     }
 
     // Reserva do ID proprio visivel da agencia: o doc so nasce uma
@@ -775,7 +795,7 @@ service cloud.firestore {
         && request.resource.data.agencyId is string
         && getAfter(/databases/$(database)/documents/agencies/$(request.resource.data.agencyId)).data.agencyNumericId == numericId;
       allow update: if false;
-      allow delete: if isOwner();
+      allow delete: if isOwner() || isManager();
     }
 
     // Pedido de abertura de agencia em agencyRequests/{uid do
