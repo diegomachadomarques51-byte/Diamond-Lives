@@ -3659,6 +3659,7 @@ const DIAMOND_ACCOUNT_KEYS = ['bloqueadosV2', 'coins', 'diamondAgencyCelebGifts'
 const DIAMOND_ACCOUNT_PREFIXES = ['cfg_', 'roomCover_', 'locks_', 'saldo_',
   'diamondCheckin_', 'diamondCheckinDismissed_', 'diamondLocalNotifs_',
   'diamondBombClaimed_', 'diamondKitNew_', 'diamondHourRankNotif_',
+  'diamondProfileCache_', 'diamondAppId_',
   'hostMinutesWeek_', 'hostSecondsWeek_', 'kitLoboAviso'];
 // Chaves transitórias da própria sessão (mensagem pós-reload, trava anti-loop
 // e nome de conta recém-criada): não são dados da conta anterior.
@@ -3693,6 +3694,11 @@ function diamondResetAccountMemory() {
   const profileName = $('profileName');
   if (profileName) profileName.textContent = 'Carregando…';
   window.__diamondProfileLoaded = false;
+  window.__diamondCachedProfileUid = '';
+  const _idBadgeReset = $('idBadge'); if (_idBadgeReset) _idBadgeReset.textContent = '💎 ID —';
+  for (const id of ['countFriends','countFollowing','countFollowers','myDetailCountFriends','myDetailCountFollowing','myDetailCountFollowers']) {
+    const el = $(id); if (el) el.textContent = '0';
+  }
   document.querySelectorAll('#oficialFrame,#reiFrame').forEach(el => el.remove());
   const _avReset = document.querySelector('#profile .avatar');
   if (_avReset) _avReset.classList.remove('official-frame');
@@ -4073,6 +4079,12 @@ function applyRemoteBalances(data) {
   try { if (typeof updateDiamonds === 'function') updateDiamonds(); } catch (e) {}
   try { if (typeof updateXP === 'function') updateXP(); } catch (e) {}
   lastSyncedBalances = currentBalances();
+  if (window.diamondUid && window.diamondCacheProfilePatch) {
+    diamondCacheProfilePatch(window.diamondUid, {
+      coins: lastSyncedBalances.coins, diamonds: lastSyncedBalances.diamonds,
+      vipLevel: lastSyncedBalances.vipLevel, vipUntil: lastSyncedBalances.vipUntil
+    }, true);
+  }
 }
 
 function diamondValidName(n) {
@@ -7607,7 +7619,10 @@ window.diamondLoadFollowCounts = async function() {
     set('myDetailCountFollowing', following.length);
     set('myDetailCountFollowers', followers.length);
     set('myDetailCountFriends', friends.length);
-  } catch(e) { console.error(e); }
+    if (window.diamondCacheFollowCounts) diamondCacheFollowCounts(user.uid, {
+      friends: friends.length, following: following.length, followers: followers.length
+    });
+  } catch(e) { if (window.diamondMarkQuota) diamondMarkQuota(e); console.error(e); }
 };
 window.diamondToggleFollow = async function(targetUid, targetName, btn) {
   const user = auth.currentUser;
@@ -7663,6 +7678,7 @@ window.diamondShowFollows = async function(kind, targetUid, targetName) {
       const set = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v.toLocaleString('pt-BR'); };
       set('countFriends', counts.friends); set('countFollowing', counts.following); set('countFollowers', counts.followers);
       set('myDetailCountFriends', counts.friends); set('myDetailCountFollowing', counts.following); set('myDetailCountFollowers', counts.followers);
+      if (window.diamondCacheFollowCounts) diamondCacheFollowCounts(user.uid, counts);
     }
     const uids = kind === 'following' ? following : kind === 'followers' ? followers : friends;
     const profiles = {};
@@ -8363,7 +8379,12 @@ onAuthStateChanged(auth, async user => {
     sessionStorage.removeItem('diamondPendingName');
   } catch (e) {}
 
+  const cachedProfile = window.diamondApplyCachedProfile
+    ? diamondApplyCachedProfile(user.uid) : null;
   let profile = null;
+  if (cachedProfile && window.diamondQuotaActive && diamondQuotaActive()) {
+    profile = { ...cachedProfile, __fallback: true, __cached: true };
+  }
   for (let attempt = 0; attempt < 3 && !profile; attempt++) {
     try {
       profile = await Promise.race([
@@ -8382,13 +8403,27 @@ onAuthStateChanged(auth, async user => {
     // sem apagar saldo nem itens de ninguém.
     const cachedName = diamondValidName(localStorage.getItem('diamondCustomName') || localStorage.getItem('diamondName'));
     profile = {
-      name: diamondValidName(user.displayName) || cachedName ||
+      ...(cachedProfile || {}),
+      name: diamondValidName(cachedProfile && cachedProfile.name) ||
+        diamondValidName(user.displayName) || cachedName ||
         (user.email ? user.email.split('@')[0] : '') || user.phoneNumber || 'Usuário Black Diamond',
-      appId: localStorage.getItem('diamondAppId_' + user.uid) || diamondAppIdForUid(user.uid),
-      role: '', settings: {}, photo: user.photoURL || '', __fallback: true
+      appId: (cachedProfile && cachedProfile.appId) ||
+        localStorage.getItem('diamondAppId_' + user.uid) || diamondAppIdForUid(user.uid),
+      role: (cachedProfile && cachedProfile.role) || '',
+      agencyId: (cachedProfile && cachedProfile.agencyId) || '',
+      vipLevel: cachedProfile && typeof cachedProfile.vipLevel === 'number'
+        ? cachedProfile.vipLevel : localNumber('vipLevel', 0),
+      vipUntil: cachedProfile && typeof cachedProfile.vipUntil === 'number'
+        ? cachedProfile.vipUntil : localNumber('vipUntil', 0),
+      settings: {}, photo: (cachedProfile && cachedProfile.photo) || user.photoURL || '',
+      __fallback: true, __cached: !!cachedProfile
     };
+    const retryDelay = (window.diamondQuotaActive && diamondQuotaActive())
+      ? Math.max(5000, Math.min(2147483000, diamondQuotaUntil() - Date.now() + 1500))
+      : 5000;
     setTimeout(() => {
       if (auth.currentUser?.uid !== user.uid) return;
+      if (window.diamondQuotaActive && diamondQuotaActive()) return;
       saveProfile(user).then(p => {
         if (auth.currentUser?.uid !== user.uid || !p) return;
         if (typeof applyIdBadge === 'function') applyIdBadge(p.appId);
@@ -8403,11 +8438,15 @@ onAuthStateChanged(auth, async user => {
         if (typeof applyRoleVisual === 'function') applyRoleVisual(p.role);
         const ot = $('ownerTag'); if (ot) ot.style.display = p.role === 'owner' ? 'block' : 'none';
         const op = $('ownerPanelBtn'); if (op) op.style.display = p.role === 'owner' ? 'block' : 'none';
+        window.diamondMyProfile={uid:user.uid,appId:p.appId||'',role:p.role||'',agencyId:p.agencyId||'',vipLevel:(typeof p.vipLevel==='number'?p.vipLevel:null),country:localStorage.getItem('diamondCountry')||'🇧🇷 Brazil'};
+        if (window.diamondCacheProfile) diamondCacheProfile(user, p);
+        if (window.diamondLoadFollowCounts) diamondLoadFollowCounts();
       }).catch(() => {});
-    }, 5000);
+    }, retryDelay);
   }
   window.__diamondProfileLoaded = !!(profile && profile.__fallback !== true);
   try { if (profile.appId) localStorage.setItem('diamondAppId_' + user.uid, String(profile.appId)); } catch (e) {}
+  if (window.diamondCacheProfile) diamondCacheProfile(user, profile);
   if (profile.role === 'banned') { screen.style.display='flex'; authMsg('🚫 Sua conta foi banida pela administração.'); diamondHandleBanned(); return; }
 
   window.diamondAccountCreatedAt = (user.metadata && user.metadata.creationTime) ? Date.parse(user.metadata.creationTime) : (profile.createdAt && profile.createdAt.toMillis ? profile.createdAt.toMillis() : 0);
@@ -8460,6 +8499,7 @@ onAuthStateChanged(auth, async user => {
     if (!snap.exists() || snap.metadata.hasPendingWrites) return;
     const data = snap.data();
     applyRemoteBalances(data);
+    if (window.diamondCacheProfile) diamondCacheProfile(user, data);
     applyAccountSettings(data.settings);
     if (data.settings && data.settings.kitNew) window.diamondKitNewRemote = data.settings.kitNew;
     if (typeof applyIdBadge === 'function') applyIdBadge(data.appId);
@@ -8475,7 +8515,12 @@ onAuthStateChanged(auth, async user => {
     if(data.role!=='super_admin'){const _sp=document.getElementById('superAdminPanel'); if(_sp)_sp.remove();}
     if(data.role!=='manager'){const _mp=document.getElementById('managerPanel'); if(_mp)_mp.remove();}
     if (!ownerNow && $('painelOficial')) $('painelOficial').style.display = 'none';
-  }, e => console.warn('Listener do perfil:', e));
+  }, e => {
+    console.warn('Listener do perfil:', e);
+    if (window.diamondMarkQuota && diamondMarkQuota(e) && window.diamondProfileUnsub) {
+      window.diamondProfileUnsub(); window.diamondProfileUnsub = null;
+    }
+  });
   if (window.diamondAnnouncementUnsub) window.diamondAnnouncementUnsub();
   window.diamondAnnouncementUnsub = onSnapshot(doc(db, 'announcements', 'current'), snap => {
     if (!snap.exists()) return;
@@ -8484,7 +8529,12 @@ onAuthStateChanged(auth, async user => {
     if (!data.text || !stamp || localStorage.getItem('diamondAnnouncementSeen') === stamp) return;
     localStorage.setItem('diamondAnnouncementSeen', stamp);
     panelToast('📢 ' + data.text);
-  }, e => console.warn('Listener de avisos:', e));
+  }, e => {
+    console.warn('Listener de avisos:', e);
+    if (window.diamondMarkQuota && diamondMarkQuota(e) && window.diamondAnnouncementUnsub) {
+      window.diamondAnnouncementUnsub(); window.diamondAnnouncementUnsub = null;
+    }
+  });
 
   if (balanceSyncTimer) clearInterval(balanceSyncTimer);
   // Sem releitura de saldo a cada 15s: o listener do perfil ja atualiza
@@ -8506,7 +8556,7 @@ onAuthStateChanged(auth, async user => {
   try { myName = name; } catch (e) {}
   localStorage.setItem('diamondName', name);
   localStorage.setItem('diamondUid', user.uid);
-  const cloudPhoto = profile.customPhoto || '';
+  const cloudPhoto = profile.customPhoto || (profile.__cached ? profile.photo || '' : '');
   const localCustom = localStorage.getItem('diamondPhoto');
   if (!cloudPhoto && localCustom && localCustom.startsWith('data:')) {
     // Foto trocada neste aparelho ainda não está na conta: mantém e reenvia,
@@ -13558,5 +13608,191 @@ function renderStudioList(){
   #roomPage .bar .gift-big,#roomPage .bar button[onclick*="toggleGifts"]{width:48px!important;height:48px!important;min-width:48px!important}
 }
 </style>
+<style>
+/* Perfil sem corte: area rolavel termina acima da barra inferior e o
+   topo fica compacto o bastante p/ Coin/Point aparecerem inteiros. */
+#profile{box-sizing:border-box!important;height:calc(100dvh - 132px)!important;max-height:calc(100dvh - 132px)!important;overflow-y:auto!important;overflow-x:hidden!important;padding-bottom:118px!important;-webkit-overflow-scrolling:touch}
+#perfilRefHero{padding-top:14px!important;padding-bottom:4px!important}
+#profile .avatar{width:92px!important;height:92px!important}
+#profileName{font-size:27px!important;margin-top:8px!important}
+#profile .stats{margin:10px 4px 2px!important}
+#profile .stats b{font-size:27px!important}
+#perfilTagsRow{margin:6px 2px 2px!important}
+#profile .coinPoint{margin:12px 0 8px!important}
+#profile .coinCard,#profile .pointCard{min-height:66px!important;box-sizing:border-box!important}
+.perfilCardImg{width:78px!important;height:78px!important;top:-14px!important;right:-2px!important}
+@media(max-height:720px){
+ #profile{height:calc(100dvh - 118px)!important;max-height:calc(100dvh - 118px)!important}
+ #perfilRefHero{padding-top:8px!important}
+ #profile .avatar{width:78px!important;height:78px!important}
+ #profileName{font-size:23px!important;margin-top:5px!important}
+ #profile .stats b{font-size:23px!important}
+ .perfilCrest{width:42px!important;height:42px!important}
+}
+</style>
+<script>
+/* PERFIL SALVO NO APARELHO (cota/rede lenta): snapshot por UID aplicado
+   antes do Firestore. So a mesma conta le o proprio snapshot; logout e
+   troca de conta apagam (prefixo em DIAMOND_ACCOUNT_PREFIXES). O cargo
+   salvo e so visual: permissoes reais continuam no Firestore/servidor. */
+(function(){
+ if(window.__diamondProfileCache)return; window.__diamondProfileCache=true;
+ var ROLES={owner:1,super_admin:1,admin:1,manager:1,reseller:1,user:1};
+ function ls(k){try{return localStorage.getItem(k)}catch(e){return null}}
+ function setLs(k,v){try{localStorage.setItem(k,String(v))}catch(e){}}
+ function num(v,d){v=Number(v);return Number.isFinite(v)?v:(d||0)}
+ function validName(n){n=String(n||'').trim();return (n&&!/^Você( \d+)?$/.test(n)&&n!=='Usuário'&&n!=='Carregando…')?n.slice(0,60):''}
+ function appIdForUid(uid){var h=0,s=String(uid||'');for(var i=0;i<s.length;i++)h=(h*31+s.charCodeAt(i))>>>0;var c=100001+(h%899999);var r=['111111','222222','333333','444444','555555','666666','777777','888888','999999','123456','654321','100000'];while(r.indexOf(String(c))>=0)c++;return String(c)}
+ function sanitize(uid,c){
+  if(!uid||!c||c.uid!==uid)return null;
+  var role=ROLES[c.role]?c.role:'';
+  var appId=/^\d{4,10}$/.test(String(c.appId||''))?String(c.appId):'';
+  if(role==='owner')appId='000001';
+  else if(appId==='000001')appId='';
+  var counts=c.counts||{};
+  return {uid:uid,name:validName(c.name),photo:String(c.photo||'').slice(0,300000),
+   appId:appId,role:role,agencyId:String(c.agencyId||''),
+   coins:num(c.coins),diamonds:num(c.diamonds),
+   vipLevel:Math.max(0,Math.min(12,Math.trunc(num(c.vipLevel)))),
+   vipUntil:num(c.vipUntil),country:String(c.country||''),
+   counts:{friends:Math.max(0,Math.trunc(num(counts.friends))),
+    following:Math.max(0,Math.trunc(num(counts.following))),
+    followers:Math.max(0,Math.trunc(num(counts.followers)))},
+   equip:{frame:String((c.equip||{}).frame||''),brasao:String((c.equip||{}).brasao||'')},
+   savedAt:num(c.savedAt)};
+ }
+ function read(uid){
+  if(!uid)return null;
+  try{return sanitize(uid,JSON.parse(ls('diamondProfileCache_'+uid)||'null'))}catch(e){return null}
+ }
+ function equipLocal(){try{return JSON.parse(ls('myEquip')||'{}')}catch(e){return{}}}
+ function write(uid,c){
+  c=sanitize(uid,c); if(!c)return null;
+  c.savedAt=Date.now();
+  try{localStorage.setItem('diamondProfileCache_'+uid,JSON.stringify(c))}catch(e){
+   /* foto grande nao pode impedir salvar nome/ID/cargo/contadores */
+   try{c.photo='';localStorage.setItem('diamondProfileCache_'+uid,JSON.stringify(c))}catch(_e){}
+  }
+  if(c.appId)setLs('diamondAppId_'+uid,c.appId);
+  return c;
+ }
+ window.diamondReadCachedProfile=read;
+ window.diamondCacheProfilePatch=function(uid,patch,onlyExisting){
+  if(!uid||!patch)return null;
+  var cur=read(uid);
+  if(!cur&&onlyExisting)return null;
+  var next=Object.assign({},cur||{uid:uid},patch||{},{uid:uid});
+  if(patch.counts)next.counts=Object.assign({},(cur||{}).counts||{},patch.counts);
+  if(patch.equip)next.equip=Object.assign({},(cur||{}).equip||{},patch.equip);
+  return write(uid,next);
+ };
+ window.diamondCacheFollowCounts=function(uid,counts){
+  return window.diamondCacheProfilePatch(uid,{counts:counts||{}},false);
+ };
+ window.diamondCacheProfile=function(user,profile){
+  if(!user||!user.uid||!profile)return null;
+  var cur=read(user.uid), eq=equipLocal();
+  var real=profile.__fallback!==true;
+  var patch={
+   name:validName(profile.customName)||validName(profile.name)||(cur&&cur.name)||
+    validName(ls('diamondCustomName')||ls('diamondName'))||validName(user.displayName),
+   photo:profile.customPhoto||profile.photo||(cur&&cur.photo)||
+    ls('diamondPhoto')||ls('diamondPhotoURL')||user.photoURL||'',
+   appId:real?(profile.appId||(cur&&cur.appId)||''):(profile.appId||(cur&&cur.appId)||''),
+   role:real?(profile.role||''):(profile.role||(cur&&cur.role)||''),
+   agencyId:real?(profile.agencyId||''):(profile.agencyId||(cur&&cur.agencyId)||''),
+   coins:typeof profile.coins==='number'?profile.coins:num(ls('coins')),
+   diamonds:typeof profile.diamonds==='number'?profile.diamonds:num(ls('diamondPoints')),
+   vipLevel:typeof profile.vipLevel==='number'?profile.vipLevel:num(ls('vipLevel')),
+   vipUntil:typeof profile.vipUntil==='number'?profile.vipUntil:num(ls('vipUntil')),
+   country:ls('diamondCountry')||(cur&&cur.country)||'🇧🇷 Brazil',
+   equip:{frame:eq.frame||(cur&&cur.equip.frame)||'',brasao:eq.brasao||(cur&&cur.equip.brasao)||''}
+  };
+  if(patch.photo&&patch.photo.length>300000)patch.photo=(cur&&cur.photo&&cur.photo.length<=300000)?cur.photo:'';
+  return window.diamondCacheProfilePatch(user.uid,patch,false);
+ };
+ function legacy(uid){
+  if(!uid||ls('diamondUid')!==uid)return null;
+  var eq=equipLocal(), savedId=ls('diamondAppId_'+uid)||'';
+  var cargo={'Moldura OFFICIAL':'owner','Brasão OFFICIAL':'owner',
+   'Moldura AGENCY':'owner','Brasão AGENCY':'owner','Moldura BD':'owner','Brasão BD':'owner',
+   'Moldura SUPER ADMIN TESTE':'owner','Brasão SUPER ADMIN TESTE':'owner',
+   'Moldura ADMIN TESTE':'owner','Brasão ADMIN TESTE':'owner',
+   'Moldura SUPER ADMIN':'super_admin','Brasão SUPER ADMIN':'super_admin',
+   'Moldura ADMIN':'admin','Brasão ADMIN':'admin',
+   'Moldura MANAGER':'manager','Brasão MANAGER':'manager'};
+  var role=cargo[eq.frame]||cargo[eq.brasao]||(savedId==='000001'?'owner':'');
+  var name=validName(ls('diamondCustomName')||ls('diamondName'));
+  var photo=ls('diamondPhoto')||ls('diamondPhotoURL')||'';
+  if(!name&&!photo&&!savedId&&!role)return null;
+  return write(uid,{uid:uid,name:name,photo:photo&&photo.length<=300000?photo:'',
+   appId:role==='owner'?'000001':(savedId&&savedId!=='000001'?savedId:appIdForUid(uid)),
+   role:role,agencyId:'',coins:num(ls('coins')),diamonds:num(ls('diamondPoints')),
+   vipLevel:num(ls('vipLevel')),vipUntil:num(ls('vipUntil')),
+   country:ls('diamondCountry')||'🇧🇷 Brazil',
+   counts:{friends:0,following:0,followers:0},
+   equip:{frame:eq.frame||'',brasao:eq.brasao||''}});
+ }
+ function setText(id,v){var e=document.getElementById(id);if(e)e.textContent=v}
+ window.diamondApplyCachedProfile=function(uid){
+  if(!uid)return null;
+  var c=read(uid)||legacy(uid);
+  if(!c)return null;
+  window.__diamondCachedProfileUid=uid;
+  window.diamondUid=uid;
+  window.diamondRole=c.role||'';
+  window.diamondIsOwner=c.role==='owner';
+  window.diamondMyAppId=c.appId||'';
+  window.diamondMyProfile={uid:uid,appId:c.appId||'',role:c.role||'',agencyId:c.agencyId||'',
+   vipLevel:c.vipLevel,country:c.country||ls('diamondCountry')||'🇧🇷 Brazil'};
+  if(c.name){try{myName=c.name}catch(e){} setText('profileName',c.name); setLs('diamondName',c.name);}
+  if(c.appId)setText('idBadge','💎 ID '+c.appId);
+  setText('myCountry',window.diamondMyProfile.country);
+  var counts=c.counts||{};
+  setText('countFriends',num(counts.friends).toLocaleString('pt-BR'));
+  setText('countFollowing',num(counts.following).toLocaleString('pt-BR'));
+  setText('countFollowers',num(counts.followers).toLocaleString('pt-BR'));
+  setText('myDetailCountFriends',num(counts.friends).toLocaleString('pt-BR'));
+  setText('myDetailCountFollowing',num(counts.following).toLocaleString('pt-BR'));
+  setText('myDetailCountFollowers',num(counts.followers).toLocaleString('pt-BR'));
+  /* saldo/VIP locais podem ser mais novos (debito otimista): so preenche
+     o que falta, nunca volta saldo pra tras. */
+  if(ls('coins')===null)setLs('coins',c.coins);
+  if(ls('diamondPoints')===null)setLs('diamondPoints',c.diamonds);
+  try{coins=num(ls('coins'));diamonds=num(ls('diamondPoints'))}catch(e){}
+  try{if(window.updateCoins)updateCoins()}catch(e){}
+  try{if(window.updateDiamonds)updateDiamonds()}catch(e){}
+  var vipExpired=c.vipLevel>0&&c.vipUntil>0&&c.vipUntil<=Date.now();
+  if(ls('vipLevel')===null)setLs('vipLevel',vipExpired?0:c.vipLevel);
+  if(ls('vipUntil')===null)setLs('vipUntil',c.vipUntil);
+  var eq=equipLocal(), changed=false;
+  if(!eq.frame&&c.equip.frame){eq.frame=c.equip.frame;changed=true}
+  if(!eq.brasao&&c.equip.brasao){eq.brasao=c.equip.brasao;changed=true}
+  if(changed){setLs('myEquip',JSON.stringify(eq));
+   try{if(typeof myEquip!=='undefined'){Object.keys(myEquip).forEach(function(k){delete myEquip[k]});Object.assign(myEquip,eq)}}catch(e){}}
+  var photo=c.photo||ls('diamondPhoto')||ls('diamondPhotoURL')||'';
+  if(photo){
+   window.diamondPhotoURL=photo;
+   var av=document.querySelector('#profile .avatar');
+   if(av){
+    var img=window.diamondAvatarPhoto?diamondAvatarPhoto(av):av.querySelector('img:not(#reiFrame):not(#roleFrameImg):not(#oficialFrame)');
+    if(!img){img=document.createElement('img');av.prepend(img)}
+    if(img.getAttribute('src')!==photo)img.src=photo;
+    img.alt='';img.referrerPolicy='no-referrer';
+    img.style.cssText='width:100%;height:100%;object-fit:cover;object-position:center 22%;border-radius:50%';
+    av.style.overflow='visible';av.style.padding='0';
+   }
+  }
+  var ot=document.getElementById('ownerTag');if(ot)ot.style.display=c.role==='owner'?'block':'none';
+  var op=document.getElementById('ownerPanelBtn');if(op)op.style.display=c.role==='owner'?'block':'none';
+  var sp=document.getElementById('superPanelBtn');if(sp)sp.style.display=c.role==='super_admin'?'block':'none';
+  var mp=document.getElementById('managerPanelBtn');if(mp)mp.style.display=c.role==='manager'?'block':'none';
+  if(window.applyRoleVisual)applyRoleVisual(c.role);
+  return c;
+ };
+ var storedUid=ls('diamondUid');
+ if(storedUid)window.diamondApplyCachedProfile(storedUid);
+})();
+</script>
 </body>
 </html>
