@@ -453,7 +453,6 @@ input,select{width:100%;padding:13px;border:none;border-radius:12px;margin:8px 0
   },6000);
 })();
 </script>
-</div>
 <!-- Diamond: tela de login Firebase -->
 <div id="authScreen" style="position:fixed;inset:0;z-index:10000;background:linear-gradient(rgba(5,5,20,.35),rgba(5,5,20,.88) 75%),url('login-bg.webp') center top/cover no-repeat #050514;overflow:auto;display:none;align-items:flex-start;justify-content:center;padding:28px 16px">
   <div style="width:100%;max-width:400px;background:#1b1b38;border:1px solid #2a2a50;border-radius:22px;padding:26px 22px;box-shadow:0 18px 50px rgba(0,0,0,.45)">
@@ -493,7 +492,7 @@ input,select{width:100%;padding:13px;border:none;border-radius:12px;margin:8px 0
 <div class="top"><div class="logo">💎 Diamond</div><div class="coins">🟡 <span class="coinVal">0</span> &nbsp; 💎 <span class="diamVal">0</span></div></div>
 
 <section id="home" class="page active">
-<div class="home-tabs"><span class="sel">Em alta</span><span onclick="showPage('discover')">Descobrir</span><span>País</span><button id="homeSearchBtn" type="button" aria-label="Procurar usuário ou sala" style="margin-left:auto;cursor:pointer;background:rgba(255,255,255,.1);border:1px solid rgba(255,215,0,.55);border-radius:50%;width:44px;height:44px;font-size:21px;line-height:1;color:#fff;flex:0 0 auto;position:relative;z-index:6" onclick="try{if(window.openUserSearch){openUserSearch()}else{throw new Error('busca')}}catch(e){var s=document.getElementById('search');if(s){s.scrollIntoView({behavior:'smooth',block:'center'});s.focus()}}">🔍</button></div>
+<div class="home-tabs"><span class="sel" onclick="diamondHomeTab(this,'hot')" style="cursor:pointer">Em alta</span><span onclick="showPage('discover')">Descobrir</span><span onclick="diamondHomeTab(this,'pais')" style="cursor:pointer">País</span><button id="homeSearchBtn" type="button" aria-label="Procurar usuário ou sala" style="margin-left:auto;cursor:pointer;background:rgba(255,255,255,.1);border:1px solid rgba(255,215,0,.55);border-radius:50%;width:44px;height:44px;font-size:21px;line-height:1;color:#fff;flex:0 0 auto;position:relative;z-index:6" onclick="try{if(window.openUserSearch){openUserSearch()}else{throw new Error('busca')}}catch(e){var s=document.getElementById('search');if(s){s.scrollIntoView({behavior:'smooth',block:'center'});s.focus()}}">🔍</button></div>
 <div class="banner-carousel"><div class="banner-track" id="bannerTrack"></div><div class="banner-dots" id="bannerDots"></div></div>
 <input id="search" placeholder="🔍 Buscar sala ou usuário" oninput="filterRooms()" onkeydown="if(event.key==='Enter'&&/^\d+$/.test(this.value.trim())&&window.openUserSearch)openUserSearch(this.value.trim())">
 <div class="home-cards">
@@ -692,7 +691,7 @@ input,select{width:100%;padding:13px;border:none;border-radius:12px;margin:8px 0
 <div class="pmRow" onclick="openAgency()"><svg viewBox="0 0 24 24" width="27" height="27" fill="#222" aria-hidden="true"><circle cx="9" cy="8" r="3.4"/><path d="M2.5 20c.6-3.6 3.2-5.4 6.5-5.4s5.9 1.8 6.5 5.4z"/><circle cx="17" cy="9" r="2.8"/><path d="M16.2 14.8c2.8.2 4.8 1.9 5.3 5.2h-4.2c-.3-2.2-1-3.9-2.3-5.1.4-.1.8-.1 1.2-.1z"/></svg><span>Agência</span><i>›</i></div>
 <div class="pmRow" onclick="openCouple()"><svg viewBox="0 0 24 24" width="27" height="27" fill="#222" aria-hidden="true"><circle cx="8" cy="8" r="3.2"/><path d="M1.8 19.5c.5-3.3 3-5 6.2-5 1.2 0 2.3.25 3.2.75-.9.65-1.5 1.65-1.65 2.8-.05.5.05 1 .25 1.45z"/><circle cx="16.5" cy="8" r="3.2"/><path d="M15.3 14.5c3.2 0 5.7 1.7 6.2 5h-4.1c.2-.45.3-.95.25-1.45-.15-1.15-.75-2.15-1.65-2.8.4-.5.85-.75 1.3-.75z" transform="translate(-1.5 0)"/><path d="M12 21.5s-3.4-2.05-3.4-4.15c0-1.15.9-2.05 2-2.05.55 0 1.1.25 1.4.65.3-.4.85-.65 1.4-.65 1.1 0 2 .9 2 2.05 0 2.1-3.4 4.15-3.4 4.15z"/></svg><span>Relação</span><i>›</i></div>
 <div class="pmRow" onclick="openLevels('riqueza')"><svg viewBox="0 0 24 24" width="27" height="27" fill="#222" aria-hidden="true"><path d="M12 2.5l8.5 5.2L12 21.5 3.5 7.7z"/><path fill="#f4f4f6" d="M10.7 14.6l-2.5-2.5 1.4-1.4 1.1 1.1 3.7-3.7 1.4 1.4z"/></svg><span>Nota</span><i>›</i></div>
-<div class="pmRow" onclick="openNotifications()"><svg viewBox="0 0 24 24" width="27" height="27" fill="#222" aria-hidden="true"><path d="M6 2.5h8l5 5v13a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1v-17a1 1 0 0 1 1-1z"/><path fill="#f4f4f6" d="M12 7a5 5 0 1 0 0 10 5 5 0 0 0 0-10zm.8 2.4h-1.6v3.4l2.9 1.7.8-1.35-2.1-1.25z"/></svg><span>História</span><i>›</i></div>
+<div class="pmRow" onclick="openMyHistory()"><svg viewBox="0 0 24 24" width="27" height="27" fill="#222" aria-hidden="true"><path d="M6 2.5h8l5 5v13a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1v-17a1 1 0 0 1 1-1z"/><path fill="#f4f4f6" d="M12 7a5 5 0 1 0 0 10 5 5 0 0 0 0-10zm.8 2.4h-1.6v3.4l2.9 1.7.8-1.35-2.1-1.25z"/></svg><span>História</span><i>›</i></div>
 <div class="pmRow" onclick="openBlocks()"><svg viewBox="0 0 24 24" width="27" height="27" fill="#222" aria-hidden="true"><circle cx="10" cy="8" r="3.6"/><path d="M3 20.5c.6-3.8 3.4-5.7 7-5.7 1.5 0 2.9.35 4 1.05-.85.8-1.35 1.9-1.35 3.15 0 .55.1 1.05.3 1.55z"/><circle cx="17.5" cy="17.5" r="4.2"/><path fill="#f4f4f6" d="M15.2 16.7h4.6v1.6h-4.6z"/></svg><span>Lista negra</span><i>›</i></div>
 </div>
 <div id="wallet" class="card" style="display:none"><h3>👛 Carteira</h3>
@@ -751,7 +750,7 @@ input,select{width:100%;padding:13px;border:none;border-radius:12px;margin:8px 0
 <button class="iconbtn" onclick="openMsgsFromRoom()">✉️</button>
 <button class="iconbtn" onclick="toggleRoomMenu()">🗂️</button>
 </div>
-<div id="roomMenu" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:99" onclick="toggleRoomMenu()"><div style="background:#1b1b2e;position:absolute;left:0;right:0;bottom:0;max-width:480px;margin:auto;border-radius:20px 20px 0 0;padding:18px" onclick="event.stopPropagation()"><div style="display:flex;gap:18px;margin-bottom:16px"><b>Sala</b><span style="opacity:.6">Interação</span><span style="opacity:.6">Efeitos</span></div><div style="display:grid;grid-template-columns:repeat(4,1fr);gap:12px;text-align:center;font-size:26px"><div onclick="openRoomConfig()">⚙️<br><small style="font-size:12px">Config. da sala</small></div><div onclick="toggleRoomMenu();openBlocks()">🚫<br><small style="font-size:12px">Lista de bloqueio</small></div><div onclick="document.getElementById('roomMsgs').innerHTML='';toggleRoomMenu()">🧹<br><small style="font-size:12px">Limpar tela</small></div><div onclick="deleteMyRoom()">🗑️<br><small style="font-size:12px">Excluir sala</small></div></div></div></div>
+<div id="roomMenu" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:99" onclick="toggleRoomMenu()"><div style="background:#1b1b2e;position:absolute;left:0;right:0;bottom:0;max-width:480px;margin:auto;border-radius:20px 20px 0 0;padding:18px" onclick="event.stopPropagation()"><div style="display:flex;gap:18px;margin-bottom:16px"><b>Sala</b><span style="opacity:.6;cursor:pointer" onclick="toggleRoomMenu();if(window.openFolha)openFolha()">Interação</span><span style="opacity:.6;cursor:pointer" onclick="toggleRoomMenu();if(window.openBackpack)openBackpack()">Efeitos</span></div><div style="display:grid;grid-template-columns:repeat(4,1fr);gap:12px;text-align:center;font-size:26px"><div onclick="openRoomConfig()">⚙️<br><small style="font-size:12px">Config. da sala</small></div><div onclick="toggleRoomMenu();openBlocks()">🚫<br><small style="font-size:12px">Lista de bloqueio</small></div><div onclick="document.getElementById('roomMsgs').innerHTML='';toggleRoomMenu()">🧹<br><small style="font-size:12px">Limpar tela</small></div><div onclick="deleteMyRoom()">🗑️<br><small style="font-size:12px">Excluir sala</small></div></div></div></div>
 <div id="roomConfig" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:100" onclick="closeRoomConfig()"><div style="background:#1b1b2e;position:absolute;left:0;right:0;bottom:0;max-width:480px;margin:auto;border-radius:20px 20px 0 0;padding:20px" onclick="event.stopPropagation()"><h3 style="margin:0 0 16px">⚙️ Config. da sala</h3><label><small>Nome da sala</small></label><input id="cfgRoomName" style="width:100%;box-sizing:border-box;padding:12px;margin:6px 0 14px;border-radius:12px;border:none;background:#2a2a44;color:#fff"><label><small>Senha da sala (vazio = manter a atual)</small></label><input id="cfgRoomPass" type="password" placeholder="Sem senha" style="width:100%;box-sizing:border-box;padding:12px;margin:6px 0 14px;border-radius:12px;border:none;background:#2a2a44;color:#fff"><label><small>Quantidade de cadeiras</small></label><select id="cfgRoomLimit" style="width:100%;box-sizing:border-box;padding:12px;margin:6px 0 18px;border-radius:12px;border:none;background:#2a2a44;color:#fff"><option>8</option><option>12</option><option>15</option><option selected>20</option><option>30</option></select><label style="display:flex;gap:8px;align-items:center;margin:0 0 14px"><input id="cfgRoomPassRemove" type="checkbox"> <small>Remover a senha (sala pública)</small></label><div style="display:flex;gap:12px"><button onclick="closeRoomConfig()" style="flex:1;padding:13px;border-radius:14px;border:none;background:#2a2a44;color:#fff">Cancelar</button><button onclick="saveRoomConfig()" style="flex:1;padding:13px;border-radius:14px;border:none;background:#7c3aed;color:#fff;font-weight:bold">Salvar</button></div></div></div>
 </div></div>
 <div id="toast"></div>
@@ -765,29 +764,65 @@ window.diamondEsc=window.esc;
 // sem < > & " crus, entao nome malicioso nao quebra o atributo nem o JS.
 window.diamondJsArg=function(v){return "'"+String(v==null?'':v).replace(/\\/g,'\\\\').replace(/'/g,"\\'").replace(/</g,'\\x3c').replace(/>/g,'\\x3e').replace(/&/g,'\\x26').replace(/"/g,'\\x22').replace(/\n/g,'\\n').replace(/\r/g,'\\r')+"'"};
 // URL segura para background-image:url(...) e src: so https, data:image ou caminho relativo simples.
+window.diamondSafeParse=function(raw,fallback){try{var v=JSON.parse(raw);return v==null?fallback:v;}catch(e){return fallback;}};
+window.diamondSaveError=function(what){
+  var now=Date.now();
+  if(window.__diamondSaveErrorAt&&now-window.__diamondSaveErrorAt<8000)return;
+  window.__diamondSaveErrorAt=now;
+  if(window.diamondQuotaActive&&diamondQuotaActive())return;
+  if(window.toast)toast('⚠️ Não consegui salvar '+(what||'agora')+'. Confira a conexão e tente de novo.');
+};
+/* Normaliza item da Mochila/detalhe: presente ganho e array
+   [emoji,nome,custo,imagem,qtd]; item da Loja e objeto. null/lixo fora. */
+window.diamondNormalizeOwnedItem=function(o){
+  if(Array.isArray(o)){
+    if(!o[1])return null;
+    return {emoji:o[0]||'🎁',name:String(o[1]),cost:Number(o[2])||0,
+      icon:(typeof o[3]==='string'&&o[3])?o[3]:'',qty:Math.max(0,Number(o[4])||0),
+      cat:'gift',until:0};
+  }
+  if(!o||typeof o!=='object'||!o.name)return null;
+  var cat=String(o.cat||'');
+  if(cat==='entrance')cat='entrada';
+  return Object.assign({},o,{name:String(o.name),cat:cat,
+    icon:(typeof o.icon==='string')?o.icon:'',
+    until:Number(o.until)||0});
+};
+window.diamondNormalizeOwnedList=function(list){
+  if(!Array.isArray(list))return [];
+  var out=[];
+  list.forEach(function(o){var n=window.diamondNormalizeOwnedItem(o);if(n)out.push(n);});
+  return out;
+};
 window.diamondSafeUrl=function(v){var u=String(v==null?'':v).trim();if(!u||u.length>400000)return '';if(/["'()<>\s]/.test(u))return '';if(u.indexOf('https://')===0||u.indexOf('data:image/')===0||/^[A-Za-z0-9._\/-]+$/.test(u))return u;return ''};
 </script>
 <script src="/socket.io/socket.io.js"></script>
 <script>
-const socket = io({ autoConnect: false });
+const socket = (typeof io!=='undefined')
+  ? io({ autoConnect: false })
+  : {connected:false,on:function(){},emit:function(ev,payload,ack){if(typeof ack==='function')ack({error:'Sem conexão com a sala'});},
+     connect:function(){},disconnect:function(){},auth:null,id:''};
+if(typeof io==='undefined')console.warn('Socket.IO nao carregou: sala offline, resto do app abre.');
 let myName = (function(){try{var n=localStorage.getItem('diamondCustomName')||localStorage.getItem('diamondName')||'';return (localStorage.getItem('diamondUid')&&n&&!/^Você( \d+)?$/.test(n))?n:'Carregando…';}catch(e){return 'Carregando…';}})();
 document.getElementById('profileName').textContent = myName;
-let coins = +(localStorage.getItem('coins') ?? 0), micOn = true, seated = false;
+let coins = Math.max(0,Math.trunc(Number(localStorage.getItem('coins'))||0)), micOn = true, seated = false;
 let currentRoom = '', currentRoomKey = '', localStream = null;
 const peers = {};
 
 const FAKE_ROOM_KEYS = new Set(['resenha e música|ana clara','sala do brasil|pedro h.','gamers br|lucas','encontros|maria','madrugada calma|joão','karaokê ao vivo|bia']);
-const rooms = (JSON.parse(localStorage.getItem('diamondRooms')||'[]') || [])
+const rooms = (function(){var v=window.diamondSafeParse(localStorage.getItem('diamondRooms')||'[]',[]);return Array.isArray(v)?v:[];})()
   .filter(r => Array.isArray(r) && r[7] && r[7] !== r[1]
     && !FAKE_ROOM_KEYS.has((String(r[1]||'')+'|'+String(r[2]||'')).toLowerCase()));
 localStorage.setItem('diamondRooms', JSON.stringify(rooms));
 
 function renderRooms(list){
+  var quotaNote=(window.diamondQuotaActive&&diamondQuotaActive())
+    ?'<div style="grid-column:1/-1;text-align:center;padding:12px 16px;margin-bottom:10px;border-radius:14px;background:rgba(245,158,11,.16);border:1px solid rgba(245,158,11,.55);line-height:1.5">⏳ Cota do banco de hoje acabou: mostrando as salas salvas neste aparelho. Volta sozinho depois do reset.</div>':'';
   if(!list.length){
-    document.getElementById('roomList').innerHTML = '<div style="grid-column:1/-1;text-align:center;padding:34px 18px;line-height:1.6"><div style="font-size:44px">💎</div><b>Nenhuma sala ao vivo ainda</b><br><span style="opacity:.75">Seja o primeiro: toque em Criar e abra a sua sala.</span></div>';
+    document.getElementById('roomList').innerHTML = quotaNote+'<div style="grid-column:1/-1;text-align:center;padding:34px 18px;line-height:1.6"><div style="font-size:44px">💎</div><b>Nenhuma sala ao vivo ainda</b><br><span style="opacity:.75">Seja o primeiro: toque em Criar e abra a sua sala.</span></div>';
     return;
   }
-  document.getElementById('roomList').innerHTML = list.slice(0,60).map(r => { /* PERF6 limite */
+  document.getElementById('roomList').innerHTML = quotaNote+list.slice(0,60).map(r => { /* PERF6 limite */
     const cover = r[6] || localStorage.getItem('roomCover_' + r[7]) || 'banner-home.webp';
     return `<div class="room-grid-card" onclick="openRoom(${diamondJsArg(r[1])},${diamondJsArg(r[7])})">
     <div class="cover" style="background:#171733"><img loading="lazy" decoding="async" src="${esc(diamondSafeUrl(cover)||'banner-home.webp')}"></div>
@@ -795,7 +830,29 @@ function renderRooms(list){
     <div class="info"><h3>${esc(r[1])}</h3><p>👑 ${esc(r[2])}</p></div></div>`;
   }).join('');
 }
-function selChip(b){document.querySelectorAll('.country-chips button').forEach(x=>x.classList.remove('sel'));b.classList.add('sel');}
+let diamondCountryFilter='';
+function selChip(b){
+  document.querySelectorAll('.country-chips button').forEach(x=>x.classList.remove('sel'));
+  b.classList.add('sel');
+  var label=(b.textContent||'').trim();
+  var code=label.replace(/[^A-Za-z]/g,'').toUpperCase();
+  diamondCountryFilter=(code&&code!=='HOT')?code:'';
+  window.diamondCountryFilter=diamondCountryFilter;
+  filterRooms();
+}
+window.diamondHomeTab=function(el,mode){
+  document.querySelectorAll('.home-tabs span').forEach(x=>x.classList.remove('sel'));
+  if(el)el.classList.add('sel');
+  if(mode==='pais'){
+    var chips=document.querySelector('.country-chips');
+    if(chips)chips.scrollIntoView({behavior:'smooth',block:'nearest'});
+    if(window.toast)toast('🌍 Escolhe o país nas bandeirinhas abaixo');
+  }else{
+    diamondCountryFilter='';window.diamondCountryFilter='';
+    document.querySelectorAll('.country-chips button').forEach((x,i)=>x.classList.toggle('sel',i===0));
+    filterRooms();
+  }
+};
 /* Banners de anúncio da página inicial */
 const DEFAULT_BANNERS=[
  {img:'banner-home.webp'},
@@ -839,12 +896,23 @@ window.applyRealRooms = function(realRooms) {
   rooms.length = 0; rooms.push(...merged);
   localStorage.setItem('diamondRooms', JSON.stringify(rooms.map(r =>
     [...r.slice(0, 6), '', r[7] || '', r[8] || '', r[9] || 0, r[10] ? 1 : 0, r[11] || 20, r[12] || ''])));
-  renderRooms(rooms);
+  if(typeof filterRooms==='function')filterRooms();else renderRooms(rooms);
   if (typeof socket !== 'undefined' && socket.connected) socket.emit('get-room-counts');
 };
 renderRooms(rooms);
-function filterRooms(){const q=document.getElementById('search').value.toLowerCase();
-  renderRooms(rooms.filter(r=>r[1].toLowerCase().includes(q)));}
+function filterRooms(){
+  const el=document.getElementById('search');
+  const q=(el?el.value:'').toLowerCase();
+  const cf=(typeof diamondCountryFilter!=='undefined'&&diamondCountryFilter)||window.diamondCountryFilter||'';
+  let list=rooms.filter(r=>String(r[1]||'').toLowerCase().includes(q)||String(r[2]||'').toLowerCase().includes(q));
+  if(cf)list=list.filter(r=>String(r[12]||'').toUpperCase().includes(cf));
+  else list=list.slice().sort((a,b)=>(Number(b[4])||0)-(Number(a[4])||0));
+  renderRooms(list);
+  if(cf&&!list.length){
+    var box=document.getElementById('roomList');
+    if(box)box.innerHTML='<div style="grid-column:1/-1;text-align:center;padding:34px 18px;line-height:1.6"><div style="font-size:44px">🌍</div><b>Nenhuma sala desse país ao vivo ainda</b><br><span style="opacity:.75">Toque em HOT para ver todas as salas.</span></div>';
+  }
+}
 function selTab(b){document.querySelectorAll('.tabs button').forEach(x=>x.classList.remove('sel'));b.classList.add('sel');}
 function showPage(id,btn){document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
   document.getElementById(id).classList.add('active');
@@ -879,7 +947,7 @@ async function saveRoomConfig(){
 function updateCoins(){localStorage.setItem('coins',coins);document.querySelectorAll('.coinVal').forEach(e=>e.textContent=coins);}updateCoins();function buyCoins(n){coins+=n;updateCoins();toast('✅ +'+n+' moedas');}
 let level=+(localStorage.getItem('level')??0),xp=+(localStorage.getItem('xp')??0);function updateXP(){while(xp>=1000){xp-=1000;level++;toast('⭐ Nível '+level+'!');}localStorage.setItem('level',level);localStorage.setItem('xp',xp);document.querySelectorAll('.lvlVal').forEach(e=>e.textContent=level);document.querySelectorAll('.lvlNext').forEach(e=>e.textContent=level+1);document.querySelectorAll('.xpLeft').forEach(e=>e.textContent=1000-xp);document.querySelectorAll('.xpBar').forEach(e=>e.style.width=(xp/10)+'%');}function gainXP(n){xp+=n;updateXP();toast('⭐ +'+n+' XP');}updateXP();
 let diamonds=getPoints();updateDiamonds();function updateDiamonds(){document.querySelectorAll('.diamVal').forEach(e=>e.textContent=diamonds);}function enviarSaldo(tipo,qtd){let destino=document.getElementById('destinoEnvio').value;if(destino=='eu'){tipo=='moedas'?buyCoins(qtd):buyDiamonds(qtd);}else{let chave='saldo_'+destino+'_'+tipo;let atual=+(localStorage.getItem(chave)??0);localStorage.setItem(chave,atual+qtd);toast((tipo=='moedas'?'🪙 +':'💎 +')+qtd+' para @'+destino+' (total '+(atual+qtd)+')');}}
-let usuariosBD=JSON.parse(localStorage.getItem('usuariosBD')||'[]');
+let usuariosBD=window.diamondSafeParse(localStorage.getItem('usuariosBD')||'[]',[]);if(!Array.isArray(usuariosBD))usuariosBD=[];
 function tagCargo(c){return c=='Super Admin'?'👑 [SUPER ADMIN]':c=='Admin'?'🔴 [ADMIN]':c=='Gerente'?'🟢 [GERENTE]':'🔵 [RESELLER]';}
 function carregarUsuarios(){let s=document.getElementById('destinoEnvio');if(!s)return;let atual=s.value;s.innerHTML='<option value="eu">👤 Eu mesmo</option>'+usuariosBD.map(u=>'<option value="'+esc(u.user)+'">'+tagCargo(u.cargo)+' @'+esc(u.user)+'</option>').join('');s.value=atual||'eu';}
 function cadastrarReseller(){let nome=document.getElementById('novoReseller').value.trim().replace('@','').replaceAll(' ','_').toLowerCase();if(!nome){toast('⚠️ Digita o @ do reseller');return;}if(usuariosBD.some(u=>u.user==nome)){toast('⚠️ @'+nome+' já existe');return;}usuariosBD.push({user:nome,cargo:'Reseller'});localStorage.setItem('usuariosBD',JSON.stringify(usuariosBD));document.getElementById('novoReseller').value='';carregarUsuarios();document.getElementById('destinoEnvio').value=nome;toast('👥 Reseller @'+nome+' cadastrado!');}
@@ -985,6 +1053,24 @@ let c=document.querySelector('.coinVal');
 let w=document.getElementById('wCoins');
 if(c&&w)w.textContent=c.textContent;
 }
+window.openMyHistory=function(){ if(window.openInvoices)openInvoices(); };
+window.openLiveStats=function(){
+  var old=document.getElementById('liveStatsPanel'); if(old)old.remove();
+  var p=document.createElement('div'); p.id='liveStatsPanel';
+  p.style.cssText='position:fixed;inset:0;z-index:10002;background:linear-gradient(170deg,#2a0a3a,#0b0b1e);color:#fff;overflow:auto;padding:18px';
+  var host={}; try{host=JSON.parse(localStorage.getItem('diamondHostWeek')||'{}')||{};}catch(e){}
+  var mins=Math.floor((Number(host.seconds)||0)/60);
+  var pts=Number(host.points)||0;
+  var room=(window.currentRoom||localStorage.getItem('diamondRoomName')||'Minha sala');
+  p.innerHTML='<div style="max-width:480px;margin:auto"><span onclick="document.getElementById(\'liveStatsPanel\').remove()" style="font-size:28px;cursor:pointer">‹</span>'
+    +'<h2 style="text-align:center">📊 Dados da Transmissão ao Vivo</h2>'
+    +'<div style="background:rgba(255,255,255,.07);border:1px solid rgba(255,215,0,.3);border-radius:16px;padding:18px;margin:14px 0;line-height:2">'
+    +'🏠 Sala: <b>'+esc(room)+'</b><br>⏱️ Tempo ao vivo na semana: <b>'+mins+' min</b><br>'
+    +'⭐ Pontos de host na semana: <b>'+pts.toLocaleString('pt-BR')+'</b><br>'
+    +'💎 Diamantes: <b>'+(window.getPoints?getPoints():0).toLocaleString('pt-BR')+'</b></div>'
+    +'<button onclick="document.getElementById(\'liveStatsPanel\').remove();if(window.openRoomLevel)openRoomLevel()" style="width:100%;padding:15px;border:none;border-radius:14px;background:linear-gradient(90deg,#7c3aed,#db2777);color:#fff;font-weight:900;cursor:pointer">⭐ Ver Nível de Host e tarefas</button></div>';
+  document.body.appendChild(p);
+};
 function openInvoices(){
 let old=document.getElementById('invoicePanel');if(old)old.remove();
 let p=document.createElement('div');p.id='invoicePanel';
@@ -1032,7 +1118,7 @@ p.innerHTML=`
 <div style="background:#fff;border-radius:16px;padding:6px 18px;margin-top:16px">
 <div class="row" onclick="openWithdraw()"><span>💳 Canais de Pagamento</span><span>›</span></div>
 <div class="row" onclick="openRanking('anfitrioes')"><span>🎤 Nível de Host</span><span>›</span></div>
-<div class="row" onclick="openNotifications()"><span>📊 Dados da Transmissão ao Vivo</span><span>›</span></div>
+<div class="row" onclick="openLiveStats()"><span>📊 Dados da Transmissão ao Vivo</span><span>›</span></div>
 </div>`;
 document.body.appendChild(p);
 }
@@ -1430,8 +1516,8 @@ document.getElementById('shopPrevName').textContent=shopSel[0]+' • '+shopSel[3
 document.getElementById('shopBalloon').style.display='none';
 let sc=document.getElementById('shopCoins');
 if(sc)sc.parentElement.innerHTML=emojiImg('🪙',20)+' <span id="shopCoins">'+sc.textContent+'</span>';
-}let myItems=JSON.parse(localStorage.getItem('myItems')||'{}');
-let myEquip=JSON.parse(localStorage.getItem('myEquip')||'{}');
+}let myItems=window.diamondSafeParse(localStorage.getItem('myItems')||'{}',{});if(!myItems||typeof myItems!=='object'||Array.isArray(myItems))myItems={};
+let myEquip=window.diamondSafeParse(localStorage.getItem('myEquip')||'{}',{});if(!myEquip||typeof myEquip!=='object'||Array.isArray(myEquip))myEquip={};
 function saveShop(){localStorage.setItem('myItems',JSON.stringify(myItems));localStorage.setItem('myEquip',JSON.stringify(myEquip));}
 function shopBalance(){let el=document.getElementById('shopCoins');return el?parseInt(el.textContent.replace(/\D/g,''))||0:0;}
 function setBalance(v){document.querySelectorAll('#shopCoins').forEach(el=>el.textContent=v.toLocaleString('pt-BR'));}
@@ -1665,7 +1751,7 @@ marco:[
 jogo:[],evento:[],exclusiva:[['Teste Admin','medalha-teste-admin.png.jpeg','Exclusiva da equipe de testes',1],['Teste Super Admin','medalha-teste-super-admin.png.jpeg','Exclusiva do dono do app',1],['Manager','medalha-manager.png.jpeg','Exclusiva da gerência',1],['Admin','medalha-admin.png.jpeg','Exclusiva da administração',1],['Super Admin','medalha-super-admin.png.jpeg','Exclusiva do dono do app',1]]
 };
 let medalTab='marco';
-let medalSlots=JSON.parse(localStorage.getItem('medalSlots')||'[]');
+let medalSlots=window.diamondSafeParse(localStorage.getItem('medalSlots')||'[]',[]);if(!Array.isArray(medalSlots))medalSlots=[];
 function medalOwned(name){
 const me=window.diamondMyProfile||{};
 const role=window.diamondRole||me.role||'';
@@ -2113,6 +2199,12 @@ async function openRoom(title,key){
     if(window.diamondVoiceTeardown)diamondVoiceTeardown();
   }
   const meta=gate.meta||{};
+  /* Destinatario/Batida/quantidade sao da sala anterior: zera. */
+  try{giftTo='Todos';window.giftTo='Todos';}catch(e){}
+  try{if(typeof batidaGift!=='undefined'){batidaGift=null;batidaCount=0;}}catch(e){}
+  try{var _bb=document.getElementById('batidaBtn');if(_bb)_bb.style.display='none';var _cb=document.getElementById('comboBanner');if(_cb)_cb.style.display='none';}catch(e){}
+  if(window.diamondGiftQtyReset)diamondGiftQtyReset();
+  if(window.diamondGiftQtyCancel)diamondGiftQtyCancel();
   title=meta.title||title;
   currentRoom=title;currentRoomKey=key;
   currentRoomOwnerUid=meta.ownerUid||'';
@@ -2153,12 +2245,23 @@ function setBlocked(list){
   localStorage.setItem('bloqueadosV2',JSON.stringify(list));
   if(window.diamondSaveSettings)diamondSaveSettings({blocked:list});
   if(window.diamondPublicSyncSoon)diamondPublicSyncSoon();
-  if(socket.connected&&currentRoom&&seated)socket.emit('update-blocked',{blocked:list.map(b=>b.uid)});
+  if(socket.connected&&currentRoom)socket.emit('update-blocked',{blocked:list.map(b=>b.uid)});
 }
 function toggleBlockUser(uid,name){
   let list=getBlocked();
   if(isBlocked(uid)){list=list.filter(b=>b.uid!==uid);toast('✅ '+name+' desbloqueado');}
-  else{list.push({uid,name});toast('🚫 '+name+' bloqueado. Você não verá mais as mensagens dele.');}
+  else{
+    list.push({uid,name});toast('🚫 '+name+' bloqueado. Você não verá mais as mensagens dele.');
+    /* Fecha peer/audio na hora: voz de bloqueado nao continua. */
+    document.querySelectorAll('.chair.occupied').forEach(c=>{
+      if(c.dataset.uid===uid&&c.dataset.user){
+        var pid=c.dataset.user;
+        if(typeof peers!=='undefined'&&peers[pid]){try{peers[pid].close();}catch(e){}delete peers[pid];}
+        var a=document.getElementById('audio-'+pid);if(a){try{a.pause();a.srcObject=null;}catch(e){}a.remove();}
+      }
+    });
+    if(window.diamondVoiceForgetUid)diamondVoiceForgetUid(uid);
+  }
   setBlocked(list);closeSlotMenu();
 }
 function openSlotMenu(el,locked){
@@ -2297,6 +2400,7 @@ function diamondRoomAppend(html){
   if(nearBottom)requestAnimationFrame(()=>{box.scrollTop=box.scrollHeight;});
 }
 socket.on('room-message',({name,text,uid,vip,balao})=>{
+  if(uid&&isBlocked(uid))return;
   diamondRoomAppend('<div class="msg'+(balao==='vip1'?' vip1Msg':'')+'"><b'+(vip===1?' class="vip1Name"':'')+'>'+esc(name)+':</b> '+esc(text)+'</div>');
   if(uid?uid!==window.diamondUid:name!==myName)notifyNewMessage(name,text);
 });
@@ -2431,6 +2535,7 @@ if(n)seatedOthers.push({id:uid||n,name:n,icon:'👤'});
 // Para Todos conta TODOS os sentados, inclusive quem envia.
 let todosCount=seatedOthers.length+(selfSeated?1:0);
 let people=[{id:'Todos',name:'Todos'+(todosCount?' ('+todosCount+')':''),icon:'👥'},{id:window.diamondUid||myName,name:'Só pra mim',icon:'🙋'}].concat(seatedOthers);
+if(!people.some(p=>p.id===giftTo)){giftTo='Todos';window.giftTo='Todos';}
 box.innerHTML=people.map(p=>`<div onclick="pickRecipient(${diamondJsArg(p.id)})" style="text-align:center;min-width:58px;cursor:pointer;opacity:${giftTo===p.id?1:.55}"><div style="width:52px;height:52px;margin:auto;border-radius:50%;background:#2a2a3a;display:flex;align-items:center;justify-content:center;font-size:24px;border:2px solid ${giftTo===p.id?'#ff2e88':'transparent'}">${esc(p.icon)}</div><small>${esc(p.name)}</small></div>`).join('');
 }
 let comboN=0,comboLast='',comboTimer;
@@ -2676,15 +2781,23 @@ function flyGift(from,to,emoji,giftName,img,uid,recipientUids){
     if(Array.isArray(recipientUids)&&recipientUids.length){
       let wanted={};recipientUids.forEach(u=>wanted[u]=1);
       targets=occupied.filter(c=>c.dataset.uid&&wanted[c.dataset.uid]);
-    }
-    if(!targets||!targets.length){
+      /* Com lista do servidor, voa SO para quem foi creditado:
+         nenhum sentado da lista na tela = nenhum voo (nao voa
+         para a sala toda por engano). */
+    }else{
       targets=occupied.slice();
     }
     let seenSeat={};
     targets=targets.filter(c=>{let k=c.dataset.uid||c.dataset.seat;if(seenSeat[k])return false;seenSeat[k]=1;return true;});
-    if(!targets.length)targets=occupied.slice(0,1);
+    if(!targets.length)return;
+  }else if(Array.isArray(recipientUids)&&recipientUids.length){
+    /* Individual: cadeira do UID creditado, nunca nome/remetente. */
+    let wanted={};recipientUids.forEach(u=>wanted[u]=1);
+    targets=occupied.filter(c=>c.dataset.uid&&wanted[c.dataset.uid]);
+    if(!targets.length)return;
   }else{
-    targets=[chairOf(to)||chairOf(from)||occupied[0]].filter(Boolean);
+    targets=[chairOf(to)].filter(Boolean);
+    if(!targets.length)return;
   }
   if(!targets.length)targets=[document.querySelector('.chair')].filter(Boolean);
   if(!targets.length)return;
@@ -2808,8 +2921,7 @@ function diamondGiftLocalRecipients(to){
     if(uid)seen[uid]=1;
     list.push({uid:uid||name,name:name});
   });
-  if(!list.length)list.push({uid:window.diamondUid||myName,name:myName});
-  return list;
+  return list; /* sem sentados: lista vazia, quem chama nao debita nem voa */
 }
 function diamondGiftPlan(to,cost){
   if(to!=='Todos')return Promise.resolve({count:1,totalCost:cost,recipients:diamondGiftLocalRecipients(to)});
@@ -2822,7 +2934,9 @@ function diamondGiftPlan(to,cost){
     };
     try{
       socket.emit('gift-quote',{room:currentRoomKey,to},res=>{
-        fin(res&&res.ok?res.recipients:null);
+        if(res&&res.ok)fin(res.recipients);
+        else if(res&&res.error)fin([]);
+        else fin(null);
       });
     }catch(e){fin(null);}
     setTimeout(()=>fin(null),1500);
@@ -2844,10 +2958,29 @@ async function diamondGiftSettleActual(txId,to,emoji,name,img,plan,res,fromBackp
   const diff=totalCost-plan.totalCost;
   if(!fromBackpack&&diff>0){
     try{await diamondGiftDebit(diff);}
-    catch(e){try{await window.diamondTxBalance({coinsDelta:-diff,txId:txId+'_adjust',type:'gift-adjust'});}catch(e2){}}
+    catch(e){
+      try{await window.diamondTxBalance({coinsDelta:-diff,txId:txId+'_adjust',type:'gift-adjust'});}
+      catch(e2){
+        /* Nao some: fica registrado p/ conferencia e avisa. Debito
+           nao entra na fila de credito (fila so credita). */
+        console.warn('Ajuste Para Todos pendente:',diff,e2);
+        if(window.toast)toast('⚠️ Ajuste de '+diff.toLocaleString('pt-BR')+' moedas pendente de sincronização');
+        try{
+          const pend=JSON.parse(localStorage.getItem('diamondPendingAdjust')||'[]');
+          const arr=Array.isArray(pend)?pend:[];
+          if(!arr.some(x=>x&&x.txId===txId+'_adjust'))arr.push({txId:txId+'_adjust',coinsDelta:-diff,uid:window.diamondUid||'',at:Date.now()});
+          localStorage.setItem('diamondPendingAdjust',JSON.stringify(arr));
+        }catch(_e){}
+      }
+    }
   }
   if(!fromBackpack&&diff<0){
-    try{await window.diamondTxBalance({coinsDelta:-diff,txId:txId+'_adjust_refund',type:'gift-adjust-refund'});}catch(e){}
+    try{await window.diamondTxBalance({coinsDelta:-diff,txId:txId+'_adjust_refund',type:'gift-adjust-refund'});}
+    catch(e){
+      /* Reembolso e credito: vai para a fila pendente da conta. */
+      if(window.diamondQueuePendingCredit)diamondQueuePendingCredit(-diff,0,txId+'_adjust_refund','gift-adjust-refund');
+      console.warn('Reembolso Para Todos na fila:',-diff,e);
+    }
   }
   return {count,totalCost,recipients};
 }
@@ -2873,6 +3006,8 @@ async function sendGift(emoji,cost,name,backpackName,giftMeta,img){
   // Para Todos: cota quem recebe, debita valor x destinatarios uma
   // unica vez e o servidor credita CADA sentado (diamantes/carisma).
   const plan=await diamondGiftPlan(to,cost);
+  if(to==='Todos'&&(!plan.count||plan.count<1))return toast('🎁 Ninguém sentado na sala para receber'),false;
+  if(to!=='Todos'&&(!plan.count||plan.count<1))return toast('🎁 Destinatário não está mais na cadeira'),false;
   const totalCost=plan.totalCost;
   if(!fromBackpack&&totalCost>9500000)return toast('❌ Valor alto demais para enviar para todos de uma vez'),false;
   if(fromBackpack&&window.diamondBackpackStock&&diamondBackpackStock(backpackName)-(diamondBackpackReserved[backpackName]||0)<plan.count)
@@ -2898,7 +3033,7 @@ async function sendGift(emoji,cost,name,backpackName,giftMeta,img){
   });
   if(!res||res.error){
     if(fromBackpack)diamondBackpackReserved[backpackName]=Math.max(0,(diamondBackpackReserved[backpackName]||plan.count)-plan.count);
-    if(!fromBackpack){try{await window.diamondTxBalance({coinsDelta:totalCost,txId:txId+'_refund',type:'gift-refund'});}catch(e){}}
+    if(!fromBackpack){try{await window.diamondTxBalance({coinsDelta:totalCost,txId:txId+'_refund',type:'gift-refund'});}catch(e){if(window.diamondQueuePendingCredit)diamondQueuePendingCredit(totalCost,0,txId+'_refund','gift-refund');}}
     toast('❌ '+((res&&res.error)||'Erro ao enviar')+(fromBackpack?', presentes continuam na Mochila':', moedas devolvidas'));
     return false;
   }
@@ -2913,6 +3048,7 @@ async function sendGift(emoji,cost,name,backpackName,giftMeta,img){
 }
 let selectedGift=null,giftQty=1,batidaGift=null,batidaCount=0,batidaTimer=null,medalQueue=[],medalBusy=false;
 function selectGift(el,emoji,cost,name,lucky,backpack){
+  if(window.diamondGiftQtyCancel)diamondGiftQtyCancel();
   document.querySelectorAll('.gift.selected').forEach(g=>g.classList.remove('selected'));
   el.classList.add('selected');
   var _im=el.querySelector('.gi img');selectedGift={emoji,cost,name,lucky,backpack:backpack===true,img:_im?_im.getAttribute('src'):''};
@@ -2936,7 +3072,10 @@ function diamondGiftQtyReset(){
   diamondGiftTotalUpdate();
 }
 window.diamondGiftQtyReset=diamondGiftQtyReset;
+let diamondGiftQtyGen=0;
+window.diamondGiftQtyCancel=function(){diamondGiftQtyGen++;};
 function cycleGiftQty(){
+  if(window.diamondGiftQtyCancel)diamondGiftQtyCancel(); /* tocar na quantidade cancela lote em andamento */
   giftQty=giftQty===1?10:giftQty===10?50:giftQty===50?100:1;
   document.getElementById('giftQty').textContent=giftQty+' ▴';
   diamondGiftTotalUpdate();
@@ -2952,18 +3091,36 @@ function sendSelectedGift(){
   if(qty<1)return toast('🎒 Esse presente acabou na Mochila');
   document.getElementById('giftPanel').style.display='none';
   diamondGiftQtyReset();
-  for(let i=0;i<qty;i++){
-    g.lucky?sendLuckyGift(g.emoji,g.cost,g.name,null,g.img)
-           :sendGift(g.emoji,g.cost,g.name,g.backpack?g.name:null,null,g.img);
-  }
+  /* Serie de verdade: um de cada vez, para no erro e cancela se
+     trocar presente/quantidade/sala no meio. */
+  const gen=++diamondGiftQtyGen;
+  (async()=>{
+    for(let i=0;i<qty;i++){
+      if(gen!==diamondGiftQtyGen)return;
+      const ok=g.lucky?await sendLuckyGift(g.emoji,g.cost,g.name,null,g.img)
+                      :await sendGift(g.emoji,g.cost,g.name,g.backpack?g.name:null,null,g.img);
+      if(ok===false)return;
+    }
+  })();
 }
 function showBatida(emoji,cost,name,lucky,backpackName,backpackCost,img){
-  if(!batidaGift||batidaGift.emoji!==emoji||batidaGift.cost!==cost||batidaGift.backpackName!==(backpackName||null))batidaCount=0;
-  batidaGift={emoji,cost,name,lucky,backpackName:backpackName||null,backpackCost:backpackCost||cost,img:img||''};batidaCount++;if(window.diamondTaskProgress)diamondTaskProgress('batida',1);
+  var _to=(typeof giftTo!=='undefined'&&giftTo)||'Todos';
+  var _room=(typeof currentRoomKey!=='undefined'&&currentRoomKey)||window.currentRoomKey||'';
+  if(!batidaGift||batidaGift.emoji!==emoji||batidaGift.cost!==cost||batidaGift.backpackName!==(backpackName||null)||batidaGift.to!==_to||batidaGift.room!==_room)batidaCount=0;
+  batidaGift={emoji,cost,name,lucky,backpackName:backpackName||null,backpackCost:backpackCost||cost,img:img||'',to:_to,room:_room};batidaCount++;if(window.diamondTaskProgress)diamondTaskProgress('batida',1);
   let btn=document.getElementById('batidaBtn');
   if(!btn){btn=document.createElement('button');btn.id='batidaBtn';btn.textContent='Batida';document.body.appendChild(btn);}
   btn.style.display='block';
-  btn.onclick=()=>{if(batidaGift.backpackName){sendGift(batidaGift.emoji,batidaGift.backpackCost,batidaGift.name,batidaGift.backpackName,null,batidaGift.img);}else if(batidaGift.lucky){sendLuckyGift(batidaGift.emoji,batidaGift.cost,batidaGift.name,null,batidaGift.img);}else{sendGift(batidaGift.emoji,batidaGift.cost,batidaGift.name,null,null,batidaGift.img);}};
+  btn.onclick=()=>{
+    if(!batidaGift)return;
+    var _roomNow=(typeof currentRoomKey!=='undefined'&&currentRoomKey)||window.currentRoomKey||'';
+    if(batidaGift.room&&_roomNow&&batidaGift.room!==_roomNow){toast('🎁 Batida era da outra sala');btn.style.display='none';batidaGift=null;batidaCount=0;return;}
+    giftTo=batidaGift.to||'Todos';window.giftTo=giftTo;
+    if(typeof buildRecipients==='function')buildRecipients();
+    if(batidaGift.backpackName){sendGift(batidaGift.emoji,batidaGift.backpackCost,batidaGift.name,batidaGift.backpackName,null,batidaGift.img);}
+    else if(batidaGift.lucky){sendLuckyGift(batidaGift.emoji,batidaGift.cost,batidaGift.name,null,batidaGift.img);}
+    else{sendGift(batidaGift.emoji,batidaGift.cost,batidaGift.name,null,null,batidaGift.img);}
+  };
   let banner=document.getElementById('comboBanner');
   if(!banner){banner=document.createElement('div');banner.id='comboBanner';document.body.appendChild(banner);}
   var _bk=(name||emoji)+'|'+(img||'');if(banner.dataset.gift!==_bk){banner.dataset.gift=_bk;banner.innerHTML='<span>👑 '+esc(myName)+'</span>'+diamondGiftImgHtml(emoji,name,img)+'<span class="combo-x">x'+batidaCount+'</span>';}else{const cx=banner.querySelector('.combo-x');if(cx)cx.textContent='x'+batidaCount;}
@@ -3005,6 +3162,8 @@ async function sendLuckyGift(emoji,cost,name,giftMeta,img){
   // Sorte Para Todos: debita valor x destinatarios uma unica vez,
   // cada sentado credita 20% e a volta e sobre o total debitado.
   const plan=await diamondGiftPlan(to,cost);
+  if(to==='Todos'&&(!plan.count||plan.count<1))return toast('🎁 Ninguém sentado na sala para receber'),false;
+  if(to!=='Todos'&&(!plan.count||plan.count<1))return toast('🎁 Destinatário não está mais na cadeira'),false;
   const totalCost=plan.totalCost;
   if(totalCost>9500000)return toast('❌ Valor alto demais para enviar para todos de uma vez'),false;
   if(diamondGiftAvailableCoins()<totalCost)
@@ -3017,7 +3176,7 @@ async function sendLuckyGift(emoji,cost,name,giftMeta,img){
   return await new Promise(resolve=>{
   socket.emit('lucky-roll',{room:currentRoomKey,emoji,cost,totalCost,recipientCount:plan.count,to,giftName:diamondGiftWireName(name,img),giftEffect:giftMeta||null,txId,level:+localStorage.getItem('diamondLevel')||0,vip:+localStorage.getItem('vipLevel')||0},async(res)=>{
     if(!res||res.error){
-      try{await window.diamondTxBalance({coinsDelta:totalCost,txId:txId+'_refund',type:'lucky-refund'});}catch(e){}
+      try{await window.diamondTxBalance({coinsDelta:totalCost,txId:txId+'_refund',type:'lucky-refund'});}catch(e){if(window.diamondQueuePendingCredit)diamondQueuePendingCredit(totalCost,0,txId+'_refund','lucky-refund');}
       toast('❌ '+(res&&res.error?res.error:'Erro no sorteio, moedas devolvidas'));
       resolve(false); return;
     }
@@ -3025,7 +3184,7 @@ async function sendLuckyGift(emoji,cost,name,giftMeta,img){
     if(window.diamondFamilyXP)diamondFamilyXP(actual.totalCost,true,txId,actual.recipients);
     if(window.diamondBombAdd)diamondBombAdd(actual.totalCost,true);
     if(res.payout>0){
-      try{await window.diamondTxBalance({coinsDelta:res.payout,txId:txId+'_payout',type:'lucky-payout'});}catch(e){toast('⚠️ Prêmio da sorte pendente de sincronização');}
+      try{await window.diamondTxBalance({coinsDelta:res.payout,txId:txId+'_payout',type:'lucky-payout'});}catch(e){if(window.diamondQueuePendingCredit)diamondQueuePendingCredit(res.payout,0,txId+'_payout','lucky-payout');toast('⚠️ Prêmio da sorte pendente de sincronização');}
       luckyMedal(res.multiplier,res.payout);
     }
     resolve(true);
@@ -3180,8 +3339,8 @@ function openSettings(){
  ${cfgToggle('naoSeguir','Não Pode Ser Seguido','Outros usuários não poderão seguir você')}
  ${cfgToggle('visitaAnonima','Visita Anônima','Visite perfis sem deixar rastro',vip<5)}
  <div style="color:#aaa;font-size:13px;margin:22px 0 2px">Geral</div>
- ${cfgRow('🎨','Tema do app',"openThemes()")}
- ${cfgRow('🔔','Notificação de nova mensagem',"openNotifications()")}
+ ${cfgRow('🎨','Tema do app',"openPrefThemes()")}
+ ${cfgRow('🔔','Notificação de nova mensagem',"openPrefNotifications()")}
  ${cfgRow('🌐','Vários idiomas',"openLanguages()")}
  ${cfgRow('🚫','Gestão de bloqueio',"openBlocks()")}
  <div style="color:#aaa;font-size:13px;margin:22px 0 2px">Conta</div>
@@ -3232,7 +3391,7 @@ function aplicarTema(id,salvar=true){
  if(auth)auth.style.background="linear-gradient(rgba(5,5,20,.35),rgba(5,5,20,.88) 75%),url('login-bg.webp') center top/cover no-repeat #050514";
  if(salvar&&window.diamondSaveSettings)diamondSaveSettings({theme:t.id});
 }
-function openThemes(){
+function openPrefThemes(){
  let atual=localStorage.getItem('cfg_tema')||'classico';
  let d=document.getElementById('settingsPage');
  d.innerHTML=`
@@ -3240,7 +3399,7 @@ function openThemes(){
  <span onclick="openSettings()" style="font-size:26px;cursor:pointer">‹</span>
  <b style="font-size:20px">Tema do app</b></div>
  ${TEMAS.map(t=>`
- <div onclick="aplicarTema(${diamondJsArg(t.id)});toast('🎨 Tema aplicado');openThemes()" style="display:flex;align-items:center;gap:14px;padding:14px;border:1px solid ${atual===t.id?t.cor:'#262633'};border-radius:16px;margin-bottom:12px;cursor:pointer;background:#15151f">
+ <div onclick="aplicarTema(${diamondJsArg(t.id)});toast('🎨 Tema aplicado');openPrefThemes()" style="display:flex;align-items:center;gap:14px;padding:14px;border:1px solid ${atual===t.id?t.cor:'#262633'};border-radius:16px;margin-bottom:12px;cursor:pointer;background:#15151f">
  <span style="width:52px;height:52px;border-radius:14px;background:${t.bg};border:2px solid ${t.cor};display:flex;align-items:center;justify-content:center;font-size:26px">${esc(t.emoji)}</span>
  <span style="flex:1"><div style="font-size:16px">${esc(t.nome)}</div>
  <div style="color:#999;font-size:13px;margin-top:3px">${atual===t.id?'Em uso':'Baixado'}</div></span>
@@ -3255,10 +3414,10 @@ function notifToggle(id,label,sub){
  let on=localStorage.getItem('cfg_'+id)!=='0';
  return `<div style="display:flex;align-items:center;gap:12px;padding:16px 4px;border-bottom:1px solid #222">
  <div style="flex:1"><div style="font-size:16px">${esc(label)}</div>${sub?`<div style="color:#999;font-size:13px;margin-top:3px">${esc(sub)}</div>`:''}</div>
- <span onclick="let v=localStorage.getItem('cfg_${id}')!=='0';localStorage.setItem('cfg_${id}',v?'0':'1');window.diamondSaveSettings&&diamondSaveSettings({['notifications.'+'${id}']:!v});toast(v?'Desativado':'✅ Ativado');openNotifications()" style="width:50px;height:28px;border-radius:99px;background:${on?'#8b5cf6':'#333'};display:inline-flex;align-items:center;padding:3px;cursor:pointer;box-sizing:border-box"><span style="width:22px;height:22px;border-radius:50%;background:#fff;margin-left:${on?'22px':'0'};transition:.2s"></span></span>
+ <span onclick="let v=localStorage.getItem('cfg_${id}')!=='0';localStorage.setItem('cfg_${id}',v?'0':'1');window.diamondSaveSettings&&diamondSaveSettings({['notifications.'+'${id}']:!v});toast(v?'Desativado':'✅ Ativado');openPrefNotifications()" style="width:50px;height:28px;border-radius:99px;background:${on?'#8b5cf6':'#333'};display:inline-flex;align-items:center;padding:3px;cursor:pointer;box-sizing:border-box"><span style="width:22px;height:22px;border-radius:50%;background:#fff;margin-left:${on?'22px':'0'};transition:.2s"></span></span>
  </div>`;
 }
-function openNotifications(){
+function openPrefNotifications(){
  let d=document.getElementById('settingsPage');
  d.innerHTML=`
  <div style="display:flex;align-items:center;gap:14px;margin-bottom:8px">
@@ -3650,7 +3809,7 @@ const DIAMOND_ACCOUNT_KEYS = ['bloqueadosV2', 'coins', 'diamondAgencyCelebGifts'
   'diamondPhotoAt', 'diamondPhotoURL', 'diamondPoints', 'diamondPrettyIdStyle',
   'diamondPrettyIdUsed', 'diamondRecentGifts', 'diamondRecharges', 'diamondRoomName',
   'diamondRoomPass', 'diamondRoomTheme', 'diamondRooms', 'diamondSeatCount',
-  'diamondUid', 'diamondWealthCurveV2', 'diamondWealthXP', 'diamondWithdraws',
+  'diamondUid', 'diamondWealthCurveV2', 'diamondWealthXP', 'diamondWithdraws', 'diamondPendingFamilyCode', 'diamondPendingAdjust',
   'familyTasks', 'hostLevel', 'level', 'medalSlots', 'missionClaimed', 'myEquip',
   'myItems', 'usuariosBD', 'vipFrameEquipped', 'vipItemsGranted', 'vipLevel',
   'vipUntil', 'xp'];
@@ -3659,7 +3818,7 @@ const DIAMOND_ACCOUNT_KEYS = ['bloqueadosV2', 'coins', 'diamondAgencyCelebGifts'
 const DIAMOND_ACCOUNT_PREFIXES = ['cfg_', 'roomCover_', 'locks_', 'saldo_',
   'diamondCheckin_', 'diamondCheckinDismissed_', 'diamondLocalNotifs_',
   'diamondBombClaimed_', 'diamondKitNew_', 'diamondHourRankNotif_',
-  'diamondProfileCache_', 'diamondAppId_',
+  'diamondProfileCache_', 'diamondAppId_', 'diamondPublicCache_', 'diamondPubSig_',
   'hostMinutesWeek_', 'hostSecondsWeek_', 'kitLoboAviso'];
 // Chaves transitórias da própria sessão (mensagem pós-reload, trava anti-loop
 // e nome de conta recém-criada): não são dados da conta anterior.
@@ -4204,9 +4363,15 @@ window.diamondPendingTxFlush = async function() {
   let list = [];
   try { list = JSON.parse(localStorage.getItem('diamondPendingTx') || '[]'); } catch (e) {}
   if (!Array.isArray(list) || !list.length) return;
+  const myUid = (auth.currentUser && auth.currentUser.uid) || window.diamondUid || '';
+  if (!myUid) return; /* sem conta confirmada, nao credita nada */
   const remaining = [];
   for (let i = 0; i < list.length; i++) {
     const item = list[i];
+    /* Credito guardado e DA CONTA que ganhou: outra conta logada no
+       mesmo aparelho nunca recebe, e item antigo sem UID fica
+       guardado (nao descarta, nao credita no escuro). */
+    if (!item || item.uid !== myUid) { remaining.push(item); continue; }
     try { await window.diamondTxBalanceOnce(Object.assign({}, item, { __noQueue: true })); }
     catch (e) {
       if (window.diamondIsQuotaError && diamondIsQuotaError(e)) { remaining.push.apply(remaining, list.slice(i)); break; }
@@ -4214,9 +4379,22 @@ window.diamondPendingTxFlush = async function() {
     }
   }
   try {
-    if (remaining.length) localStorage.setItem('diamondPendingTx', JSON.stringify(remaining.slice(-200)));
+    if (remaining.length) localStorage.setItem('diamondPendingTx', JSON.stringify(remaining));
     else localStorage.removeItem('diamondPendingTx');
   } catch (e) {}
+};
+window.diamondQueuePendingCredit = function(coinsDelta, diamondsDelta, txId, type) {
+  try {
+    const uid = (auth.currentUser && auth.currentUser.uid) || window.diamondUid || '';
+    if (!txId) return false;
+    const list = JSON.parse(localStorage.getItem('diamondPendingTx') || '[]');
+    const arr = Array.isArray(list) ? list : [];
+    if (!arr.some(x => x && x.txId === txId)) {
+      arr.push({ coinsDelta, diamondsDelta, txId, type: String(type || 'balance'), uid });
+      localStorage.setItem('diamondPendingTx', JSON.stringify(arr));
+    }
+    return true;
+  } catch (e) { return false; }
 };
 setInterval(function(){ if(window.diamondPendingTxFlush)diamondPendingTxFlush().catch(function(){}); }, 600000);
 window.diamondTxBalanceOnce = async function(opts) {
@@ -4226,14 +4404,8 @@ window.diamondTxBalanceOnce = async function(opts) {
     const cd = Math.trunc(Number(opts && opts.coinsDelta) || 0);
     const dd = Math.trunc(Number(opts && opts.diamondsDelta) || 0);
     if (!(opts && opts.__noQueue) && (cd > 0 || dd > 0) && cd >= 0 && dd >= 0) {
-      try {
-        const list = JSON.parse(localStorage.getItem('diamondPendingTx') || '[]');
-        const txId = String((opts && opts.txId) || '');
-        if (txId && !list.some(x => x && x.txId === txId)) {
-          list.push({ coinsDelta: cd, diamondsDelta: dd, txId, type: String((opts && opts.type) || 'balance') });
-          localStorage.setItem('diamondPendingTx', JSON.stringify(list.slice(-200)));
-        }
-      } catch (e) {}
+      const txId = String((opts && opts.txId) || '');
+      if (window.diamondQueuePendingCredit) diamondQueuePendingCredit(cd, dd, txId, String((opts && opts.type) || 'balance'));
     }
     throw new Error('cota-firestore');
   }
@@ -4248,6 +4420,29 @@ window.diamondTxBalanceOnce = async function(opts) {
   const type = String((opts && opts.type) || 'balance').slice(0, 40);
   if (!coinsDelta && !diamondsDelta) return { txId, duplicate: false };
   const coinCap = type === 'vip' ? 250000000 : 10000000;
+  /* Credito puro acima do teto (presente 2.999.999 = 2.999.999
+     diamantes; payout da sorte > 10M moedas) NAO se perde: fatia em
+     lancamentos idempotentes txId_p1, _p2... dentro do teto das
+     regras, em serie. Economia igual, so o lancamento e fatiado. */
+  if (coinsDelta >= 0 && diamondsDelta >= 0 && (coinsDelta > coinCap || diamondsDelta > 2000000)
+      && !(opts && opts.__slice)) {
+    const chunks = [];
+    let restCoins = coinsDelta, restDiamonds = diamondsDelta;
+    while (restCoins > 0 || restDiamonds > 0) {
+      const c = Math.min(restCoins, coinCap);
+      const d = Math.min(restDiamonds, 2000000);
+      chunks.push({ coinsDelta: c, diamondsDelta: d });
+      restCoins -= c; restDiamonds -= d;
+    }
+    let last = null, anyNew = false;
+    for (let i = 0; i < chunks.length; i++) {
+      last = await window.diamondTxBalanceOnce(Object.assign({}, opts, chunks[i], {
+        txId: txId + '_p' + (i + 1), __slice: true,
+      }));
+      if (last && !last.duplicate) anyNew = true;
+    }
+    return Object.assign({}, last || {}, { txId, duplicate: !anyNew, sliced: chunks.length });
+  }
   if (Math.abs(coinsDelta) > coinCap || Math.abs(diamondsDelta) > 2000000) throw new Error('valor-invalido');
   let result;
   for (let attempt = 0; ; attempt++) {
@@ -4285,13 +4480,7 @@ window.diamondTxBalanceOnce = async function(opts) {
        diamondMarkQuota(e);
        const cd2 = coinsDelta, dd2 = diamondsDelta;
        if (!(opts && opts.__noQueue) && (cd2 > 0 || dd2 > 0) && cd2 >= 0 && dd2 >= 0) {
-         try {
-           const list = JSON.parse(localStorage.getItem('diamondPendingTx') || '[]');
-           if (!list.some(x => x && x.txId === txId)) {
-             list.push({ coinsDelta: cd2, diamondsDelta: dd2, txId, type });
-             localStorage.setItem('diamondPendingTx', JSON.stringify(list.slice(-200)));
-           }
-         } catch (_e) {}
+         if (window.diamondQueuePendingCredit) diamondQueuePendingCredit(cd2, dd2, txId, type);
        }
        throw new Error('cota-firestore');
      }
@@ -4452,12 +4641,17 @@ window.promoverUsuarioReal = async function() {
 };
 window.diamondLoadBanners = function() {
   if (window._diamondBannersListening) return;
+  if (window.diamondQuotaActive && diamondQuotaActive()) return;
   window._diamondBannersListening = true;
   onSnapshot(doc(db, 'banners', 'current'), snap => {
     const images = snap.exists() && Array.isArray(snap.data().images) ? snap.data().images : [];
     if (typeof renderBanners === 'function') renderBanners(images);
-  }, () => {});
+  }, e => {
+    window._diamondBannersListening = false; /* retoma depois do reset */
+    if (window.diamondMarkQuota) diamondMarkQuota(e);
+  });
 };
+setInterval(function(){ if(window.diamondLoadBanners)diamondLoadBanners(); }, 60000);
 window.adicionarBanner = function() {
   const input = document.createElement('input');
   input.type = 'file'; input.accept = 'image/*';
@@ -5400,7 +5594,7 @@ window.diamondBombListen=function(){
     };
     try{localStorage.setItem('diamondBombPowder',String(window.diamondBombState.powder));}catch(e){}
     diamondBombClaimPrizes(window.diamondBombState);
-  },e=>{if(window.diamondMarkQuota)diamondMarkQuota(e);console.warn('Bomba listener:',e);});
+  },e=>{diamondBombListening='';diamondBombUnsub=null;if(window.diamondMarkQuota)diamondMarkQuota(e);console.warn('Bomba listener:',e);});
 };
 let _diamondBombBuffer = 0, _diamondBombTimer = null, _diamondBombCount = 0, _diamondBombRoom = '';
 window.diamondBombAdd=async function(cost,lucky){
@@ -5849,7 +6043,7 @@ window.diamondLoadRoomOwnerHeader = async function(ownerUid){
 };
 window.openPublicProfile = async function(uid){
   let old=document.getElementById('pubProfilePanel'); if(old)old.remove();
-  const p=document.createElement('div'); p.id='pubProfilePanel';
+  const p=document.createElement('div'); p.id='pubProfilePanel';p.dataset.uid=uid;
   p.style.cssText='position:fixed;inset:0;z-index:10004;background:linear-gradient(170deg,#2a0a3a,#0b0b1e);color:#fff;overflow:auto;padding:18px';
   p.innerHTML='<div style="max-width:480px;margin:auto;text-align:center"><span onclick="document.getElementById(\'pubProfilePanel\').remove()" style="font-size:28px;cursor:pointer;float:left">‹</span><div id="pubBody" style="padding:30px 0">Carregando...</div></div>';
   document.body.appendChild(p);
@@ -5966,6 +6160,10 @@ window.openUserSearch = function(prefill){
   p.querySelector('#usRoomGo').onclick=goRoom;
   p.querySelector('#usRoomInput').addEventListener('keydown',e=>{if(e.key==='Enter')goRoom();});
   async function buscar(){
+    if(window.diamondQuotaActive&&diamondQuotaActive()){
+      result.innerHTML='<div style="text-align:center;color:#fde68a;padding:18px;line-height:1.5">⏳ Cota do banco de hoje acabou. A busca volta depois do reset.</div>';
+      return;
+    }
     const raw=input.value.trim().replace(/\s+/g,'');
     if(!raw){result.innerHTML='<div style="text-align:center;color:#fde68a;padding:18px">⚠️ Digite o ID ou nome do usuário</div>';input.focus();return;}
     if(!/^\d+$/.test(raw)){
@@ -5978,7 +6176,7 @@ window.openUserSearch = function(prefill){
         snap.forEach(d=>{ if(achadoNome)return; const u=d.data(); if(u.appId&&norm(u.name).indexOf(termo)>=0)achadoNome=u; });
         if(achadoNome){input.value=String(achadoNome.appId);return buscar();}
         result.innerHTML='<div style="text-align:center;color:#fde68a;padding:18px;line-height:1.5">❌ Usuário não encontrado com esse nome</div>';
-      }catch(e){console.error(e);result.innerHTML='<div style="text-align:center;color:#fca5a5;padding:18px;line-height:1.5">❌ Não consegui buscar agora.<br>Confira sua conexão e tente de novo.</div>';}
+      }catch(e){if(window.diamondMarkQuota)diamondMarkQuota(e);console.error(e);result.innerHTML='<div style="text-align:center;color:#fca5a5;padding:18px;line-height:1.5">'+((window.diamondQuotaActive&&diamondQuotaActive())?'⏳ Cota do banco de hoje acabou. A busca volta depois do reset.':'❌ Não consegui buscar agora.<br>Confira sua conexão e tente de novo.')+'</div>';}
       return;
     }
     result.innerHTML='<div style="text-align:center;color:#cbb8e8;padding:18px">Procurando...</div>';
@@ -5989,7 +6187,7 @@ window.openUserSearch = function(prefill){
       try{
         const snap=await getDocs(query(collection(db,'publicProfiles'),where('appId','==',c),limit(1)));
         if(!snap.empty){achado={uid:snap.docs[0].id,...snap.docs[0].data()};break;}
-      }catch(e){erro=true;console.error(e);}
+      }catch(e){erro=true;if(window.diamondMarkQuota)diamondMarkQuota(e);console.error(e);}
     }
     if(!achado){
       // Fallback: varre perfis publicos (limite razoavel) comparando o ID sem zeros a esquerda
@@ -6001,7 +6199,7 @@ window.openUserSearch = function(prefill){
           if(aid&&aid.replace(/^0+(?=\d)/,'')===semZeros)achado={uid:d.id,...d.data()};
         });
         erro=false;
-      }catch(e){console.error(e);}
+      }catch(e){if(window.diamondMarkQuota)diamondMarkQuota(e);console.error(e);}
     }
     if(!achado){
       result.innerHTML=erro
@@ -7085,13 +7283,13 @@ function diamondStartOfficialListener(){
     diamondNotifUnsubs.push(onSnapshot(query(collection(db,'notifications',u.uid,'items'),limit(100)),snap=>{
       diamondRemoteNotifs=snap.docs.map(d=>Object.assign({id:d.id},d.data(),{at:d.data().at||(d.data().createdAt&&d.data().createdAt.toMillis?d.data().createdAt.toMillis():0)}));
       diamondMergeOfficial(diamondRemoteNotifs,diamondBroadcasts);
-    },e=>console.warn('Listener notificações:',e)));
+    },e=>{diamondNotifUid='';if(window.diamondMarkQuota)diamondMarkQuota(e);console.warn('Listener notificações:',e);}));
   }catch(e){}
   try{
     diamondNotifUnsubs.push(onSnapshot(query(collection(db,'broadcasts'),limit(50)),snap=>{
       diamondBroadcasts=snap.docs.map(d=>{const x=d.data();return{id:'bc_'+d.id,type:x.type||'event',title:x.title||'Novo evento na Black Diamond',text:x.text||'',preview:x.preview||x.text||x.title||'',banner:x.banner||'',eventAt:x.eventAt||0,at:x.at||(x.createdAt&&x.createdAt.toMillis?x.createdAt.toMillis():0),action:x.action||'home'};});
       diamondMergeOfficial(diamondRemoteNotifs,diamondBroadcasts);
-    },e=>console.warn('Listener broadcasts:',e)));
+    },e=>{diamondNotifUid='';if(window.diamondMarkQuota)diamondMarkQuota(e);console.warn('Listener broadcasts:',e);}));
   }catch(e){}
   try{
     diamondNotifUnsubs.push(onSnapshot(doc(db,'announcements','current'),snap=>{
@@ -7102,7 +7300,7 @@ function diamondStartOfficialListener(){
         diamondBroadcasts=diamondBroadcasts.filter(b=>String(b.id).indexOf('ann_')!==0).concat([item]);
         diamondMergeOfficial(diamondRemoteNotifs,diamondBroadcasts);
       }
-    },e=>console.warn('Listener aviso oficial:',e)));
+    },e=>{diamondNotifUid='';if(window.diamondMarkQuota)diamondMarkQuota(e);console.warn('Listener aviso oficial:',e);}));
   }catch(e){}
 }
 setInterval(diamondStartOfficialListener,30000);
@@ -7627,6 +7825,7 @@ window.diamondLoadFollowCounts = async function() {
 window.diamondToggleFollow = async function(targetUid, targetName, btn) {
   const user = auth.currentUser;
   if (!user || targetUid === user.uid) return;
+  if (window.diamondQuotaActive && diamondQuotaActive()) return toast(diamondQuotaMessage());
   const id = user.uid + '_' + targetUid;
   try {
     const ref = doc(db, 'follows', id);
@@ -7644,10 +7843,11 @@ window.diamondToggleFollow = async function(targetUid, targetName, btn) {
     diamondLoadFollowCounts();
     const st = window._followPanelState;
     if (st && document.getElementById('followPanel')) setTimeout(() => window.diamondShowFollows(st.kind, st.uid, st.name), 350);
-  } catch(e) { console.error(e); toast('❌ Não consegui. Confira as regras.'); }
+  } catch(e) { if(window.diamondMarkQuota&&diamondMarkQuota(e))return toast(diamondQuotaMessage()); console.error(e); toast('❌ Não consegui. Confira as regras.'); }
 };
 window.diamondShowFollows = async function(kind, targetUid, targetName) {
   const user = auth.currentUser; if (!user) return;
+  if (window.diamondQuotaActive && diamondQuotaActive()) return toast(diamondQuotaMessage());
   const uid = targetUid || user.uid;
   const isMe = uid === user.uid;
   window._followPanelState = { kind, uid, name: targetName || '' };
@@ -7699,13 +7899,14 @@ window.diamondShowFollows = async function(kind, targetUid, targetName) {
         <button onclick="event.stopPropagation();diamondToggleFollow(${diamondJsArg(puid)},this.closest('[data-name]').dataset.name,this)" style="background:${isFollowing ? '#26264a' : 'linear-gradient(90deg,#7c3aed,#db2777)'};color:#fff;border:none;border-radius:99px;padding:10px 16px;font-weight:900;cursor:pointer;white-space:nowrap">${isFollowing ? '✅ Seguindo' : '➕ Seguir'}</button>`}
       </div>`;
     }).join('') : `<div style="text-align:center;color:#aaa;padding:26px;line-height:1.6">${emptyMsg}<br>Abra o perfil de um usuário para seguir e enviar mensagem.</div>`;
-  } catch(e) { console.error(e); body.innerHTML = '❌ Erro ao carregar. Confira as regras.'; }
+  } catch(e) { if(window.diamondMarkQuota)diamondMarkQuota(e); console.error(e); body.innerHTML = (window.diamondQuotaActive&&diamondQuotaActive())?'⏳ Cota do banco de hoje acabou. Volta depois do reset.':'❌ Erro ao carregar. Confira as regras.'; }
 };
 
 
 /* ===== Convite para cadeira (menu da cadeira) ===== */
 window.diamondSeatInvitePeople = async function() {
   const user = auth.currentUser; if (!user) return [];
+  if (window.diamondQuotaActive && diamondQuotaActive()) return [];
   const [followingSnap, followersSnap, profilesSnap] = await Promise.all([
     getDocs(query(collection(db, 'follows'), where('follower', '==', user.uid), limit(500))),
     getDocs(query(collection(db, 'follows'), where('target', '==', user.uid), limit(500))),
@@ -7790,28 +7991,39 @@ window.diamondPublishAlbumThumbs = async function(album) {
   }
 };
 
-let _diamondSettingsPending = null, _diamondSettingsTimer = null, _diamondSettingsWaiters = [];
+let _diamondSettingsPending = null, _diamondSettingsTimer = null, _diamondSettingsWaiters = [], _diamondSettingsUid = '';
 window.diamondSaveSettings = function(partial) {
   const user = auth.currentUser;
   if (!user) return Promise.resolve(false);
-  // Agrupa salvamentos seguidos (host, XP, equipar) numa gravacao so.
+  // Agrupa salvamentos seguidos (host, XP, equipar) numa gravacao so,
+  // AMARRADO ao UID: trocou de conta, pendente da antiga nao grava
+  // na nova (resolve false, sem vazar preferencia/mochila).
+  if (_diamondSettingsPending && _diamondSettingsUid && _diamondSettingsUid !== user.uid) {
+    const oldWaiters = _diamondSettingsWaiters;
+    _diamondSettingsPending = null; _diamondSettingsWaiters = [];
+    if (_diamondSettingsTimer) { clearTimeout(_diamondSettingsTimer); _diamondSettingsTimer = null; }
+    oldWaiters.forEach(r => r(false));
+  }
+  _diamondSettingsUid = user.uid;
   _diamondSettingsPending = Object.assign({}, _diamondSettingsPending || {}, partial || {});
   const p = new Promise(resolve => _diamondSettingsWaiters.push(resolve));
   if (!_diamondSettingsTimer) {
     _diamondSettingsTimer = setTimeout(async () => {
       _diamondSettingsTimer = null;
       const merged = _diamondSettingsPending; _diamondSettingsPending = null;
+      const uid = _diamondSettingsUid; _diamondSettingsUid = '';
       const waiters = _diamondSettingsWaiters; _diamondSettingsWaiters = [];
       let ok = false;
-      try { ok = await window.diamondSaveSettingsNow(merged); } catch (e) { ok = false; }
+      try { ok = await window.diamondSaveSettingsNow(merged, uid); } catch (e) { ok = false; }
       waiters.forEach(r => r(ok));
     }, 3000);
   }
   return p;
 };
-window.diamondSaveSettingsNow = async function(partial) {
+window.diamondSaveSettingsNow = async function(partial, expectedUid) {
   const user = auth.currentUser;
   if (!user) return false;
+  if (expectedUid && user.uid !== expectedUid) return false;
   if (window.diamondQuotaActive && diamondQuotaActive()) return false;
   const data = { updatedAt: serverTimestamp() };
   for (const [key, value] of Object.entries(partial)) data['settings.' + key] = value;
@@ -7845,7 +8057,7 @@ const CHECKIN_REWARDS=[
   {day:6,type:'item',days:3,badge:'x3dia',cat:'vehicle',name:'Luxury Gold Shadow',icon:'/vehicle3.webp',color:'#f59e0b',label:'Veículo Luxury Gold Shadow por 3 dias'},
   {day:7,type:'coins',amount:900,badge:'x900',label:'900 moedas'}
 ];
-let checkinStateCache=null,checkinUidCache='',checkinFetching=false,checkinClaiming=false,checkinCycleSeen='';
+let checkinStateCache=null,checkinUidCache='',checkinFetching=false,checkinClaiming=false,checkinCycleSeen='',checkinFetchedCycle='';
 function checkinSpParts(date){
   const parts=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Sao_Paulo',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'}).formatToParts(date||new Date());
   const o={};parts.forEach(x=>{o[x.type]=Number(x.value);});return o;
@@ -7908,12 +8120,21 @@ function mergeCheckinOwned(serverOwned,localOwned){
 }
 window.diamondMergeOwnedSettings=function(serverOwned){
   if(!Array.isArray(serverOwned))return;
+  if(window.diamondQuotaActive&&diamondQuotaActive())return;
   let local=[];try{local=JSON.parse(localStorage.getItem('diamondOwned')||'[]');}catch(e){}
-  const merged=mergeCheckinOwned(serverOwned,local);
+  const norm=function(list){return window.diamondNormalizeOwnedList?diamondNormalizeOwnedList(list):(Array.isArray(list)?list:[]);};
+  const merged=mergeCheckinOwned(norm(serverOwned),norm(local))
+    .filter(function(o){return o&&o.name&&(!o.until||Number(o.until)>Date.now());});
   try{localStorage.setItem('diamondOwned',JSON.stringify(merged));}catch(e){}
 };
 async function fetchCheckinState(){
   const user=auth.currentUser;if(!user)return normalizeCheckinState({});
+  const cycle=checkinCycleKey();
+  /* Cache por ciclo: ja leu neste ciclo, nao relê do Firestore. */
+  if(checkinUidCache===user.uid&&checkinStateCache&&checkinFetchedCycle===cycle)return checkinStateCache;
+  if(window.diamondQuotaActive&&diamondQuotaActive()){
+    return saveCheckinLocal(user.uid,checkinLocalState(user.uid));
+  }
   if(checkinFetching&&checkinUidCache===user.uid&&checkinStateCache)return checkinStateCache;
   checkinFetching=true;
   try{
@@ -7925,8 +8146,10 @@ async function fetchCheckinState(){
     const local=checkinLocalState(user.uid);
     let chosen=remote;
     if(local.lastCycle>remote.lastCycle||(local.lastCycle===remote.lastCycle&&local.streak>remote.streak))chosen=local;
+    checkinFetchedCycle=cycle;
     return saveCheckinLocal(user.uid,chosen);
   }catch(e){
+    if(window.diamondMarkQuota)diamondMarkQuota(e);
     console.warn('Check-in: usando estado local',e);
     return saveCheckinLocal(user.uid,checkinLocalState(user.uid));
   }finally{checkinFetching=false;}
@@ -8073,8 +8296,9 @@ setTimeout(function(){maybeDiamondCheckin(false);},5400);
 setInterval(function(){
   if(!auth.currentUser||!checkinHomeVisible())return;
   const cycle=checkinCycleKey();
-  if(cycle!==checkinCycleSeen||!document.getElementById('diamondCheckinPopup'))maybeDiamondCheckin(false);
-},20000);
+  /* So acorda na virada do ciclo (18h), nao relê a cada 20s. */
+  if(cycle!==checkinCycleSeen)maybeDiamondCheckin(false);
+},60000);
 
 // ===== ID Bonito (Pretty ID): disponibilidade e troca real do appId =====
 window.diamondPrettyIdUsedIds = async function(ids) {
@@ -8136,8 +8360,12 @@ function applyAccountSettings(settings) {
   }
   if (Array.isArray(settings.blocked)) localStorage.setItem('bloqueadosV2', JSON.stringify(settings.blocked));
   if (['all','friends','following'].includes(settings.dmPrivacy)) localStorage.setItem('diamondDmPrivacy', settings.dmPrivacy);
-  if (Array.isArray(settings.shopOwned) && window.diamondMergeOwnedSettings) diamondMergeOwnedSettings(settings.shopOwned);
-  if (Array.isArray(settings.backpackGifts)) { try { localStorage.setItem('diamondBackpackGifts', JSON.stringify(settings.backpackGifts)); } catch(e) {} }
+  /* Com cota, settings vem de cache velho: nao sobrescreve a Mochila
+     local (item consumido ressuscitava). Sem cota, vale a conta. */
+  if (!(window.diamondQuotaActive && diamondQuotaActive())) {
+    if (Array.isArray(settings.shopOwned) && window.diamondMergeOwnedSettings) diamondMergeOwnedSettings(settings.shopOwned);
+    if (Array.isArray(settings.backpackGifts)) { try { localStorage.setItem('diamondBackpackGifts', JSON.stringify(settings.backpackGifts)); } catch(e) {} }
+  }
   if (settings.myEquip && typeof settings.myEquip === 'object') { try { localStorage.setItem('myEquip', JSON.stringify(settings.myEquip)); } catch(e) {} }
   if (settings.checkin && auth.currentUser) {
     try { localStorage.setItem('diamondCheckin_' + auth.currentUser.uid, JSON.stringify(settings.checkin)); } catch(e) {}
@@ -8831,13 +9059,14 @@ window.backpackCat='frame';
 window.openBackpack=function(){
   var old=document.getElementById('backpackScreen'); if(old)old.remove();
   var cats=[['frame','Moldura de perfil'],['vehicle','Veículo virtual'],['voice','Efeito de falando'],['balloon','Balão de chat'],['float','Efeito flutuante na tela'],['brasao','Brasão'],['entrada','Entrada'],['medal','Medalha']];
-  var owned=[]; try{owned=JSON.parse(localStorage.getItem('diamondOwned')||'[]');}catch(e){}
+  var owned=window.diamondNormalizeOwnedList?diamondNormalizeOwnedList(window.diamondSafeParse(localStorage.getItem('diamondOwned')||'[]',[])):[];
   var equip={}; try{equip=JSON.parse(localStorage.getItem('myEquip')||'{}');}catch(e){}
+  if(!equip||typeof equip!=='object'||Array.isArray(equip))equip={};
   var cat=window.backpackCat||'frame';
   var tabs=cats.map(function(c){
     return '<button onclick="setBackpackCat('+diamondJsArg(c[0])+')" style="background:none;border:none;color:'+(cat===c[0]?'#fbbf24':'#c4b5fd')+';font-weight:'+(cat===c[0]?'900':'600')+';font-size:15px;padding:12px 10px;white-space:nowrap;cursor:pointer">'+c[1]+'</button>';
   }).join('');
-  var mine=owned.filter(function(o){return (o.cat===cat||(cat==='entrada'&&o.cat==='entrance'))&&(!o.until||o.until>Date.now());});
+  var mine=owned.filter(function(o){return o&&(o.cat===cat||(cat==='entrada'&&(o.cat==='entrance'||o.cat==='entrada')))&&(!o.until||Number(o.until)>Date.now());});
   var cards=mine.length?mine.map(function(o){
     var days=o.until?Math.max(1,Math.ceil((o.until-Date.now())/86400000))+'Dia':'Permanente';
     var on=equip[cat]===o.name;
@@ -8860,8 +9089,8 @@ window.openBackpack=function(){
   document.body.appendChild(d);
 };
 window.toggleEquip=function(cat,name){
-  var owned=[]; try{owned=JSON.parse(localStorage.getItem('diamondOwned')||'[]');}catch(e){}
-  var has=owned.some(function(o){return (o.cat===cat||(cat==='entrada'&&o.cat==='entrance'))&&o.name===name&&(!o.until||Number(o.until)>Date.now());});
+  var owned=window.diamondNormalizeOwnedList?diamondNormalizeOwnedList(window.diamondSafeParse(localStorage.getItem('diamondOwned')||'[]',[])):[];
+  var has=owned.some(function(o){return o&&(o.cat===cat||(cat==='entrada'&&(o.cat==='entrance'||o.cat==='entrada')))&&o.name===name&&(!o.until||Number(o.until)>Date.now());});
   if(!has){if(window.toast)toast('🎒 Item vencido ou fora da Mochila');openBackpack();return;}
   var equip={}; try{equip=JSON.parse(localStorage.getItem('myEquip')||'{}');}catch(e){}
   if(equip[cat]===name)delete equip[cat]; else equip[cat]=name;
@@ -8896,7 +9125,12 @@ window.diamondFindMyRoom=async function(){
 </script>
 
 <script>
-window.backpackArt=function(o,cat){
+window.backpackArt=function(rawO,cat){
+  var o=window.diamondNormalizeOwnedItem?diamondNormalizeOwnedItem(rawO):rawO;
+  if(!o||!o.name)return null;
+  cat=cat||o.cat||'';
+  if(cat==='entrance')cat='entrada';
+  if(o.cat==='gift'&&o.icon&&o.icon.charAt(0)==='/')return o.icon;
   var vip1Art={'Moldura VIP1':'/vip1-moldura.webp','Entrada VIP1':'/vip1-item-entrada.webp','Balão VIP1':'/vip1-item-balao.webp','Medalha VIP1':'/vip1-item-medalha.webp','Veículo VIP1':'/vip1-item-veiculo.webp'};
   if(vip1Art[o.name])return vip1Art[o.name];
   if(o.name==='Moldura NEW')return '/moldura-new.webp';
@@ -8912,7 +9146,7 @@ window.backpackArt=function(o,cat){
     if(cat==='balloon')return '/balloon'+_v+'.webp';
     if(cat==='medal')return '/cargo-bd-brasao.webp';
     return '/vip'+_v+'.webp';}
-  if(o.icon&&o.icon.charAt(0)==='/')return o.icon;
+  if(o.icon&&typeof o.icon==='string'&&o.icon.charAt(0)==='/')return o.icon;
   if(typeof SHOP!=='undefined'&&SHOP[cat]){
     var it=SHOP[cat].find(function(i){return i[0]===o.name;});
     if(it&&it[6])return it[6];
@@ -9504,24 +9738,32 @@ setInterval(function(){
 </script>
 
 <script>
-window.backpackGifts=function(){try{return JSON.parse(localStorage.getItem('diamondBackpackGifts')||'[]')}catch(e){return[]}};
+window.backpackGifts=function(){var v=window.diamondSafeParse?diamondSafeParse(localStorage.getItem('diamondBackpackGifts')||'[]',[]):[];return Array.isArray(v)?v.filter(function(g){return Array.isArray(g)?!!g[1]:!!(g&&g.name);}):[];};
 window.addToBackpack=function(emoji,name,cost,img){
   var list=window.backpackGifts();
-  var found=list.find(function(g){return g[1]===name});
+  var found=list.find(function(g){return (Array.isArray(g)?g[1]:g&&g.name)===name});
   if(found)found[4]=(found[4]||1)+1; else list.unshift([emoji,name,cost,img||'',1]);
   localStorage.setItem('diamondBackpackGifts',JSON.stringify(list));
   if(window.diamondSaveSettings)diamondSaveSettings({backpackGifts:list});
 };
 window.diamondBackpackStock=function(name){
-  var g=window.backpackGifts().find(function(x){return x[1]===name});
-  return g?Math.max(0,Number(g[4])||0):0;
+  var g=window.backpackGifts().find(function(x){return (Array.isArray(x)?x[1]:x&&x.name)===name});
+  if(!g)return 0;
+  return Math.max(0,Number(Array.isArray(g)?g[4]:g.qty)||0);
 };
 window.diamondConsumeBackpackGift=function(name){
   var list=window.backpackGifts();
-  var g=list.find(function(x){return x[1]===name});
-  if(!g||(Number(g[4])||0)<1)return false;
-  g[4]=(Number(g[4])||1)-1;
-  if(g[4]<=0)list=list.filter(function(x){return x!==g});
+  var g=list.find(function(x){return (Array.isArray(x)?x[1]:x&&x.name)===name});
+  if(!g)return false;
+  if(Array.isArray(g)){
+    if((Number(g[4])||0)<1)return false;
+    g[4]=(Number(g[4])||1)-1;
+    if(g[4]<=0)list=list.filter(function(x){return x!==g});
+  }else{
+    if((Number(g.qty)||0)<1)return false;
+    g.qty=(Number(g.qty)||1)-1;
+    if(g.qty<=0)list=list.filter(function(x){return x!==g});
+  }
   localStorage.setItem('diamondBackpackGifts',JSON.stringify(list));
   if(window.diamondSaveSettings)diamondSaveSettings({backpackGifts:list});
   return true;
@@ -9750,20 +9992,32 @@ window.toggleRoomChat=function(){
   document.body.appendChild(d);return d;
  }
  function row(label,value,fn){return '<div onclick="'+fn+'" style="display:flex;justify-content:space-between;align-items:center;background:#fff;padding:18px;margin:0 14px;border-bottom:1px solid #eee;cursor:pointer"><b>'+esc(label)+'</b><span style="color:#7c3aed">'+esc(value)+' ›</span></div>'}
- function toggle(label,desc,on){return '<div style="display:flex;justify-content:space-between;gap:14px;background:#fff;padding:18px;margin:0 14px;border-bottom:1px solid #eee"><div><b>'+esc(label)+'</b>'+(desc?'<div style="color:#9ca3af;font-size:13px;margin-top:5px">'+esc(desc)+'</div>':'')+'</div><input type="checkbox" '+(on?'checked':'')+' style="width:52px;height:30px;accent-color:#7c3aed"></div>'}
+ function toggle(label,desc,on,key){
+  var saved=key?localStorage.getItem('cfg_room_'+key):null;
+  var isOn=saved===null?!!on:saved==='1';
+  return '<div style="display:flex;justify-content:space-between;gap:14px;background:#fff;padding:18px;margin:0 14px;border-bottom:1px solid #eee"><div><b>'+esc(label)+'</b>'+(desc?'<div style="color:#9ca3af;font-size:13px;margin-top:5px">'+esc(desc)+'</div>':'')+'</div>'
+   +'<input type="checkbox" '+(isOn?'checked':'')+' onchange="diamondRoomCfgToggle('+diamondJsArg(key||label)+',this.checked)" style="width:52px;height:30px;accent-color:#7c3aed"></div>';
+ }
+ window.diamondRoomCfgToggle=function(key,on){
+  try{localStorage.setItem('cfg_room_'+key,on?'1':'0');}catch(e){}
+  if(key==='chatZone'){var m=document.getElementById('roomMsgs');if(m)m.style.display=on?'':'none';}
+  if(key==='minFx')document.body.classList.toggle('diamond-min-fx',!!on);
+  if(window.diamondSaveSettings)diamondSaveSettings({['roomCfg.'+key]:!!on});
+  if(window.toast)toast(on?'✅ Ativado':'Desativado');
+ };
  window.openRoomConfigNew=function(){
   page('Configuração dos quartos',
    '<div style="background:#fff;margin:14px;border-radius:18px;overflow:hidden"><div style="display:flex;justify-content:space-between;padding:18px"><b>Nome do quarto</b><input id="cfgNameNew" value="'+esc(window.currentRoom||'Minha Sala')+'" style="border:none;text-align:right;font-size:16px;outline:none;width:150px"></div><div style="display:flex;justify-content:space-between;padding:18px;border-top:1px solid #eee"><b>Senha</b><input id="cfgPassNew" type="password" placeholder="'+((window.currentRoomMeta||{}).isPrivate?'🔒 Definida — nova p/ trocar':'Sem senha')+'" style="border:none;text-align:right;font-size:16px;outline:none;width:190px"></div>'
    +'<label style="display:flex;gap:8px;align-items:center;padding:14px 18px;border-top:1px solid #eee"><input id="cfgPassRemoveNew" type="checkbox"> Remover a senha (sala pública)</label></div>'
-   +row('Tema','','openThemes()')+row('Cobertura do quarto','','openPhotoChat()')+row('Modo de sala','Modo clássico','openModeControl()')
-   +toggle('Informações do quarto','Incluindo barragem de entrada na sala, banner de entrada na sala e efeitos especiais de veículos.',true)
-   +toggle('Efeitos especiais para pequenos presentes','',true)
-   +toggle('Minimizar efeitos especiais','Inclui efeitos de reprodução para veículos e presentes; essa ação se aplica apenas a você.',false)
-   +toggle('Abra a zona de bate-papo','',true)
-   +toggle('Redução de ruído','',false)
+   +row('Tema','','openRoomThemes()')+row('Cobertura do quarto','','openPhotoChat()')+row('Modo de sala','Modo clássico','openModeControl()')
+   +toggle('Informações do quarto','Incluindo barragem de entrada na sala, banner de entrada na sala e efeitos especiais de veículos.',true,'roomInfo')
+   +toggle('Efeitos especiais para pequenos presentes','',true,'smallFx')
+   +toggle('Minimizar efeitos especiais','Inclui efeitos de reprodução para veículos e presentes; essa ação se aplica apenas a você.',false,'minFx')
+   +toggle('Abra a zona de bate-papo','',true,'chatZone')
+   +toggle('Redução de ruído','',false,'noise')
    +row('Dicas para salas','','openRoomTopic()')+row('Definir o tópico da sala','','openRoomTopic()'));
  };
- window.openThemes=function(){
+ window.openRoomThemes=function(){
   var cards='';for(var i=1;i<=8;i++)cards+='<div onclick="applyTheme('+i+')" style="position:relative;border-radius:18px;overflow:hidden;cursor:pointer"><img src="/tema'+i+'.webp" style="width:100%;height:230px;object-fit:cover;display:block"><span style="position:absolute;left:10px;bottom:10px;background:rgba(0,0,0,.45);color:#fff;padding:4px 10px;border-radius:99px;font-size:12px">◷ Para sempre</span></div>';
   page('Tema','<div style="text-align:right;padding:0 18px 10px">Personalizar</div><div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;padding:14px">'+cards+'</div>');
  };
@@ -9863,16 +10117,19 @@ window.openMyProfileDetail=function(){
  var vip=(typeof me.vipLevel==='number')?me.vipLevel:(+localStorage.getItem('vipLevel')||0);
  var country=me.country||localStorage.getItem('diamondCountry')||'🇧🇷 Brazil';
  function esc(t){return String(t==null?'':t).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
- var owned=[];try{owned=JSON.parse(localStorage.getItem('diamondOwned')||'[]')}catch(e){}
- var gifts=[];try{gifts=JSON.parse(localStorage.getItem('diamondBackpackGifts')||'[]')}catch(e){}
- function grid(list,empty){return list.length?'<div style="display:grid;grid-template-columns:repeat(4,1fr);gap:12px;text-align:center">'+list.map(function(o){var art=(window.backpackArt?window.backpackArt(o,o.cat):null)||(o.icon&&String(o.icon).indexOf('/')===0?o.icon:null);if(art&&art.slice(-5)==='.webm')art=art.slice(0,-5)+'.webp';return '<div><div style="width:64px;height:64px;margin:auto;border-radius:18px;background:radial-gradient(120% 120% at 50% 0%,#6d28d9,#2a0a3a 75%);border:1.5px solid rgba(255,215,130,.65);box-shadow:0 6px 16px rgba(20,0,40,.35),inset 0 1px 0 rgba(255,255,255,.35);display:flex;align-items:center;justify-content:center;font-size:32px;overflow:hidden">'+(art?'<img src="'+esc(art)+'" onerror="this.onerror=null;this.src=\'/frame1.webp\'" style="width:100%;height:100%;object-fit:contain">':'<img src="/frame1.webp" style="width:100%;height:100%;object-fit:contain">')+'</div><div style="font-size:12px;margin-top:6px;line-height:1.25;min-height:30px">'+esc(o.name||o[1]||'')+'</div></div>'}).join('')+'</div>':'<div style="color:#9ca3af">'+empty+'</div>'}
+ var owned=window.diamondNormalizeOwnedList?diamondNormalizeOwnedList(window.diamondSafeParse(localStorage.getItem('diamondOwned')||'[]',[])):[];
+ var gifts=window.diamondNormalizeOwnedList?diamondNormalizeOwnedList(window.diamondSafeParse(localStorage.getItem('diamondBackpackGifts')||'[]',[])):[];
+ gifts=gifts.filter(function(o){return o&&o.name&&(o.qty===undefined||o.qty>0);});
+ owned=owned.filter(function(o){return o&&o.name&&(!o.until||Number(o.until)>Date.now());});
+ function grid(list,empty){list=window.diamondNormalizeOwnedList?diamondNormalizeOwnedList(list):(Array.isArray(list)?list:[]);list=list.filter(function(o){return o&&o.name&&(!o.until||Number(o.until)>Date.now());});return list.length?'<div style="display:grid;grid-template-columns:repeat(4,1fr);gap:12px;text-align:center">'+list.map(function(o){var art=null;try{art=window.backpackArt?window.backpackArt(o,o.cat):null;}catch(e){art=null;}if(!art&&o.icon&&String(o.icon).indexOf('/')===0)art=o.icon;if(art&&typeof art==='string'&&art.slice(-5)==='.webm')art=art.slice(0,-5)+'.webp';return '<div><div style="width:64px;height:64px;margin:auto;border-radius:18px;background:radial-gradient(120% 120% at 50% 0%,#6d28d9,#2a0a3a 75%);border:1.5px solid rgba(255,215,130,.65);box-shadow:0 6px 16px rgba(20,0,40,.35),inset 0 1px 0 rgba(255,255,255,.35);display:flex;align-items:center;justify-content:center;font-size:32px;overflow:hidden">'+(art?'<img src="'+esc(art)+'" onerror="this.onerror=null;this.src=\'/frame1.webp\'" style="width:100%;height:100%;object-fit:contain">':'<span>'+esc(o.emoji||'🎁')+'</span>')+'</div><div style="font-size:12px;margin-top:6px;line-height:1.25;min-height:30px">'+esc(o.name||'')+(o.qty>1?' x'+o.qty:'')+'</div></div>'}).join('')+'</div>':'<div style="color:#9ca3af">'+empty+'</div>'}
  function secHead(cls,img,title,sub,count){return '<div class="dsec '+cls+'"><div class="dsecPic"><img src="'+img+'" alt=""></div><div class="dsecTxt"><div class="dsecTitle">'+esc(title)+'</div><div class="dsecSub">'+esc(sub)+'</div></div><div class="dsecCount">'+count+'</div></div>'}
- var _frames=owned.filter(function(o){return o.cat==='frame'});
- var _entradas=owned.filter(function(o){return o.cat==='vehicle'||o.cat==='float'||o.cat==='entrada'});
+ var _frames=owned.filter(function(o){return o&&o.cat==='frame'});
+ var _entradas=owned.filter(function(o){return o&&(o.cat==='vehicle'||o.cat==='float'||o.cat==='entrada'||o.cat==='entrance')});
  var badges=(vip>0?'<span style="background:linear-gradient(90deg,#f59e0b,#fde68a);padding:3px 10px;border-radius:99px;font-weight:900;font-size:13px">👑 VIP'+vip+'</span>':'')
   +(window.levelBadge?window.levelBadge(window.diamondWealthLevel?window.diamondWealthLevel():(localStorage.getItem('diamondLevel')||0),32)+(window.charmBadge?window.charmBadge(window.diamondCharmLevel?window.diamondCharmLevel():0,32):''):'⭐ Nível '+(localStorage.getItem('diamondLevel')||0))
   +''; /* OFICIAL vai na linha das TAGs, sem duplicar na linha VIP/riqueza/charme */
- var d=document.createElement('div');d.style.cssText='position:fixed;inset:0;background:#fff;color:#1e1b4b;z-index:170;overflow-y:auto';
+ var _oldDetail=document.getElementById('myProfileDetailPanel');if(_oldDetail)_oldDetail.remove();
+ var d=document.createElement('div');d.id='myProfileDetailPanel';d.style.cssText='position:fixed;inset:0;background:#fff;color:#1e1b4b;z-index:170;overflow-y:auto';
  d.innerHTML='<div id="myDetailCover" style="height:240px;background:url(/tema8.webp) center/cover;position:relative;overflow:hidden"><button onclick="this.closest(\'div[style*=fixed]\').remove()" style="position:absolute;left:16px;top:16px;z-index:4;border:none;background:rgba(0,0,0,.35);color:#fff;width:38px;height:38px;border-radius:50%;font-size:22px;cursor:pointer">‹</button><span style="position:absolute;right:16px;top:20px;z-index:4;color:#fff;font-size:24px;text-shadow:0 2px 8px rgba(0,0,0,.7)">⋮</span></div>'
  +'<div style="padding:0 18px 40px;margin-top:-52px;position:relative"><div id="myDetailAvatarWrap" style="width:104px;height:104px;display:flex;align-items:center;justify-content:center;position:relative;overflow:visible"><div id="myDetailAvatar" style="width:104px;height:104px;box-sizing:border-box;flex:0 0 auto;border-radius:50%;border:5px solid #f59e0b;background:linear-gradient(135deg,#7c3aed,#ec4899);display:flex;align-items:center;justify-content:center;font-size:52px;overflow:hidden;position:relative">'+((window.diamondAvatarPhoto?diamondAvatarPhoto(document.querySelector('#profile .avatar')):document.querySelector('#profile .avatar img'))?'<img src="'+esc((window.diamondAvatarPhoto?diamondAvatarPhoto(document.querySelector('#profile .avatar')):document.querySelector('#profile .avatar img')).src)+'" style="width:100%;height:100%;object-fit:cover;object-position:center 22%;border-radius:50%;display:block">':'💎')+'</div></div>'
  +'<h2 style="margin:10px 0 4px'+(vip===1?';background:linear-gradient(90deg,#b45309,#d97706,#b45309);-webkit-background-clip:text;background-clip:text;color:transparent':'')+'">'+esc(name)+(isOwner?' <span style="color:#3b82f6;-webkit-text-fill-color:#3b82f6">✔</span>':'')+'</h2><div style="color:#6b7280">💎 ID '+esc(appId||'—')+' • '+esc(country)+'</div>'
@@ -9917,9 +10174,7 @@ window.openMyProfileDetail=function(){
 };
 </script>
 
-<script>
-setInterval(function(){var av=document.querySelector('#profile .avatar');if(av)av.onclick=function(){openMyProfileDetail()}},2500);
-</script>
+<!-- binder da foto: unico, no bloco TOQUE NA FOTO ABRE O PERFIL -->
 
 <script>
 (function(){
@@ -11181,6 +11436,18 @@ window.diamondPrettyChoose=async function(id,modelIdx){
         if(!cur||(el.dataset.uid&&cur.uid&&el.dataset.uid!==cur.uid))clearChair(el);
       });
       seats.forEach(placeSeat);
+      /* Peer fantasma: quem nao esta mais sentado na lista do
+         servidor perde peer/audio aqui tambem. */
+      try{
+        var seatIds={};seats.forEach(function(u){if(u.id)seatIds[u.id]=1;});
+        if(typeof peers!=='undefined')Object.keys(peers).forEach(function(pid){
+          if(!seatIds[pid]){
+            try{peers[pid].close();}catch(e){}delete peers[pid];
+            var pa=document.getElementById('audio-'+pid);
+            if(pa){try{pa.pause();pa.srcObject=null;}catch(e){}pa.remove();}
+          }
+        });
+      }catch(e){}
       paintAllRoomAdmins();
       var mine=seats.find(function(u){return u.uid&&window.diamondUid&&u.uid===window.diamondUid;});
       var wasSeated=state.mySeat>0;
@@ -11426,6 +11693,12 @@ window.diamondPrettyChoose=async function(id,modelIdx){
   }
 
   async function moveToSeat(el){
+    if(state.__seatBusy)return; /* trava toque duplo na cadeira */
+    state.__seatBusy=true;
+    try{return await moveToSeatInner(el);}
+    finally{state.__seatBusy=false;}
+  }
+  async function moveToSeatInner(el){
     var seat=Number(el.dataset.seat);
     /* Cadeiras 1-6 nunca bloqueiam, mesmo se a tela ainda tiver a
        marca antiga de bloqueada salva no aparelho. */
@@ -11629,13 +11902,23 @@ window.diamondPrettyChoose=async function(id,modelIdx){
       items.push({label:'Convite',fn:function(){openInvite(seat);}});
       items.push({label:'Descer da cadeira',fn:async function(){
         closeSlotMenu();
-        var res=await emitAck('move-seat',{room:roomKey(),roomTitle:roomTitle()||'',seat:0},2500);
-        if(!res&&sock&&sock.connected)sock.emit('join-room',{room:roomKey(),name:myNameVal()||'',seat:0,unseat:true,photo:window.myPhoto?myPhoto():'',blocked:window.getBlocked?getBlocked().map(function(b){return b.uid;}):[]});
-        clearChair(el); state.mySeat=0; seated=false;
-        teardownVoice();
-        if(window.refreshRoomHeader)refreshRoomHeader();
-        if(window.toast)toast('Você desceu da cadeira');
-        setTimeout(function(){if(sock&&sock.connected)sock.emit('get-seat-state',{room:roomKey()});},450);
+        if(state.__unseatBusy)return;
+        state.__unseatBusy=true;
+        try{
+          var res=await emitAck('move-seat',{room:roomKey(),roomTitle:roomTitle()||'',seat:0},2500);
+          if(!res||!res.ok){
+            /* Sem confirmacao do servidor NAO limpa a cadeira aqui:
+               reconcilia com o estado real da sala. */
+            if(window.toast)toast('⚠️ A sala não confirmou. Conferindo sua cadeira...');
+            if(sock&&sock.connected)sock.emit('get-seat-state',{room:roomKey()});
+            return;
+          }
+          clearChair(el); state.mySeat=0; seated=false;
+          teardownVoice();
+          if(window.refreshRoomHeader)refreshRoomHeader();
+          if(window.toast)toast('Você desceu da cadeira');
+          setTimeout(function(){if(sock&&sock.connected)sock.emit('get-seat-state',{room:roomKey()});},450);
+        }finally{state.__unseatBusy=false;}
       }});
       sheet(items);
       return;
@@ -12305,6 +12588,7 @@ function renderStudioList(){
  function fs(){return window.diamondFs;}
  async function supporters(uid){
   if(!uid||!fs()||!fs().query)return [];
+  if(window.diamondQuotaActive&&diamondQuotaActive())return [];
   var snap=await fs().getDocs(fs().query(fs().collection(window.diamondDb,'roomGifts'),fs().where('room','==',String(uid)),fs().limit(500)));
   var tot={};
   snap.forEach(function(d){var g=d.data();if(!g.senderUid||g.senderUid===uid)return;
@@ -12329,10 +12613,16 @@ function renderStudioList(){
      +'<b style="width:30px;color:#fde68a">'+(i===0?'👑':(i+1)+'º')+'</b>'+pic(x.photo,'dfxFirePic','🔥')
      +'<span style="flex:1;font-weight:900;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+esc(x.name)+'</span>'
      +'<b style="color:#fde68a">🪙 '+Number(x.coins).toLocaleString('pt-BR')+'</b></div>';}).join('');
-  }catch(e){body.textContent='Não consegui carregar os apoiadores.';}
+  }catch(e){if(window.diamondMarkQuota)diamondMarkQuota(e);body.textContent=(window.diamondQuotaActive&&diamondQuotaActive())?'⏳ Cota do banco de hoje acabou. Volta depois do reset.':'Não consegui carregar os apoiadores.';}
  };
  window.diamondLoadFaixas=async function(box,o){
   if(!box)return;o=o||{};
+  if(window.diamondQuotaActive&&diamondQuotaActive()){
+   var _sub=box.querySelector('[data-dfx-support-sub]');
+   if(_sub)_sub.textContent='⏳ Cota de hoje acabou: dados salvos';
+   box.dataset.dfxCtx=JSON.stringify({self:!!o.self,uid:o.uid||'',name:o.name||'',agencyId:o.agencyId||'',agencyName:o.agencyName||'',agencyCode:'',relation:''});
+   return;
+  }
   var self=!!o.self;
   var uid=o.uid||(self?(me().uid||window.diamondUid||''):'');
   var name=o.name||(self?myName():'');
@@ -12354,7 +12644,7 @@ function renderStudioList(){
       +(typeof ag.points==='number'?' • '+Number(ag.points).toLocaleString('pt-BR')+' pontos':'');
     }else if(subEl)subEl.textContent=self?'Toque para abrir sua agência':'Sem agência';
    }else if(subEl)subEl.textContent=self?'Crie ou entre em uma agência':'Sem agência ainda';
-  }catch(e){}
+  }catch(e){if(window.diamondMarkQuota)diamondMarkQuota(e);}
   /* apoiadores reais */
   try{
    var list=await supporters(uid);
@@ -12363,7 +12653,7 @@ function renderStudioList(){
     if(pics)pics.innerHTML=list.slice(0,4).map(function(x){return pic(x.photo,'dfxFirePic','🔥');}).join('');
     if(ssub)ssub.textContent='Top: '+list[0].name+' • 🪙 '+Number(list[0].coins).toLocaleString('pt-BR');
    }else if(ssub)ssub.textContent=self?'Receba presentes na sua sala e eles aparecem aqui':'Ainda sem apoiadores';
-  }catch(e){}
+  }catch(e){if(window.diamondMarkQuota)diamondMarkQuota(e);}
   /* relação/CP real */
   try{
    var rt=box.querySelector('[data-dfx-relation-title]'),rs=box.querySelector('[data-dfx-relation-sub]'),rp=box.querySelector('[data-dfx-relation-plus]');
@@ -12378,14 +12668,14 @@ function renderStudioList(){
      if(rp)rp.textContent='💖';
     }else if(rs)rs.textContent=self?'Você ainda não estabeleceu uma relação íntima':'Ainda sem relação íntima';
    }
-  }catch(e){}
+  }catch(e){if(window.diamondMarkQuota)diamondMarkQuota(e);}
  };
  /* faixas também na página do perfil próprio, acima do menu */
  function renderProfileFaixas(){
   var prof=document.getElementById('profile');if(!prof)return;
   var menu=document.getElementById('perfilMenuFinal');if(!menu)return;
   var box=document.getElementById('profileFaixas');
-  var key=(me().uid||'')+'|'+(me().agencyId||'')+'|'+myName();
+  var key=(me().uid||'')+'|'+(me().agencyId||'')+'|'+myName()+'|'+((window.diamondQuotaActive&&diamondQuotaActive())?'cota':'ok');
   if(!box){box=document.createElement('div');box.id='profileFaixas';box.style.margin='14px 0 4px';
    menu.parentNode.insertBefore(box,menu);}
   if(box.dataset.key!==key){box.dataset.key=key;
@@ -12806,6 +13096,7 @@ function renderStudioList(){
  }
  function ensurePeer(id,offerNow){
   if(!id||id===myId())return Promise.resolve(null);
+  if(known[id]&&blockedUid(known[id].uid))return Promise.resolve(null);
   var existing=peers[id];
   if(existing&&existing.connectionState!=='closed'){
    if(offerNow)negotiate(id);
@@ -12882,6 +13173,7 @@ function renderStudioList(){
  };
  window.diamondVoiceSignal=async function(from,data){
   if(!from||!data)return;
+  if(known[from]&&blockedUid(known[from].uid))return;
   known[from]=known[from]||{};
   if(data.voiceReset){
    /* O outro lado recriou a conexao (relay forcado/nova): fecha a velha
@@ -12967,8 +13259,19 @@ function renderStudioList(){
   setSpeaking('__me',false);
   var btn=document.getElementById('micBtn'); if(btn)btn.textContent='🔇';
  };
+ window.diamondVoiceForgetUid=function(uid){
+  Object.keys(known).forEach(function(id){
+   if(known[id]&&known[id].uid===uid){
+    delete known[id];delete meta[id];delete analysers[id];setSpeaking(id,false);
+    if(peers[id]){try{peers[id].close();}catch(e){}delete peers[id];}
+    var a=document.getElementById('audio-'+id);if(a){try{a.pause();a.srcObject=null;}catch(e){}a.remove();}
+   }
+  });
+ };
+ function blockedUid(uid){try{return !!(uid&&window.isBlocked&&isBlocked(uid));}catch(e){return false;}}
  function remember(u){
   if(!u||!u.id||u.id===myId())return;
+  if(blockedUid(u.uid)){window.diamondVoiceForgetUid(u.uid);return;}
   if(!u.seat){
    /* Desceu: fecha o peer dele aqui tambem (a voz dele nao continua
       chegando) e apaga o audio. Se voltar a sentar, recria. */
@@ -12998,13 +13301,8 @@ function renderStudioList(){
    var wrapped=async function(){
     var out=await raw.apply(this,arguments);
     if(isSeated()&&localTrack()&&!window.diamondAdminMuted){
-     try{
-      if(typeof roomMuted!=='undefined'&&roomMuted){
-       roomMuted=false;
-       var vb=document.getElementById('volBtn'); if(vb)vb.textContent='🔊';
-       if(window.toast)toast('🔊 Som da sala ligado para você ouvir a voz');
-      }
-     }catch(e){}
+     /* Respeita o som desligado (roomMuted) ao sentar: so o botao
+        de volume religa. resumeAudios ja aplica o mudo. */
      resumeAudios();
      await attachLocal(true);
      if(sock&&sock.connected)sock.emit('mic-state',{room:window.currentRoomKey||'',muted:(typeof micOn!=='undefined'&&!micOn)});
@@ -13839,7 +14137,7 @@ function renderStudioList(){
   if(eq&&cargo[eq]&&u.role!=='owner'&&cargo[eq]!==u.role)eq='';
   return eq||({owner:'Moldura OFFICIAL',super_admin:'Moldura SUPER ADMIN',admin:'Moldura ADMIN',manager:'Moldura MANAGER'}[u.role]||'');
  }
- function render(uid,u,note){
+ function render(uid,u,note,following){
   var old=document.getElementById('pubProfilePanel');if(old)old.remove();
   var p=document.createElement('div');p.id='pubProfilePanel';
   p.style.cssText='position:fixed;inset:0;z-index:10009;background:linear-gradient(170deg,#2a0a3a,#0b0b1e);color:#fff;overflow:auto;padding:18px';
@@ -13865,7 +14163,7 @@ function renderStudioList(){
    +'<div style="flex:1"><b>'+(counts.following!=null?counts.following:'—')+'</b><br><small style="color:#cbb8e8">Seguir</small></div>'
    +'<div style="flex:1"><b>'+(counts.followers!=null?counts.followers:'—')+'</b><br><small style="color:#cbb8e8">Fãs</small></div></div>'
    +(note?'<div style="color:#fde68a;font-size:13px;line-height:1.5;margin:10px 0">'+esc(note)+'</div>':'')
-   +(me&&me!==uid?'<div style="display:flex;flex-direction:column;gap:10px"><button id="pubMsg" style="width:100%;padding:17px;border:none;border-radius:14px;background:linear-gradient(90deg,#059669,#10b981);color:#fff;font-weight:900;font-size:17px;cursor:pointer">💬 Enviar mensagem</button><button id="pubFollow" style="width:100%;padding:14px;border:none;border-radius:12px;background:linear-gradient(90deg,#7c3aed,#db2777);color:#fff;font-weight:900;cursor:pointer">➕ Seguir</button></div>':'')
+   +(me&&me!==uid?'<div style="display:flex;flex-direction:column;gap:10px"><button id="pubMsg" style="width:100%;padding:17px;border:none;border-radius:14px;background:linear-gradient(90deg,#059669,#10b981);color:#fff;font-weight:900;font-size:17px;cursor:pointer">💬 Enviar mensagem</button><button id="pubFollow" style="width:100%;padding:14px;border:none;border-radius:12px;background:'+(following?'#26264a':'linear-gradient(90deg,#7c3aed,#db2777)')+';color:#fff;font-weight:900;cursor:pointer">'+(following?'✅ Seguindo':'➕ Seguir')+'</button></div>':'')
    +'</div></div>';
   document.body.appendChild(p);
   p.querySelector('#pubClose').onclick=function(){p.remove()};
@@ -13889,17 +14187,21 @@ function renderStudioList(){
   return p;
  }
  var originalOpen=window.openPublicProfile;
+ var pubSeq=0;
  window.openPublicProfile=async function(uid,hint){
   if(!uid)return;
   if(window.diamondUid&&uid===window.diamondUid){openOwnDetail();return;}
+  var mySeq=++pubSeq;
   var u=mergeHint(uid,hint);
-  if(u.name||u.photo)cacheWrite(uid,u);
+  /* Hint (nome/foto da tela) NAO grava no cache: nome da sala ja
+     virou "nome da pessoa" assim. So dado fresco do Firestore grava. */
   /* Abre na hora com o que ja se sabe: toque nunca fica sem resposta. */
   render(uid,u,quota()?'⏳ Cota do banco de hoje acabou: mostrando os dados salvos desta pessoa.':'');
   if(quota()||!window.diamondDb||!window.diamondFs)return;
   try{
    var fs=window.diamondFs;
    var snap=await fs.getDoc(fs.doc(window.diamondDb,'publicProfiles',uid));
+   if(mySeq!==pubSeq)return;
    if(!snap.exists())return;
    var fresh=Object.assign({},u,snap.data(),{uid:uid});
    try{
@@ -13910,14 +14212,18 @@ function renderStudioList(){
     var following=[...new Set(pair[1].docs.map(function(d){return d.data().target}).filter(function(x){return x&&x!==uid}))];
     fresh.counts={friends:following.filter(function(x){return followers.indexOf(x)>=0}).length,
      following:following.length,followers:followers.length};
-   }catch(e){/* contadores nao derrubam o perfil */}
+    fresh.__followingMe=!!(window.diamondUid&&followers.indexOf(window.diamondUid)>=0);
+   }catch(e){if(window.diamondMarkQuota)diamondMarkQuota(e);/* contadores nao derrubam o perfil */}
+   if(mySeq!==pubSeq)return;
    cacheWrite(uid,fresh);
    var panel=document.getElementById('pubProfilePanel');
-   if(panel)render(uid,fresh,'');
+   if(panel&&panel.dataset.uid===uid)render(uid,fresh,'',!!fresh.__followingMe);
   }catch(e){
+   if(window.diamondMarkQuota)diamondMarkQuota(e);
+   if(mySeq!==pubSeq)return;
    if(window.diamondIsQuotaError&&diamondIsQuotaError(e)){
     var panel2=document.getElementById('pubProfilePanel');
-    if(panel2)render(uid,u,'⏳ Cota do banco de hoje acabou: mostrando os dados salvos desta pessoa.');
+    if(panel2&&panel2.dataset.uid===uid)render(uid,u,'⏳ Cota do banco de hoje acabou: mostrando os dados salvos desta pessoa.');
    }
   }
  };
@@ -13937,15 +14243,26 @@ function renderStudioList(){
   d.querySelector('#myDetailClose').onclick=function(){d.remove()};
  }
  function openOwnDetail(){
+  var old=document.getElementById('myProfileDetailPanel');if(old)old.remove();
   try{
    if(!window.openMyProfileDetail)throw new Error('sem detalhe');
    window.openMyProfileDetail();
-   var av=document.getElementById('myDetailAvatarWrap');
-   var panel=av;
-   while(panel&&panel.parentElement&&panel.parentElement!==document.body)panel=panel.parentElement;
-   if(panel){panel.id='myProfileDetailPanel';panel.style.zIndex='10009';}
-   else ownFallback();
-  }catch(e){ownFallback();}
+   var panel=document.getElementById('myProfileDetailPanel');
+   if(!panel){
+     var av=document.getElementById('myDetailAvatarWrap');
+     panel=av;
+     while(panel&&panel.parentElement&&panel.parentElement!==document.body)panel=panel.parentElement;
+     if(panel)panel.id='myProfileDetailPanel';
+   }
+   /* Fallback (logo/nome/ID) SO se o detalhe nao montou nada. */
+   if(panel&&panel.querySelector('#myDetailAvatarWrap')){panel.style.zIndex='10009';}
+   else{if(panel)panel.remove();ownFallback();}
+  }catch(e){
+   var p2=document.getElementById('myProfileDetailPanel');
+   if(p2&&p2.querySelector('#myDetailAvatarWrap')){p2.style.zIndex='10009';return;}
+   if(p2)p2.remove();
+   ownFallback();
+  }
  }
  window.diamondOpenOwnProfileDetail=openOwnDetail;
  function hintFromChair(chair){
@@ -13971,7 +14288,6 @@ function renderStudioList(){
     e.preventDefault();e.stopPropagation();
     var img=pill.querySelector('img');
     window.openPublicProfile(ownerUid,{
-     name:(pill.querySelector('h3')||{}).textContent||'',
      photo:img?img.src:'',
      appId:((document.getElementById('roomOwnerId')||{}).textContent||'').replace(/\D/g,'')});
     return;

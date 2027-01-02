@@ -293,7 +293,9 @@ async function loadUserIdentity(uid, token) {
       vip,
       vipFx: vip1Fx(doc, vip),
       appId: fieldString(doc, 'appId'),
-      name: fieldString(doc, 'name'),
+      // Nome/foto vem do Firestore, nao do payload do cliente.
+      name: fieldString(doc, 'customName') || fieldString(doc, 'name'),
+      photo: fieldString(doc, 'customPhoto') || fieldString(doc, 'photo'),
     };
     identityCache[uid] = { identity, expiresAt: Date.now() + 120000 };
     return identity;
@@ -307,13 +309,14 @@ io.use(async (socket, next) => {
     socket.user = await verifyFirebaseToken(token);
     socket.user.token = token;
     const identity = (await loadUserIdentity(socket.user.uid, token)) ||
-      { role: '', vip: 0, vipFx: null, appId: '', name: '' };
+      { role: '', vip: 0, vipFx: null, appId: '', name: '', photo: '' };
     if (identity.role === 'banned') throw new Error('Conta banida.');
     socket.user.role = identity.role;
     socket.user.vip = identity.vip;
     socket.user.vipFx = identity.vipFx || { entrada: false, veiculo: false, balao: false, medalha: false };
     socket.user.appId = identity.appId;
     socket.user.profileName = identity.name;
+    socket.user.profilePhoto = identity.photo || '';
     next();
   } catch (err) {
     next(new Error('Não autenticado: ' + err.message));
@@ -405,6 +408,7 @@ async function loadRoomMeta(room, token, fresh) {
       exists: true, error: false,
       ownerUid: fieldString(r.doc, 'ownerUid'),
       title: fieldString(r.doc, 'title'),
+      cover: fieldString(r.doc, 'cover'),
       isPrivate: fieldBool(r.doc, 'isPrivate'),
       passwordHash: fieldString(r.doc, 'passwordHash'),
       managers: fieldStringArray(r.doc, 'managers'),
@@ -417,7 +421,7 @@ async function loadRoomMeta(room, token, fresh) {
     // servidor nao reabre o que o dono fechou (nem fecha o aberto).
     if (meta.lockedSeats) roomLocks[room] = sanitizeLockedSeats(meta.lockedSeats, meta.seatCount);
   } else {
-    meta = { exists: false, error: !r.missing, ownerUid: '', title: '',
+    meta = { exists: false, error: !r.missing, ownerUid: '', title: '', cover: '',
       isPrivate: false, passwordHash: '', managers: [], blacklist: [], seatCount: seatCountFor(room), lockedSeats: null };
   }
   roomMetaCache[room] = { meta, expiresAt: Date.now() + (meta.error ? 30000 : 60000) };
@@ -803,6 +807,8 @@ io.on('connection', (socket) => {
       socket.user.vip = identity.vip;
       socket.user.vipFx = identity.vipFx || socket.user.vipFx;
       socket.user.appId = identity.appId;
+      if (identity.name) socket.user.profileName = identity.name;
+      if (identity.photo) socket.user.profilePhoto = identity.photo;
     }
     // Sala abre pela CHAVE (rooms/{uid do dono}), nunca pelo titulo:
     // homonimas nao se misturam e renomear nao cria outra sala.
@@ -822,11 +828,16 @@ io.on('connection', (socket) => {
         return { ok: false, reason: 'password' };
       }
     }
-    const roomTitle = meta.title || cleanText(payload.roomTitle, 80) || room;
-    const name = cleanText(payload.name, 40) || authName;
+    // Nome da sala: do Firestore quando a sala existe (payload nao
+    // renomeia sala dos outros). Sala propria ainda nao criada usa
+    // o titulo digitado na criacao.
+    const roomTitle = meta.exists
+      ? (meta.title || 'Sala')
+      : (cleanText(payload.roomTitle, 80) || room);
+    const name = cleanText(socket.user.profileName, 40) || cleanText(payload.name, 40) || authName;
     let seat = Math.floor(Number(payload.seat)) || 0;
     if (seat < 0 || seat > seatCountFor(room)) seat = 0;
-    const photo = cleanPhoto(payload.photo, socket.user.picture || '');
+    const photo = cleanPhoto(socket.user.profilePhoto || '', '') || cleanPhoto(payload.photo, socket.user.picture || '');
     const previous = users[socket.id];
     const sameRoom = previous && previous.room === room;
     // Outra sessao da MESMA conta sentada nesta sala (reabriu o app,
@@ -853,7 +864,7 @@ io.on('connection', (socket) => {
     }
     if (previous && previous.room !== room) socket.leave(previous.room);
     socket.join(room);
-    const blocked = Array.isArray(payload.blocked) ? payload.blocked.filter(x => typeof x === 'string').slice(0, 200) : [];
+    const blocked = Array.isArray(payload.blocked) ? payload.blocked.filter(x => typeof x === 'string').slice(0, 200) : (socket.userBlocked || []);
     const moved = sameRoom && previous.seat !== seat;
     users[socket.id] = {
       room, roomTitle, name, seat, uid: socket.user.uid, photo, blocked,
@@ -1200,10 +1211,11 @@ io.on('connection', (socket) => {
   });
 
   socket.on('update-blocked', (payload = {}) => {
-    const me = users[socket.id];
-    if (!me) return;
-    me.blocked = Array.isArray(payload.blocked)
+    const list = Array.isArray(payload.blocked)
       ? payload.blocked.filter(x => typeof x === 'string').slice(0, 200) : [];
+    socket.userBlocked = list; // vale tambem p/ plateia, sem cadeira
+    const me = users[socket.id];
+    if (me) me.blocked = list;
   });
 
   socket.on('signal', (payload = {}) => {
@@ -1215,6 +1227,8 @@ io.on('connection', (socket) => {
     // cadeira). Quem desceu nao abre peer novo, e mutado pela
     // administracao nao renegocia audio.
     if (!me || !target || me.room !== target.room) return;
+    if ((me.blocked || []).includes(target.uid)) return;
+    if ((target.blocked || []).includes(me.uid)) return;
     if (!me.seat && !target.seat) return;
     if (me.seat && roomAdminMuted.has(adminMuteKey(me.room, me.uid))) return;
     io.to(to).emit('signal', { from: socket.id, data: payload.data });
@@ -1283,8 +1297,10 @@ io.on('connection', (socket) => {
       recentRoomMsgIds.add(clientMsgId);
       if (recentRoomMsgIds.size > 50) recentRoomMsgIds.delete(recentRoomMsgIds.values().next().value);
     }
+    const senderBlocked = cur.blocked || [];
     for (const [id, u] of Object.entries(users)) {
-      if (u.room === room && !(u.blocked || []).includes(socket.user.uid)) {
+      if (u.room === room && !(u.blocked || []).includes(socket.user.uid)
+          && !senderBlocked.includes(u.uid)) {
         io.to(id).emit('room-message', msg);
       }
     }
