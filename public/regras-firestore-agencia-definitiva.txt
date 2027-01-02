@@ -197,6 +197,19 @@ service cloud.firestore {
               && userId in getAfter(/databases/$(database)/documents/agencies/$(request.resource.data.agencyId)).data.members))
         )
         || (
+          // Aprovador (Manager/Super Admin/Dono) finalizando agencia
+          // aprovada: so liga agencyId do solicitante, na mesma
+          // transacao que cria a agencia e fecha o pedido como opened.
+          isAgencyApprover()
+          && request.auth.uid != userId
+          && request.resource.data.diff(resource.data).affectedKeys()
+            .hasOnly(['agencyId', 'updatedAt'])
+          && request.resource.data.get('agencyId', '') == userId
+          && existsAfter(/databases/$(database)/documents/agencies/$(userId))
+          && userId in getAfter(/databases/$(database)/documents/agencies/$(userId)).data.members
+          && getAfter(/databases/$(database)/documents/agencyRequests/$(userId)).data.status == 'opened'
+        )
+        || (
           // Super Admin so bane/desbane: nao toca saldo, cargo de
           // ninguem, dono nem outro Super Admin, nem a si mesmo.
           // Banir guarda o cargo anterior; desbanir restaura esse
@@ -267,11 +280,14 @@ service cloud.firestore {
       allow read: if signedIn();
       // Apos banir/desbanir, dono ou Super Admin sincronizam somente
       // role/bannedFrom, e o valor tem que bater com o users/{uid}.
-      allow update: if (isOwner() || isSuperAdmin())
+      allow update: if (isOwner() || isSuperAdmin() || isAgencyApprover())
         && request.resource.data.diff(resource.data).affectedKeys()
           .hasOnly(['role', 'bannedFrom', 'agencyId', 'updatedAt'])
+        && (isOwner() || isSuperAdmin()
+          || request.resource.data.diff(resource.data).affectedKeys()
+            .hasOnly(['agencyId', 'updatedAt']))
         && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['agencyId'])
-          || (isOwner()
+          || ((isOwner() || isAgencyApprover())
             && request.resource.data.get('agencyId', '') == getAfter(/databases/$(database)/documents/users/$(userId)).data.get('agencyId', '')))
         && request.resource.data.get('bannedFrom', '') is string
         && request.resource.data.get('bannedFrom', '').size() <= 20
@@ -303,7 +319,7 @@ service cloud.firestore {
         && (request.resource.data.get('crestEquipped', '') != 'Brasão MANAGER'
           || get(/databases/$(database)/documents/users/$(userId)).data.get('role', '') in ['manager', 'admin', 'super_admin', 'owner'])
         && (request.resource.data.get('agencyId', '') == ''
-          || request.resource.data.get('agencyId', '') == get(/databases/$(database)/documents/users/$(userId)).data.get('agencyId', ''))
+          || request.resource.data.get('agencyId', '') == getAfter(/databases/$(database)/documents/users/$(userId)).data.get('agencyId', ''))
         && request.resource.data.get('frameEquipped', '') in ['', 'Moldura do Rei', 'Moldura King', 'Moldura Cavaleiro Roxo', 'Moldura Fênix Dourada', 'Moldura Manager', 'Moldura Coroa Dourada', 'Moldura Coração Rosa', 'Moldura Louros Dourados', 'Moldura Rosa e Azul', 'Moldura Flores Roxas', 'Moldura Lua Dourada', 'Moldura Cristal Rosa', 'Moldura Asas Douradas', 'Moldura Lobo Lv.1', 'Moldura Lobo Lv.10', 'Moldura Lobo Lv.20', 'Moldura Lobo Lv.30', 'Moldura Lobo Lv.40', 'Moldura NEW', 'Moldura VIP1', 'Moldura VIP2', 'Moldura VIP3', 'Moldura VIP4', 'Moldura VIP5', 'Moldura VIP6', 'Moldura OFFICIAL', 'Moldura SUPER ADMIN', 'Moldura ADMIN', 'Moldura MANAGER', 'Moldura AGENCY', 'Moldura BD', 'Moldura SUPER ADMIN TESTE', 'Moldura ADMIN TESTE']
         && (request.resource.data.get('frameEquipped', '') != 'Moldura OFFICIAL'
           || get(/databases/$(database)/documents/users/$(userId)).data.get('role', '') == 'owner')

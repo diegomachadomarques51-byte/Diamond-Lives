@@ -6121,6 +6121,7 @@ window.openPublicProfile = async function(uid){
       +(typeof u.giftSent==='number'&&window.levelBadge?window.levelBadge(window.diamondWealthLevelFromXP?window.diamondWealthLevelFromXP(u.giftSent):_lvl(u.giftSent,1000),32):'')
       +(typeof u.giftReceived==='number'&&window.charmBadge?window.charmBadge(window.diamondCharmLevelFromXP?window.diamondCharmLevelFromXP(u.giftReceived):_lvl(u.giftReceived,800),32):'')
       +''; /* OFICIAL vai na linha das TAGs */
+    if(!u.agencyId){try{const _ownAg=await getDoc(doc(db,'agencies',uid));if(_ownAg.exists()&&_ownAg.data().ownerUid===uid)u.agencyId=uid;}catch(e){}}
     const _agencyInfo=u.agencyId&&window.diamondAgencyInfo?await diamondAgencyInfo(u.agencyId):null;
     const _agencyName=_agencyInfo?(_agencyInfo.name||''):'';
     let _album=Array.isArray(u.albumThumbs)?u.albumThumbs.filter(x=>typeof x==='string'&&(x.indexOf('data:image')===0||x.indexOf('https://')===0)):[];
@@ -6617,6 +6618,39 @@ window.abrirPainelManager=function(){
  document.body.appendChild(p);
  window.diamondLoadAgencyRequests(p.querySelector('[data-agency-reqs]'),'manager');
 };
+/* Pedido antigo aprovado cria sozinho ao abrir o app (aprovador ou
+   solicitante), sem depender de abrir a Gestao. Uma consulta por sessao. */
+(function(){
+ var tries=0;
+ var iv=setInterval(async function(){
+  tries++;
+  var me=auth()&&auth().currentUser;
+  if(!me||!fs()){if(tries>40)clearInterval(iv);return;}
+  var role=window.diamondRole||'';
+  if(!role&&tries<=40)return;
+  clearInterval(iv);
+  if(sessionStorage.getItem('diamondAgencyAutoChecked'))return;
+  sessionStorage.setItem('diamondAgencyAutoChecked','1');
+  try{
+   if(SLOTS[role]){
+    var snap=await fs().getDocs(fs().query(fs().collection(db(),'agencyRequests'),fs().where('status','in',['pending','approved']),fs().limit(100)));
+    var reqs=snap.docs.map(function(d){return Object.assign({uid:d.id},d.data())}).filter(function(r){return (anyApproved(r)||r.status==='approved')&&r.uid!==me.uid;});
+    for(var i=0;i<reqs.length;i++){
+     try{var fr=await finalize(reqs[i].uid,SLOTS[role],'finalize');toast2('✅ Agência criada: '+(fr.req.name||''));}
+     catch(e){console.error('Auto-criar agência ao abrir',reqs[i].uid,e);toast2('❌ Agência '+(reqs[i].name||'')+' aprovada, mas não consegui criar ('+((e&&e.code)||(e&&e.message)||'erro')+'). Abra Painel → Gestão de Agências.');}
+    }
+   }else{
+    var own=await fs().getDoc(fs().doc(db(),'agencyRequests',me.uid));
+    if(own.exists()){var r=own.data();
+     if(r.status!=='opened'&&(anyApproved(r)||r.status==='approved')){
+      try{var fr2=await finalize(me.uid,null,'finalize');toast2('🎉 Sua agência '+(fr2.req.name||'')+' foi criada!');}
+      catch(e){console.error('Auto-criar minha agência',e);toast2('❌ Sua agência foi aprovada, mas não consegui criar ('+((e&&e.code)||(e&&e.message)||'erro')+'). Abra Perfil → Agência.');}
+     }
+    }
+   }
+  }catch(e){console.error('Checar agência aprovada',e);}
+ },1500);
+})();
 window.diamondAbrirPedidosAgencia=function(){
  if(window.diamondRole!=='owner')return;
  let old=document.getElementById('agencyReqPanel'); if(old)old.remove();
@@ -14851,8 +14885,12 @@ async function finalize(reqUid,slot,decision){
   var userRef=fs().doc(db(),'users',reqUid);
   var codeRef=fs().doc(db(),'agencyCodes',req.code);
   var agSnap=await tx.get(agRef);
-  var userSnap=await tx.get(userRef);
+  /* Manager/Super Admin nao le users/ de outro (saldo): atualiza direto,
+     o doc existe porque o pedido exige conta. Dono/solicitante leem. */
+  var userSnap=(me.uid===reqUid||window.diamondRole==='owner')?await tx.get(userRef):null;
   var codeSnap=await tx.get(codeRef);
+  var ppRef=fs().doc(db(),'publicProfiles',reqUid);
+  var ppSnap=await tx.get(ppRef);
   var numericId=agSnap.exists()?(agSnap.data().agencyNumericId||''):'';
   if(!numericId){
    numericId=newAgencyNumericId();
@@ -14863,7 +14901,8 @@ async function finalize(reqUid,slot,decision){
   }
   if(!agSnap.exists())tx.set(agRef,agencyData(req,reqUid,numericId));
   else if(!agSnap.data().agencyNumericId)tx.update(agRef,{agencyNumericId:numericId,updatedAt:fs().serverTimestamp()});
-  if(userSnap.exists())tx.update(userRef,{agencyId:reqUid,updatedAt:fs().serverTimestamp()});
+  if(!userSnap||userSnap.exists())tx.update(userRef,{agencyId:reqUid,updatedAt:fs().serverTimestamp()});
+  if(ppSnap.exists())tx.update(ppRef,{agencyId:reqUid,updatedAt:fs().serverTimestamp()});
   if(!codeSnap.exists())tx.set(codeRef,{agencyId:reqUid,ownerUid:reqUid,createdAt:fs().serverTimestamp()});
   var upd2={status:'opened',updatedAt:fs().serverTimestamp()};
   if(slot&&decision==='approved'&&req[slot.field]==='pending'){
@@ -14910,19 +14949,24 @@ window.diamondLoadAgencyRequests=async function(el,slot){
   var auto=reqs.filter(function(r){return anyApproved(r)||r.status==='approved'});
   if(auto.length&&SLOTS[window.diamondRole]&&!window.__agencyAutoCreating){
    window.__agencyAutoCreating=true;
-   var created=[];
+   var created=[],failed=[];
    try{
     for(var i=0;i<auto.length;i++){
      if(auto[i].uid===auth().currentUser.uid)continue;
      try{var fr=await finalize(auto[i].uid,SLOTS[window.diamondRole],'finalize');created.push(fr.req.name||'Agência');
       if(window.diamondNotify)window.diamondNotify(auto[i].uid,{type:'agency_request',title:'Abertura de agência',text:'Sua agência '+(fr.req.name||'')+' foi aprovada e já está criada! Abra Perfil → Agência.',preview:'Agência '+(fr.req.name||'')+': criada!',action:'agency'});
-     }catch(e){console.error('Auto-criar agência',auto[i].uid,e)}
+     }catch(e){console.error('Auto-criar agência',auto[i].uid,e);failed.push({uid:auto[i].uid,name:auto[i].name||'Agência',code:(e&&e.code)||(e&&e.message)||'erro'});}
     }
    }finally{window.__agencyAutoCreating=false}
    if(created.length){
     toast2('✅ Agência criada: '+created.join(', '));
     if(window.diamondLoadAgenciesPanel)window.diamondLoadAgenciesPanel(true);
     return window.diamondLoadAgencyRequests(el,slot);
+   }
+   if(failed.length){
+    el.innerHTML='<div style="background:rgba(127,29,29,.5);border:1px solid #ef4444;border-radius:14px;padding:14px;margin:12px 0;color:#fecaca;font-size:13px;font-weight:800;line-height:1.6">❌ A agência foi aprovada, mas não consegui criar: '+failed.map(function(f){return esc(f.name)+' ('+esc(f.code)+')'}).join(', ')+'<br>Toque em tentar de novo. Se continuar, me manda foto desta tela.</div>'
+     +failed.map(function(f){return '<button onclick="diamondAgencyFinalize(\''+esc(f.uid)+'\')" style="width:100%;padding:14px;border:none;border-radius:12px;background:linear-gradient(90deg,#14532d,#16a34a);color:#fff;font-weight:900;cursor:pointer;margin:6px 0">🔁 Tentar criar '+esc(f.name)+' de novo</button>'}).join('');
+    return;
    }
   }
   var warn='<div style="background:rgba(59,130,246,.14);border:1px solid #3b82f6;border-radius:14px;padding:12px 14px;margin:12px 0;color:#bfdbfe;font-size:13px;font-weight:700;line-height:1.5">ℹ️ Aprovação única: aprovando, a agência é criada na hora, sozinha.</div>';
