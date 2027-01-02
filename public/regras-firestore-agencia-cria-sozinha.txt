@@ -501,7 +501,7 @@ service cloud.firestore {
       allow create: if notBanned()
         && agencyId == request.resource.data.ownerUid
         && (request.auth.uid == agencyId || (isAgencyApprover() && request.auth.uid != agencyId))
-        && request.resource.data.keys().hasOnly(['name', 'code', 'ownerUid', 'ownerName', 'members', 'viceLeaderUid', 'points', 'memberInfo', 'photo', 'country', 'roomType', 'referrerId', 'createdAt', 'updatedAt'])
+        && request.resource.data.keys().hasOnly(['name', 'code', 'ownerUid', 'ownerName', 'members', 'viceLeaderUid', 'points', 'memberInfo', 'photo', 'country', 'roomType', 'referrerId', 'agencyNumericId', 'createdAt', 'updatedAt'])
         && request.resource.data.name is string
         && request.resource.data.name.size() >= 3
         && request.resource.data.name.size() <= 20
@@ -512,6 +512,8 @@ service cloud.firestore {
         && request.resource.data.get('roomType', 'Voice room') in ['Voice room', 'Video room']
         && request.resource.data.get('referrerId', '') is string
         && request.resource.data.get('referrerId', '').size() <= 20
+        && request.resource.data.get('agencyNumericId', '').matches('^[0-9]{6}$')
+        && getAfter(/databases/$(database)/documents/agencyIds/$(request.resource.data.agencyNumericId)).data.agencyId == agencyId
         && request.resource.data.members == [agencyId]
         && request.resource.data.get('viceLeaderUid', '') == ''
         && request.resource.data.points == 0
@@ -538,6 +540,16 @@ service cloud.firestore {
         && request.resource.data.ownerUid == resource.data.ownerUid
         && request.resource.data.get('code', '') == resource.data.get('code', '')
         && (
+          (
+            // ID proprio visivel: agencia antiga ganha uma vez so,
+            // reservado em agencyIds/{id} no mesmo lote, sem duplicar.
+            resource.data.get('agencyNumericId', '') == ''
+            && request.resource.data.get('agencyNumericId', '').matches('^[0-9]{6}$')
+            && request.resource.data.diff(resource.data).affectedKeys()
+              .hasOnly(['agencyNumericId', 'updatedAt'])
+            && getAfter(/databases/$(database)/documents/agencyIds/$(request.resource.data.agencyNumericId)).data.agencyId == agencyId
+          )
+          || (
           (
             // Dono do app (Painel Oficial): adicionar/retirar membro.
             isOwner()
@@ -613,6 +625,7 @@ service cloud.firestore {
             && get(/databases/$(database)/documents/agencyJoinRequests/$(request.auth.uid)).data.status == 'approved'
             && get(/databases/$(database)/documents/agencyJoinRequests/$(request.auth.uid)).data.agencyId == agencyId
             && getAfter(/databases/$(database)/documents/agencyJoinRequests/$(request.auth.uid)).data.status == 'joined'
+          )
           )
         );
       allow delete: if signedIn() && (resource.data.ownerUid == request.auth.uid || isOwner());
@@ -733,6 +746,20 @@ service cloud.firestore {
       allow update: if false;
       allow delete: if signedIn()
         && (resource.data.ownerUid == request.auth.uid || isOwner());
+    }
+
+    // Reserva do ID proprio visivel da agencia: o doc so nasce uma
+    // vez, entao duas agencias nunca recebem o mesmo ID.
+    match /agencyIds/{numericId} {
+      allow get: if signedIn();
+      allow list: if false;
+      allow create: if notBanned()
+        && numericId.matches('^[0-9]{6}$')
+        && request.resource.data.keys().hasOnly(['agencyId', 'createdAt'])
+        && request.resource.data.agencyId is string
+        && getAfter(/databases/$(database)/documents/agencies/$(request.resource.data.agencyId)).data.agencyNumericId == numericId;
+      allow update: if false;
+      allow delete: if isOwner();
     }
 
     // Pedido de abertura de agencia em agencyRequests/{uid do

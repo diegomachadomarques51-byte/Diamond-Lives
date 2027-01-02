@@ -65,7 +65,14 @@ app.use((req, res, next) => {
   }
   next();
 });
-app.use(express.static(path.join(__dirname, 'public')));
+// index.html e sw.js nunca em cache: atualizacao entra na hora, sem tela velha
+app.use(express.static(path.join(__dirname, 'public'), {
+  setHeaders: (res, filePath) => {
+    if (filePath.endsWith('index.html') || filePath.endsWith('sw.js')) {
+      res.set('Cache-Control', 'no-store, no-cache, must-revalidate');
+    }
+  },
+}));
 
 // ---------------------------------------------------------------------------
 // Validação do token do Firebase Auth (sem chave privada no servidor)
