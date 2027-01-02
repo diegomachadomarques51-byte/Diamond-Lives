@@ -6015,7 +6015,7 @@ window.openUserSearch = function(prefill){
     if(me&&!souEu){try{const fs=await getDoc(doc(db,'follows',me.uid+'_'+achado.uid));jaSegue=fs.exists();}catch(e){console.error(e);}}
     const btnBase='flex:1 1 40%;padding:8px 4px;border:none;border-radius:10px;color:#fff;font-weight:900;cursor:pointer;font-size:13px';
     result.innerHTML='<div style="background:rgba(255,255,255,.07);border:1px solid rgba(245,158,11,.55);border-radius:18px;padding:18px;text-align:center">'
-      +(achado.photo?'<img src="'+esc(achado.photo)+'" referrerpolicy="no-referrer" style="width:96px;height:96px;border-radius:50%;object-fit:cover;border:3px solid #ffd700">':'<div style="font-size:72px">👤</div>')
+      +(achado.photo?'<img data-profile-uid="'+esc(achado.uid)+'" src="'+esc(achado.photo)+'" referrerpolicy="no-referrer" title="Ver perfil" style="width:96px;height:96px;border-radius:50%;object-fit:cover;border:3px solid #ffd700;cursor:pointer">':'<div style="font-size:72px">👤</div>')
       +'<h3 style="margin:10px 0 2px">'+esc(achado.name||'Usuário')+(achado.role==='owner'?' <span style="color:#3b82f6">✔</span>':'')+'</h3>'
       +'<div style="color:#ffd700;font-weight:900;margin-bottom:14px">ID '+esc(achado.appId||raw)+'</div>'
       +'<div style="display:flex;gap:8px;flex-wrap:wrap">'
@@ -7469,7 +7469,7 @@ window.diamondSearchUser = async function() {
     const found = snap.docs.map(d => ({ uid: d.id, ...d.data() }))
       .filter(u => u.uid !== user.uid && (String(u.name||'').toLowerCase().includes(q) || String(u.appId||'') === q));
     box.innerHTML = found.length ? found.map(u => `
-      <div class="chatitem" style="cursor:pointer" onclick="diamondStartChat(${diamondJsArg(u.uid)},this.dataset.name,this.dataset.photo,this.dataset.appid)" data-name="${diamondEsc(u.name||'Usuário')}" data-photo="${diamondEsc(u.photo||'')}" data-appid="${diamondEsc(u.appId||'')}">
+      <div class="chatitem" style="cursor:pointer" onclick="diamondStartChat(${diamondJsArg(u.uid)},this.dataset.name,this.dataset.photo,this.dataset.appid)" data-uid="${diamondEsc(u.uid)}" data-name="${diamondEsc(u.name||'Usuário')}" data-photo="${diamondEsc(u.photo||'')}" data-appid="${diamondEsc(u.appId||'')}">
         ${u.photo ? `<img src="${diamondEsc(u.photo)}" referrerpolicy="no-referrer" style="width:52px;height:52px;border-radius:50%;object-fit:cover">` : '<div class="pic">👤</div>'}
         <div style="flex:1"><b>${diamondEsc(u.name||'Usuário')}</b><p class="muted">ID ${diamondEsc(u.appId||'—')} • Toque para conversar</p></div><button onclick="event.stopPropagation();diamondToggleFollow(${diamondJsArg(u.uid)},this.closest('.chatitem').dataset.name,this)" style="background:linear-gradient(90deg,#7c3aed,#db2777);color:#fff;border:none;border-radius:99px;padding:9px 14px;font-weight:900;cursor:pointer">➕ Seguir</button><span>💬</span>
       </div>`).join('')
@@ -7692,7 +7692,7 @@ window.diamondShowFollows = async function(kind, targetUid, targetName) {
       const pr = profiles[puid] || {};
       const isFollowing = myFollowing.includes(puid);
       const souEu = puid === user.uid;
-      return `<div onclick="document.getElementById('followPanel').remove();openPublicProfile(${diamondJsArg(puid)})" data-name="${diamondEsc(pr.name||'Usuário')}" data-photo="${diamondEsc(pr.photo||'')}" data-appid="${diamondEsc(pr.appId||'')}" style="display:flex;align-items:center;gap:12px;background:#1e2a4a;border-radius:16px;padding:14px;margin:10px 0;cursor:pointer">
+      return `<div onclick="document.getElementById('followPanel').remove();openPublicProfile(${diamondJsArg(puid)})" data-uid="${diamondEsc(puid)}" data-name="${diamondEsc(pr.name||'Usuário')}" data-photo="${diamondEsc(pr.photo||'')}" data-appid="${diamondEsc(pr.appId||'')}" style="display:flex;align-items:center;gap:12px;background:#1e2a4a;border-radius:16px;padding:14px;margin:10px 0;cursor:pointer">
         ${pr.photo ? `<img src="${diamondEsc(pr.photo)}" referrerpolicy="no-referrer" style="width:52px;height:52px;border-radius:50%;object-fit:cover;flex:0 0 auto">` : '<span style="font-size:38px;flex:0 0 auto">👤</span>'}
         <div style="flex:1;min-width:0"><b>${diamondEsc(pr.name || 'Usuário')}</b>${pr.role==='owner'?' <span style="color:#3b82f6">✔</span>':''}<div style="color:#aaa;font-size:12px">ID ${diamondEsc(pr.appId || '—')}</div></div>
         ${souEu ? '<span style="color:#cbb8e8;font-weight:900">Você</span>' : `<button title="Enviar mensagem" onclick="event.stopPropagation();const r=this.closest('[data-name]');document.getElementById('followPanel').remove();diamondStartChat(${diamondJsArg(puid)},r.dataset.name,r.dataset.photo,r.dataset.appid)" style="background:linear-gradient(90deg,#059669,#10b981);color:#fff;border:none;border-radius:99px;padding:10px 14px;font-weight:900;cursor:pointer;white-space:nowrap">💬</button>
@@ -13792,6 +13792,217 @@ function renderStudioList(){
  };
  var storedUid=ls('diamondUid');
  if(storedUid)window.diamondApplyCachedProfile(storedUid);
+})();
+</script>
+<style>
+#profile .avatar{cursor:pointer!important}
+#profile .avatar>*{pointer-events:none!important}
+#profile .avatar input,#profile .avatar button,#profile .avatar label,#profile .avatar a{pointer-events:auto!important}
+.chair.occupied .seat{cursor:pointer}
+</style>
+<script>
+/* TOQUE NA FOTO ABRE O PERFIL (todos os usuarios, mesmo sem cota):
+   foto propria, cadeira, topo da sala, listas e busca abrem o detalhe
+   da pessoa certa. Sem cota/rede, usa dados salvos no aparelho e os
+   dados ja visiveis na tela (nome/foto/ID), sem travar no carregando.
+   Editar foto continua nos botoes proprios (input/botao nao sao
+   interceptados). */
+(function(){
+ if(window.__diamondPhotoTapProfile)return; window.__diamondPhotoTapProfile=true;
+ function esc(t){return String(t==null?'':t).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
+ function ls(k){try{return localStorage.getItem(k)}catch(e){return null}}
+ function quota(){try{return !!(window.diamondQuotaActive&&diamondQuotaActive())}catch(e){return false}}
+ function cacheRead(uid){try{var c=JSON.parse(ls('diamondPublicCache_'+uid)||'null');return c&&c.uid===uid?c:null}catch(e){return null}}
+ function cacheWrite(uid,u){
+  if(!uid||!u)return;
+  var c={uid:uid,name:String(u.name||'').slice(0,60),photo:String(u.photo||'').slice(0,300000),
+   appId:String(u.appId||''),role:String(u.role||''),vipLevel:+u.vipLevel||0,
+   country:String(u.country||''),bio:String(u.bio||'').slice(0,300),
+   agencyId:String(u.agencyId||''),frameEquipped:String(u.frameEquipped||''),
+   crestEquipped:String(u.crestEquipped||''),medalEquipped:String(u.medalEquipped||''),
+   giftSent:+u.giftSent||0,giftReceived:+u.giftReceived||0,
+   counts:u.counts||null,savedAt:Date.now()};
+  try{localStorage.setItem('diamondPublicCache_'+uid,JSON.stringify(c))}
+  catch(e){try{c.photo='';localStorage.setItem('diamondPublicCache_'+uid,JSON.stringify(c))}catch(_e){}}
+ }
+ function mergeHint(uid,hint){
+  var u=Object.assign({},cacheRead(uid)||{uid:uid});
+  if(hint){['name','photo','appId','role','country','bio','agencyId','frameEquipped','crestEquipped'].forEach(function(k){
+   if(hint[k])u[k]=hint[k];});
+   if(hint.vipLevel)u.vipLevel=hint.vipLevel;}
+  u.uid=uid;
+  return u;
+ }
+ function frameNameOf(u){
+  var cargo={'Moldura OFFICIAL':'owner','Moldura SUPER ADMIN':'super_admin','Moldura ADMIN':'admin','Moldura MANAGER':'manager','Moldura SUPER ADMIN TESTE':'owner','Moldura ADMIN TESTE':'owner'};
+  var eq=(typeof u.frameEquipped==='string'&&window.diamondFrameFiles&&window.diamondFrameFiles[u.frameEquipped])?u.frameEquipped:'';
+  if(eq&&cargo[eq]&&u.role!=='owner'&&cargo[eq]!==u.role)eq='';
+  return eq||({owner:'Moldura OFFICIAL',super_admin:'Moldura SUPER ADMIN',admin:'Moldura ADMIN',manager:'Moldura MANAGER'}[u.role]||'');
+ }
+ function render(uid,u,note){
+  var old=document.getElementById('pubProfilePanel');if(old)old.remove();
+  var p=document.createElement('div');p.id='pubProfilePanel';
+  p.style.cssText='position:fixed;inset:0;z-index:10009;background:linear-gradient(170deg,#2a0a3a,#0b0b1e);color:#fff;overflow:auto;padding:18px';
+  var vip=+u.vipLevel||0, frame=frameNameOf(u);
+  var counts=u.counts||{};
+  var avatar=frame
+   ?'<div data-speaking-uid="'+esc(uid)+'" style="position:relative;width:128px;height:128px;margin:0 auto;display:flex;align-items:center;justify-content:center;line-height:0"><div id="pubAvatar" style="width:68px;height:68px;box-sizing:border-box;flex:0 0 auto;border-radius:50%;background:linear-gradient(135deg,#7c3aed,#ec4899);display:flex;align-items:center;justify-content:center;font-size:34px;overflow:visible;position:relative">'+(u.photo?'<img src="'+esc(u.photo)+'" referrerpolicy="no-referrer" style="width:100%;height:100%;border-radius:50%;object-fit:cover;object-position:center 30%;display:block">':'👤')+'</div></div>'
+   :'<div data-speaking-uid="'+esc(uid)+'" style="position:relative;display:inline-block;line-height:0">'+(u.photo?'<img src="'+esc(u.photo)+'" referrerpolicy="no-referrer" style="width:112px;height:112px;border-radius:50%;object-fit:cover;object-position:center 30%;border:4px solid #ffd700;box-shadow:0 8px 28px rgba(0,0,0,.55)">':'<div style="width:112px;height:112px;margin:0 auto;border-radius:50%;background:linear-gradient(135deg,#7c3aed,#ec4899);display:flex;align-items:center;justify-content:center;font-size:56px;border:4px solid #ffd700">👤</div>')+'</div>';
+  var crestFiles={'Brasão OFFICIAL':'/cargo-official-brasao.webp','Brasão SUPER ADMIN':'/cargo-super-admin-brasao.webp','Brasão ADMIN':'/cargo-admin-brasao.webp','Brasão MANAGER':'/cargo-manager-brasao.webp','Brasão AGENCY':'/cargo-agency-brasao.webp','Brasão BD':'/cargo-bd-brasao.webp','Brasão Lobo Lv.1':'/nivel-lobo-1-brasao.webp','Brasão Lobo Lv.10':'/nivel-lobo-10-brasao.webp','Brasão Lobo Lv.20':'/nivel-lobo-20-brasao.webp','Brasão Lobo Lv.30':'/nivel-lobo-30-brasao.webp','Brasão Lobo Lv.40':'/nivel-lobo-40-brasao.webp'};
+  var cf=crestFiles[u.crestEquipped];
+  var me=window.diamondUid||'';
+  p.innerHTML='<div style="max-width:480px;margin:auto;text-align:center">'
+   +'<span id="pubClose" style="font-size:28px;cursor:pointer;float:left">‹</span>'
+   +'<div style="padding:30px 0">'+avatar
+   +'<h2 style="margin:26px 0 4px">'+esc(u.name||'Usuário')+(u.role==='owner'?' <span style="color:#3b82f6">✔</span>':'')+'</h2>'
+   +'<div style="color:#ffd700;font-weight:900">ID '+esc(u.appId||'—')+(u.country?' • '+esc(u.country):'')+'</div>'
+   +(u.bio?'<div style="color:#e9d5ff;line-height:1.55;margin:10px auto 0;max-width:420px;white-space:pre-wrap;word-break:break-word">'+esc(String(u.bio).slice(0,300))+'</div>':'')
+   +(cf?'<div style="text-align:center;margin:8px 0 2px"><img src="'+cf+'" alt="'+esc(u.crestEquipped)+'" style="width:84px;height:84px;object-fit:contain;filter:drop-shadow(0 0 14px rgba(246,211,101,.65))"></div>':'')
+   +(vip>0?'<div style="margin:12px 0"><span style="background:linear-gradient(90deg,#f59e0b,#fde68a);color:#422006;padding:3px 10px;border-radius:99px;font-weight:900;font-size:13px">👑 VIP'+vip+'</span></div>':'')
+   +'<div id="pubTagsRow" style="display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin:4px 0 14px">'+(window.diamondPlaquesHtml?diamondPlaquesHtml({uid:uid,role:u.role,vip:vip,agencyId:u.agencyId,agencyName:u.agencyName||''}):'')+'</div>'
+   +'<div style="display:flex;justify-content:space-around;margin:24px 0 10px;text-align:center;background:rgba(255,255,255,.06);border-radius:18px;padding:16px 6px">'
+   +'<div style="flex:1"><b>'+(counts.friends!=null?counts.friends:'—')+'</b><br><small style="color:#cbb8e8">Amigos</small></div>'
+   +'<div style="flex:1"><b>'+(counts.following!=null?counts.following:'—')+'</b><br><small style="color:#cbb8e8">Seguir</small></div>'
+   +'<div style="flex:1"><b>'+(counts.followers!=null?counts.followers:'—')+'</b><br><small style="color:#cbb8e8">Fãs</small></div></div>'
+   +(note?'<div style="color:#fde68a;font-size:13px;line-height:1.5;margin:10px 0">'+esc(note)+'</div>':'')
+   +(me&&me!==uid?'<div style="display:flex;flex-direction:column;gap:10px"><button id="pubMsg" style="width:100%;padding:17px;border:none;border-radius:14px;background:linear-gradient(90deg,#059669,#10b981);color:#fff;font-weight:900;font-size:17px;cursor:pointer">💬 Enviar mensagem</button><button id="pubFollow" style="width:100%;padding:14px;border:none;border-radius:12px;background:linear-gradient(90deg,#7c3aed,#db2777);color:#fff;font-weight:900;cursor:pointer">➕ Seguir</button></div>':'')
+   +'</div></div>';
+  document.body.appendChild(p);
+  p.querySelector('#pubClose').onclick=function(){p.remove()};
+  var msg=p.querySelector('#pubMsg');
+  if(msg)msg.onclick=function(){p.remove();if(window.diamondStartChat)diamondStartChat(uid,u.name||'Usuário',u.photo||'',u.appId||'');};
+  var fol=p.querySelector('#pubFollow');
+  if(fol)fol.onclick=function(){if(window.diamondToggleFollow)diamondToggleFollow(uid,u.name||'Usuário',fol);};
+  try{
+   var av=p.querySelector('#pubAvatar');
+   var file=frame&&(window.diamondFrameSrc?diamondFrameSrc(frame):(window.diamondFrameFiles&&window.diamondFrameFiles[frame]));
+   if(av&&file){
+    var fr=document.createElement(file.slice(-5)==='.webp'?'img':'video');
+    fr.id='pubFrame';fr.src=file;fr.alt=frame;fr.autoplay=true;fr.loop=true;fr.muted=true;fr.playsInline=true;
+    av.appendChild(fr);
+    if(window.diamondFitFrame)diamondFitFrame(av,frame,fr,80,180);
+    if(window.diamondWatchVideoAlpha)diamondWatchVideoAlpha(fr,function(){
+     var im=document.createElement('img');im.id='pubFrame';im.src=(window.diamondFrameFallbacks||{})[frame]||'';im.alt=frame;
+     fr.replaceWith(im);if(window.diamondFitFrame)diamondFitFrame(av,frame,im,80,180);});
+   }
+  }catch(e){}
+  return p;
+ }
+ var originalOpen=window.openPublicProfile;
+ window.openPublicProfile=async function(uid,hint){
+  if(!uid)return;
+  if(window.diamondUid&&uid===window.diamondUid){openOwnDetail();return;}
+  var u=mergeHint(uid,hint);
+  if(u.name||u.photo)cacheWrite(uid,u);
+  /* Abre na hora com o que ja se sabe: toque nunca fica sem resposta. */
+  render(uid,u,quota()?'⏳ Cota do banco de hoje acabou: mostrando os dados salvos desta pessoa.':'');
+  if(quota()||!window.diamondDb||!window.diamondFs)return;
+  try{
+   var fs=window.diamondFs;
+   var snap=await fs.getDoc(fs.doc(window.diamondDb,'publicProfiles',uid));
+   if(!snap.exists())return;
+   var fresh=Object.assign({},u,snap.data(),{uid:uid});
+   try{
+    var pair=await Promise.all([
+     fs.getDocs(fs.query(fs.collection(window.diamondDb,'follows'),fs.where('target','==',uid),fs.limit(500))),
+     fs.getDocs(fs.query(fs.collection(window.diamondDb,'follows'),fs.where('follower','==',uid),fs.limit(500)))]);
+    var followers=[...new Set(pair[0].docs.map(function(d){return d.data().follower}).filter(function(x){return x&&x!==uid}))];
+    var following=[...new Set(pair[1].docs.map(function(d){return d.data().target}).filter(function(x){return x&&x!==uid}))];
+    fresh.counts={friends:following.filter(function(x){return followers.indexOf(x)>=0}).length,
+     following:following.length,followers:followers.length};
+   }catch(e){/* contadores nao derrubam o perfil */}
+   cacheWrite(uid,fresh);
+   var panel=document.getElementById('pubProfilePanel');
+   if(panel)render(uid,fresh,'');
+  }catch(e){
+   if(window.diamondIsQuotaError&&diamondIsQuotaError(e)){
+    var panel2=document.getElementById('pubProfilePanel');
+    if(panel2)render(uid,u,'⏳ Cota do banco de hoje acabou: mostrando os dados salvos desta pessoa.');
+   }
+  }
+ };
+ function ownFallback(){
+  var uid=window.diamondUid||ls('diamondUid')||'';
+  var c=(window.diamondReadCachedProfile&&uid)?diamondReadCachedProfile(uid):null;
+  var name=(c&&c.name)||(document.getElementById('profileName')||{}).textContent||'Você';
+  var appId=(c&&c.appId)||window.diamondMyAppId||'';
+  var photo=(c&&c.photo)||ls('diamondPhoto')||ls('diamondPhotoURL')||'';
+  var old=document.getElementById('myProfileDetailPanel');if(old)old.remove();
+  var d=document.createElement('div');d.id='myProfileDetailPanel';
+  d.style.cssText='position:fixed;inset:0;z-index:10009;background:#fff;color:#1e1b4b;overflow-y:auto;padding:18px;text-align:center';
+  d.innerHTML='<button id="myDetailClose" style="float:left;border:none;background:rgba(0,0,0,.08);width:38px;height:38px;border-radius:50%;font-size:22px;cursor:pointer">‹</button>'
+   +(photo?'<img src="'+esc(photo)+'" referrerpolicy="no-referrer" style="width:112px;height:112px;border-radius:50%;object-fit:cover;border:4px solid #f59e0b;margin-top:30px">':'<div style="font-size:80px;margin-top:30px">💎</div>')
+   +'<h2>'+esc(name)+'</h2><div style="color:#6b7280">💎 ID '+esc(appId||'—')+'</div>';
+  document.body.appendChild(d);
+  d.querySelector('#myDetailClose').onclick=function(){d.remove()};
+ }
+ function openOwnDetail(){
+  try{
+   if(!window.openMyProfileDetail)throw new Error('sem detalhe');
+   window.openMyProfileDetail();
+   var av=document.getElementById('myDetailAvatarWrap');
+   var panel=av;
+   while(panel&&panel.parentElement&&panel.parentElement!==document.body)panel=panel.parentElement;
+   if(panel){panel.id='myProfileDetailPanel';panel.style.zIndex='10009';}
+   else ownFallback();
+  }catch(e){ownFallback();}
+ }
+ window.diamondOpenOwnProfileDetail=openOwnDetail;
+ function hintFromChair(chair){
+  var img=chair.querySelector('.seat-inner img');
+  return {name:(chair.querySelector('small')||{}).textContent||'',
+   photo:img?img.src:''};
+ }
+ document.addEventListener('click',function(e){
+  var t=e.target;
+  if(!t||!t.closest)return;
+  if(t.closest('input,button,a,label,select,textarea'))return;
+  var own=t.closest('#profile .avatar');
+  if(own){e.preventDefault();e.stopPropagation();openOwnDetail();return;}
+  var chair=t.closest('.chair.occupied');
+  if(chair&&t.closest('.seat')){
+   var uid=chair.dataset.uid||'';
+   if(uid){e.preventDefault();e.stopPropagation();window.openPublicProfile(uid,hintFromChair(chair));return;}
+  }
+  var pill=t.closest('.owner-pill');
+  if(pill){
+   var ownerUid=window.currentRoomOwnerUid||(window.currentRoomMeta||{}).ownerUid||'';
+   if(ownerUid){
+    e.preventDefault();e.stopPropagation();
+    var img=pill.querySelector('img');
+    window.openPublicProfile(ownerUid,{
+     name:(pill.querySelector('h3')||{}).textContent||'',
+     photo:img?img.src:'',
+     appId:((document.getElementById('roomOwnerId')||{}).textContent||'').replace(/\D/g,'')});
+    return;
+   }
+  }
+  var tagged=t.closest('[data-profile-uid]');
+  if(tagged&&tagged.dataset.profileUid){
+   e.preventDefault();e.stopPropagation();
+   var card=tagged.closest('div');
+   window.openPublicProfile(tagged.dataset.profileUid,{
+    name:card?(card.querySelector('h3')||{}).textContent||'':'',
+    photo:tagged.tagName==='IMG'?tagged.src:''});
+   return;
+  }
+  var rowImg=t.closest('.chatitem img,#followPanel [data-uid] img');
+  if(rowImg){
+   var row=rowImg.closest('[data-uid]');
+   if(row&&row.dataset.uid){
+    e.preventDefault();e.stopPropagation();
+    var fp=document.getElementById('followPanel');if(fp)fp.remove();
+    window.openPublicProfile(row.dataset.uid,{
+     name:row.dataset.name||'',photo:row.dataset.photo||rowImg.src||'',
+     appId:row.dataset.appid||''});
+   }
+  }
+ },true);
+ function bindOwn(){
+  var av=document.querySelector('#profile .avatar');
+  if(av){av.title='Ver meu perfil';av.onclick=function(){openOwnDetail()};}
+ }
+ bindOwn();setInterval(bindOwn,2500);
 })();
 </script>
 </body>
