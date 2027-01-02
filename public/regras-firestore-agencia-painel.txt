@@ -38,13 +38,14 @@ service cloud.firestore {
       return myRole() in ['manager', 'super_admin', 'owner'];
     }
 
-    // Status do pedido a partir dos 3 slots: qualquer recusa encerra,
-    // so abre com os 3 aprovados.
+    // Aprovacao unica: qualquer um dos 3 (Manager, Super Admin ou
+    // Dono) aprovando ja aprova; qualquer recusa encerra. Aprovacao
+    // antiga pendente de migracao tambem vale como aprovada.
     function agencyStatusAfter(manager, superAdmin, owner) {
-      return (manager == 'rejected' || superAdmin == 'rejected' || owner == 'rejected')
-        ? 'rejected'
-        : (manager == 'approved' && superAdmin == 'approved' && owner == 'approved')
-          ? 'approved'
+      return (manager == 'approved' || superAdmin == 'approved' || owner == 'approved')
+        ? 'approved'
+        : (manager == 'rejected' || superAdmin == 'rejected' || owner == 'rejected')
+          ? 'rejected'
           : 'pending';
     }
 
@@ -67,7 +68,17 @@ service cloud.firestore {
         || (coins == 1564000 && (price == 'R$ 285,35' || price == 'R$ 219,50 (revenda)'))
         || (coins == 2300000 && (price == 'R$ 419,64' || price == 'R$ 322,80 (revenda)'))
         || (coins == 4600000 && (price == 'R$ 839,15' || price == 'R$ 645,50 (revenda)'))
-        || (coins == 9200000 && (price == 'R$ 1.677,00' || price == 'R$ 1.290,00 (revenda)'));
+        || (coins == 9200000 && (price == 'R$ 1.677,00' || price == 'R$ 1.290,00 (revenda)'))
+        || validStock(coins, price);
+    }
+
+    // Estoque de revendedor: minimo R$ 500, sem pacote menor.
+    // So revendedor oficial (ou dono) pode pedir; credito so apos
+    // confirmacao manual do dono no Painel Oficial, sem fiado.
+    function validStock(coins, price) {
+      return (coins == 3484848 && price == 'R$ 500,00 (estoque revendedor)')
+        || (coins == 6969697 && price == 'R$ 1.000,00 (estoque revendedor)')
+        || (coins == 13939394 && price == 'R$ 2.000,00 (estoque revendedor)');
     }
 
     match /users/{userId} {
@@ -95,6 +106,37 @@ service cloud.firestore {
       // dos tetos abaixo. A prova completa exige servidor com Admin SDK.
       allow update: if signedIn() && (
         (
+          // Debito/credito estreito (presente geral, sorte, Batida,
+          // Para Todos, loja, VIP): so saldo + ledger mudam. Campo
+          // antigo do perfil (agencyId, vip, appId etc.) nao pode
+          // barrar o debito de ninguem; a protecao continua sendo o
+          // ledger na mesma transacao com o mesmo delta.
+          request.auth.uid == userId
+          && resource.data.get('role', '') != 'banned'
+          && request.resource.data.diff(resource.data).affectedKeys()
+            .hasOnly(['coins', 'diamonds', 'lastLedgerId', 'updatedAt', 'vipLevel', 'vipUntil'])
+          && request.resource.data.get('coins', 0) is number
+          && request.resource.data.get('diamonds', 0) is number
+          && request.resource.data.get('coins', 0) >= 0
+          && request.resource.data.get('diamonds', 0) >= 0
+          && request.resource.data.get('lastLedgerId', '') is string
+          && request.resource.data.get('lastLedgerId', '').size() >= 8
+          && math.abs(getAfter(/databases/$(database)/documents/users/$(userId)/ledger/$(request.resource.data.lastLedgerId)).data.coinsDelta
+               - (request.resource.data.get('coins', 0)
+                  - (resource.data.get('coins', 0) is number ? resource.data.get('coins', 0) : 0))) < 1
+          && math.abs(getAfter(/databases/$(database)/documents/users/$(userId)/ledger/$(request.resource.data.lastLedgerId)).data.diamondsDelta
+               - (request.resource.data.get('diamonds', 0)
+                  - (resource.data.get('diamonds', 0) is number ? resource.data.get('diamonds', 0) : 0))) < 1
+          && (
+            !request.resource.data.diff(resource.data).affectedKeys().hasAny(['vipLevel', 'vipUntil'])
+            || (
+              getAfter(/databases/$(database)/documents/users/$(userId)/ledger/$(request.resource.data.lastLedgerId)).data.type == 'vip'
+              && request.resource.data.get('vipUntil', 0) > request.time.toMillis()
+              && request.resource.data.get('vipUntil', 0) <= request.time.toMillis() + 400 * 24 * 60 * 60 * 1000
+            )
+          )
+        )
+        || (
           request.auth.uid == userId
           && request.resource.data.get('role', '') == resource.data.get('role', '')
           && request.resource.data.get('appId', '') == resource.data.get('appId', '')
@@ -146,9 +188,13 @@ service cloud.firestore {
         || (
           isOwner()
           && request.resource.data.diff(resource.data).affectedKeys()
-            .hasOnly(['coins', 'diamonds', 'level', 'xp', 'vipLevel', 'vipUntil', 'role', 'bannedFrom', 'appId', 'updatedAt'])
+            .hasOnly(['coins', 'diamonds', 'level', 'xp', 'vipLevel', 'vipUntil', 'role', 'bannedFrom', 'appId', 'agencyId', 'updatedAt'])
           && request.resource.data.get('coins', 0) >= 0
           && request.resource.data.get('diamonds', 0) >= 0
+          && (request.resource.data.get('agencyId', '') == resource.data.get('agencyId', '')
+            || request.resource.data.get('agencyId', '') == ''
+            || (existsAfter(/databases/$(database)/documents/agencies/$(request.resource.data.agencyId))
+              && userId in getAfter(/databases/$(database)/documents/agencies/$(request.resource.data.agencyId)).data.members))
         )
         || (
           // Super Admin so bane/desbane: nao toca saldo, cargo de
@@ -196,14 +242,20 @@ service cloud.firestore {
           && request.resource.data.coinsDelta is int
           && request.resource.data.diamondsDelta is int
           && request.resource.data.coinsDelta >= (request.resource.data.type == 'vip' ? -250000000 : -10000000)
-          && request.resource.data.coinsDelta <= 10000000
+          && request.resource.data.coinsDelta <= (request.resource.data.type == 'recharge' ? 13939394 : 10000000)
           && (request.resource.data.type != 'vip' || (
             request.resource.data.vipLevel is int
             && request.resource.data.vipLevel >= 1
             && request.resource.data.vipLevel <= 12
-            && request.resource.data.coinsDelta == -[190000, 500000, 3000000, 8000000, 15000000, 25000000, 40000000, 60000000, 90000000, 130000000, 180000000, 250000000][request.resource.data.vipLevel - 1]
+            && request.resource.data.coinsDelta == -[300000, 3000000, 6000000, 12000000, 24000000, 30000000, 40000000, 60000000, 90000000, 130000000, 180000000, 250000000][request.resource.data.vipLevel - 1]
             && request.resource.data.vipUntil is int
             && request.resource.data.vipUntil > request.time.toMillis()
+          ))
+          && (request.resource.data.type != 'exchange' || (
+            request.resource.data.diamondsDelta < 0
+            && request.resource.data.coinsDelta > 0
+            && request.resource.data.coinsDelta * 3079 <= -request.resource.data.diamondsDelta * 2419
+            && (request.resource.data.coinsDelta + 1) * 3079 > -request.resource.data.diamondsDelta * 2419
           ))
           && request.resource.data.diamondsDelta >= -2000000
           && request.resource.data.diamondsDelta <= 2000000;
@@ -217,7 +269,10 @@ service cloud.firestore {
       // role/bannedFrom, e o valor tem que bater com o users/{uid}.
       allow update: if (isOwner() || isSuperAdmin())
         && request.resource.data.diff(resource.data).affectedKeys()
-          .hasOnly(['role', 'bannedFrom', 'updatedAt'])
+          .hasOnly(['role', 'bannedFrom', 'agencyId', 'updatedAt'])
+        && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['agencyId'])
+          || (isOwner()
+            && request.resource.data.get('agencyId', '') == getAfter(/databases/$(database)/documents/users/$(userId)).data.get('agencyId', '')))
         && request.resource.data.get('bannedFrom', '') is string
         && request.resource.data.get('bannedFrom', '').size() <= 20
         && (
@@ -229,8 +284,27 @@ service cloud.firestore {
           )
         );
       allow create, update: if notBanned() && request.auth.uid == userId
-        && request.resource.data.keys().hasOnly(['name', 'appId', 'photo', 'giftSent', 'giftReceived', 'updatedAt', 'role', 'vipLevel', 'agencyId', 'country', 'albumThumbs', 'dmPrivacy', 'prettyIdStyle', 'medalEquipped', 'frameEquipped'])
-        && request.resource.data.get('frameEquipped', '') in ['', 'Moldura do Rei', 'Moldura King', 'Moldura Cavaleiro Roxo', 'Moldura Fênix Dourada', 'Moldura Manager', 'Moldura Coroa Dourada', 'Moldura Coração Rosa', 'Moldura Louros Dourados', 'Moldura Rosa e Azul', 'Moldura Flores Roxas', 'Moldura Lua Dourada', 'Moldura Cristal Rosa', 'Moldura Asas Douradas', 'Moldura Lobo Lv.1', 'Moldura Lobo Lv.10', 'Moldura Lobo Lv.20', 'Moldura Lobo Lv.30', 'Moldura Lobo Lv.40', 'Moldura NEW', 'Moldura VIP1', 'Moldura OFFICIAL', 'Moldura SUPER ADMIN', 'Moldura ADMIN', 'Moldura MANAGER', 'Moldura AGENCY', 'Moldura BD', 'Moldura SUPER ADMIN TESTE', 'Moldura ADMIN TESTE']
+        && request.resource.data.keys().hasOnly(['name', 'appId', 'photo', 'giftSent', 'giftReceived', 'updatedAt', 'role', 'vipLevel', 'agencyId', 'country', 'albumThumbs', 'dmPrivacy', 'prettyIdStyle', 'medalEquipped', 'frameEquipped', 'bio', 'crestEquipped', 'blockedUids'])
+        && request.resource.data.get('name', '') is string
+        && request.resource.data.get('name', '').size() <= 60
+        && request.resource.data.get('country', '') is string
+        && request.resource.data.get('country', '').size() <= 40
+        && request.resource.data.get('bio', '') is string
+        && request.resource.data.get('bio', '').size() <= 300
+        && request.resource.data.get('blockedUids', []) is list
+        && request.resource.data.get('blockedUids', []).size() <= 200
+        && request.resource.data.get('crestEquipped', '') in ['', 'Brasão OFFICIAL', 'Brasão SUPER ADMIN', 'Brasão ADMIN', 'Brasão MANAGER', 'Brasão AGENCY', 'Brasão BD', 'Brasão Lobo Lv.1', 'Brasão Lobo Lv.10', 'Brasão Lobo Lv.20', 'Brasão Lobo Lv.30', 'Brasão Lobo Lv.40', 'Brasão VIP1', 'Brasão VIP2', 'Brasão VIP3', 'Brasão VIP4', 'Brasão VIP5', 'Brasão VIP6']
+        && (request.resource.data.get('crestEquipped', '') != 'Brasão OFFICIAL'
+          || get(/databases/$(database)/documents/users/$(userId)).data.get('role', '') == 'owner')
+        && (request.resource.data.get('crestEquipped', '') != 'Brasão SUPER ADMIN'
+          || get(/databases/$(database)/documents/users/$(userId)).data.get('role', '') in ['super_admin', 'owner'])
+        && (request.resource.data.get('crestEquipped', '') != 'Brasão ADMIN'
+          || get(/databases/$(database)/documents/users/$(userId)).data.get('role', '') in ['admin', 'super_admin', 'owner'])
+        && (request.resource.data.get('crestEquipped', '') != 'Brasão MANAGER'
+          || get(/databases/$(database)/documents/users/$(userId)).data.get('role', '') in ['manager', 'admin', 'super_admin', 'owner'])
+        && (request.resource.data.get('agencyId', '') == ''
+          || request.resource.data.get('agencyId', '') == get(/databases/$(database)/documents/users/$(userId)).data.get('agencyId', ''))
+        && request.resource.data.get('frameEquipped', '') in ['', 'Moldura do Rei', 'Moldura King', 'Moldura Cavaleiro Roxo', 'Moldura Fênix Dourada', 'Moldura Manager', 'Moldura Coroa Dourada', 'Moldura Coração Rosa', 'Moldura Louros Dourados', 'Moldura Rosa e Azul', 'Moldura Flores Roxas', 'Moldura Lua Dourada', 'Moldura Cristal Rosa', 'Moldura Asas Douradas', 'Moldura Lobo Lv.1', 'Moldura Lobo Lv.10', 'Moldura Lobo Lv.20', 'Moldura Lobo Lv.30', 'Moldura Lobo Lv.40', 'Moldura NEW', 'Moldura VIP1', 'Moldura VIP2', 'Moldura VIP3', 'Moldura VIP4', 'Moldura VIP5', 'Moldura VIP6', 'Moldura OFFICIAL', 'Moldura SUPER ADMIN', 'Moldura ADMIN', 'Moldura MANAGER', 'Moldura AGENCY', 'Moldura BD', 'Moldura SUPER ADMIN TESTE', 'Moldura ADMIN TESTE']
         && (request.resource.data.get('frameEquipped', '') != 'Moldura OFFICIAL'
           || get(/databases/$(database)/documents/users/$(userId)).data.get('role', '') == 'owner')
         && (request.resource.data.get('frameEquipped', '') != 'Moldura SUPER ADMIN'
@@ -243,23 +317,60 @@ service cloud.firestore {
           || get(/databases/$(database)/documents/users/$(userId)).data.get('role', '') == 'owner')
         && (request.resource.data.get('frameEquipped', '') != 'Moldura ADMIN TESTE'
           || get(/databases/$(database)/documents/users/$(userId)).data.get('role', '') == 'owner')
-        && request.resource.data.get('medalEquipped', '') in ['', 'Medalha VIP1']
+        && request.resource.data.get('medalEquipped', '') in ['', 'Medalha VIP1', 'Medalha VIP2', 'Medalha VIP3', 'Medalha VIP4', 'Medalha VIP5', 'Medalha VIP6']
         && (request.resource.data.get('medalEquipped', '') == ''
           || get(/databases/$(database)/documents/users/$(userId)).data.get('vipLevel', 0) >= 1)
         && request.resource.data.get('albumThumbs', []) is list
         && request.resource.data.get('albumThumbs', []).size() <= 12
-        && request.resource.data.get('role', 'user') == get(/databases/$(database)/documents/users/$(userId)).data.get('role', 'user')
+        && (request.resource.data.get('role', 'user') == get(/databases/$(database)/documents/users/$(userId)).data.get('role', 'user')
+          || (request.resource.data.get('role', 'user') == 'user'
+            && get(/databases/$(database)/documents/users/$(userId)).data.get('role', '') == ''))
         && request.resource.data.get('vipLevel', 0) <= get(/databases/$(database)/documents/users/$(userId)).data.get('vipLevel', 0)
         && request.resource.data.get('appId', '') == get(/databases/$(database)/documents/users/$(userId)).data.get('appId', '');
       allow delete: if signedIn() && request.auth.uid == userId;
     }
 
     match /chats/{chatId} {
+      // O outro participante da conversa (a lista tem exatamente 2).
+      function otherUid(participants) {
+        return participants[0] == request.auth.uid ? participants[1] : participants[0];
+      }
+      // Bloqueio e privacidade valem na regra, nao so na tela:
+      // quem foi bloqueado (blockedUids do outro) nao cria nem
+      // atualiza a conversa; dmPrivacy following/friends confere os
+      // follows reais.
+      function dmAllowed(other) {
+        return !exists(/databases/$(database)/documents/publicProfiles/$(other))
+          || (
+            !(request.auth.uid in get(/databases/$(database)/documents/publicProfiles/$(other)).data.get('blockedUids', []))
+            && (
+              get(/databases/$(database)/documents/publicProfiles/$(other)).data.get('dmPrivacy', 'all') == 'all'
+              || (
+                get(/databases/$(database)/documents/publicProfiles/$(other)).data.get('dmPrivacy', 'all') == 'following'
+                && exists(/databases/$(database)/documents/follows/$(other + '_' + request.auth.uid))
+              )
+              || (
+                get(/databases/$(database)/documents/publicProfiles/$(other)).data.get('dmPrivacy', 'all') == 'friends'
+                && exists(/databases/$(database)/documents/follows/$(other + '_' + request.auth.uid))
+                && exists(/databases/$(database)/documents/follows/$(request.auth.uid + '_' + other))
+              )
+            )
+          );
+      }
       allow read: if signedIn() && request.auth.uid in resource.data.participants;
       allow create: if notBanned() && request.auth.uid in request.resource.data.participants
-        && request.resource.data.participants.size() == 2;
+        && request.resource.data.participants.size() == 2
+        && request.resource.data.participants[0] != request.resource.data.participants[1]
+        && request.resource.data.keys().hasOnly(['participants', 'names', 'photos', 'appIds', 'messages', 'updatedAt'])
+        && request.resource.data.get('messages', []) == []
+        && dmAllowed(otherUid(request.resource.data.participants));
       allow update: if notBanned() && request.auth.uid in resource.data.participants
-        && request.resource.data.participants == resource.data.participants;
+        && request.resource.data.participants == resource.data.participants
+        && request.resource.data.keys().hasOnly(['participants', 'names', 'photos', 'appIds', 'messages', 'updatedAt'])
+        && request.resource.data.get('messages', []) is list
+        && request.resource.data.get('messages', []).size() >= resource.data.get('messages', []).size()
+        && request.resource.data.get('messages', []).size() <= resource.data.get('messages', []).size() + 1
+        && dmAllowed(otherUid(resource.data.participants));
       allow delete: if false;
     }
 
@@ -283,7 +394,9 @@ service cloud.firestore {
       allow create: if notBanned()
         && roomId == request.auth.uid
         && request.resource.data.ownerUid == request.auth.uid
-        && request.resource.data.keys().hasOnly(['title', 'theme', 'cover', 'ownerUid', 'ownerName', 'ownerAppId', 'ownerPhoto', 'isPrivate', 'passwordHash', 'seatCount', 'managers', 'blacklist', 'updatedAt'])
+        && request.resource.data.keys().hasOnly(['title', 'theme', 'cover', 'ownerUid', 'ownerName', 'ownerAppId', 'ownerPhoto', 'isPrivate', 'passwordHash', 'seatCount', 'managers', 'blacklist', 'lockedSeats', 'updatedAt'])
+        && request.resource.data.get('lockedSeats', []) is list
+        && request.resource.data.get('lockedSeats', []).size() <= 30
         && request.resource.data.title is string
         && request.resource.data.title.size() >= 1
         && request.resource.data.title.size() <= 40
@@ -310,7 +423,9 @@ service cloud.firestore {
             roomId == request.auth.uid
             && resource.data.ownerUid == request.auth.uid
             && request.resource.data.diff(resource.data).affectedKeys()
-              .hasOnly(['title', 'theme', 'cover', 'ownerName', 'ownerAppId', 'ownerPhoto', 'isPrivate', 'passwordHash', 'seatCount', 'managers', 'blacklist', 'updatedAt'])
+              .hasOnly(['title', 'theme', 'cover', 'ownerName', 'ownerAppId', 'ownerPhoto', 'isPrivate', 'passwordHash', 'seatCount', 'managers', 'blacklist', 'lockedSeats', 'updatedAt'])
+            && request.resource.data.get('lockedSeats', []) is list
+            && request.resource.data.get('lockedSeats', []).size() <= 30
             && request.resource.data.title is string
             && request.resource.data.title.size() >= 1
             && request.resource.data.title.size() <= 40
@@ -329,10 +444,12 @@ service cloud.firestore {
             && !(resource.data.ownerUid in request.resource.data.get('blacklist', []))
           )
           || (
-            // Gerente DESTA sala: so lista negra e modo (cadeiras).
+            // Gerente DESTA sala: lista negra, modo e assentos fechados.
             request.auth.uid in resource.data.get('managers', [])
             && request.resource.data.diff(resource.data).affectedKeys()
-              .hasOnly(['blacklist', 'seatCount', 'updatedAt'])
+              .hasOnly(['blacklist', 'seatCount', 'lockedSeats', 'updatedAt'])
+            && request.resource.data.get('lockedSeats', []) is list
+            && request.resource.data.get('lockedSeats', []).size() <= 30
             && request.resource.data.get('seatCount', 20) in [8, 12, 15, 20, 30]
             && request.resource.data.get('blacklist', []) is list
             && request.resource.data.get('blacklist', []).size() <= 100
@@ -344,12 +461,28 @@ service cloud.firestore {
             // qualquer sala, sem trocar o dono dela.
             isOwner()
             && request.resource.data.diff(resource.data).affectedKeys()
-              .hasOnly(['title', 'theme', 'cover', 'ownerName', 'ownerAppId', 'ownerPhoto', 'isPrivate', 'passwordHash', 'seatCount', 'managers', 'blacklist', 'updatedAt'])
+              .hasOnly(['title', 'theme', 'cover', 'ownerName', 'ownerAppId', 'ownerPhoto', 'isPrivate', 'passwordHash', 'seatCount', 'managers', 'blacklist', 'lockedSeats', 'updatedAt'])
+            && request.resource.data.get('lockedSeats', []) is list
+            && request.resource.data.get('lockedSeats', []).size() <= 30
             && request.resource.data.get('seatCount', 20) in [8, 12, 15, 20, 30]
             && request.resource.data.get('managers', []) is list
             && request.resource.data.get('managers', []).size() <= 20
             && request.resource.data.get('blacklist', []) is list
             && request.resource.data.get('blacklist', []).size() <= 100
+          )
+          || (
+            // Staff (Super Admin/Admin) em sala alheia: so assentos
+            // fechados, modo e lista negra (o servidor grava com o
+            // token de quem pediu; sem isto o assento nao persistia).
+            myRole() in ['super_admin', 'admin']
+            && request.resource.data.diff(resource.data).affectedKeys()
+              .hasOnly(['blacklist', 'seatCount', 'lockedSeats', 'updatedAt'])
+            && request.resource.data.get('seatCount', 20) in [8, 12, 15, 20, 30]
+            && request.resource.data.get('lockedSeats', []) is list
+            && request.resource.data.get('lockedSeats', []).size() <= 30
+            && request.resource.data.get('blacklist', []) is list
+            && request.resource.data.get('blacklist', []).size() <= 100
+            && !(resource.data.ownerUid in request.resource.data.get('blacklist', []))
           )
         );
       // Apagar: dono (inclusive salas antigas dele na migracao) ou dono do app.
@@ -360,43 +493,282 @@ service cloud.firestore {
 
     match /agencies/{agencyId} {
       allow read: if signedIn();
-      // Agencia so nasce de pedido aprovado pelo Manager, Super Admin
-      // e Dono (agencyRequests/{uid} approved, mesmo nome/codigo), no
+      // Agencia so nasce de pedido com aprovacao unica de qualquer um
+      // dos 3 cargos (agencyRequests/{uid} approved, mesmo nome/codigo), no
       // lote do solicitante que fecha o pedido como opened. Criacao
       // direta pulando o fluxo esta fechada. Agencias existentes nao
       // sao afetadas (update/delete abaixo continuam iguais).
       allow create: if notBanned()
-        && request.resource.data.ownerUid == request.auth.uid
-        && agencyId == request.auth.uid
-        && request.resource.data.keys().hasOnly(['name', 'code', 'ownerUid', 'ownerName', 'members', 'points', 'memberInfo', 'createdAt', 'updatedAt'])
+        && agencyId == request.resource.data.ownerUid
+        && (request.auth.uid == agencyId || (isAgencyApprover() && request.auth.uid != agencyId))
+        && request.resource.data.keys().hasOnly(['name', 'code', 'ownerUid', 'ownerName', 'members', 'viceLeaderUid', 'points', 'memberInfo', 'photo', 'country', 'roomType', 'referrerId', 'createdAt', 'updatedAt'])
         && request.resource.data.name is string
         && request.resource.data.name.size() >= 3
-        && request.resource.data.name.size() <= 40
-        && request.resource.data.members == [request.auth.uid]
+        && request.resource.data.name.size() <= 20
+        && request.resource.data.get('photo', '') is string
+        && request.resource.data.get('photo', '').size() <= 400000
+        && request.resource.data.get('country', '') is string
+        && request.resource.data.get('country', '').size() <= 40
+        && request.resource.data.get('roomType', 'Voice room') in ['Voice room', 'Video room']
+        && request.resource.data.get('referrerId', '') is string
+        && request.resource.data.get('referrerId', '').size() <= 20
+        && request.resource.data.members == [agencyId]
+        && request.resource.data.get('viceLeaderUid', '') == ''
         && request.resource.data.points == 0
         && request.resource.data.memberInfo is map
-        && exists(/databases/$(database)/documents/agencyRequests/$(request.auth.uid))
-        && get(/databases/$(database)/documents/agencyRequests/$(request.auth.uid)).data.status == 'approved'
-        && get(/databases/$(database)/documents/agencyRequests/$(request.auth.uid)).data.name == request.resource.data.name
-        && get(/databases/$(database)/documents/agencyRequests/$(request.auth.uid)).data.code == request.resource.data.code
-        && getAfter(/databases/$(database)/documents/agencyRequests/$(request.auth.uid)).data.status == 'opened';
+        && exists(/databases/$(database)/documents/agencyRequests/$(agencyId))
+        && (get(/databases/$(database)/documents/agencyRequests/$(agencyId)).data.status == 'approved'
+          || get(/databases/$(database)/documents/agencyRequests/$(agencyId)).data.get('approvalManager', '') == 'approved'
+          || get(/databases/$(database)/documents/agencyRequests/$(agencyId)).data.get('approvalSuperAdmin', '') == 'approved'
+          || get(/databases/$(database)/documents/agencyRequests/$(agencyId)).data.get('approvalOwner', '') == 'approved'
+          || getAfter(/databases/$(database)/documents/agencyRequests/$(agencyId)).data.get('approvalManager', '') == 'approved'
+          || getAfter(/databases/$(database)/documents/agencyRequests/$(agencyId)).data.get('approvalSuperAdmin', '') == 'approved'
+          || getAfter(/databases/$(database)/documents/agencyRequests/$(agencyId)).data.get('approvalOwner', '') == 'approved')
+        && get(/databases/$(database)/documents/agencyRequests/$(agencyId)).data.name == request.resource.data.name
+        && get(/databases/$(database)/documents/agencyRequests/$(agencyId)).data.code == request.resource.data.code
+        && getAfter(/databases/$(database)/documents/agencyRequests/$(agencyId)).data.status == 'opened';
+      // So o dono renomeia/autentica/nomeia ou remove vice-lider.
+      // Vice-lider (viceLeaderUid) so ajuda na gestao diaria: remove
+      // membro comum e decide pedidos de entrada na colecao propria.
+      // Vice nao apaga agencia (delete so dono), nao troca nome, nao
+      // remove dono, nao nomeia outro vice e nao aprova abertura.
+      // Entrada so com pedido aprovado por dono/vice no mesmo lote.
+      // Codigo e dono nunca mudam por update.
       allow update: if notBanned()
         && request.resource.data.ownerUid == resource.data.ownerUid
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'members', 'points', 'memberInfo', 'authPhone', 'authEmail', 'authAddress', 'verified', 'updatedAt']);
-      allow delete: if signedIn() && resource.data.ownerUid == request.auth.uid;
+        && request.resource.data.get('code', '') == resource.data.get('code', '')
+        && (
+          (
+            // Dono do app (Painel Oficial): adicionar/retirar membro.
+            isOwner()
+            && request.resource.data.diff(resource.data).affectedKeys()
+              .hasOnly(['members', 'memberInfo', 'viceLeaderUid', 'updatedAt'])
+            && request.resource.data.members is list
+            && resource.data.ownerUid in request.resource.data.members
+            && request.resource.data.get('viceLeaderUid', '') is string
+            && (request.resource.data.get('viceLeaderUid', '') == ''
+              || (request.resource.data.get('viceLeaderUid', '') in request.resource.data.members
+                && request.resource.data.get('viceLeaderUid', '') != resource.data.ownerUid))
+          )
+          || (
+            // Dono da agencia.
+            resource.data.ownerUid == request.auth.uid
+            && request.resource.data.diff(resource.data).affectedKeys()
+              .hasOnly(['name', 'members', 'viceLeaderUid', 'points', 'memberInfo', 'authPhone', 'authEmail', 'authAddress', 'verified', 'updatedAt'])
+            && request.resource.data.name is string
+            && request.resource.data.name.size() >= 3
+            && request.resource.data.name.size() <= 40
+            && request.resource.data.members is list
+            && request.auth.uid in request.resource.data.members
+            && request.resource.data.get('viceLeaderUid', '') is string
+            && (request.resource.data.get('viceLeaderUid', '') == ''
+              || (request.resource.data.get('viceLeaderUid', '') in request.resource.data.members
+                && request.resource.data.get('viceLeaderUid', '') != request.auth.uid))
+          )
+          || (
+            // Membro saindo: remove so a si mesmo.
+            request.auth.uid in resource.data.members
+            && resource.data.ownerUid != request.auth.uid
+            && !(request.auth.uid in request.resource.data.members)
+            && request.resource.data.members.size() == resource.data.members.size() - 1
+            && request.resource.data.diff(resource.data).affectedKeys()
+              .hasOnly(['members', 'memberInfo', 'viceLeaderUid', 'updatedAt'])
+            && (resource.data.get('viceLeaderUid', '') != request.auth.uid
+              || request.resource.data.get('viceLeaderUid', '') == '')
+            && (resource.data.get('viceLeaderUid', '') == request.auth.uid
+              || request.resource.data.get('viceLeaderUid', '') == resource.data.get('viceLeaderUid', ''))
+          )
+          || (
+            // Vice-lider removendo membro comum: dono e vice ficam,
+            // nome/vice/autenticacao nao mudam.
+            resource.data.get('viceLeaderUid', '') == request.auth.uid
+            && resource.data.ownerUid != request.auth.uid
+            && request.auth.uid in resource.data.members
+            && request.auth.uid in request.resource.data.members
+            && resource.data.ownerUid in request.resource.data.members
+            && request.resource.data.members.size() == resource.data.members.size() - 1
+            && request.resource.data.get('viceLeaderUid', '') == resource.data.get('viceLeaderUid', '')
+            && request.resource.data.diff(resource.data).affectedKeys()
+              .hasOnly(['members', 'memberInfo', 'updatedAt'])
+          )
+          || (
+            // Membro somando pontos de presente (removido nao soma).
+            request.auth.uid in resource.data.members
+            && request.resource.data.diff(resource.data).affectedKeys()
+              .hasOnly(['points', 'updatedAt'])
+            && request.resource.data.points is number
+            && request.resource.data.points >= resource.data.get('points', 0)
+            && request.resource.data.points <= resource.data.get('points', 0) + 10000000
+          )
+          || (
+            // Entrada aprovada por dono/vice: pedido aprovado e
+            // fechado como joined no mesmo lote, entra so si.
+            !(request.auth.uid in resource.data.members)
+            && request.auth.uid in request.resource.data.members
+            && request.resource.data.members.size() == resource.data.members.size() + 1
+            && request.resource.data.get('viceLeaderUid', '') == resource.data.get('viceLeaderUid', '')
+            && request.resource.data.diff(resource.data).affectedKeys()
+              .hasOnly(['members', 'memberInfo', 'updatedAt'])
+            && exists(/databases/$(database)/documents/agencyJoinRequests/$(request.auth.uid))
+            && get(/databases/$(database)/documents/agencyJoinRequests/$(request.auth.uid)).data.status == 'approved'
+            && get(/databases/$(database)/documents/agencyJoinRequests/$(request.auth.uid)).data.agencyId == agencyId
+            && getAfter(/databases/$(database)/documents/agencyJoinRequests/$(request.auth.uid)).data.status == 'joined'
+          )
+        );
+      allow delete: if signedIn() && (resource.data.ownerUid == request.auth.uid || isOwner());
+    }
+
+    // Prova de entrada na agencia: o proprio usuario grava o codigo
+    // que digitou; a regra da agencia confere com o codigo real.
+    match /agencyJoinProofs/{userId} {
+      allow read: if signedIn() && (request.auth.uid == userId || isOwner());
+      allow create, update: if notBanned() && request.auth.uid == userId
+        && request.resource.data.keys().hasOnly(['uid', 'agencyId', 'code', 'createdAt'])
+        && request.resource.data.uid == userId
+        && request.resource.data.agencyId is string
+        && request.resource.data.code is string
+        && request.resource.data.code.size() <= 20;
+      allow delete: if signedIn() && request.auth.uid == userId;
+    }
+
+    // Pedido de entrada em agencia: solicitante pede com o codigo,
+    // dono ou vice-lider daquela agencia aprova/recusa. Aprovado, o
+    // solicitante entra no lote que fecha o pedido como joined.
+    match /agencyJoinRequests/{requestId} {
+      function joinAgencyDoc() {
+        return get(/databases/$(database)/documents/agencies/$(resource.data.agencyId)).data;
+      }
+      function canDecideJoin() {
+        return signedIn()
+          && request.auth.uid != requestId
+          && exists(/databases/$(database)/documents/agencies/$(resource.data.agencyId))
+          && (joinAgencyDoc().ownerUid == request.auth.uid
+            || joinAgencyDoc().get('viceLeaderUid', '') == request.auth.uid);
+      }
+      allow get: if signedIn()
+        && (request.auth.uid == requestId || canDecideJoin());
+      allow list: if canDecideJoin();
+      allow create: if notBanned()
+        && request.auth.uid == requestId
+        && request.resource.data.keys().hasOnly(['uid', 'agencyId', 'agencyName', 'code', 'name', 'appId', 'photo', 'status', 'decidedBy', 'decidedByName', 'createdAt', 'updatedAt'])
+        && request.resource.data.uid == requestId
+        && request.resource.data.agencyId is string
+        && request.resource.data.agencyName is string
+        && request.resource.data.agencyName.size() <= 40
+        && request.resource.data.code is string
+        && request.resource.data.name is string
+        && request.resource.data.name.size() <= 60
+        && request.resource.data.appId == get(/databases/$(database)/documents/users/$(requestId)).data.get('appId', '')
+        && request.resource.data.photo is string
+        && request.resource.data.photo.size() <= 400000
+        && request.resource.data.status == 'pending'
+        && request.resource.data.decidedBy == ''
+        && request.resource.data.decidedByName == ''
+        && get(/databases/$(database)/documents/users/$(requestId)).data.get('agencyId', '') == ''
+        && exists(/databases/$(database)/documents/agencies/$(request.resource.data.agencyId))
+        && get(/databases/$(database)/documents/agencies/$(request.resource.data.agencyId)).data.code == request.resource.data.code
+        && get(/databases/$(database)/documents/agencies/$(request.resource.data.agencyId)).data.name == request.resource.data.agencyName
+        && !(requestId in get(/databases/$(database)/documents/agencies/$(request.resource.data.agencyId)).data.members);
+      allow update: if notBanned() && (
+        (
+          // Dono ou vice-lider decide; vice nao decide abertura de
+          // agencia, so entrada de membro na agencia dele.
+          canDecideJoin()
+          && resource.data.status == 'pending'
+          && request.resource.data.status in ['approved', 'rejected']
+          && request.resource.data.decidedBy == request.auth.uid
+          && request.resource.data.decidedByName is string
+          && request.resource.data.decidedByName.size() <= 60
+          && request.resource.data.diff(resource.data).affectedKeys()
+            .hasOnly(['status', 'decidedBy', 'decidedByName', 'updatedAt'])
+        )
+        || (
+          // Solicitante fecha como joined ao entrar no mesmo lote.
+          request.auth.uid == requestId
+          && resource.data.status == 'approved'
+          && request.resource.data.status == 'joined'
+          && request.resource.data.diff(resource.data).affectedKeys()
+            .hasOnly(['status', 'updatedAt'])
+          && requestId in getAfter(/databases/$(database)/documents/agencies/$(resource.data.agencyId)).data.members
+          && getAfter(/databases/$(database)/documents/users/$(requestId)).data.get('agencyId', '') == resource.data.agencyId
+        )
+        || (
+          // Novo pedido depois de recusa/entrada anterior.
+          request.auth.uid == requestId
+          && resource.data.status in ['rejected', 'joined']
+          && request.resource.data.status == 'pending'
+          && request.resource.data.decidedBy == ''
+          && request.resource.data.decidedByName == ''
+          && request.resource.data.keys().hasOnly(['uid', 'agencyId', 'agencyName', 'code', 'name', 'appId', 'photo', 'status', 'decidedBy', 'decidedByName', 'createdAt', 'updatedAt'])
+          && request.resource.data.uid == requestId
+          && request.resource.data.agencyName is string
+          && request.resource.data.agencyName.size() <= 40
+          && request.resource.data.name is string
+          && request.resource.data.name.size() <= 60
+          && request.resource.data.appId == get(/databases/$(database)/documents/users/$(requestId)).data.get('appId', '')
+          && request.resource.data.photo is string
+          && request.resource.data.photo.size() <= 400000
+          && get(/databases/$(database)/documents/users/$(requestId)).data.get('agencyId', '') == ''
+          && exists(/databases/$(database)/documents/agencies/$(request.resource.data.agencyId))
+          && get(/databases/$(database)/documents/agencies/$(request.resource.data.agencyId)).data.code == request.resource.data.code
+          && get(/databases/$(database)/documents/agencies/$(request.resource.data.agencyId)).data.name == request.resource.data.agencyName
+          && !(requestId in get(/databases/$(database)/documents/agencies/$(request.resource.data.agencyId)).data.members)
+        )
+      );
+      allow delete: if signedIn()
+        && request.auth.uid == requestId
+        && resource.data.status in ['pending', 'rejected'];
+    }
+
+    // Codigo -> agencia (busca direta futura sem listar todas).
+    // So leitura pontual (get), nunca listagem dos codigos.
+    match /agencyCodes/{code} {
+      allow get: if signedIn();
+      allow list: if false;
+      allow create: if notBanned()
+        && request.resource.data.keys().hasOnly(['agencyId', 'ownerUid', 'createdAt'])
+        && request.resource.data.agencyId == request.resource.data.ownerUid
+        && (request.auth.uid == request.resource.data.ownerUid || isAgencyApprover())
+        && getAfter(/databases/$(database)/documents/agencies/$(request.resource.data.agencyId)).data.code == code;
+      allow update: if false;
+      allow delete: if signedIn()
+        && (resource.data.ownerUid == request.auth.uid || isOwner());
     }
 
     // Pedido de abertura de agencia em agencyRequests/{uid do
-    // solicitante}: pendente com 3 slots (Manager, Super Admin, Dono).
-    // Cada cargo so decide o proprio slot, ninguem aprova o proprio
-    // pedido, qualquer recusa encerra e so abre com os 3 aprovados.
+    // solicitante}: aprovacao unica. Cada cargo so decide o proprio
+    // slot, ninguem aprova o proprio pedido, qualquer um dos 3
+    // aprovando ja aprova e qualquer recusa encerra.
     match /agencyRequests/{requestId} {
       function validAgencyRequest() {
-        return request.resource.data.keys().hasOnly(['uid', 'name', 'code', 'ownerName', 'appId', 'photo', 'status', 'approvalManager', 'approvalSuperAdmin', 'approvalOwner', 'managerBy', 'superAdminBy', 'ownerBy', 'managerByName', 'superAdminByName', 'ownerByName', 'createdAt', 'updatedAt'])
+        return request.resource.data.keys().hasOnly(['uid', 'name', 'code', 'ownerName', 'appId', 'photo', 'agencyPhoto', 'country', 'roomType', 'docFront', 'docBack', 'phone', 'address', 'email', 'referrerId', 'status', 'approvalManager', 'approvalSuperAdmin', 'approvalOwner', 'managerBy', 'superAdminBy', 'ownerBy', 'managerByName', 'superAdminByName', 'ownerByName', 'createdAt', 'updatedAt'])
           && request.resource.data.uid == requestId
           && request.resource.data.name is string
           && request.resource.data.name.size() >= 3
-          && request.resource.data.name.size() <= 40
+          && request.resource.data.name.size() <= 20
+          && request.resource.data.get('agencyPhoto', '') is string
+          && request.resource.data.get('agencyPhoto', '').size() <= 400000
+          && request.resource.data.get('country', '') is string
+          && request.resource.data.get('country', '').size() >= 2
+          && request.resource.data.get('country', '').size() <= 40
+          && request.resource.data.get('roomType', '') in ['Voice room', 'Video room']
+          && request.resource.data.get('docFront', '') is string
+          && request.resource.data.get('docFront', '').size() >= 100
+          && request.resource.data.get('docFront', '').size() <= 360000
+          && request.resource.data.get('docBack', '') is string
+          && request.resource.data.get('docBack', '').size() >= 100
+          && request.resource.data.get('docBack', '').size() <= 360000
+          && request.resource.data.get('phone', '') is string
+          && request.resource.data.get('phone', '').size() >= 6
+          && request.resource.data.get('phone', '').size() <= 25
+          && request.resource.data.get('address', '') is string
+          && request.resource.data.get('address', '').size() >= 5
+          && request.resource.data.get('address', '').size() <= 160
+          && request.resource.data.get('email', '') is string
+          && request.resource.data.get('email', '').size() >= 5
+          && request.resource.data.get('email', '').size() <= 80
+          && request.resource.data.get('referrerId', '') is string
+          && request.resource.data.get('referrerId', '').size() <= 20
           && request.resource.data.code is string
           && request.resource.data.code.matches('AG-[A-Z0-9]{6}')
           && request.resource.data.ownerName is string
@@ -438,10 +810,13 @@ service cloud.firestore {
           && request.resource.data.managerByName.size() <= 60
           && request.resource.data.diff(resource.data).affectedKeys()
             .hasOnly(['approvalManager', 'managerBy', 'managerByName', 'status', 'updatedAt'])
-          && request.resource.data.status == agencyStatusAfter(
+          && (request.resource.data.status == agencyStatusAfter(
                request.resource.data.approvalManager,
                resource.data.approvalSuperAdmin,
                resource.data.approvalOwner)
+            || (request.resource.data.approvalManager == 'approved'
+              && request.resource.data.status == 'opened'
+              && getAfter(/databases/$(database)/documents/agencies/$(requestId)).data.ownerUid == requestId))
         )
         || (
           // Super Admin decide so o slot dele.
@@ -455,10 +830,13 @@ service cloud.firestore {
           && request.resource.data.superAdminByName.size() <= 60
           && request.resource.data.diff(resource.data).affectedKeys()
             .hasOnly(['approvalSuperAdmin', 'superAdminBy', 'superAdminByName', 'status', 'updatedAt'])
-          && request.resource.data.status == agencyStatusAfter(
+          && (request.resource.data.status == agencyStatusAfter(
                resource.data.approvalManager,
                request.resource.data.approvalSuperAdmin,
                resource.data.approvalOwner)
+            || (request.resource.data.approvalSuperAdmin == 'approved'
+              && request.resource.data.status == 'opened'
+              && getAfter(/databases/$(database)/documents/agencies/$(requestId)).data.ownerUid == requestId))
         )
         || (
           // Dono decide so o slot dele.
@@ -472,16 +850,24 @@ service cloud.firestore {
           && request.resource.data.ownerByName.size() <= 60
           && request.resource.data.diff(resource.data).affectedKeys()
             .hasOnly(['approvalOwner', 'ownerBy', 'ownerByName', 'status', 'updatedAt'])
-          && request.resource.data.status == agencyStatusAfter(
+          && (request.resource.data.status == agencyStatusAfter(
                resource.data.approvalManager,
                resource.data.approvalSuperAdmin,
                request.resource.data.approvalOwner)
+            || (request.resource.data.approvalOwner == 'approved'
+              && request.resource.data.status == 'opened'
+              && getAfter(/databases/$(database)/documents/agencies/$(requestId)).data.ownerUid == requestId))
         )
         || (
-          // Solicitante fecha o pedido aprovado ao abrir a agencia
-          // no mesmo lote que cria agencies/{uid}.
-          request.auth.uid == requestId
-          && resource.data.status == 'approved'
+          // Fecha pedido ja aprovado (inclusive antigo pendente com
+          // um slot aprovado): solicitante ou qualquer aprovador,
+          // na mesma transacao que cria agencies/{uid}.
+          (request.auth.uid == requestId || isAgencyApprover())
+          && resource.data.status in ['pending', 'approved']
+          && (resource.data.status == 'approved'
+            || resource.data.get('approvalManager', '') == 'approved'
+            || resource.data.get('approvalSuperAdmin', '') == 'approved'
+            || resource.data.get('approvalOwner', '') == 'approved')
           && request.resource.data.status == 'opened'
           && request.resource.data.diff(resource.data).affectedKeys()
             .hasOnly(['status', 'updatedAt'])
@@ -511,8 +897,70 @@ service cloud.firestore {
         && request.resource.data.name.size() <= 40;
       allow update: if notBanned()
         && request.resource.data.ownerUid == resource.data.ownerUid
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'members', 'xp', 'updatedAt']);
+        && request.resource.data.get('code', '') == resource.data.get('code', '')
+        && (
+          (
+            resource.data.ownerUid == request.auth.uid
+            && request.resource.data.diff(resource.data).affectedKeys()
+              .hasOnly(['name', 'members', 'xp', 'updatedAt'])
+            && request.resource.data.name is string
+            && request.resource.data.name.size() >= 3
+            && request.resource.data.name.size() <= 40
+            && request.auth.uid in request.resource.data.members
+          )
+          || (
+            request.auth.uid in resource.data.members
+            && resource.data.ownerUid != request.auth.uid
+            && !(request.auth.uid in request.resource.data.members)
+            && request.resource.data.members.size() == resource.data.members.size() - 1
+            && request.resource.data.diff(resource.data).affectedKeys()
+              .hasOnly(['members', 'updatedAt'])
+          )
+          || (
+            request.auth.uid in resource.data.members
+            && request.resource.data.diff(resource.data).affectedKeys()
+              .hasOnly(['xp', 'updatedAt'])
+            && request.resource.data.xp is number
+            && request.resource.data.xp >= resource.data.get('xp', 0)
+            && request.resource.data.xp <= resource.data.get('xp', 0) + 10000000
+          )
+          || (
+            !(request.auth.uid in resource.data.members)
+            && request.auth.uid in request.resource.data.members
+            && request.resource.data.members.size() == resource.data.members.size() + 1
+            && request.resource.data.diff(resource.data).affectedKeys()
+              .hasOnly(['members', 'updatedAt'])
+            && getAfter(/databases/$(database)/documents/familyJoinProofs/$(request.auth.uid)).data.familyId == familyId
+            && getAfter(/databases/$(database)/documents/familyJoinProofs/$(request.auth.uid)).data.code == resource.data.code
+          )
+        );
       allow delete: if signedIn() && resource.data.ownerUid == request.auth.uid;
+
+      // XP de tarefa da familia: um registro por usuario/dia/tarefa,
+      // criado uma unica vez na transacao que soma o XP.
+      match /taskClaims/{claimId} {
+        allow read: if signedIn();
+        allow create: if notBanned()
+          && request.resource.data.keys().hasOnly(['uid', 'taskId', 'date', 'xp', 'createdAt'])
+          && request.resource.data.uid == request.auth.uid
+          && claimId == request.auth.uid + '_' + request.resource.data.date + '_' + request.resource.data.taskId
+          && request.resource.data.xp is number
+          && request.resource.data.xp >= 0
+          && request.resource.data.xp <= 100000
+          && request.auth.uid in get(/databases/$(database)/documents/families/$(familyId)).data.members;
+        allow update, delete: if false;
+      }
+    }
+
+    match /familyJoinProofs/{userId} {
+      allow read: if signedIn() && (request.auth.uid == userId || isOwner());
+      allow create, update: if notBanned() && request.auth.uid == userId
+        && request.resource.data.keys().hasOnly(['uid', 'familyId', 'code', 'createdAt'])
+        && request.resource.data.uid == userId
+        && request.resource.data.familyId is string
+        && request.resource.data.code is string
+        && request.resource.data.code.size() <= 20;
+      allow delete: if signedIn() && request.auth.uid == userId;
     }
 
     match /banners/{bannerId} {
@@ -529,10 +977,16 @@ service cloud.firestore {
     // e um saque pendente por usuario. So o dono apaga ao processar.
     match /orderLocks/{lockId} {
       allow read: if signedIn() && (resource.data.uid == request.auth.uid || isOwner());
+      // Trava amarrada ao UID: withdraw_<meu uid> ou
+      // recharge_<meu uid>_<moedas>. Ninguem cria trava no nome de
+      // outro usuario (nem trava o saque/recarga de outra conta).
       allow create: if notBanned() && request.resource.data.uid == request.auth.uid
         && request.resource.data.keys().hasOnly(['uid', 'kind', 'orderId', 'createdAt'])
-        && request.resource.data.kind in ['recharge', 'withdraw']
-        && request.resource.data.orderId is string;
+        && request.resource.data.orderId is string
+        && ((request.resource.data.kind == 'withdraw'
+              && lockId == 'withdraw_' + request.auth.uid)
+            || (request.resource.data.kind == 'recharge'
+              && lockId.matches('recharge_' + request.auth.uid + '_[0-9]+')));
       allow update: if false;
       allow delete: if isOwner();
     }
@@ -546,6 +1000,8 @@ service cloud.firestore {
         && request.resource.data.keys().hasOnly(['uid', 'name', 'appId', 'coins', 'price', 'status', 'createdAt'])
         && request.resource.data.coins is int
         && validRecharge(request.resource.data.coins, request.resource.data.price)
+        && (!validStock(request.resource.data.coins, request.resource.data.price)
+            || myRole() in ['reseller', 'owner'])
         && request.resource.data.appId == get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('appId', '')
         && getAfter(/databases/$(database)/documents/orderLocks/$('recharge_' + request.auth.uid + '_' + string(request.resource.data.coins))).data.orderId == orderId;
       // Dono confirma/recusa uma vez: so muda status, resto imutavel.
