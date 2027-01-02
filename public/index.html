@@ -4298,11 +4298,12 @@ async function saveProfile(user) {
     const pubBase = {
         name: diamondValidName(existing.customName) || diamondValidName(data.name) || 'Usuário Black Diamond',
         appId: data.appId || existing.appId || '',
-        photo: existing.customPhoto || data.photo || '',
         updatedAt: serverTimestamp()
       };
+    const _pubPhoto = existing.customPhoto || data.photo || '';
+    if (_pubPhoto) pubBase.photo = _pubPhoto; /* foto vazia nunca apaga a publica */
     const _pubSig = JSON.stringify([pubBase.name, pubBase.appId, pubBase.photo, existing.role || 'user',
-      existing.agencyId || '', (existing.settings && existing.settings.profile && existing.settings.profile.bio) || '']);
+      existing.agencyId || '', _pubPhoto, (existing.settings && existing.settings.profile && existing.settings.profile.bio) || '']);
     if (localStorage.getItem('diamondPubSig_' + user.uid) === _pubSig) {
       return { ...existing, ...data };
     }
@@ -4311,7 +4312,7 @@ async function saveProfile(user) {
         ...pubBase,
         role: existing.role || 'user',
         vipLevel: (typeof existing.vipLevel === 'number' ? existing.vipLevel : localNumber('vipLevel', 0)),
-        agencyId: existing.agencyId || '',
+        ...(existing.agencyId ? { agencyId: existing.agencyId } : {}),
         country: (existing.settings && existing.settings.profile && existing.settings.profile.country) || localStorage.getItem('diamondCountry') || '🇧🇷 Brazil',
         bio: (existing.settings && existing.settings.profile && existing.settings.profile.bio) || localStorage.getItem('diamondBio') || '',
         crestEquipped: (existing.settings && existing.settings.myEquip && existing.settings.myEquip.brasao) || '',
@@ -6267,6 +6268,7 @@ window.openUserSearch = function(prefill){
         :'<div style="text-align:center;color:#fde68a;padding:18px;line-height:1.5">❌ Usuário não encontrado com esse ID</div>';
       return;
     }
+    if(!achado.photo&&Array.isArray(achado.albumThumbs)&&achado.albumThumbs[0])achado.photo=achado.albumThumbs[0];
     const me=auth.currentUser;
     const souEu=!!me&&me.uid===achado.uid;
     let jaSegue=false;
@@ -6619,36 +6621,39 @@ window.abrirPainelManager=function(){
  window.diamondLoadAgencyRequests(p.querySelector('[data-agency-reqs]'),'manager');
 };
 /* Pedido antigo aprovado cria sozinho ao abrir o app (aprovador ou
-   solicitante), sem depender de abrir a Gestao. Uma consulta por sessao. */
+   solicitante), sem depender de abrir a Gestao. Uma consulta por sessao.
+   ATENCAO: este bloco vive no script de modulo (auth e objeto, nao funcao;
+   as funcoes de outro script nao existem aqui) — usa so globais
+   window.* e as funcoes do modulo. Erro aparece na tela. */
 (function(){
- var tries=0;
+ var tries=0, done=false;
  var iv=setInterval(async function(){
+  if(done){clearInterval(iv);return;}
   tries++;
-  var me=auth()&&auth().currentUser;
-  if(!me||!fs()){if(tries>40)clearInterval(iv);return;}
+  var me=auth&&auth.currentUser;
+  if(!me){if(tries>80)clearInterval(iv);return;}
   var role=window.diamondRole||'';
-  if(!role&&tries<=40)return;
-  clearInterval(iv);
-  if(sessionStorage.getItem('diamondAgencyAutoChecked'))return;
-  sessionStorage.setItem('diamondAgencyAutoChecked','1');
+  if(!role){if(tries>80)clearInterval(iv);return;}
+  if(typeof window.diamondAgencyAutoCreate!=='function'){if(tries>80)clearInterval(iv);return;}
+  done=true;clearInterval(iv);
+  if(sessionStorage.getItem('diamondAgencyAutoChecked2'))return;
+  var approved=function(r){return r&&(r.status==='approved'||r.approvalManager==='approved'||r.approvalSuperAdmin==='approved'||r.approvalOwner==='approved')};
   try{
-   if(SLOTS[role]){
-    var snap=await fs().getDocs(fs().query(fs().collection(db(),'agencyRequests'),fs().where('status','in',['pending','approved']),fs().limit(100)));
-    var reqs=snap.docs.map(function(d){return Object.assign({uid:d.id},d.data())}).filter(function(r){return (anyApproved(r)||r.status==='approved')&&r.uid!==me.uid;});
-    for(var i=0;i<reqs.length;i++){
-     try{var fr=await finalize(reqs[i].uid,SLOTS[role],'finalize');toast2('✅ Agência criada: '+(fr.req.name||''));}
-     catch(e){console.error('Auto-criar agência ao abrir',reqs[i].uid,e);toast2('❌ Agência '+(reqs[i].name||'')+' aprovada, mas não consegui criar ('+((e&&e.code)||(e&&e.message)||'erro')+'). Abra Painel → Gestão de Agências.');}
-    }
+   var reqs=[];
+   if(['owner','manager','super_admin'].indexOf(role)>=0){
+    var snap=await getDocs(query(collection(db,'agencyRequests'),where('status','in',['pending','approved']),limit(100)));
+    reqs=snap.docs.map(function(d){return Object.assign({uid:d.id},d.data())}).filter(function(r){return approved(r)&&r.uid!==me.uid;});
    }else{
-    var own=await fs().getDoc(fs().doc(db(),'agencyRequests',me.uid));
-    if(own.exists()){var r=own.data();
-     if(r.status!=='opened'&&(anyApproved(r)||r.status==='approved')){
-      try{var fr2=await finalize(me.uid,null,'finalize');toast2('🎉 Sua agência '+(fr2.req.name||'')+' foi criada!');}
-      catch(e){console.error('Auto-criar minha agência',e);toast2('❌ Sua agência foi aprovada, mas não consegui criar ('+((e&&e.code)||(e&&e.message)||'erro')+'). Abra Perfil → Agência.');}
-     }
-    }
+    var own=await getDoc(doc(db,'agencyRequests',me.uid));
+    if(own.exists()&&approved(own.data()))reqs=[Object.assign({uid:me.uid},own.data())];
    }
-  }catch(e){console.error('Checar agência aprovada',e);}
+   var failed=0;
+   for(var i=0;i<reqs.length;i++){
+    try{var fr=await window.diamondAgencyAutoCreate(reqs[i].uid);toast('✅ Agência criada: '+((fr&&fr.req&&fr.req.name)||reqs[i].name||''));}
+    catch(e){failed++;console.error('Auto-criar agência',reqs[i].uid,e);toast('❌ Agência '+(reqs[i].name||'')+' aprovada, mas não consegui criar ('+((e&&e.code)||(e&&e.message)||'erro')+'). Abra Painel → Gestão de Agências e me mande foto.');}
+   }
+   if(!failed)sessionStorage.setItem('diamondAgencyAutoChecked2','1');
+  }catch(e){console.error('Checar agência aprovada',e);toast('❌ Não consegui conferir agências aprovadas ('+((e&&e.code)||(e&&e.message)||'erro')+').');}
  },1500);
 })();
 window.diamondAbrirPedidosAgencia=function(){
@@ -10459,7 +10464,7 @@ window.diamondFitFrame=function(av,frameName,frameEl,target,maxScale){
  av.style.position='relative';av.style.overflow='visible';av.style.background='transparent';av.style.boxShadow='none';av.style.border='none';
  var img=window.diamondAvatarPhoto(av);
  if(!img){
-  var saved='';try{saved=localStorage.getItem('diamondPhoto')||localStorage.getItem('diamondPhotoURL')||'';}catch(e){}
+  var saved='';try{if(av.closest&&av.closest('#profile'))saved=localStorage.getItem('diamondPhoto')||localStorage.getItem('diamondPhotoURL')||'';}catch(e){}
   saved=saved||window.diamondPhotoURL||'';
   if(saved){img=document.createElement('img');img.src=saved;av.appendChild(img);}
  }
@@ -13606,7 +13611,6 @@ function renderStudioList(){
    country:(localStorage.getItem('diamondCountry')||'🇧🇷 Brazil').slice(0,40),
    bio:(localStorage.getItem('diamondBio')||'').slice(0,300),
    role:window.diamondRole||me.role||'user',
-   agencyId:me.agencyId||'',
    crestEquipped:CRESTS.indexOf(crest)>=0?crest:'',
    frameEquipped:frameAtual(),
    blockedUids:blocked.map(function(b){return (b&&b.uid)||b;}).filter(function(x){return typeof x==='string'&&x;}).slice(0,200)
@@ -13616,6 +13620,7 @@ function renderStudioList(){
   var uid=window.diamondUid, fs=window.diamondFs;
   if(!uid||!fs||!window.diamondDb||!window.diamondMyProfile)return;
   var data=payload();
+  if(window.diamondMyProfile&&window.diamondMyProfile.agencyId)data.agencyId=window.diamondMyProfile.agencyId;
   if(!data.name)return;
   var sig=uid+'|'+JSON.stringify(data);
   if(sig===okSig)return;
@@ -14238,7 +14243,7 @@ function renderStudioList(){
  }
  function render(uid,u,note,following){
   var old=document.getElementById('pubProfilePanel');if(old)old.remove();
-  var p=document.createElement('div');p.id='pubProfilePanel';
+  var p=document.createElement('div');p.id='pubProfilePanel';p.dataset.uid=uid;
   p.style.cssText='position:fixed;inset:0;z-index:10009;background:linear-gradient(170deg,#2a0a3a,#0b0b1e);color:#fff;overflow:auto;padding:18px';
   var vip=+u.vipLevel||0, frame=frameNameOf(u);
   var counts=u.counts||{};
@@ -14261,10 +14266,12 @@ function renderStudioList(){
    +'<div style="flex:1"><b>'+(counts.friends!=null?counts.friends:'—')+'</b><br><small style="color:#cbb8e8">Amigos</small></div>'
    +'<div style="flex:1"><b>'+(counts.following!=null?counts.following:'—')+'</b><br><small style="color:#cbb8e8">Seguir</small></div>'
    +'<div style="flex:1"><b>'+(counts.followers!=null?counts.followers:'—')+'</b><br><small style="color:#cbb8e8">Fãs</small></div></div>'
+   +'<div id="pubFaixas" style="text-align:left;margin:14px 0 4px">'+(window.diamondFaixasHtml?diamondFaixasHtml({uid:uid,name:u.name||'Usuário',photo:u.photo||'',agencyId:u.agencyId||'',agencyName:u.agencyName||'',self:!!(me&&me===uid)}):'')+'</div>'
    +(note?'<div style="color:#fde68a;font-size:13px;line-height:1.5;margin:10px 0">'+esc(note)+'</div>':'')
    +(me&&me!==uid?'<div style="display:flex;flex-direction:column;gap:10px"><button id="pubMsg" style="width:100%;padding:17px;border:none;border-radius:14px;background:linear-gradient(90deg,#059669,#10b981);color:#fff;font-weight:900;font-size:17px;cursor:pointer">💬 Enviar mensagem</button><button id="pubFollow" style="width:100%;padding:14px;border:none;border-radius:12px;background:'+(following?'#26264a':'linear-gradient(90deg,#7c3aed,#db2777)')+';color:#fff;font-weight:900;cursor:pointer">'+(following?'✅ Seguindo':'➕ Seguir')+'</button></div>':'')
    +'</div></div>';
   document.body.appendChild(p);
+  if(window.diamondLoadFaixas)diamondLoadFaixas(p.querySelector('#pubFaixas'),{uid:uid,name:u.name||'Usuário',photo:u.photo||'',agencyId:u.agencyId||'',agencyName:u.agencyName||'',self:!!(me&&me===uid)});
   if(u.agencyId&&window.diamondAgencyInfo){
    window.diamondAgencyInfo(u.agencyId).then(function(info){
     var row=p.querySelector('#pubTagsRow');
@@ -14309,6 +14316,9 @@ function renderStudioList(){
    if(mySeq!==pubSeq)return;
    if(!snap.exists())return;
    var fresh=Object.assign({},u,snap.data(),{uid:uid});
+   if(!fresh.photo&&Array.isArray(fresh.albumThumbs)&&fresh.albumThumbs[0])fresh.photo=fresh.albumThumbs[0];
+   if(!fresh.photo&&u.photo)fresh.photo=u.photo;
+   if(!fresh.agencyId){try{var _ag=await fs.getDoc(fs.doc(window.diamondDb,'agencies',uid));if(_ag.exists()&&_ag.data().ownerUid===uid){fresh.agencyId=uid;fresh.agencyName=_ag.data().name||'';}}catch(e){}}
    try{
     var pair=await Promise.all([
      fs.getDocs(fs.query(fs.collection(window.diamondDb,'follows'),fs.where('target','==',uid),fs.limit(500))),
@@ -14902,7 +14912,7 @@ async function finalize(reqUid,slot,decision){
   if(!agSnap.exists())tx.set(agRef,agencyData(req,reqUid,numericId));
   else if(!agSnap.data().agencyNumericId)tx.update(agRef,{agencyNumericId:numericId,updatedAt:fs().serverTimestamp()});
   if(!userSnap||userSnap.exists())tx.update(userRef,{agencyId:reqUid,updatedAt:fs().serverTimestamp()});
-  if(ppSnap.exists())tx.update(ppRef,{agencyId:reqUid,updatedAt:fs().serverTimestamp()});
+  if(ppSnap.exists()){var ppUpd={agencyId:reqUid,updatedAt:fs().serverTimestamp()};var ppPhoto=ppSnap.data().photo||'';if((!ppPhoto||ppPhoto.indexOf('logo-black-diamond')>=0)&&req.photo)ppUpd.photo=req.photo;tx.update(ppRef,ppUpd);}
   if(!codeSnap.exists())tx.set(codeRef,{agencyId:reqUid,ownerUid:reqUid,createdAt:fs().serverTimestamp()});
   var upd2={status:'opened',updatedAt:fs().serverTimestamp()};
   if(slot&&decision==='approved'&&req[slot.field]==='pending'){
